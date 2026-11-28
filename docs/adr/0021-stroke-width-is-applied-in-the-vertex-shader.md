@@ -75,3 +75,16 @@ On the full-scale Map, an outline-width drag (`slider-shore` with only `outline.
 - Outline meshes are 10–35% bigger on the GPU and in the cache.
 - Leaving a width range costs one frame like today's. A drag that crosses several ranges has one such frame per range.
 - The rescale prototype (A) stays on its branch and is not merged.
+
+## Amendments
+
+Made while building step 1 (#718):
+
+- **The width table is a texture, not a storage buffer.** It is an R32Float texture, 1024 widths a row, read with `textureLoad` in the vertex stage. wgpu builds its GL backend by default, and the app opens GL devices with WebGL2 limits, which allow no storage buffers in a shader stage. A texture works on every backend. The design is otherwise as above: a slot per vertex, one table kept by `Resident`, a 4-byte write per width.
+- **Fill bytes are unpacked by hand in the shader.** `look`, `tint` and `texture` arrive as `Uint32` so a stroke can read them as an f16 pair and a slot. GLSL ES 3.0 has no `unpackUnorm4x8`.
+- **A mesh's width slots are counted from its range's start when it is written,** as its indices are counted from its page's first vertex. This costs about 4 ms on a frame that writes every outline. Step 2 removes it for width changes within range, since those write no mesh.
+
+Made while building step 2 (#719):
+
+- **`k` = 2,** from rasterizing narrowed meshes against the true stroke ([#692](https://github.com/hjrdave/StarScriptMapMaker/issues/692#issuecomment-7245084178)). At k = 3 narrowed meshes leave more gaps than fresh ones, and at k = 4 real gaps. A range's top is the smallest power of 2 at or above the width.
+- **Measured:** the outline-width drag (`slider-outline`) runs at p50 26 ms, with upload 0.6 ms and draw 4.7 ms on held frames. `slider-shore` runs at p50 37.5 ms.
