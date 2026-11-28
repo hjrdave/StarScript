@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use wgpu::util::DeviceExt;
 
 use super::cache::TessellationCache;
-use super::chunk::{Built, Draw, Tessellators, Vertex, build, resolve, split};
+use super::chunk::{Built, Draw, DrawnWidths, Tessellators, Vertex, build, resolve, split};
 use super::resident::{Budget, Pages, Resident};
 use super::{DrawFilter, VectorGroup, overlaps};
 use crate::canvas::{CLIP_INSIDE, StencilUse};
@@ -314,6 +314,7 @@ impl LyonRenderer {
             .get_or_insert_with(|| Resident::new(device.limits().max_buffer_size));
         let update = resident.update(
             &meshes,
+            &DrawnWidths::of(groups),
             cuts,
             budget.map(|limit| Budget {
                 limit,

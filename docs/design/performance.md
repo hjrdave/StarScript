@@ -58,6 +58,7 @@ Map-wide Roughness (amount 60, scale 200) and frame one landmass at about 4x zoo
 | `slider-amount` | A new roughness Amount, ramping from 25% to 175% of the base value. |
 | `slider-scale` | A new roughness Scale, ramping from 50% to 200%. |
 | `slider-shore` | A new Shore width, ripple spacing and shading width. |
+| `slider-outline` | A new Shore outline width only, as one Shore slider gives (ADR 0021). |
 | `marquee` | A marquee rectangle growing from the middle to the whole Canvas, on the whole-Canvas view. |
 
 The editing scripts run 90 frames. A first frame is rendered before measuring, to upload the Map

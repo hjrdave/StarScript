@@ -53,11 +53,12 @@ pub(super) enum Script {
     SliderAmount,
     SliderScale,
     SliderShore,
+    SliderOutline,
     Marquee,
 }
 
 impl Script {
-    pub(super) const ALL: [Script; 10] = [
+    pub(super) const ALL: [Script; 11] = [
         Script::PanZoom,
         Script::Paint,
         Script::Erase,
@@ -67,6 +68,7 @@ impl Script {
         Script::SliderAmount,
         Script::SliderScale,
         Script::SliderShore,
+        Script::SliderOutline,
         Script::Marquee,
     ];
 
@@ -81,6 +83,7 @@ impl Script {
             Script::SliderAmount => "slider-amount",
             Script::SliderScale => "slider-scale",
             Script::SliderShore => "slider-shore",
+            Script::SliderOutline => "slider-outline",
             Script::Marquee => "marquee",
         }
     }
@@ -323,11 +326,15 @@ pub(super) fn edit(script: Script, frame: usize, world: &mut World) {
                 std::thread::spawn(move || rebuild.run(|| {}));
             }
         }
-        Script::SliderShore => {
+        Script::SliderShore | Script::SliderOutline => {
             let mut shore = ShoreStyle::landmass_default();
             shore.outline.width = 1.0 + 20.0 * t;
-            shore.ripples.spacing = 8.0 + 40.0 * t;
-            shore.shading.width = 10.0 + 120.0 * t;
+            // One Shore slider changes only the outline width (ADR 0021): its strokes keep
+            // their paths, so only their widths change.
+            if script == Script::SliderShore {
+                shore.ripples.spacing = 8.0 + 40.0 * t;
+                shore.shading.width = 10.0 + 120.0 * t;
+            }
             run(
                 &mut world.map,
                 &Command::SetDefaultShore {
