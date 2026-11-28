@@ -989,13 +989,13 @@ mod tests {
             100,
             Scale::new(1.0, DistanceUnit::Miles),
         )));
-        let layer = editor.new_layer().unwrap();
+        let group = editor.new_empty_group().unwrap();
         let island = Id::new();
         assert!(
             editor
                 .run(ssmap_core::Command::CreateLandmass {
                     id: island,
-                    parent: Some(layer),
+                    parent: Some(group),
                     index: None,
                     geometry: MultiPolygon(vec![Polygon {
                         exterior: vec![[0.0, 0.0], [40.0, 0.0], [40.0, 40.0], [0.0, 40.0]],
@@ -1028,12 +1028,12 @@ mod tests {
             100,
             Scale::new(1.0, DistanceUnit::Miles),
         )));
-        let layer = editor.new_layer().unwrap();
+        let group = editor.new_empty_group().unwrap();
         let id = Id::new();
         editor
             .run(Command::CreateLandmass {
                 id,
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 geometry: MultiPolygon(vec![Polygon {
                     exterior: vec![[10.0, 10.0], [60.0, 10.0], [60.0, 60.0], [10.0, 60.0]],

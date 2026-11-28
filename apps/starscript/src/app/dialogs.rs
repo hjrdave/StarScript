@@ -86,7 +86,7 @@ impl MapMakerApp {
         }
     }
 
-    /// Lists what the copied layers need that this Map lacks and asks whether to paste anyway.
+    /// Lists what the copied groups need that this Map lacks and asks whether to paste anyway.
     /// Esc and Cancel paste nothing.
     fn paste_dialog(&mut self, ctx: &egui::Context) {
         let Some(prompt) = self.win.paste_prompt.clone() else {

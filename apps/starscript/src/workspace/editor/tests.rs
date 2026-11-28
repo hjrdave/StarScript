@@ -13,22 +13,22 @@ fn editor() -> Editor {
 }
 
 #[test]
-fn new_layers_go_above_the_active_one_and_get_selected() {
+fn new_groups_go_above_the_active_one_and_get_selected() {
     let mut editor = editor();
-    let first = editor.new_layer().unwrap();
-    let second = editor.new_layer().unwrap();
+    let first = editor.new_empty_group().unwrap();
+    let second = editor.new_empty_group().unwrap();
     editor.select(vec![first]);
-    let third = editor.new_layer().unwrap();
+    let third = editor.new_empty_group().unwrap();
     assert_eq!(editor.map.children(None), &[first, third, second]);
     assert_eq!(editor.selection(), &[third]);
-    assert_eq!(editor.active_layer(), Some(third));
+    assert_eq!(editor.active_group(), Some(third));
 }
 
 #[test]
 fn duplicating_selects_the_copy_and_is_one_named_undo_step() {
     let mut editor = editor();
-    let first = editor.new_layer().unwrap();
-    let second = editor.new_layer().unwrap();
+    let first = editor.new_empty_group().unwrap();
+    let second = editor.new_empty_group().unwrap();
     editor.select(vec![first]);
     let copy = editor.duplicate_selection().unwrap();
     assert_eq!(editor.map.children(None), &[first, copy[0], second]);
@@ -38,13 +38,13 @@ fn duplicating_selects_the_copy_and_is_one_named_undo_step() {
     assert_eq!(editor.map.children(None), &[first, second]);
 }
 
-fn add_stamp(editor: &mut Editor, layer: Id, x: f64, y: f64) -> Id {
+fn add_stamp(editor: &mut Editor, group: Id, x: f64, y: f64) -> Id {
     let id = Id::new();
     assert!(
         editor
             .run(Command::CreateStamp {
                 id,
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 stamp: Box::new(Stamp::new("pack/asset".parse().unwrap(), [x, y])),
             })
@@ -60,9 +60,9 @@ fn stamp_position(editor: &Editor, id: Id) -> [f64; 2] {
 #[test]
 fn a_paste_puts_the_middle_of_the_copied_objects_under_the_point() {
     let mut editor = editor();
-    let layer = editor.new_layer().unwrap();
-    let a = add_stamp(&mut editor, layer, 10.0, 10.0);
-    let b = add_stamp(&mut editor, layer, 30.0, 20.0);
+    let group = editor.new_empty_group().unwrap();
+    let a = add_stamp(&mut editor, group, 10.0, 10.0);
+    let b = add_stamp(&mut editor, group, 30.0, 20.0);
     editor.select(vec![a, b]);
     assert!(editor.copy_selection());
     // The middle of the two Stamps is (20, 15).
@@ -75,7 +75,7 @@ fn a_paste_puts_the_middle_of_the_copied_objects_under_the_point() {
     assert_eq!(stamp_position(&editor, a), [10.0, 10.0]);
     assert_eq!(editor.undo_label(), Some("Paste"));
     editor.undo();
-    assert_eq!(editor.map.children(Some(layer)), &[a, b]);
+    assert_eq!(editor.map.children(Some(group)), &[a, b]);
 }
 
 fn member(editor: &Editor, id: Id) -> Membership {
@@ -89,8 +89,8 @@ fn member(editor: &Editor, id: Id) -> Membership {
 fn a_paste_joins_the_board_under_the_paste_point_in_one_undo_step() {
     let mut editor = editor();
     let board = editor.new_art_board().unwrap();
-    let layer = editor.new_layer().unwrap();
-    let a = add_stamp(&mut editor, layer, 10.0, 10.0);
+    let group = editor.new_empty_group().unwrap();
+    let a = add_stamp(&mut editor, group, 10.0, 10.0);
     editor.select(vec![a]);
     assert!(editor.copy_selection());
     assert_eq!(member(&editor, a), Membership::Canvas);
@@ -114,11 +114,11 @@ fn a_paste_joins_the_board_under_the_paste_point_in_one_undo_step() {
 }
 
 #[test]
-fn pasted_layers_go_above_the_selected_layer_and_keep_their_structure() {
+fn pasted_groups_go_above_the_selected_group_and_keep_their_structure() {
     let mut editor = editor();
-    let first = editor.new_layer().unwrap();
+    let first = editor.new_empty_group().unwrap();
     let stamp = add_stamp(&mut editor, first, 5.0, 5.0);
-    let second = editor.new_layer().unwrap();
+    let second = editor.new_empty_group().unwrap();
     editor.select(vec![first]);
     editor.copy_selection();
     let pasted = editor.paste([0.0, 0.0]).unwrap();
@@ -133,10 +133,10 @@ fn pasted_layers_go_above_the_selected_layer_and_keep_their_structure() {
 }
 
 #[test]
-fn cut_removes_the_originals_in_one_step_and_skips_locked_layers() {
+fn cut_removes_the_originals_in_one_step_and_skips_locked_groups() {
     let mut editor = editor();
-    let open = editor.new_layer().unwrap();
-    let locked = editor.new_layer().unwrap();
+    let open = editor.new_empty_group().unwrap();
+    let locked = editor.new_empty_group().unwrap();
     assert!(
         editor
             .run(Command::SetLocked {
@@ -158,25 +158,25 @@ fn cut_removes_the_originals_in_one_step_and_skips_locked_layers() {
 }
 
 #[test]
-fn pasting_objects_needs_a_layer() {
+fn pasting_objects_needs_a_group() {
     let mut editor = editor();
-    let layer = editor.new_layer().unwrap();
-    let a = add_stamp(&mut editor, layer, 1.0, 1.0);
+    let group = editor.new_empty_group().unwrap();
+    let a = add_stamp(&mut editor, group, 1.0, 1.0);
     editor.select(vec![a]);
     editor.copy_selection();
     let pasted = editor.paste([1.0, 1.0]).unwrap();
-    assert_eq!(editor.map.parent(pasted[0]), Some(layer));
-    assert_eq!(editor.map.children(Some(layer)).len(), 2);
+    assert_eq!(editor.map.parent(pasted[0]), Some(group));
+    assert_eq!(editor.map.children(Some(group)).len(), 2);
 }
 
-fn add_label(editor: &mut Editor, layer: Id, mut label: Label) -> Id {
+fn add_label(editor: &mut Editor, group: Id, mut label: Label) -> Id {
     label.text = "Hello".into();
     let id = Id::new();
     assert!(
         editor
             .run(Command::CreateLabel {
                 id,
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 label: Box::new(label),
             })
@@ -201,16 +201,16 @@ fn copy_into_another_map(from: &mut Editor, ids: Vec<Id>) -> (Editor, Id) {
     assert!(from.copy_selection());
     let text = from.take_clipboard_text().unwrap();
     let mut to = editor();
-    let layer = to.new_layer().unwrap();
+    let group = to.new_empty_group().unwrap();
     to.set_clipboard(Clipboard::from_text(&text).unwrap());
-    (to, layer)
+    (to, group)
 }
 
 #[test]
 fn pasting_into_another_map_needs_nothing_when_it_has_it_all() {
     let mut from = editor();
-    let layer = from.new_layer().unwrap();
-    let label = add_label(&mut from, layer, Label::default());
+    let group = from.new_empty_group().unwrap();
+    let label = add_label(&mut from, group, Label::default());
     let (mut to, target) = copy_into_another_map(&mut from, vec![label]);
     assert_eq!(to.paste_gaps(), Some(PasteGaps::default()));
     let pasted = to.paste([5.0, 5.0]).unwrap();
@@ -224,7 +224,7 @@ fn pasting_into_another_map_needs_nothing_when_it_has_it_all() {
 #[test]
 fn a_label_style_the_other_map_lacks_falls_back_to_its_default() {
     let mut from = editor();
-    let layer = from.new_layer().unwrap();
+    let group = from.new_empty_group().unwrap();
     let style = Id::new();
     assert!(
         from.run(Command::CreateLabelStyle {
@@ -234,7 +234,7 @@ fn a_label_style_the_other_map_lacks_falls_back_to_its_default() {
     );
     let label = add_label(
         &mut from,
-        layer,
+        group,
         Label {
             style,
             size: Some(33.0),
@@ -253,10 +253,10 @@ fn a_label_style_the_other_map_lacks_falls_back_to_its_default() {
 #[test]
 fn a_font_the_other_map_cannot_draw_gets_the_fallback_font() {
     let mut from = editor();
-    let layer = from.new_layer().unwrap();
+    let group = from.new_empty_group().unwrap();
     let label = add_label(
         &mut from,
-        layer,
+        group,
         Label {
             font: Some(ssmap_core::FontFace {
                 family: "Papyrus".into(),
@@ -275,8 +275,8 @@ fn a_font_the_other_map_cannot_draw_gets_the_fallback_font() {
 #[test]
 fn an_asset_the_other_map_lacks_pastes_as_a_placeholder_and_cancel_pastes_nothing() {
     let mut from = editor();
-    let layer = from.new_layer().unwrap();
-    let stamp = add_stamp(&mut from, layer, 1.0, 1.0);
+    let group = from.new_empty_group().unwrap();
+    let stamp = add_stamp(&mut from, group, 1.0, 1.0);
     let (mut to, target) = copy_into_another_map(&mut from, vec![stamp]);
     // No pack is installed here, and nothing is embedded.
     to.set_sprites(SpriteStore::new(Arc::new(
@@ -299,7 +299,7 @@ fn an_asset_the_other_map_lacks_pastes_as_a_placeholder_and_cancel_pastes_nothin
 #[test]
 fn a_paste_with_nothing_copied_does_nothing() {
     let mut editor = editor();
-    editor.new_layer().unwrap();
+    editor.new_empty_group().unwrap();
     assert!(editor.paste([0.0, 0.0]).is_none());
     editor.deselect();
     assert!(!editor.copy_selection());
@@ -308,7 +308,7 @@ fn a_paste_with_nothing_copied_does_nothing() {
 #[test]
 fn a_duplicate_with_nothing_selected_does_nothing() {
     let mut editor = editor();
-    editor.new_layer().unwrap();
+    editor.new_empty_group().unwrap();
     editor.deselect();
     assert!(editor.duplicate_selection().is_none());
 }
@@ -328,7 +328,7 @@ fn a_land_stroke_on_a_map_with_no_group_makes_a_top_level_landmass() {
     let top = editor.map.children(None).to_vec();
     assert_eq!(top.len(), 1);
     assert!(matches!(editor.map.node(top[0]), Some(Node::Object(_))));
-    assert_eq!(editor.active_layer(), None);
+    assert_eq!(editor.active_group(), None);
 
     editor.undo();
     assert!(editor.map.children(None).is_empty());
@@ -337,9 +337,9 @@ fn a_land_stroke_on_a_map_with_no_group_makes_a_top_level_landmass() {
 #[test]
 fn a_land_stroke_goes_to_the_top_level_when_no_group_is_active() {
     let mut editor = editor();
-    let layer = editor.new_layer().unwrap();
+    let group = editor.new_empty_group().unwrap();
     editor.deselect();
-    editor.active_layer = None;
+    editor.active_group = None;
     let gesture = editor.begin_gesture("Paint Land");
     editor.finish_brush_stroke(
         gesture,
@@ -351,8 +351,8 @@ fn a_land_stroke_goes_to_the_top_level_when_no_group_is_active() {
     );
     let top = editor.map.children(None).to_vec();
     assert_eq!(top.len(), 2);
-    assert_eq!(top[0], layer);
-    assert!(editor.map.children(Some(layer)).is_empty());
+    assert_eq!(top[0], group);
+    assert!(editor.map.children(Some(group)).is_empty());
 }
 
 #[test]
@@ -367,7 +367,7 @@ fn a_river_on_a_map_with_no_group_goes_to_the_top_level() {
     let top = editor.map.children(None).to_vec();
     assert_eq!(top.len(), 1);
     assert!(matches!(editor.map.node(top[0]), Some(Node::Object(_))));
-    assert_eq!(editor.active_layer(), None);
+    assert_eq!(editor.active_group(), None);
     editor.undo();
     assert!(editor.map.children(None).is_empty());
 }
@@ -387,7 +387,7 @@ fn with_no_group_a_water_stroke_makes_a_top_level_lake_in_one_undo_step() {
     assert_eq!(lakes.len(), 1);
     assert!(matches!(editor.map.node(lakes[0]), Some(Node::Object(_))));
     assert_eq!(editor.selection(), lakes);
-    assert_eq!(editor.active_layer(), None);
+    assert_eq!(editor.active_group(), None);
 
     // A second stroke extends the Lake.
     let gesture = editor.begin_gesture(Editor::water_label(false));
@@ -404,32 +404,32 @@ fn with_no_group_a_water_stroke_makes_a_top_level_lake_in_one_undo_step() {
 #[test]
 fn undo_restores_the_selection_and_redo_reapplies() {
     let mut editor = editor();
-    let layer = editor.new_layer().unwrap();
+    let group = editor.new_empty_group().unwrap();
     editor.undo();
-    assert!(!editor.map.contains(layer));
+    assert!(!editor.map.contains(group));
     assert!(editor.selection().is_empty());
-    assert_eq!(editor.active_layer(), None);
+    assert_eq!(editor.active_group(), None);
     editor.redo();
-    assert_eq!(editor.selection(), &[layer]);
+    assert_eq!(editor.selection(), &[group]);
 }
 
 #[test]
 fn refusals_show_a_message_and_change_nothing() {
     let mut editor = editor();
-    let layer = editor.new_layer().unwrap();
+    let group = editor.new_empty_group().unwrap();
     editor
         .run(Command::SetLocked {
-            id: layer,
+            id: group,
             locked: true,
         })
         .unwrap();
     let before = editor.map.view();
     assert_eq!(
-        editor.run(Command::RenameLayer {
-            id: layer,
+        editor.run(Command::RenameGroup {
+            id: group,
             name: "Nope".into(),
         }),
-        Err(ExecuteError::Command(CommandError::Locked(layer)))
+        Err(ExecuteError::Command(CommandError::Locked(group)))
     );
     assert_eq!(editor.map.view(), before);
     let notice = editor.notice().expect("a visible message");
@@ -440,31 +440,31 @@ fn refusals_show_a_message_and_change_nothing() {
 #[test]
 fn a_gesture_is_one_undo_step_and_cancel_restores() {
     let mut editor = editor();
-    let layer = editor.new_layer().unwrap();
+    let group = editor.new_empty_group().unwrap();
     let gesture = editor.begin_gesture("Change Opacity");
     for opacity in [0.8, 0.5, 0.2] {
-        editor.gesture(&gesture, Command::SetOpacity { id: layer, opacity });
+        editor.gesture(&gesture, Command::SetOpacity { id: group, opacity });
     }
     editor.end_gesture(gesture);
     assert_eq!(editor.undo_label(), Some("Change Opacity"));
     editor.undo();
-    assert_eq!(opacity(&editor, layer), 1.0);
+    assert_eq!(opacity(&editor, group), 1.0);
 
     let gesture = editor.begin_gesture("Change Opacity");
     editor.gesture(
         &gesture,
         Command::SetOpacity {
-            id: layer,
+            id: group,
             opacity: 0.3,
         },
     );
     editor.cancel_gesture(gesture);
-    assert_eq!(opacity(&editor, layer), 1.0);
+    assert_eq!(opacity(&editor, group), 1.0);
     assert_eq!(editor.redo_label(), Some("Change Opacity"));
 }
 
 #[test]
-fn placing_a_label_creates_a_layer_and_is_one_undo_step() {
+fn placing_a_label_creates_a_group_and_is_one_undo_step() {
     let mut editor = editor();
     let (id, gesture) = editor.place_label([50.0, 50.0]).unwrap();
     let mut label = editor.label(id).unwrap().clone();
@@ -488,17 +488,17 @@ fn placing_a_label_creates_a_layer_and_is_one_undo_step() {
 #[test]
 fn cancelling_a_placement_restores_the_selection() {
     let mut editor = editor();
-    let layer = editor.new_layer().unwrap();
+    let group = editor.new_empty_group().unwrap();
     let (_, gesture) = editor.place_label([50.0, 50.0]).unwrap();
     editor.cancel_gesture(gesture);
-    assert_eq!(editor.map.children(Some(layer)).len(), 0);
-    assert_eq!(editor.selection(), &[layer]);
+    assert_eq!(editor.map.children(Some(group)).len(), 0);
+    assert_eq!(editor.selection(), &[group]);
 }
 
 #[test]
 fn picking_finds_the_topmost_unlocked_visible_label() {
     let mut editor = editor();
-    editor.new_layer().unwrap();
+    editor.new_empty_group().unwrap();
     let (below, gesture) = editor.place_label([50.0, 50.0]).unwrap();
     editor.end_gesture(gesture);
     let (above, gesture) = editor.place_label([52.0, 50.0]).unwrap();
@@ -512,10 +512,10 @@ fn picking_finds_the_topmost_unlocked_visible_label() {
         })
         .unwrap();
     assert_eq!(editor.pick([50.0, 50.0]), Some(below));
-    let layer = editor.map.parent(below).unwrap();
+    let group = editor.map.parent(below).unwrap();
     editor
         .run(Command::SetVisible {
-            id: layer,
+            id: group,
             visible: false,
         })
         .unwrap();
@@ -524,19 +524,19 @@ fn picking_finds_the_topmost_unlocked_visible_label() {
 
 fn opacity(editor: &Editor, id: Id) -> f32 {
     match editor.map.node(id) {
-        Some(Node::Layer(layer)) => layer.opacity,
+        Some(Node::Group(group)) => group.opacity,
         _ => panic!("a Layer"),
     }
 }
 
 fn editor_with_square() -> (Editor, Id) {
     let mut editor = editor();
-    let layer = editor.new_layer().unwrap();
+    let group = editor.new_empty_group().unwrap();
     let id = Id::new();
     editor
         .run(Command::CreateLandmass {
             id,
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             geometry: MultiPolygon(vec![ssmap_core::Polygon {
                 exterior: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]],
@@ -621,7 +621,7 @@ fn the_undo_action_goes_once_the_history_moves_on() {
     editor.select(vec![id]);
     editor.delete_selection();
     let action = editor.notice().unwrap().action.unwrap();
-    editor.new_layer();
+    editor.new_empty_group();
     editor.drop_stale_toast_actions();
     assert!(editor.toasts.items()[0].action.is_none());
     let after = editor.map.view();
@@ -653,12 +653,12 @@ fn deleting_nodes_that_would_leave_fewer_than_three_is_refused() {
 #[test]
 fn union_and_split_apart_work_on_the_selection_in_one_undo_step() {
     let (mut editor, a) = editor_with_square();
-    let layer = editor.map.parent(a).unwrap();
+    let group = editor.map.parent(a).unwrap();
     let b = Id::new();
     editor
         .run(Command::CreateLandmass {
             id: b,
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             geometry: MultiPolygon(vec![ssmap_core::Polygon {
                 exterior: vec![[5.0, 5.0], [20.0, 5.0], [20.0, 20.0], [5.0, 20.0]],
@@ -688,12 +688,12 @@ fn union_and_split_apart_work_on_the_selection_in_one_undo_step() {
         })
         .unwrap();
     assert!(editor.can_split());
-    let before = editor.map.children(Some(layer)).len();
+    let before = editor.map.children(Some(group)).len();
     editor.split_selection();
-    assert_eq!(editor.map.children(Some(layer)).len(), before + 1);
+    assert_eq!(editor.map.children(Some(group)).len(), before + 1);
     assert_eq!(editor.selection().len(), 2);
     editor.undo();
-    assert_eq!(editor.map.children(Some(layer)).len(), before);
+    assert_eq!(editor.map.children(Some(group)).len(), before);
 }
 /// An Editor whose sprites come from the core crate's test pack.
 fn editor_with_assets() -> Editor {
@@ -766,12 +766,12 @@ fn adding_the_credits_as_a_label_is_one_undo_step() {
 fn a_new_map_has_no_group_and_new_objects_go_to_the_top_level() {
     use ssmap_core::{Canvas, DistanceUnit, Scale};
     let canvas = Canvas::new(1000, 800, Scale::new(1.0, DistanceUnit::Miles));
-    let (map, layers, problem) = crate::new_map::start_map(canvas);
+    let (map, groups, problem) = crate::new_map::start_map(canvas);
     assert_eq!(problem, None);
     let mut editor = editor_with_assets();
     editor.map = map;
-    editor.default_layers = layers;
-    assert_eq!(editor.active_layer(), None);
+    editor.default_groups = groups;
+    assert_eq!(editor.active_group(), None);
     assert!(editor.map.children(None).is_empty());
 
     editor.selected_asset = Some(asset("test-pack/castle"));
@@ -780,7 +780,7 @@ fn a_new_map_has_no_group_and_new_objects_go_to_the_top_level() {
     editor.end_gesture(gesture);
     // Tools never create a Group.
     assert_eq!(editor.map.children(None), [stamp, label]);
-    assert_eq!(editor.active_layer(), None);
+    assert_eq!(editor.active_group(), None);
 }
 
 #[test]
@@ -855,11 +855,11 @@ fn square(min: f64, max: f64) -> MultiPolygon {
 /// An Editor with a Landmass over (0,0)-(200,200) holding a Lake over (80,80)-(120,120).
 fn editor_with_island() -> (Editor, Id) {
     let mut editor = editor_with_assets();
-    let layer = editor.new_layer().unwrap();
+    let group = editor.new_empty_group().unwrap();
     editor
         .run(Command::CreateLandmass {
             id: Id::new(),
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             geometry: square(0.0, 200.0),
             fill: None,
@@ -868,7 +868,7 @@ fn editor_with_island() -> (Editor, Id) {
     editor
         .run(Command::CreateLake {
             id: Id::new(),
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             geometry: square(80.0, 120.0),
             fill: None,
@@ -878,13 +878,13 @@ fn editor_with_island() -> (Editor, Id) {
     editor.brush_size = 400.0;
     editor.scatter.density = 40.0;
     editor.scatter.spacing = 0.0;
-    (editor, layer)
+    (editor, group)
 }
 
-fn stamps_in(editor: &Editor, layer: Id) -> Vec<Stamp> {
+fn stamps_in(editor: &Editor, group: Id) -> Vec<Stamp> {
     editor
         .map
-        .children(Some(layer))
+        .children(Some(group))
         .iter()
         .filter_map(|&id| editor.stamp(id).cloned())
         .collect()
@@ -892,11 +892,11 @@ fn stamps_in(editor: &Editor, layer: Id) -> Vec<Stamp> {
 
 #[test]
 fn a_scatter_stroke_is_one_undo_step_and_land_only_keeps_off_water_and_lakes() {
-    let (mut editor, layer) = editor_with_island();
-    let before = editor.map.children(Some(layer)).len();
+    let (mut editor, group) = editor_with_island();
+    let before = editor.map.children(Some(group)).len();
     assert!(editor.scatter_stamps(&[[20.0, 100.0], [180.0, 100.0]]));
     assert_eq!(editor.undo_label(), Some("Scatter Stamps"));
-    let placed = stamps_in(&editor, layer);
+    let placed = stamps_in(&editor, group);
     assert!(placed.len() > 10, "{}", placed.len());
     let lake = square(80.0, 120.0);
     for stamp in &placed {
@@ -905,32 +905,32 @@ fn a_scatter_stroke_is_one_undo_step_and_land_only_keeps_off_water_and_lakes() {
         assert!(!lake.contains(stamp.position), "{:?}", stamp.position);
     }
     editor.undo();
-    assert_eq!(editor.map.children(Some(layer)).len(), before);
+    assert_eq!(editor.map.children(Some(group)).len(), before);
 }
 
 #[test]
 fn water_only_scatters_off_the_land() {
-    let (mut editor, layer) = editor_with_island();
+    let (mut editor, group) = editor_with_island();
     editor.scatter.placement = ssmap_core::scatter::Placement::Water;
     assert!(editor.scatter_stamps(&[[100.0, 100.0], [300.0, 300.0]]));
     let land = square(0.0, 200.0);
     let lake = square(80.0, 120.0);
-    for stamp in stamps_in(&editor, layer) {
+    for stamp in stamps_in(&editor, group) {
         assert!(!land.contains(stamp.position) || lake.contains(stamp.position));
     }
 }
 
 #[test]
-fn the_stamp_eraser_only_touches_the_active_layer() {
-    let (mut editor, layer) = editor_with_island();
+fn the_stamp_eraser_only_touches_the_active_group() {
+    let (mut editor, group) = editor_with_island();
     editor.scatter.placement = ssmap_core::scatter::Placement::Anywhere;
     assert!(editor.scatter_stamps(&[[100.0, 100.0]]));
-    let other = editor.new_layer().unwrap();
+    let other = editor.new_empty_group().unwrap();
     assert!(editor.scatter_stamps(&[[100.0, 100.0]]));
-    assert_eq!(editor.active_layer(), Some(other));
+    assert_eq!(editor.active_group(), Some(other));
     let (here, there) = (
         stamps_in(&editor, other).len(),
-        stamps_in(&editor, layer).len(),
+        stamps_in(&editor, group).len(),
     );
     assert!(here > 0 && there > 0);
 
@@ -938,7 +938,7 @@ fn the_stamp_eraser_only_touches_the_active_layer() {
     assert_eq!(editor.undo_label(), Some("Delete"));
     assert_eq!(stamps_in(&editor, other).len(), 0);
     assert_eq!(
-        stamps_in(&editor, layer).len(),
+        stamps_in(&editor, group).len(),
         there,
         "the other Layer is intact"
     );
@@ -975,11 +975,11 @@ fn shuffle_variant_is_one_undo_step() {
     assert_ne!(editor.undo_label(), Some("Shuffle Variant"));
 }
 
-fn create_stamp(layer: Id) -> (Id, Command) {
+fn create_stamp(group: Id) -> (Id, Command) {
     let id = Id::new();
     let command = Command::CreateStamp {
         id,
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         stamp: Box::new(Stamp::new("pack/asset".parse().unwrap(), [1.0, 2.0])),
     };
@@ -989,12 +989,12 @@ fn create_stamp(layer: Id) -> (Id, Command) {
 #[test]
 fn a_gesture_commits_one_undo_step() {
     let mut editor = editor();
-    let layer = editor.new_layer().unwrap();
+    let group = editor.new_empty_group().unwrap();
     let undo_steps = editor.history.undo_len();
     let id = editor.begin_gesture("Two Stamps");
     assert!(editor.gesture_open());
-    let (a, first) = create_stamp(layer);
-    let (b, second) = create_stamp(layer);
+    let (a, first) = create_stamp(group);
+    let (b, second) = create_stamp(group);
     assert!(editor.gesture(&id, first));
     assert!(editor.gesture(&id, second));
     assert!(editor.end_gesture(id));
@@ -1008,11 +1008,11 @@ fn a_gesture_commits_one_undo_step() {
 #[test]
 fn cancelling_a_gesture_rolls_it_back() {
     let mut editor = editor();
-    let layer = editor.new_layer().unwrap();
+    let group = editor.new_empty_group().unwrap();
     let undo_steps = editor.history.undo_len();
     let selection = editor.selection().to_vec();
     let id = editor.begin_gesture("Stamp");
-    let (stamp, command) = create_stamp(layer);
+    let (stamp, command) = create_stamp(group);
     assert!(editor.gesture(&id, command));
     editor.select(vec![stamp]);
     assert!(editor.cancel_gesture(id));
@@ -1024,11 +1024,11 @@ fn cancelling_a_gesture_rolls_it_back() {
 #[test]
 fn replacing_in_a_gesture_keeps_one_commands_worth() {
     let mut editor = editor();
-    let layer = editor.new_layer().unwrap();
+    let group = editor.new_empty_group().unwrap();
     let id = editor.begin_gesture("Stamp");
-    let (first, command) = create_stamp(layer);
+    let (first, command) = create_stamp(group);
     assert!(editor.gesture(&id, command));
-    let (second, command) = create_stamp(layer);
+    let (second, command) = create_stamp(group);
     assert!(editor.gesture_replace(&id, command));
     assert!(editor.end_gesture(id));
     assert!(editor.stamp(first).is_none());
@@ -1038,11 +1038,11 @@ fn replacing_in_a_gesture_keeps_one_commands_worth() {
 #[test]
 fn a_stale_token_is_a_no_op() {
     let mut editor = editor();
-    let layer = editor.new_layer().unwrap();
+    let group = editor.new_empty_group().unwrap();
     let old = editor.begin_gesture("First");
     assert!(editor.cancel_open_gesture());
     let current = editor.begin_gesture("Second");
-    let (stamp, command) = create_stamp(layer);
+    let (stamp, command) = create_stamp(group);
     assert!(!editor.gesture(&old, command.clone()));
     assert!(!editor.gesture_replace(&old, command));
     assert!(editor.stamp(stamp).is_none());
@@ -1067,15 +1067,15 @@ fn a_stale_token_is_a_no_op() {
 #[test]
 fn cancel_open_gesture_invalidates_the_token() {
     let mut editor = editor();
-    let layer = editor.new_layer().unwrap();
+    let group = editor.new_empty_group().unwrap();
     assert!(!editor.cancel_open_gesture());
     let id = editor.begin_gesture("Stamp");
-    let (stamp, command) = create_stamp(layer);
+    let (stamp, command) = create_stamp(group);
     assert!(editor.gesture(&id, command));
     assert!(editor.cancel_open_gesture());
     assert!(!editor.gesture_open());
     assert!(editor.stamp(stamp).is_none());
-    let (_, command) = create_stamp(layer);
+    let (_, command) = create_stamp(group);
     assert!(!editor.gesture(&id, command));
     assert!(!editor.end_gesture(id));
 }
@@ -1083,9 +1083,9 @@ fn cancel_open_gesture_invalidates_the_token() {
 #[test]
 fn in_gesture_commits_on_ok_and_rolls_back_on_err() {
     let mut editor = editor();
-    let layer = editor.new_layer().unwrap();
+    let group = editor.new_empty_group().unwrap();
     let undo_steps = editor.history.undo_len();
-    let (kept, command) = create_stamp(layer);
+    let (kept, command) = create_stamp(group);
     let result = editor.in_gesture("Keep", |g| {
         assert!(g.run(command));
         Ok::<_, &str>(7)
@@ -1094,7 +1094,7 @@ fn in_gesture_commits_on_ok_and_rolls_back_on_err() {
     assert!(editor.stamp(kept).is_some());
     assert_eq!(editor.history.undo_len(), undo_steps + 1);
 
-    let (dropped, command) = create_stamp(layer);
+    let (dropped, command) = create_stamp(group);
     let result = editor.in_gesture("Drop", |g| {
         assert!(g.run(command));
         Err::<(), _>("nope")
@@ -1131,9 +1131,9 @@ fn history_begin_refuses_while_a_transaction_is_open() {
 #[test]
 fn pinning_the_selection_is_one_named_undo_step_and_a_lock_refuses_it() {
     let mut editor = editor();
-    let layer = editor.new_layer().unwrap();
-    let a = add_stamp(&mut editor, layer, 10.0, 10.0);
-    let b = add_stamp(&mut editor, layer, 30.0, 20.0);
+    let group = editor.new_empty_group().unwrap();
+    let a = add_stamp(&mut editor, group, 10.0, 10.0);
+    let b = add_stamp(&mut editor, group, 30.0, 20.0);
     let pinned = |editor: &Editor, id: Id| matches!(editor.map().node(id), Some(Node::Object(o)) if o.move_locked);
     editor.select(vec![a, b]);
     editor.set_selection_pinned(true);
@@ -1222,15 +1222,15 @@ fn the_land_brush_mode_is_one_of_three_and_b_returns_to_the_stroke_mode() {
 }
 
 #[test]
-fn new_layers_groups_and_stamps_get_numbered_names() {
+fn empty_groups_groups_and_stamps_get_numbered_names() {
     let mut editor = editor_with_assets();
-    let first = editor.new_layer().unwrap();
-    let second = editor.new_layer().unwrap();
+    let first = editor.new_empty_group().unwrap();
+    let second = editor.new_empty_group().unwrap();
     assert_eq!(node_name(&editor.map, first), "Group 001");
     assert_eq!(node_name(&editor.map, second), "Group 002");
     let group = editor.new_group().unwrap();
     assert_eq!(node_name(&editor.map, group), "Group 003");
-    // A Stamp placed in the active Layer is "Stamp 001", the next "Stamp 002".
+    // A Stamp placed in the active Group is "Stamp 001", the next "Stamp 002".
     editor.selected_asset = Some(asset("test-pack/mountain-1"));
     editor.select(vec![first]);
     let a = editor.place_stamp([1.0, 1.0]).unwrap();
@@ -1240,22 +1240,22 @@ fn new_layers_groups_and_stamps_get_numbered_names() {
 }
 
 #[test]
-fn new_objects_go_into_the_active_layer_whatever_their_kind() {
+fn new_objects_go_into_the_active_group_whatever_their_kind() {
     use ssmap_core::{Canvas, DistanceUnit, Scale};
     let canvas = Canvas::new(1000, 800, Scale::new(1.0, DistanceUnit::Miles));
-    let (map, layers, _) = crate::new_map::start_map(canvas);
+    let (map, groups, _) = crate::new_map::start_map(canvas);
     let mut editor = editor_with_assets();
     editor.map = map;
-    editor.default_layers = layers;
-    let layer = editor.new_layer().unwrap();
-    assert_ne!(Some(layer), layers.land);
+    editor.default_groups = groups;
+    let group = editor.new_empty_group().unwrap();
+    assert_ne!(Some(group), groups.land);
 
     editor.selected_asset = Some(asset("test-pack/castle"));
     let stamp = editor.place_stamp([40.0, 50.0]).unwrap();
-    assert_eq!(editor.map.parent(stamp), Some(layer));
+    assert_eq!(editor.map.parent(stamp), Some(group));
     let (label, gesture) = editor.place_label([60.0, 50.0]).unwrap();
     editor.end_gesture(gesture);
-    assert_eq!(editor.map.parent(label), Some(layer));
+    assert_eq!(editor.map.parent(label), Some(group));
 }
 
 #[test]
@@ -1263,10 +1263,10 @@ fn with_no_group_active_select_all_eraser_and_paste_act_on_the_top_level() {
     let mut editor = editor_with_assets();
     editor.selected_asset = Some(asset("test-pack/castle"));
     let top = editor.place_stamp([40.0, 50.0]).unwrap();
-    let group = editor.new_layer().unwrap();
+    let group = editor.new_empty_group().unwrap();
     let inside = editor.place_stamp([40.0, 50.0]).unwrap();
     assert_eq!(editor.map.parent(inside), Some(group));
-    editor.active_layer = None;
+    editor.active_group = None;
 
     // Select All takes the top-level Objects only, which a Group is not.
     editor.select_all();
@@ -1275,14 +1275,14 @@ fn with_no_group_active_select_all_eraser_and_paste_act_on_the_top_level() {
     // Paste with nothing selected goes on top of the top level.
     assert!(editor.copy_selection());
     editor.deselect();
-    editor.active_layer = None;
+    editor.active_group = None;
     let pasted = editor.paste([300.0, 300.0]).unwrap();
     assert_eq!(pasted.len(), 1);
     assert_eq!(editor.map.parent(pasted[0]), None);
     assert_eq!(editor.map.children(None).last(), Some(&pasted[0]));
 
     // The Stamp eraser removes top-level Stamps and leaves the Group's.
-    editor.active_layer = None;
+    editor.active_group = None;
     assert!(editor.erase_stamps(&[[40.0, 50.0]]));
     assert!(!editor.map.contains(top));
     assert!(editor.map.contains(inside));

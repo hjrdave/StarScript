@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use ssmap_core::{
-    Canvas, DistanceUnit, Id, Landmass, Layer, Map, MapDefaults, MultiPolygon, Node, Object,
+    Canvas, DistanceUnit, Group, Id, Landmass, Map, MapDefaults, MultiPolygon, Node, Object,
     ObjectKind, Op, Polygon, Property, Roughness, RoughnessCache, Scale, Subtree, roughen,
 };
 
@@ -104,9 +104,9 @@ fn the_cache_recomputes_only_changed_objects() {
         },
     })
     .unwrap();
-    let layer = insert(&mut map, None, Node::Layer(Layer::new("Land")));
-    let west = insert(&mut map, Some(layer), landmass(island(0.0)));
-    let east = insert(&mut map, Some(layer), landmass(island(1000.0)));
+    let group = insert(&mut map, None, Node::Group(Group::new("Land")));
+    let west = insert(&mut map, Some(group), landmass(island(0.0)));
+    let east = insert(&mut map, Some(group), landmass(island(1000.0)));
     let mut cache = RoughnessCache::new();
 
     let west_first = cache.outline(&map, west).unwrap();
@@ -157,8 +157,8 @@ fn the_cache_recomputes_only_changed_objects() {
     cache.outline(&map, east).unwrap();
     assert_eq!(cache.computed(), 5);
 
-    // Layers have no outline; removed Objects are forgotten.
-    assert!(cache.outline(&map, layer).is_none());
+    // Groups have no outline; removed Objects are forgotten.
+    assert!(cache.outline(&map, group).is_none());
     map.apply(Op::Remove { id: east }).unwrap();
     assert!(cache.outline(&map, east).is_none());
     cache.retain(&map);
@@ -178,9 +178,9 @@ fn two_islands() -> (Map, Id, Id, Roughness) {
         },
     })
     .unwrap();
-    let layer = insert(&mut map, None, Node::Layer(Layer::new("Land")));
-    let west = insert(&mut map, Some(layer), landmass(island(0.0)));
-    let east = insert(&mut map, Some(layer), landmass(island(1000.0)));
+    let group = insert(&mut map, None, Node::Group(Group::new("Land")));
+    let west = insert(&mut map, Some(group), landmass(island(0.0)));
+    let east = insert(&mut map, Some(group), landmass(island(1000.0)));
     (map, west, east, default)
 }
 
@@ -324,10 +324,10 @@ fn a_rebuild_with_nothing_to_do_does_not_supersede_an_older_one() {
 #[test]
 fn a_rebuild_takes_every_outline_and_nothing_else_in_a_map_full_of_stamps() {
     let (mut map, west, east, _) = two_islands();
-    let layer = map.parent(west).unwrap();
+    let group = map.parent(west).unwrap();
     let lake = insert(
         &mut map,
-        Some(layer),
+        Some(group),
         Node::Object(Object::new(ObjectKind::Lake(ssmap_core::Lake {
             geometry: island(2000.0),
             ..Default::default()
@@ -336,11 +336,11 @@ fn a_rebuild_takes_every_outline_and_nothing_else_in_a_map_full_of_stamps() {
     for _ in 0..500 {
         insert(
             &mut map,
-            Some(layer),
+            Some(group),
             Node::Object(Object::new(ObjectKind::Stamp(ssmap_core::Stamp::default()))),
         );
     }
-    insert(&mut map, Some(layer), Node::Layer(Layer::new("Empty")));
+    insert(&mut map, Some(group), Node::Group(Group::new("Empty")));
     // East keeps a Roughness of its own when the default changes.
     map.apply(Op::SetProperty {
         id: east,

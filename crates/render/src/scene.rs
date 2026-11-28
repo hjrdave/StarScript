@@ -54,7 +54,7 @@ pub struct MapScene {
     /// Where each Object that draws vector groups has them among the groups of `built`.
     objects: HashMap<Id, ObjectGroups>,
     /// Where each run of Objects ends, by the run's key (see [`run_keys`]).
-    ends: HashMap<Id, LayerEnd>,
+    ends: HashMap<Id, GroupEnd>,
     /// The run each top-level Object of `built` draws in, by its key (see [`run_keys`]).
     runs: HashMap<Id, Id>,
     /// The Labels the build in progress has drawn, to forget the layouts of the rest.
@@ -104,7 +104,7 @@ struct Slot {
 struct ObjectGroups {
     /// The groups of its fill, shading and outline, or of its text.
     own: Slot,
-    /// The groups of its ripples, which draw beneath every fill of its Layer. Only Objects
+    /// The groups of its ripples, which draw beneath every fill of its Group. Only Objects
     /// with a Shore have them.
     ripples: Option<Slot>,
     /// Whether it has a Shore, whose rings can land in the background.
@@ -115,10 +115,10 @@ struct ObjectGroups {
     serial: u64,
 }
 
-/// Where a run of Objects (a Layer's, or one at the top level) ends before its Lakes, which is
+/// Where a run of Objects (a Group's, or one at the top level) ends before its Lakes, which is
 /// where Stamps added to the top of the run go.
 #[derive(Clone, Copy, Debug)]
-struct LayerEnd {
+struct GroupEnd {
     /// How many Stamps the build had placed.
     stamps: usize,
     /// How many groups the build had emitted.
@@ -139,7 +139,7 @@ struct Replacement {
 struct CachedStamp {
     /// The version of the Stamp when it was built.
     version: u64,
-    /// The opacity of the Layers above it when it was built.
+    /// The opacity of the Groups above it when it was built.
     opacity: f32,
     /// The build that last used it.
     build: u64,
@@ -357,15 +357,15 @@ impl MapScene {
         let mut slot_ids = Vec::new();
         let mut objects: HashMap<Id, ObjectGroups> = HashMap::new();
         let mut emitted = 0;
-        let mut ends: HashMap<Id, LayerEnd> = HashMap::new();
-        let mut latest: Option<(Id, LayerEnd)> = None;
+        let mut ends: HashMap<Id, GroupEnd> = HashMap::new();
+        let mut latest: Option<(Id, GroupEnd)> = None;
         self.seen.clear();
         let mut clips: Vec<ClipScope> = Vec::new();
         // The Landmasses the last scope is clipped to, while that scope is still growing.
         let mut open: Vec<Id> = Vec::new();
         let order = map.draw_order();
         self.build += 1;
-        // What the Layers above an Object decide, worked out once per Layer and not per Object.
+        // What the Groups above an Object decide, worked out once per Group and not per Object.
         let mut above: HashMap<Option<Id>, (Vec<Id>, f32)> = HashMap::new();
         let mut placements: Vec<(Membership, Placement)> = Vec::new();
         let runs = run_keys(map);
@@ -445,7 +445,7 @@ impl MapScene {
             if let Some(run) = run_of(id)
                 && !object.kind.is_water()
             {
-                let end = LayerEnd {
+                let end = GroupEnd {
                     stamps: stamps.len(),
                     groups: groups.len(),
                     ord: emitted,
@@ -540,13 +540,13 @@ impl MapScene {
         self.insert_stamps(map, &changes.inserted, &content)
     }
 
-    /// `content` with the Stamps `ids`, which were added to the top of their Layers, drawn
-    /// after what those Layers drew. `None` if any is somewhere else, or not a Stamp.
+    /// `content` with the Stamps `ids`, which were added to the top of their Groups, drawn
+    /// after what those Groups drew. `None` if any is somewhere else, or not a Stamp.
     fn insert_stamps(&mut self, map: &Map, ids: &[Id], content: &Content) -> Option<Content> {
         if content.stamps().len() != self.slot_ids.len() {
             return None;
         }
-        let mut by_layer: HashMap<Option<Id>, Vec<Id>> = HashMap::new();
+        let mut by_group: HashMap<Option<Id>, Vec<Id>> = HashMap::new();
         for &id in ids {
             let Some(Node::Object(object)) = map.node(id) else {
                 return None;
@@ -554,13 +554,13 @@ impl MapScene {
             if !matches!(object.kind, ObjectKind::Stamp(_)) {
                 return None;
             }
-            by_layer.entry(map.parent(id)).or_default().push(id);
+            by_group.entry(map.parent(id)).or_default().push(id);
         }
         // Where each run's new Stamps go, in draw order.
-        let mut places: Vec<(LayerEnd, Id, Vec<Id>)> = Vec::new();
-        for (layer, added) in by_layer {
+        let mut places: Vec<(GroupEnd, Id, Vec<Id>)> = Vec::new();
+        for (layer, added) in by_group {
             if let Some(layer) = layer {
-                let Some(Node::Layer(held)) = map.node(layer) else {
+                let Some(Node::Group(held)) = map.node(layer) else {
                     return None;
                 };
                 if held.depth_sort {
@@ -624,7 +624,7 @@ impl MapScene {
         let ObjectKind::Stamp(stamp) = &object.kind else {
             return None;
         };
-        let opacity = layer_opacity(map, id);
+        let opacity = group_opacity(map, id);
         let draw = stamp_draw(stamp, opacity);
         self.stamps.insert(
             id,
@@ -716,13 +716,13 @@ impl MapScene {
             let ObjectKind::Stamp(stamp) = &object.kind else {
                 return None;
             };
-            // A Layer that sorts by depth reorders its Stamps when one moves.
+            // A Group that sorts by depth reorders its Stamps when one moves.
             let layer = map.parent(id).and_then(|layer| map.node(layer));
-            if matches!(layer, Some(Node::Layer(layer)) if layer.depth_sort) {
+            if matches!(layer, Some(Node::Group(layer)) if layer.depth_sort) {
                 return None;
             }
             let slot = *slots.get(&id)?;
-            let opacity = layer_opacity(map, id);
+            let opacity = group_opacity(map, id);
             let draw = stamp_draw(stamp, opacity);
             cache.insert(
                 id,
@@ -755,7 +755,7 @@ impl MapScene {
             };
             let slot = self.objects.get(&id)?.clone();
             let place = Place {
-                opacity: layer_opacity(map, id),
+                opacity: group_opacity(map, id),
                 placement: placement_in(map, object.membership),
             };
             let mut ripples = Vec::new();
@@ -870,7 +870,7 @@ impl MapScene {
         Some(previous.replaced(Some(groups), placed))
     }
 
-    /// Adds the ripples of `sibling`, which draw beneath every fill of its Layer.
+    /// Adds the ripples of `sibling`, which draw beneath every fill of its Group.
     fn ripples(
         &mut self,
         map: &Map,
@@ -884,7 +884,7 @@ impl MapScene {
         };
         let first = groups.len();
         self.rings.prepare(sibling, &outline, shore, self.complete);
-        let opacity = layer_opacity(map, sibling);
+        let opacity = group_opacity(map, sibling);
         // Only Landmasses have the glow and the water lines, and both lie beneath the ripples.
         if matches!(map.node(sibling), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_)))
         {
@@ -900,7 +900,7 @@ impl MapScene {
         ripple_groups(
             &mut |distance| self.rings.ring(sibling, distance),
             shore,
-            layer_opacity(map, sibling),
+            group_opacity(map, sibling),
             groups,
         );
         mark_object(
@@ -924,7 +924,7 @@ impl MapScene {
         layout
     }
 
-    /// Adds what the Object `id` draws, faded by the opacity of the Layers holding it.
+    /// Adds what the Object `id` draws, faded by the opacity of the Groups holding it.
     fn draw(
         &mut self,
         map: &Map,
@@ -1026,17 +1026,17 @@ impl MapScene {
     }
 }
 
-/// What the Layers above an Object and its membership decide about how it draws.
+/// What the Groups above an Object and its membership decide about how it draws.
 #[derive(Clone, Copy)]
 struct Place {
-    /// The product of the opacities of the Layers above it.
+    /// The product of the opacities of the Groups above it.
     opacity: f32,
     placement: Placement,
 }
 
 /// The Stamps `added` in the order they draw, if they sit on top of the run of Objects in
 /// `layer` (the top level when `None`): after every other child that draws before its Lakes,
-/// the last of which is an Object, not a Layer. With them, that Object.
+/// the last of which is an Object, not a Group. With them, that Object.
 fn top_of_run(map: &Map, layer: Option<Id>, added: &[Id]) -> Option<(Vec<Id>, Id)> {
     let new: HashSet<Id> = added.iter().copied().collect();
     let mut top = Vec::with_capacity(added.len());
@@ -1060,8 +1060,8 @@ fn top_of_run(map: &Map, layer: Option<Id>, added: &[Id]) -> Option<(Vec<Id>, Id
 }
 
 /// The run each top-level Object draws in, by the run's key: the lowest Object of the
-/// top-level Objects between two Layers. An Object inside a Layer draws in that Layer's run,
-/// keyed by the Layer, so it is not listed.
+/// top-level Objects between two Groups. An Object inside a Group draws in that Group's run,
+/// keyed by the Group, so it is not listed.
 fn run_keys(map: &Map) -> HashMap<Id, Id> {
     let mut runs = HashMap::new();
     let mut key = None;
@@ -1176,8 +1176,8 @@ fn clip_scope(
     }
 }
 
-/// The opacity `id` draws with: its own, times that of every Layer above it.
-fn layer_opacity(map: &Map, id: Id) -> f32 {
+/// The opacity `id` draws with: its own, times that of every Group above it.
+fn group_opacity(map: &Map, id: Id) -> f32 {
     let own = match map.node(id) {
         Some(Node::Object(object)) => object.opacity,
         _ => 1.0,
@@ -1185,11 +1185,11 @@ fn layer_opacity(map: &Map, id: Id) -> f32 {
     own * opacity_above(map, id)
 }
 
-/// The product of the opacities of every Layer above `id`.
+/// The product of the opacities of every Group above `id`.
 fn opacity_above(map: &Map, id: Id) -> f32 {
     std::iter::successors(map.parent(id), |&layer| map.parent(layer))
         .filter_map(|layer| match map.node(layer) {
-            Some(Node::Layer(layer)) => Some(layer.opacity),
+            Some(Node::Group(layer)) => Some(layer.opacity),
             _ => None,
         })
         .product()
@@ -1509,7 +1509,7 @@ mod tests {
         let mut map = Map::new(Canvas::new(800, 600, Scale::new(1.0, DistanceUnit::Miles)));
         let layer = Id::new();
         let label = Id::new();
-        map.execute(&Command::CreateLayer {
+        map.execute(&Command::CreateEmptyGroup {
             id: layer,
             parent: None,
             index: None,
@@ -1580,7 +1580,7 @@ mod tests {
     fn content_is_rebuilt_when_background_rings_land() {
         let mut map = Map::new(Canvas::new(800, 600, Scale::new(1.0, DistanceUnit::Miles)));
         let layer = Id::new();
-        map.execute(&Command::CreateLayer {
+        map.execute(&Command::CreateEmptyGroup {
             id: layer,
             parent: None,
             index: None,
@@ -1628,7 +1628,7 @@ mod tests {
     }
 
     #[test]
-    fn hidden_layers_draw_nothing() {
+    fn hidden_groups_draw_nothing() {
         let (mut map, layer, _) = map_with_label();
         map.execute(&Command::SetVisible {
             id: layer,
@@ -1644,11 +1644,11 @@ mod tests {
         );
     }
 
-    /// A Map with a Layer of `count` Stamps in a row; returns the Layer and the Stamps.
+    /// A Map with a Group of `count` Stamps in a row; returns the Group and the Stamps.
     fn map_with_stamps(count: usize) -> (Map, Id, Vec<Id>) {
         let mut map = Map::new(Canvas::new(800, 600, Scale::new(1.0, DistanceUnit::Miles)));
         let layer = Id::new();
-        map.execute(&Command::CreateLayer {
+        map.execute(&Command::CreateEmptyGroup {
             id: layer,
             parent: None,
             index: None,
@@ -1706,7 +1706,7 @@ mod tests {
     }
 
     #[test]
-    fn a_layers_opacity_rebuilds_its_stamps() {
+    fn a_groups_opacity_rebuilds_its_stamps() {
         let (mut map, layer, _) = map_with_stamps(3);
         let mut scene = MapScene::new(Fonts::bundled());
         let mut roughness = RoughnessCache::new();
@@ -1819,7 +1819,7 @@ mod tests {
         let mut scene = MapScene::new(Fonts::bundled());
         let mut roughness = RoughnessCache::new();
         let before = scene.content(&map, &mut roughness);
-        // A Layer property, a deleted Stamp, and a Stamp edit together with an added one.
+        // A Group property, a deleted Stamp, and a Stamp edit together with an added one.
         map.execute(&Command::SetOpacity {
             id: layer,
             opacity: 0.25,
@@ -1848,7 +1848,7 @@ mod tests {
     }
 
     #[test]
-    fn a_stamp_in_a_hidden_layer_is_not_patched_in() {
+    fn a_stamp_in_a_hidden_group_is_not_patched_in() {
         let (mut map, layer, ids) = map_with_stamps(3);
         let mut scene = MapScene::new(Fonts::bundled());
         let mut roughness = RoughnessCache::new();
@@ -1867,7 +1867,7 @@ mod tests {
     }
 
     #[test]
-    fn moving_a_stamp_in_a_depth_sorted_layer_rebuilds_the_order() {
+    fn moving_a_stamp_in_a_depth_sorted_group_rebuilds_the_order() {
         let (mut map, layer, ids) = map_with_stamps(4);
         map.execute(&Command::SetDepthSort {
             id: layer,
@@ -1902,7 +1902,7 @@ mod tests {
         let mut map = Map::new(Canvas::new(800, 600, Scale::new(1.0, DistanceUnit::Miles)));
         let layer = |map: &mut Map, name: &str| {
             let id = Id::new();
-            map.execute(&Command::CreateLayer {
+            map.execute(&Command::CreateEmptyGroup {
                 id,
                 parent: None,
                 index: None,
@@ -2302,7 +2302,7 @@ mod tests {
         let content = scene.content(&map, &mut RoughnessCache::new());
         assert_eq!(content.clips().len(), 1);
         assert_eq!(content.clips()[0].land.len(), lands.len());
-        // Only the attached Layer's Stamps are clipped, not those of the Layer below Land.
+        // Only the attached Group's Stamps are clipped, not those of the Layer below Land.
         let clipped = content.stamps().iter().filter(|s| s.clip.is_some()).count();
         assert_eq!(clipped, 2);
         // Editing a Landmass rebuilds the scope, as an edit under any clip does.
@@ -2401,7 +2401,7 @@ mod tests {
     }
 
     #[test]
-    fn stamps_placed_on_top_of_layers_are_patched_in() {
+    fn stamps_placed_on_top_of_groups_are_patched_in() {
         let (mut map, lands) = map_with_land();
         let layers: Vec<Id> = map.children(None).to_vec();
         let mut scene = MapScene::new(Fonts::bundled());
@@ -2414,7 +2414,7 @@ mod tests {
             "the groups are shared, not rebuilt"
         );
         assert_eq!(after.stamps().len(), before.stamps().len() + 3);
-        // Another Layer in the same patch, and one more patch after it.
+        // Another Group in the same patch, and one more patch after it.
         place(&mut map, layers[2], &[20.0]);
         place(&mut map, layers[0], &[30.0, 31.0]);
         assert_matches_fresh(&mut scene, &map, &mut roughness);
@@ -2435,7 +2435,7 @@ mod tests {
         assert_matches_fresh(&mut scene, &map, &mut roughness);
     }
 
-    /// `map` with the Layers `ids` dissolved, so what they held sits at the top level.
+    /// `map` with the Groups `ids` dissolved, so what they held sits at the top level.
     fn ungrouped(map: &Map, ids: Vec<Id>) -> Map {
         let mut map = map.clone();
         map.execute(&Command::Ungroup { ids }).unwrap();
@@ -2453,26 +2453,26 @@ mod tests {
     }
 
     #[test]
-    fn top_level_objects_draw_as_they_do_in_a_layer() {
+    fn top_level_objects_draw_as_they_do_in_a_group() {
         let (map, _) = map_with_land();
         let layers: Vec<Id> = map.children(None).to_vec();
-        let in_layers = drawn(&map);
+        let in_groups = drawn(&map);
         // The Landmasses' ripples still draw beneath all three fills, and only theirs.
-        assert_eq!(drawn(&ungrouped(&map, vec![layers[1]])), in_layers);
-        // Each stretch of top-level Objects between two Layers is a run of its own.
+        assert_eq!(drawn(&ungrouped(&map, vec![layers[1]])), in_groups);
+        // Each stretch of top-level Objects between two Groups is a run of its own.
         assert_eq!(
             drawn(&ungrouped(&map, vec![layers[0], layers[1]])),
-            in_layers
+            in_groups
         );
-        assert_eq!(drawn(&ungrouped(&map, layers)), in_layers);
+        assert_eq!(drawn(&ungrouped(&map, layers)), in_groups);
     }
 
     #[test]
-    fn an_objects_own_opacity_draws_as_a_layers_does() {
+    fn an_objects_own_opacity_draws_as_a_groups_does() {
         let (map, lands) = map_with_land();
         let layers: Vec<Id> = map.children(None).to_vec();
-        let mut faded_layer = map.clone();
-        faded_layer
+        let mut faded_group = map.clone();
+        faded_group
             .execute(&Command::SetOpacity {
                 id: layers[1],
                 opacity: 0.5,
@@ -2489,7 +2489,7 @@ mod tests {
             // Patched one Object at a time, the build stays the same as a fresh one.
             assert_matches_fresh(&mut scene, &faded_objects, &mut roughness);
         }
-        assert_eq!(drawn(&faded_objects), drawn(&faded_layer));
+        assert_eq!(drawn(&faded_objects), drawn(&faded_group));
     }
 
     #[test]
@@ -2554,7 +2554,7 @@ mod tests {
         let mut scene = MapScene::new(Fonts::bundled());
         let mut roughness = RoughnessCache::new();
         scene.content(&map, &mut roughness);
-        // Below the Layer's other Stamps.
+        // Below the Group's other Stamps.
         map.execute(&Command::CreateStamp {
             id: Id::new(),
             parent: Some(layers[0]),
@@ -2566,9 +2566,9 @@ mod tests {
         })
         .unwrap();
         assert_matches_fresh(&mut scene, &map, &mut roughness);
-        // Into a Layer that holds a Layer on top of its Objects.
+        // Into a Group that holds a Group on top of its Objects.
         let inner = Id::new();
-        map.execute(&Command::CreateLayer {
+        map.execute(&Command::CreateEmptyGroup {
             id: inner,
             parent: Some(layers[0]),
             index: None,

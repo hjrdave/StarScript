@@ -1,4 +1,4 @@
-//! Depth sort: a Layer draws its direct Stamps by Anchor height, lower in front (ADR 0003).
+//! Depth sort: a Group draws its direct Stamps by Anchor height, lower in front (ADR 0003).
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -11,12 +11,12 @@ fn stamp(y: f64) -> Stamp {
     Stamp::new("pack/asset".parse().unwrap(), [0.0, y])
 }
 
-/// A Layer holding Stamps at the given heights, in that tree order.
+/// A Group holding Stamps at the given heights, in that tree order.
 fn map_with(heights: &[f64]) -> (Map, Id, Vec<Id>) {
     let mut map = Map::new(Canvas::new(100, 100, Scale::new(1.0, DistanceUnit::Miles)));
-    let layer = Id::new();
-    map.execute(&Command::CreateLayer {
-        id: layer,
+    let group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: group,
         parent: None,
         index: None,
         name: "Mountains".into(),
@@ -28,7 +28,7 @@ fn map_with(heights: &[f64]) -> (Map, Id, Vec<Id>) {
             let id = Id::new();
             map.execute(&Command::CreateStamp {
                 id,
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 stamp: Box::new(stamp(y)),
             })
@@ -36,7 +36,7 @@ fn map_with(heights: &[f64]) -> (Map, Id, Vec<Id>) {
             id
         })
         .collect();
-    (map, layer, ids)
+    (map, group, ids)
 }
 
 fn depth_sort(map: &mut Map, id: Id, on: bool) {
@@ -46,17 +46,17 @@ fn depth_sort(map: &mut Map, id: Id, on: bool) {
 
 #[test]
 fn stamps_draw_by_anchor_height_lower_in_front() {
-    let (mut map, layer, ids) = map_with(&[30.0, 10.0, 20.0]);
+    let (mut map, group, ids) = map_with(&[30.0, 10.0, 20.0]);
     assert_eq!(map.draw_order(), ids, "tree order without Depth sort");
-    depth_sort(&mut map, layer, true);
+    depth_sort(&mut map, group, true);
     assert_eq!(map.draw_order(), vec![ids[1], ids[2], ids[0]]);
-    assert_eq!(map.ordered_children(layer), vec![ids[1], ids[2], ids[0]]);
+    assert_eq!(map.ordered_children(group), vec![ids[1], ids[2], ids[0]]);
 }
 
 #[test]
 fn moving_a_stamp_re_sorts_it() {
-    let (mut map, layer, ids) = map_with(&[10.0, 20.0, 30.0]);
-    depth_sort(&mut map, layer, true);
+    let (mut map, group, ids) = map_with(&[10.0, 20.0, 30.0]);
+    depth_sort(&mut map, group, true);
     assert_eq!(map.draw_order(), ids);
     map.execute(&Command::SetStamp {
         id: ids[0],
@@ -67,12 +67,12 @@ fn moving_a_stamp_re_sorts_it() {
 }
 
 #[test]
-fn layers_and_other_objects_keep_tree_order() {
-    let (mut map, layer, ids) = map_with(&[30.0, 10.0]);
+fn groups_and_other_objects_keep_tree_order() {
+    let (mut map, group, ids) = map_with(&[30.0, 10.0]);
     let inner = Id::new();
-    map.execute(&Command::CreateLayer {
+    map.execute(&Command::CreateEmptyGroup {
         id: inner,
-        parent: Some(layer),
+        parent: Some(group),
         index: Some(1),
         name: "Inner".into(),
     })
@@ -85,26 +85,26 @@ fn layers_and_other_objects_keep_tree_order() {
         stamp: Box::new(stamp(99.0)),
     })
     .unwrap();
-    depth_sort(&mut map, layer, true);
-    // The nested Layer stays between the two Stamps; only the Stamps swap places.
-    assert_eq!(map.ordered_children(layer), vec![ids[1], inner, ids[0]]);
+    depth_sort(&mut map, group, true);
+    // The nested Group stays between the two Stamps; only the Stamps swap places.
+    assert_eq!(map.ordered_children(group), vec![ids[1], inner, ids[0]]);
     assert_eq!(map.draw_order(), vec![ids[1], inner_stamp, ids[0]]);
 }
 
 #[test]
-fn stamps_cannot_be_reordered_by_hand_in_a_sorted_layer() {
-    let (mut map, layer, ids) = map_with(&[10.0, 20.0]);
-    depth_sort(&mut map, layer, true);
+fn stamps_cannot_be_reordered_by_hand_in_a_sorted_group() {
+    let (mut map, group, ids) = map_with(&[10.0, 20.0]);
+    depth_sort(&mut map, group, true);
     let result = map.execute(&Command::Move {
         id: ids[0],
-        parent: Some(layer),
+        parent: Some(group),
         index: 1,
     });
     assert!(matches!(result, Err(CommandError::DepthSorted(_))));
-    depth_sort(&mut map, layer, false);
+    depth_sort(&mut map, group, false);
     map.execute(&Command::Move {
         id: ids[0],
-        parent: Some(layer),
+        parent: Some(group),
         index: 1,
     })
     .unwrap();
@@ -112,11 +112,11 @@ fn stamps_cannot_be_reordered_by_hand_in_a_sorted_layer() {
 
 #[test]
 fn toggling_depth_sort_undoes_cleanly() {
-    let (mut map, layer, ids) = map_with(&[30.0, 10.0]);
+    let (mut map, group, ids) = map_with(&[30.0, 10.0]);
     let before = map.view();
     let mut history = ssmap_core::History::new(ssmap_core::DEFAULT_BUDGET_BYTES);
     let toggle = Command::SetDepthSort {
-        id: layer,
+        id: group,
         depth_sort: true,
     };
     history.execute_step(&mut map, &toggle, vec![]).unwrap();

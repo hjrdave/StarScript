@@ -96,7 +96,7 @@ pub struct Content {
     paint: Option<Arc<PaintLayer>>,
 }
 
-/// A stretch of the content that shows only inside a shape, as a Layer clipped to a Landmass
+/// A stretch of the content that shows only inside a shape, as a Group clipped to a Landmass
 /// does. Scopes are disjoint and in draw order.
 #[derive(Clone, Debug, Default)]
 pub struct ClipScope {

@@ -178,13 +178,13 @@ impl MapMakerApp {
             let summary = shell::selection_summary(
                 tab.editor.map(),
                 tab.editor.selection(),
-                tab.editor.active_layer(),
+                tab.editor.active_group(),
             );
             if !summary.is_empty() {
                 ui.separator();
                 ui.label(text(summary));
             }
-            // The Object and Layer counts the Layers list used to show under it.
+            // The Object and Group counts the Layers list used to show under it.
             ui.separator();
             ui.label(text(tab.layer_tree.counts_text(tab.editor.map())));
         });

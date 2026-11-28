@@ -706,7 +706,7 @@ mod tests {
         let mut resident = Resident::new(u64::MAX);
         let mut arrays = Arrays::default();
         resident.update(&meshes, &[], None, &mut arrays);
-        // A Layer moved up: the same meshes in another stacking order.
+        // A Group moved up: the same meshes in another stacking order.
         meshes.swap(1, 4);
         assert_eq!(resident.update(&meshes, &[], None, &mut arrays).written, 0);
         check_every_run(&resident, &arrays, &meshes, &[]);

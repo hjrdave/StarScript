@@ -39,9 +39,9 @@ impl MapMakerApp {
 
     /// Opens a new Map from `template` in a new tab and shows it.
     pub fn new_map_from(&mut self, template: Result<MapTemplate, TemplateError>, canvas: Canvas) {
-        let (map, layers, problem) = new_map::start_map_from(template, canvas);
+        let (map, groups, problem) = new_map::start_map_from(template, canvas);
         let mut tab = self.new_tab(map, Document::default());
-        tab.editor.default_layers = layers;
+        tab.editor.default_groups = groups;
         match problem {
             Some(problem) => tab.editor.error(problem),
             None => tab.editor.info("Created a new Map"),

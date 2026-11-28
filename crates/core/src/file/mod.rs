@@ -4,11 +4,12 @@
 //!
 //! - `meta (key, value)`: `format_version` (`"major.minor"`), `save_generation` (a UUID), the
 //!   `canvas` and the Map-wide `defaults` as JSON, and a `preview` PNG at most [`PREVIEW_SIZE`] pixels on its longer side.
-//! - `nodes (id, parent, ord, kind, props, geometry)`: one row per Layer and Object. `id` and
-//!   `parent` are 16-byte UUIDs, and `parent` is NULL for a top-level Layer or Object. `ord` is the
-//!   index among siblings, 0 drawing lowest. `kind` is `layer` or the Object kind. `props` is
-//!   the node as JSON without its outline, and `geometry` is the outline of a Landmass or Lake
-//!   as a binary blob (see `blob.rs`). A River has no blob.
+//! - `nodes (id, parent, ord, kind, props, geometry)`: one row per Group and Object. `id` and
+//!   `parent` are 16-byte UUIDs, and `parent` is NULL for a top-level Group or Object. `ord` is the
+//!   index among siblings, 0 drawing lowest. `kind` is the Object kind, or `layer` for a Group
+//!   (its name before ADR 0018). `props` is the node as JSON without its outline, and
+//!   `geometry` is the outline of a Landmass or Lake as a binary blob (see `blob.rs`). A River
+//!   has no blob.
 //!
 //! - `blobs (hash, data)` and `embedded (kind, key, props)`: the Assets and fonts the Map
 //!   embeds (see `embed.rs`). Added in format 1.1; a 1.0 file gains them on its next save.
@@ -22,7 +23,7 @@
 //!   primary board for readers that know only one; a file without `boards` opens as one board.
 //!   Format 1.11 adds River Objects (`kind` `river`): their props hold the path, and their
 //!   outline is generated from it on open, so they have no `geometry` blob.
-//!   Format 1.12 adds the optional `pinned` to Layer props: a pinned Layer pins everything
+//!   Format 1.12 adds the optional `pinned` to Group props: a pinned Group pins everything
 //!   inside it to the Canvas, as an Object's `move_locked` does. Older files have none.
 //!   Format 1.13 adds the optional `fill_style` to Landmass props: an optional `grain` and an
 //!   optional `mottle`. A Landmass without it is flat, so older files open unchanged (ADR 0015).
@@ -47,8 +48,8 @@
 //!   (ADR 0020).
 //!   Format 1.22 adds the optional `preset` to a Shore style (in a Landmass or Lake's props or
 //!   the Map defaults): the name of the Shore preset last picked. Older files have none.
-//!   Format 1.6 stores Groups: Layers nested inside Layers, with `parent` pointing at the
-//!   enclosing Layer. There is no compatibility with older files.
+//!   Format 1.6 stores Groups: Groups nested inside Groups, with `parent` pointing at the
+//!   enclosing Group. There is no compatibility with older files.
 //!
 //! Saves are incremental: only rows whose node changed are written, inside one SQLite
 //! transaction, so a crash mid-save leaves the previous save intact. Save As and new files
@@ -720,7 +721,7 @@ fn write_nodes(
                 }
             }
             next.insert(id, row);
-            if map.node(id).is_some_and(Node::is_layer) {
+            if map.node(id).is_some_and(Node::is_group) {
                 stack.push(Some(id));
             }
         }
@@ -744,7 +745,7 @@ fn unlisted(id: Id) -> FileError {
 fn encode_node(node: &Node) -> (&'static str, String, Option<Vec<u8>>) {
     let to_json = |node: &Node| serde_json::to_string(node).expect("a node serialises");
     match node {
-        Node::Layer(_) => ("layer", to_json(node), None),
+        Node::Group(_) => ("layer", to_json(node), None),
         Node::Object(object) => match object.kind.stored_geometry() {
             None => (object.kind.name(), to_json(node), None),
             Some(geometry) => {
@@ -773,7 +774,7 @@ fn encode_node(node: &Node) -> (&'static str, String, Option<Vec<u8>>) {
     }
 }
 
-/// Reads every row back into the top-level Layers, and the saved state of each row.
+/// Reads every row back into the top-level Groups, and the saved state of each row.
 fn read_nodes(conn: &Connection) -> Result<(Vec<Subtree>, HashMap<Id, SavedRow>), FileError> {
     let mut by_parent: HashMap<Option<Id>, Vec<(i64, Subtree)>> = HashMap::new();
     let mut saved = HashMap::new();
@@ -810,14 +811,14 @@ fn read_nodes(conn: &Connection) -> Result<(Vec<Subtree>, HashMap<Id, SavedRow>)
         }
     }
 
-    let layers = assemble(None, &mut by_parent);
+    let groups = assemble(None, &mut by_parent);
     if let Some(orphan) = by_parent.values().flatten().next() {
         return Err(FileError::Damaged(format!(
             "{} is not reachable from the top level",
             orphan.1.id
         )));
     }
-    Ok((layers, saved))
+    Ok((groups, saved))
 }
 
 /// Builds the children of `parent` in `ord` order, taking them out of `by_parent`. Rows left
@@ -848,7 +849,7 @@ fn decode_node(
     let damaged = |what: String| FileError::Damaged(format!("{id}: {what}"));
     let mut node: Node = serde_json::from_str(props).map_err(|err| damaged(err.to_string()))?;
     let stored_kind = match &node {
-        Node::Layer(_) => "layer",
+        Node::Group(_) => "layer",
         Node::Object(object) => object.kind.name(),
     };
     if stored_kind != kind {
@@ -856,7 +857,7 @@ fn decode_node(
     }
     let slot = match &mut node {
         Node::Object(object) => object.kind.geometry_mut(),
-        Node::Layer(_) => None,
+        Node::Group(_) => None,
     };
     match (slot, geometry) {
         (Some(slot), Some(bytes)) => {

@@ -67,11 +67,11 @@ fn map_with(style: Option<FillStyle>) -> Map {
             },
         );
     }
-    let layer = Id::new();
+    let group = Id::new();
     run(
         &mut map,
-        Command::CreateLayer {
-            id: layer,
+        Command::CreateEmptyGroup {
+            id: group,
             parent: None,
             index: None,
             name: "Land".into(),
@@ -82,7 +82,7 @@ fn map_with(style: Option<FillStyle>) -> Map {
         &mut map,
         Command::CreateLandmass {
             id: land,
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             geometry: MultiPolygon(vec![Polygon {
                 exterior: vec![

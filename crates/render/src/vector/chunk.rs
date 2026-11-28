@@ -873,7 +873,7 @@ mod tests {
 
     #[test]
     fn an_edit_that_keeps_the_version_still_retessellates() {
-        // A Layer's opacity changes the group but not the Object.
+        // A Group's opacity changes the group but not the Object.
         let a = object(1);
         let cache = TessellationCache::new();
         let first = vec![fill(0.0, Some(a))];

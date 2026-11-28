@@ -16,3 +16,4 @@ ADR 0014 put every Object inside a Layer, and made a Layer when the Map had none
 ## Consequences
 
 - The work is staged (#640): core allows top-level Objects; Commands and render; tools and new Maps; the Layers panel and UI text; then renaming the container from Layer to Group in code. Until that last stage, `Node::Layer` and names built from it mean a Group.
+- The rename changes no stored spelling. A Group's `kind` in the `nodes` table, its `type` in JSON, the `create_layer` and `rename_layer` Commands, a template's `default_layers` and the test scripts' `active_layer` all still say layer, so files, scripts and journals from before the rename read the same, and an older app still opens new files. Changing them would be a format change of its own.

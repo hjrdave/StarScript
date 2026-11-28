@@ -467,13 +467,13 @@ mod tests {
     /// An Editor in node-edit mode on a Landmass shaped like `outline()`.
     fn node_editor() -> Editor {
         let mut editor = land_editor();
-        let layer = editor.map().children(None).first().copied();
+        let group = editor.map().children(None).first().copied();
         let id = Id::new();
         assert!(
             editor
                 .run(Command::CreateLandmass {
                     id,
-                    parent: Some(layer.unwrap_or_else(Id::new)),
+                    parent: Some(group.unwrap_or_else(Id::new)),
                     index: None,
                     geometry: outline(),
                     fill: None,
@@ -570,7 +570,7 @@ mod tests {
     fn river_editor() -> Editor {
         use ssmap_core::{River, RiverPoint};
         let mut editor = land_editor();
-        let layer = editor.map().children(None).first().copied();
+        let group = editor.map().children(None).first().copied();
         let id = Id::new();
         let river = River::new(vec![
             RiverPoint::new([0.0, 0.0], 6.0),
@@ -582,7 +582,7 @@ mod tests {
             editor
                 .run(Command::CreateRiver {
                     id,
-                    parent: Some(layer.unwrap_or_else(Id::new)),
+                    parent: Some(group.unwrap_or_else(Id::new)),
                     index: None,
                     river: Box::new(river),
                 })

@@ -60,7 +60,7 @@ mod tests {
             Scale::new(1.0, DistanceUnit::Miles),
         ));
         let layer = Id::new();
-        map.execute(&Command::CreateLayer {
+        map.execute(&Command::CreateEmptyGroup {
             id: layer,
             parent: None,
             index: None,

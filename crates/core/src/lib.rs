@@ -61,7 +61,7 @@ pub use map::{
     Board, Canvas, DistanceUnit, InvariantError, Map, MapDefaults, MapView, Scale, Subtree,
 };
 pub use node::{
-    Align, FontFace, Halo, Lake, Landmass, Layer, Membership, Node, Object, ObjectKind, Stamp,
+    Align, FontFace, Group, Halo, Lake, Landmass, Membership, Node, Object, ObjectKind, Stamp,
 };
 pub use op::{Op, OpError, Property};
 pub use paint::{
@@ -80,4 +80,4 @@ pub use shore::{
     ShoreKind, ShoreLines, ShoreOutline, ShoreRipples, ShoreShading, ShoreStyle, ShoreWaves,
 };
 pub use stamp_pick::{SpriteShape, StampIndex};
-pub use template::{DefaultLayers, MapTemplate, TemplateError};
+pub use template::{DefaultGroups, MapTemplate, TemplateError};

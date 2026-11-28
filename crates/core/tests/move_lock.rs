@@ -17,17 +17,17 @@ fn square() -> MultiPolygon {
     }])
 }
 
-fn map_with_layer() -> (Map, Id) {
+fn map_with_group() -> (Map, Id) {
     let mut map = Map::new(Canvas::new(100, 100, Scale::new(1.0, DistanceUnit::Miles)));
-    let layer = Id::new();
-    map.execute(&Command::CreateLayer {
-        id: layer,
+    let group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: group,
         parent: None,
         index: None,
         name: "Land".into(),
     })
     .unwrap();
-    (map, layer)
+    (map, group)
 }
 
 fn move_locked(map: &Map, id: Id) -> bool {
@@ -47,11 +47,11 @@ fn translate(map: &mut Map, id: Id) -> Result<(), CommandError> {
 
 #[test]
 fn every_new_object_starts_unpinned_and_can_be_moved() {
-    let (mut map, layer) = map_with_layer();
+    let (mut map, group) = map_with_group();
     let (land, lake, stamp) = (Id::new(), Id::new(), Id::new());
     map.execute(&Command::CreateLandmass {
         id: land,
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         geometry: square(),
         fill: None,
@@ -59,7 +59,7 @@ fn every_new_object_starts_unpinned_and_can_be_moved() {
     .unwrap();
     map.execute(&Command::CreateLake {
         id: lake,
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         geometry: square(),
         fill: None,
@@ -67,7 +67,7 @@ fn every_new_object_starts_unpinned_and_can_be_moved() {
     .unwrap();
     map.execute(&Command::CreateStamp {
         id: stamp,
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         stamp: Box::new(Stamp::default()),
     })
@@ -78,11 +78,11 @@ fn every_new_object_starts_unpinned_and_can_be_moved() {
 
 #[test]
 fn a_move_locked_object_can_still_be_edited_and_unlocking_allows_the_move() {
-    let (mut map, layer) = map_with_layer();
+    let (mut map, group) = map_with_group();
     let land = Id::new();
     map.execute(&Command::CreateLandmass {
         id: land,
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         geometry: square(),
         fill: None,
@@ -120,12 +120,12 @@ fn a_move_locked_object_can_still_be_edited_and_unlocking_allows_the_move() {
 
 #[test]
 fn a_linked_move_locked_object_blocks_the_whole_set() {
-    let (mut map, layer) = map_with_layer();
+    let (mut map, group) = map_with_group();
     let (a, b) = (Id::new(), Id::new());
     for id in [a, b] {
         map.execute(&Command::CreateLandmass {
             id,
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             geometry: square(),
             fill: None,
@@ -167,15 +167,15 @@ fn pin(map: &mut Map, id: Id, pinned: bool) -> Result<(), CommandError> {
 }
 
 #[test]
-fn a_pinned_layer_pins_everything_inside_it_and_unpinning_frees_it() {
-    let (mut map, layer) = map_with_layer();
-    let land = free_land(&mut map, layer);
+fn a_pinned_group_pins_everything_inside_it_and_unpinning_frees_it() {
+    let (mut map, group) = map_with_group();
+    let land = free_land(&mut map, group);
     assert!(translate(&mut map, land).is_ok());
     assert!(!map.is_pinned(land));
 
-    pin(&mut map, layer, true).unwrap();
+    pin(&mut map, group, true).unwrap();
     assert!(map.is_pinned(land));
-    assert_eq!(map.pinned_ancestor(land), Some(layer));
+    assert_eq!(map.pinned_ancestor(land), Some(group));
     // The Landmass has no pin of its own, and still refuses to move.
     assert!(!move_locked(&map, land));
     assert_eq!(
@@ -183,16 +183,16 @@ fn a_pinned_layer_pins_everything_inside_it_and_unpinning_frees_it() {
         Err(CommandError::MoveLocked(land))
     );
 
-    pin(&mut map, layer, false).unwrap();
+    pin(&mut map, group, false).unwrap();
     assert!(!map.is_pinned(land) && map.pinned_ancestor(land).is_none());
     assert!(translate(&mut map, land).is_ok());
 }
 
 #[test]
 fn a_pin_reaches_through_nested_groups_and_an_object_keeps_its_own() {
-    let (mut map, outer) = map_with_layer();
+    let (mut map, outer) = map_with_group();
     let inner = Id::new();
-    map.execute(&Command::CreateLayer {
+    map.execute(&Command::CreateEmptyGroup {
         id: inner,
         parent: Some(outer),
         index: None,
@@ -212,15 +212,15 @@ fn a_pin_reaches_through_nested_groups_and_an_object_keeps_its_own() {
 }
 
 #[test]
-fn pinning_a_layer_is_one_undo_step_and_a_locked_layer_refuses_it() {
-    let (mut map, layer) = map_with_layer();
-    let land = free_land(&mut map, layer);
+fn pinning_a_group_is_one_undo_step_and_a_locked_group_refuses_it() {
+    let (mut map, group) = map_with_group();
+    let land = free_land(&mut map, group);
     let mut history = History::default();
     history
         .execute_step(
             &mut map,
             &Command::SetMoveLocked {
-                id: layer,
+                id: group,
                 locked: true,
             },
             vec![],
@@ -232,29 +232,29 @@ fn pinning_a_layer_is_one_undo_step_and_a_locked_layer_refuses_it() {
     history.redo(&mut map).unwrap();
     assert!(map.is_pinned(land));
 
-    // A locked Layer refuses every Command, the pin included.
-    pin(&mut map, layer, false).unwrap();
+    // A locked Group refuses every Command, the pin included.
+    pin(&mut map, group, false).unwrap();
     map.execute(&Command::SetLocked {
-        id: layer,
+        id: group,
         locked: true,
     })
     .unwrap();
-    assert_eq!(pin(&mut map, layer, true), Err(CommandError::Locked(layer)));
+    assert_eq!(pin(&mut map, group, true), Err(CommandError::Locked(group)));
 }
 
 #[test]
-fn a_layers_pin_survives_a_save_and_reopen_and_older_files_have_none() {
+fn a_groups_pin_survives_a_save_and_reopen_and_older_files_have_none() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("pinned.ssmap");
-    let (mut map, layer) = map_with_layer();
-    let land = free_land(&mut map, layer);
-    pin(&mut map, layer, true).unwrap();
+    let (mut map, group) = map_with_group();
+    let land = free_land(&mut map, group);
+    pin(&mut map, group, true).unwrap();
     ssmap_core::file::MapFile::create(&path, &map, None).unwrap();
     let (_, reopened) = ssmap_core::file::MapFile::open(&path).unwrap();
     assert!(reopened.is_pinned(land));
     assert_eq!(reopened.view(), map.view());
 
-    // A Layer saved before format 1.12 has no `pinned` in its props and opens unpinned.
+    // A Group saved before format 1.12 has no `pinned` in its props and opens unpinned.
     let conn = rusqlite::Connection::open(&path).unwrap();
     conn.execute_batch(
         "UPDATE nodes SET props = json_remove(props, '$.pinned') WHERE kind = 'layer';

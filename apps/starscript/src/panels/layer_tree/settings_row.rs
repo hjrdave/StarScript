@@ -1,5 +1,5 @@
 //! The settings row above the list: Opacity, Hide, Lock and Pin of what is selected (or of the
-//! active Layer when nothing is). Opacity and Hide are for Layers; Lock and Pin also take
+//! active Group when nothing is). Opacity and Hide are for Groups; Lock and Pin also take
 //! Objects. A row that holds a mix shows "Mixed" or the on state of all of them.
 
 use ssmap_core::{Command, Id, Node};
@@ -8,7 +8,7 @@ use super::*;
 use crate::icons::Icon;
 use crate::prop_widgets::{self, Handle, ScrubSpec, ToggleState};
 
-/// What the row acts on: the selection, else the active Layer.
+/// What the row acts on: the selection, else the active Group.
 fn targets(editor: &Editor) -> Vec<Id> {
     let map = editor.map();
     let picked: Vec<Id> = editor
@@ -19,7 +19,7 @@ fn targets(editor: &Editor) -> Vec<Id> {
         .collect();
     if picked.is_empty() {
         editor
-            .active_layer()
+            .active_group()
             .filter(|&id| map.contains(id))
             .into_iter()
             .collect()
@@ -34,27 +34,27 @@ impl LayerTree {
         let palette = theme::palette(ui.ctx());
         let ids = targets(editor);
         let map = editor.map();
-        let layers: Vec<Id> = ids
+        let groups: Vec<Id> = ids
             .iter()
             .copied()
-            .filter(|&id| map.node(id).is_some_and(Node::is_layer))
+            .filter(|&id| map.node(id).is_some_and(Node::is_group))
             .collect();
-        // A lock from a Layer above cannot be changed on the node; it is left out.
+        // A lock from a Group above cannot be changed on the node; it is left out.
         let writable: Vec<Id> = ids
             .iter()
             .copied()
             .filter(|&id| map.locked_ancestor(id).is_none())
             .collect();
-        let opacities: Vec<f32> = layers
+        let opacities: Vec<f32> = groups
             .iter()
             .filter_map(|&id| match map.node(id) {
-                Some(Node::Layer(layer)) => Some(layer.opacity),
+                Some(Node::Group(group)) => Some(group.opacity),
                 _ => None,
             })
             .collect();
         let hidden = ToggleState::of(
-            layers.iter().filter(|&&id| !visible(map, id)).count(),
-            layers.len(),
+            groups.iter().filter(|&&id| !visible(map, id)).count(),
+            groups.len(),
         );
         let locked = ToggleState::of(
             writable.iter().filter(|&&id| node_locked(map, id)).count(),
@@ -76,7 +76,7 @@ impl LayerTree {
         ui.horizontal(|ui| {
             ui.add_space(theme::SPACING[3]);
             ui.spacing_mut().item_spacing.x = theme::SPACING[1];
-            ui.add_enabled_ui(!layers.is_empty(), |ui| {
+            ui.add_enabled_ui(!groups.is_empty(), |ui| {
                 ui.allocate_ui(egui::vec2(96.0, metrics::FIELD[0]), |ui| {
                     opacity_edit = prop_widgets::scrub_field(
                         ui,
@@ -122,7 +122,7 @@ impl LayerTree {
         let opacity = (percent / 100.0).clamp(0.0, 1.0) as f32;
         self.live
             .apply_all(editor, opacity_edit, "Change Opacity", || {
-                layers
+                groups
                     .iter()
                     .map(|&id| Command::SetOpacity { id, opacity })
                     .collect()
@@ -149,7 +149,7 @@ pub(super) enum Toggle {
 
 /// Which of some rows a [`Toggle`] reaches, and whether they all have it on already.
 pub(super) struct ToggleTargets {
-    /// The rows it changes: Hide takes Layers only; Lock and Pin skip a node locked from above.
+    /// The rows it changes: Hide takes Groups only; Lock and Pin skip a node locked from above.
     pub targets: Vec<Id>,
     /// Every target has it on (and there is at least one): the action turns it off.
     pub on: bool,
@@ -194,7 +194,7 @@ pub(super) fn toggle_state(map: &ssmap_core::Map, ids: &[Id], toggle: Toggle) ->
         Toggle::Hide => ids
             .iter()
             .copied()
-            .filter(|&id| map.node(id).is_some_and(Node::is_layer))
+            .filter(|&id| map.node(id).is_some_and(Node::is_group))
             .collect(),
         Toggle::Lock | Toggle::Pin => ids
             .iter()
@@ -252,19 +252,19 @@ fn state_button(ui: &mut egui::Ui, state: ToggleState, icons: [Icon; 2], names: 
     prop_widgets::icon_tristate(ui, icon, name, state)
 }
 
-/// Whether the Layer itself is shown (its own eye, not one above it).
+/// Whether the Group itself is shown (its own eye, not one above it).
 fn visible(map: &ssmap_core::Map, id: Id) -> bool {
-    matches!(map.node(id), Some(Node::Layer(layer)) if layer.visible)
+    matches!(map.node(id), Some(Node::Group(group)) if group.visible)
 }
 
 fn node_locked(map: &ssmap_core::Map, id: Id) -> bool {
     map.node(id).is_some_and(Node::locked)
 }
 
-/// A node's own pin (not one inherited from a Layer above).
+/// A node's own pin (not one inherited from a Group above).
 fn pin_on(map: &ssmap_core::Map, id: Id) -> bool {
     match map.node(id) {
-        Some(Node::Layer(layer)) => layer.pinned,
+        Some(Node::Group(group)) => group.pinned,
         Some(Node::Object(object)) => object.move_locked,
         None => false,
     }

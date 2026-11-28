@@ -21,7 +21,7 @@ impl LayerTree {
             selected,
             ..
         } = *paint;
-        let layer = paint.layer();
+        let group = paint.group();
         let map = editor.map();
         let palette = theme::palette(ui.ctx());
         let node = paint.node;
@@ -36,7 +36,7 @@ impl LayerTree {
         );
         child.spacing_mut().item_spacing.x = 4.0;
         child.add_space(4.0 + INDENT * row.depth as f32);
-        // An attached Layer is indented, with a clip arrow before its icon: the only sign it is.
+        // An attached Group is indented, with a clip arrow before its icon: the only sign it is.
         if state.attached {
             child.add_space(INDENT);
             let (arrow, _) =
@@ -44,7 +44,7 @@ impl LayerTree {
             icons::paint(&child, arrow, Icon::Clip, icons::GRID, palette.clip);
         }
         let has_children = !map.children(Some(row.id)).is_empty();
-        if layer.is_some() && has_children {
+        if group.is_some() && has_children {
             let collapsed = self.collapsed.contains(&row.id);
             let (icon, name) = if collapsed {
                 (Icon::ChevronRight, "Expand")
@@ -177,7 +177,7 @@ impl LayerTree {
         if response.double_clicked() {
             actions.push(Action::StartRename(row.id));
         }
-        // A Depth-sorted Layer orders its own Stamps; they can still be dragged to another Layer.
+        // A Depth-sorted Group orders its own Stamps; they can still be dragged to another Group.
         if response.dragged() {
             response.dnd_set_drag_payload(row.id);
         }
@@ -187,7 +187,7 @@ impl LayerTree {
         row_context_menu(&response, editor, &paint, actions);
         // No indicator where the drop would be refused, such as onto a locked Group.
         if let Some(dragged) = response.dnd_hover_payload::<Id>()
-            && let Some(target) = drop_target(ui, rect, row.id, paint.layer().is_some())
+            && let Some(target) = drop_target(ui, rect, row.id, paint.group().is_some())
             && let Some(command) = move_command(map, *dragged, target)
         {
             paint_drop_indicator(ui, palette, rect, target);
@@ -209,22 +209,22 @@ struct RowPaint<'a> {
 }
 
 impl RowPaint<'_> {
-    /// The row's Layer, or `None` for an Object.
-    fn layer(&self) -> Option<&Layer> {
+    /// The row's Group, or `None` for an Object.
+    fn group(&self) -> Option<&Group> {
         match self.node {
-            Node::Layer(layer) => Some(layer),
+            Node::Group(group) => Some(group),
             Node::Object(_) => None,
         }
     }
 }
 
-/// Lays out the lock, pin, Link, eye, active Layer, opacity, Depth sort and Clip indicators at the
+/// Lays out the lock, pin, Link, eye, active Group, opacity, Depth sort and Clip indicators at the
 /// right of a row, right to left, and returns the x where they start.
 fn trailing_indicators(ui: &mut egui::Ui, editor: &Editor, paint: &RowPaint<'_>) -> f32 {
     let RowPaint {
         row, rect, state, ..
     } = *paint;
-    let layer = paint.layer();
+    let group = paint.group();
     let map = editor.map();
     let palette = theme::palette(ui.ctx());
     // Laid out first, so the name knows how much room is left.
@@ -261,12 +261,12 @@ fn trailing_indicators(ui: &mut egui::Ui, editor: &Editor, paint: &RowPaint<'_>)
         indicator(&mut trailing, Icon::Link, palette.text_secondary, "Linked");
         trailing_left = trailing.min_rect().left();
     }
-    if let Some(layer) = layer {
+    if let Some(group) = group {
         if state.hidden {
             indicator(&mut trailing, Icon::Hidden, palette.text_primary, "Hidden");
             trailing_left = trailing.min_rect().left();
         }
-        if editor.active_layer() == Some(row.id) {
+        if editor.active_group() == Some(row.id) {
             indicator(
                 &mut trailing,
                 Icon::ActiveLayer,
@@ -275,7 +275,7 @@ fn trailing_indicators(ui: &mut egui::Ui, editor: &Editor, paint: &RowPaint<'_>)
             );
             trailing_left = trailing.min_rect().left();
         }
-        let percent = (layer.opacity * 100.0).round();
+        let percent = (group.opacity * 100.0).round();
         if percent != 100.0 {
             let text = format!("{percent:.0}%");
             trailing
@@ -291,7 +291,7 @@ fn trailing_indicators(ui: &mut egui::Ui, editor: &Editor, paint: &RowPaint<'_>)
                 .on_hover_text(format!("Opacity {text}"));
             trailing_left = trailing.min_rect().left();
         }
-        if layer.depth_sort {
+        if group.depth_sort {
             indicator(
                 &mut trailing,
                 Icon::DepthSort,
@@ -300,7 +300,7 @@ fn trailing_indicators(ui: &mut egui::Ui, editor: &Editor, paint: &RowPaint<'_>)
             );
             trailing_left = trailing.min_rect().left();
         }
-        if layer.clip.is_some() {
+        if group.clip.is_some() {
             indicator(
                 &mut trailing,
                 Icon::Clip,
@@ -314,7 +314,7 @@ fn trailing_indicators(ui: &mut egui::Ui, editor: &Editor, paint: &RowPaint<'_>)
 }
 
 /// The Pin to Canvas indicator of a row, left of the lock, drawn only while pinned. A pin that
-/// comes only from a Layer above shows dashed. A lock already stops movement, so a locked row
+/// comes only from a Group above shows dashed. A lock already stops movement, so a locked row
 /// shows no pin. Returns whether it was drawn.
 fn pin_indicator(trailing: &mut egui::Ui, paint: &RowPaint<'_>) -> bool {
     let state = paint.state;
@@ -343,7 +343,7 @@ fn pin_indicator(trailing: &mut egui::Ui, paint: &RowPaint<'_>) -> bool {
     true
 }
 
-/// Pin to Canvas for any row, and Depth sort, checked while on, for a Layer.
+/// Pin to Canvas for any row, and Depth sort, checked while on, for a Group.
 fn pin_and_depth_sort_items(
     ui: &mut egui::Ui,
     editor: &Editor,
@@ -351,7 +351,7 @@ fn pin_and_depth_sort_items(
     actions: &mut Vec<Action>,
 ) {
     let RowPaint { row, .. } = *paint;
-    let layer = paint.layer();
+    let group = paint.group();
     let pin = toggle_state(editor.map(), &menu_ids(editor, paint), Toggle::Pin);
     if ui
         .add_enabled(pin.enabled, egui::Button::new(Toggle::Pin.menu_label(&pin)))
@@ -361,9 +361,9 @@ fn pin_and_depth_sort_items(
         actions.push(Action::Flip(row.id, Toggle::Pin));
         ui.close();
     }
-    if let Some(layer) = layer {
+    if let Some(group) = group {
         // Depth sort orders the Stamps directly inside; its icon shows on the row while on.
-        let mut depth_sort = layer.depth_sort;
+        let mut depth_sort = group.depth_sort;
         if ui.checkbox(&mut depth_sort, "Depth sort").clicked() {
             actions.push(Action::Run(Box::new(Command::SetDepthSort {
                 id: row.id,
@@ -392,14 +392,14 @@ fn row_context_menu(
     actions: &mut Vec<Action>,
 ) {
     let RowPaint { row, selected, .. } = *paint;
-    let layer = paint.layer();
+    let group = paint.group();
     let map = editor.map();
     response.context_menu(|ui| {
         if ui.button("Rename").clicked() {
             actions.push(Action::StartRename(row.id));
             ui.close();
         }
-        let duplicate = if layer.is_some() {
+        let duplicate = if group.is_some() {
             "Duplicate Group"
         } else {
             "Duplicate"
@@ -415,7 +415,7 @@ fn row_context_menu(
             actions.push(Action::Group);
             ui.close();
         }
-        if layer.is_some() && ui.button("Ungroup").clicked() {
+        if group.is_some() && ui.button("Ungroup").clicked() {
             if !selected {
                 actions.push(Action::Select(row.id, Pick::Only));
             }
@@ -476,16 +476,16 @@ fn row_context_menu(
             actions.push(Action::Delete(row.id));
             ui.close();
         }
-        if let Some(layer) = layer {
+        if let Some(group) = group {
             let below = map.layer_below(row.id).is_some();
-            let (label, attached) = if layer.attached {
+            let (label, attached) = if group.attached {
                 ("Release from Layer Below", false)
             } else {
                 ("Attach to Layer Below", true)
             };
             // Releasing is always possible; attaching needs a Layer below.
             if ui
-                .add_enabled(layer.attached || below, egui::Button::new(label))
+                .add_enabled(group.attached || below, egui::Button::new(label))
                 .on_disabled_hover_text("There is no Layer below this one")
                 .clicked()
             {
@@ -496,7 +496,7 @@ fn row_context_menu(
                 ui.close();
             }
             // A Clip to one Landmass from an older Map can still be cleared.
-            if layer.clip.is_some() && ui.button("Clear Clip").clicked() {
+            if group.clip.is_some() && ui.button("Clear Clip").clicked() {
                 actions.push(Action::Run(Box::new(Command::SetClip {
                     id: row.id,
                     target: None,
@@ -516,12 +516,12 @@ fn indicator(ui: &mut egui::Ui, icon: Icon, tint: egui::Color32, label: &str) {
     response.on_hover_text(label);
 }
 
-/// Top quarter drops above, bottom quarter below; the middle drops into a Layer, or splits
+/// Top quarter drops above, bottom quarter below; the middle drops into a Group, or splits
 /// in half for an Object.
-fn drop_target(ui: &egui::Ui, rect: egui::Rect, id: Id, is_layer: bool) -> Option<DropTarget> {
+fn drop_target(ui: &egui::Ui, rect: egui::Rect, id: Id, is_group: bool) -> Option<DropTarget> {
     let pointer = ui.ctx().pointer_interact_pos()?;
     let t = (pointer.y - rect.top()) / rect.height();
-    Some(if is_layer {
+    Some(if is_group {
         match t {
             t if t < 0.25 => DropTarget::Above(id),
             t if t > 0.75 => DropTarget::Below(id),

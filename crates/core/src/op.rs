@@ -31,7 +31,7 @@ pub enum Op {
     /// Inserts a node and its descendants at `index` among `parent`'s children
     /// (`None` is the top level).
     Insert {
-        /// The Layer to insert into, or `None` for the top level.
+        /// The Group to insert into, or `None` for the top level.
         parent: Option<Id>,
         /// Where to insert among the parent's children.
         index: usize,
@@ -62,7 +62,7 @@ pub enum Op {
     Move {
         /// The node to move.
         id: Id,
-        /// The Layer to move into, or `None` for the top level.
+        /// The Group to move into, or `None` for the top level.
         parent: Option<Id>,
         /// The new place among the parent's children.
         index: usize,
@@ -177,25 +177,25 @@ pub enum Op {
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "name", content = "value", rename_all = "snake_case")]
 pub enum Property {
-    /// Layers and Objects. An Object's empty name means it has none.
+    /// Groups and Objects. An Object's empty name means it has none.
     Name(String),
-    /// Layers only.
+    /// Groups only.
     Visible(bool),
-    /// Layers and Objects.
+    /// Groups and Objects.
     Locked(bool),
-    /// Whether the Object, or everything in the Layer, refuses to be moved or transformed
+    /// Whether the Object, or everything in the Group, refuses to be moved or transformed
     /// (pinned to the Canvas).
     MoveLocked(bool),
-    /// Layers only.
+    /// Groups only.
     Opacity(f32),
-    /// Layers only. Ops don't check the target, so that inverses always apply; Commands
+    /// Groups only. Ops don't check the target, so that inverses always apply; Commands
     /// keep it pointing at a Landmass.
     Clip(Option<Id>),
-    /// Layers only: whether it is attached to the Layer below.
+    /// Groups only: whether it is attached to the Layer below.
     Attached(bool),
-    /// Layers only.
+    /// Groups only.
     DepthSort(bool),
-    /// Layers and Objects: the Link set, or `None` for no link.
+    /// Groups and Objects: the Link set, or `None` for no link.
     Link(Option<Id>),
     /// Objects only.
     Membership(Membership),
@@ -221,9 +221,9 @@ pub enum OpError {
     /// No node has this id.
     #[error("no node has id {0}")]
     NotFound(Id),
-    /// The node is an Object, and only Layers hold children.
+    /// The node is an Object, and only Groups hold children.
     #[error("{0} is an Object; only Groups hold children")]
-    NotALayer(Id),
+    NotAGroup(Id),
     /// The index is past the end of the parent's children.
     #[error("index {index} is past the end of {len} children")]
     IndexOutOfRange {
@@ -606,8 +606,8 @@ impl Map {
     fn check_destination(&self, parent: Option<Id>) -> Result<(), OpError> {
         match parent {
             None => Ok(()),
-            Some(parent) if self.existing(parent)?.is_layer() => Ok(()),
-            Some(parent) => Err(OpError::NotALayer(parent)),
+            Some(parent) if self.existing(parent)?.is_group() => Ok(()),
+            Some(parent) => Err(OpError::NotAGroup(parent)),
         }
     }
 }
@@ -646,19 +646,19 @@ fn check_index(index: usize, len: usize) -> Result<(), OpError> {
 /// Fails with the property's name if `node` does not have it.
 fn check_property(node: &Node, property: &Property) -> Result<(), &'static str> {
     match (node, property) {
-        (Node::Layer(_), Property::Membership(_)) => Err("membership"),
-        (Node::Layer(_), Property::Fill(_)) => Err("fill"),
-        (Node::Layer(_), Property::Label(_)) => Err("label"),
-        (Node::Layer(_), Property::Stamp(_)) => Err("stamp"),
-        (Node::Layer(_), Property::River(_)) => Err("river"),
-        (Node::Layer(_), Property::FillStyle(_)) => Err("fill_style"),
+        (Node::Group(_), Property::Membership(_)) => Err("membership"),
+        (Node::Group(_), Property::Fill(_)) => Err("fill"),
+        (Node::Group(_), Property::Label(_)) => Err("label"),
+        (Node::Group(_), Property::Stamp(_)) => Err("stamp"),
+        (Node::Group(_), Property::River(_)) => Err("river"),
+        (Node::Group(_), Property::FillStyle(_)) => Err("fill_style"),
         (Node::Object(object), Property::FillStyle(_))
             if !matches!(object.kind, ObjectKind::Landmass(_)) =>
         {
             Err("fill_style")
         }
-        (Node::Layer(_), Property::Roughness(_)) => Err("roughness"),
-        (Node::Layer(_), Property::Shore(_)) => Err("shore"),
+        (Node::Group(_), Property::Roughness(_)) => Err("roughness"),
+        (Node::Group(_), Property::Shore(_)) => Err("shore"),
         (Node::Object(object), Property::Shore(_)) if object.kind.geometry().is_none() => {
             Err("shore")
         }
@@ -679,7 +679,7 @@ fn check_property(node: &Node, property: &Property) -> Result<(), &'static str> 
             ObjectKind::River(_) => Ok(()),
             _ => Err("river"),
         },
-        (Node::Layer(_), _)
+        (Node::Group(_), _)
         | (
             Node::Object(_),
             Property::Name(_)
@@ -722,29 +722,29 @@ fn change_of(op: &Op) -> Change {
 )]
 fn set_property(node: &mut Node, property: Property) -> Property {
     match (node, property) {
-        (Node::Layer(layer), Property::Name(name)) => {
-            Property::Name(std::mem::replace(&mut layer.name, name))
+        (Node::Group(group), Property::Name(name)) => {
+            Property::Name(std::mem::replace(&mut group.name, name))
         }
-        (Node::Layer(layer), Property::Visible(visible)) => {
-            Property::Visible(std::mem::replace(&mut layer.visible, visible))
+        (Node::Group(group), Property::Visible(visible)) => {
+            Property::Visible(std::mem::replace(&mut group.visible, visible))
         }
-        (Node::Layer(layer), Property::Locked(locked)) => {
-            Property::Locked(std::mem::replace(&mut layer.locked, locked))
+        (Node::Group(group), Property::Locked(locked)) => {
+            Property::Locked(std::mem::replace(&mut group.locked, locked))
         }
-        (Node::Layer(layer), Property::Opacity(opacity)) => {
-            Property::Opacity(std::mem::replace(&mut layer.opacity, opacity))
+        (Node::Group(group), Property::Opacity(opacity)) => {
+            Property::Opacity(std::mem::replace(&mut group.opacity, opacity))
         }
-        (Node::Layer(layer), Property::Clip(clip)) => {
-            Property::Clip(std::mem::replace(&mut layer.clip, clip))
+        (Node::Group(group), Property::Clip(clip)) => {
+            Property::Clip(std::mem::replace(&mut group.clip, clip))
         }
-        (Node::Layer(layer), Property::Attached(on)) => {
-            Property::Attached(std::mem::replace(&mut layer.attached, on))
+        (Node::Group(group), Property::Attached(on)) => {
+            Property::Attached(std::mem::replace(&mut group.attached, on))
         }
-        (Node::Layer(layer), Property::DepthSort(on)) => {
-            Property::DepthSort(std::mem::replace(&mut layer.depth_sort, on))
+        (Node::Group(group), Property::DepthSort(on)) => {
+            Property::DepthSort(std::mem::replace(&mut group.depth_sort, on))
         }
-        (Node::Layer(layer), Property::Link(link)) => {
-            Property::Link(std::mem::replace(&mut layer.link, link))
+        (Node::Group(group), Property::Link(link)) => {
+            Property::Link(std::mem::replace(&mut group.link, link))
         }
         (Node::Object(object), Property::Link(link)) => {
             Property::Link(std::mem::replace(&mut object.link, link))
@@ -762,8 +762,8 @@ fn set_property(node: &mut Node, property: Property) -> Property {
         (Node::Object(object), Property::Locked(locked)) => {
             Property::Locked(std::mem::replace(&mut object.locked, locked))
         }
-        (Node::Layer(layer), Property::MoveLocked(pinned)) => {
-            Property::MoveLocked(std::mem::replace(&mut layer.pinned, pinned))
+        (Node::Group(group), Property::MoveLocked(pinned)) => {
+            Property::MoveLocked(std::mem::replace(&mut group.pinned, pinned))
         }
         (Node::Object(object), Property::MoveLocked(locked)) => {
             Property::MoveLocked(std::mem::replace(&mut object.move_locked, locked))

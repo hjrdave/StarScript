@@ -13,8 +13,8 @@ mod execute;
 mod group;
 mod label;
 mod land;
-mod layer;
 mod link;
+mod nodes;
 mod object;
 mod paint;
 mod paste;
@@ -49,53 +49,55 @@ pub use error::CommandError;
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "command", rename_all = "snake_case")]
 pub enum Command {
-    /// Creates an empty Layer with the given id, inside `parent` (`None` for the top level).
-    /// `index` counts from the bottom of the Stacking order; omitted, the Layer goes on top.
-    CreateLayer {
-        /// The id the new Layer gets.
+    /// Creates an empty Group with the given id, inside `parent` (`None` for the top level).
+    /// `index` counts from the bottom of the Stacking order; omitted, the Group goes on top.
+    #[serde(rename = "create_layer")]
+    CreateEmptyGroup {
+        /// The id the new Group gets.
         id: Id,
-        /// The Layer to create it in, or `None` for the top level.
+        /// The Group to create it in, or `None` for the top level.
         parent: Option<Id>,
         /// Where the node goes among its siblings, counted from the bottom of the Stacking order.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         index: Option<usize>,
-        /// The new Layer's name.
+        /// The new Group's name.
         name: String,
     },
-    /// Renames a Layer.
-    RenameLayer {
-        /// The Layer.
+    /// Renames a Group.
+    #[serde(rename = "rename_layer")]
+    RenameGroup {
+        /// The Group.
         id: Id,
         /// The new name.
         name: String,
     },
     /// Names an Object. An empty name clears it, back to the kind's default.
     RenameObject {
-        /// The id of the Layer or Object this Command acts on.
+        /// The id of the Group or Object this Command acts on.
         id: Id,
         /// The new name.
         name: String,
     },
-    /// Moves a Layer or Object to `index` among `parent`'s children, counted after it leaves
+    /// Moves a Group or Object to `index` among `parent`'s children, counted after it leaves
     /// its old place.
     Move {
-        /// The id of the Layer or Object this Command acts on.
+        /// The id of the Group or Object this Command acts on.
         id: Id,
-        /// The Layer to move into, or `None` for the top level.
+        /// The Group to move into, or `None` for the top level.
         parent: Option<Id>,
         /// The new place among `parent`'s children.
         index: usize,
     },
-    /// Shows or hides a Layer or Object.
+    /// Shows or hides a Group or Object.
     SetVisible {
-        /// The Layer or Object.
+        /// The Group or Object.
         id: Id,
         /// Whether it is shown.
         visible: bool,
     },
-    /// Locks or unlocks a Layer or Object. Unlocking is refused while a Layer above it is locked.
+    /// Locks or unlocks a Group or Object. Unlocking is refused while a Group above it is locked.
     SetLocked {
-        /// The id of the Layer or Object this Command acts on.
+        /// The id of the Group or Object this Command acts on.
         id: Id,
         /// Whether it is locked.
         locked: bool,
@@ -108,37 +110,37 @@ pub enum Command {
         /// Whether it is locked for movement.
         locked: bool,
     },
-    /// Sets the opacity of a Layer or Object, from 0 (clear) to 1 (opaque).
+    /// Sets the opacity of a Group or Object, from 0 (clear) to 1 (opaque).
     SetOpacity {
-        /// The Layer or Object.
+        /// The Group or Object.
         id: Id,
         /// The opacity, from 0 to 1.
         opacity: f32,
     },
-    /// Attaches a Layer to the Layer below it in its parent, or releases it. An attached Layer
+    /// Attaches a Group to the Layer below it in its parent, or releases it. An attached Group
     /// clips to the Landmasses in the Layer below; attaching replaces a Clip to one Landmass.
     SetAttached {
-        /// The Layer.
+        /// The Group.
         id: Id,
         /// Whether it is attached.
         attached: bool,
     },
-    /// Switches Depth sort on or off for a Layer: its direct Stamps then draw by Anchor
+    /// Switches Depth sort on or off for a Group: its direct Stamps then draw by Anchor
     /// height (ADR 0003).
     SetDepthSort {
-        /// The id of the Layer or Object this Command acts on.
+        /// The id of the Group or Object this Command acts on.
         id: Id,
         /// Whether Depth sort is on.
         depth_sort: bool,
     },
-    /// Clips a Layer to the Landmass `target`, or clears its Clip with `None`.
+    /// Clips a Group to the Landmass `target`, or clears its Clip with `None`.
     SetClip {
-        /// The id of the Layer or Object this Command acts on.
+        /// The id of the Group or Object this Command acts on.
         id: Id,
         /// The Landmass to clip to, or `None` to clear the Clip.
         target: Option<Id>,
     },
-    /// Wraps Layers and Objects that share a parent in a new Group (a Layer named `name`
+    /// Wraps Groups and Objects that share a parent in a new Group (a Group named `name`
     /// with the given id). The Group takes the place of the topmost member, and the members
     /// keep their relative order inside it.
     CreateGroup {
@@ -155,33 +157,33 @@ pub enum Command {
         /// The Groups to dissolve.
         ids: Vec<Id>,
     },
-    /// Links Layers and Objects into the Link set `id`, so moving or transforming one moves
+    /// Links Groups and Objects into the Link set `id`, so moving or transforming one moves
     /// or transforms the others. Any set a listed node already belongs to joins it whole.
-    /// The nodes keep their own places in the Stacking order, in any Layer.
+    /// The nodes keep their own places in the Stacking order, in any Group.
     Link {
         /// The id of the Link set.
         id: Id,
         /// The nodes to link.
         ids: Vec<Id>,
     },
-    /// Takes Layers and Objects out of their Link sets.
+    /// Takes Groups and Objects out of their Link sets.
     Unlink {
         /// The nodes to take out of their Link sets.
         ids: Vec<Id>,
     },
-    /// Deletes Layers and Objects with everything inside them, and clears Clips that pointed
+    /// Deletes Groups and Objects with everything inside them, and clears Clips that pointed
     /// at anything deleted.
     Delete {
         /// The nodes to delete.
         ids: Vec<Id>,
     },
-    /// Creates a Landmass with the given id and outline inside Layer `parent` (the top level when `None`). `index` counts
+    /// Creates a Landmass with the given id and outline inside Group `parent` (the top level when `None`). `index` counts
     /// from the bottom of the Stacking order; omitted, the Landmass goes on top. Without a
     /// `fill`, it takes the default land colour.
     CreateLandmass {
         /// The id the new Landmass gets.
         id: Id,
-        /// The Layer to create it in, or `None` for the top level.
+        /// The Group to create it in, or `None` for the top level.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parent: Option<Id>,
         /// Where the node goes among its siblings, counted from the bottom of the Stacking order.
@@ -197,7 +199,7 @@ pub enum Command {
     CreateLake {
         /// The id the new Lake gets.
         id: Id,
-        /// The Layer to create it in, or `None` for the top level.
+        /// The Group to create it in, or `None` for the top level.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parent: Option<Id>,
         /// Where the node goes among its siblings, counted from the bottom of the Stacking order.
@@ -209,13 +211,13 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fill: Option<Color>,
     },
-    /// Creates a River with the given id inside Layer `parent` (the top level when `None`). `index` counts from the
+    /// Creates a River with the given id inside Group `parent` (the top level when `None`). `index` counts from the
     /// bottom of the Stacking order; omitted, the River goes on top. Its outline is generated
     /// from its path.
     CreateRiver {
         /// The id the new River gets.
         id: Id,
-        /// The Layer to create it in, or `None` for the top level.
+        /// The Group to create it in, or `None` for the top level.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parent: Option<Id>,
         /// Where the node goes among its siblings, counted from the bottom of the Stacking order.
@@ -295,7 +297,7 @@ pub enum Command {
         nodes: Vec<NodeRef>,
     },
     /// Merges Landmasses into one outline. The result keeps the topmost one's id, place and
-    /// properties; the others are removed, and Layers clipped to them clip to the result.
+    /// properties; the others are removed, and Groups clipped to them clip to the result.
     Union {
         /// The Landmasses to merge.
         ids: Vec<Id>,
@@ -306,7 +308,7 @@ pub enum Command {
         /// The Landmasses to work on; the topmost is cut out of the rest.
         ids: Vec<Id>,
     },
-    /// Turns each part of a Landmass into a Landmass of its own, in the same Layer. The first
+    /// Turns each part of a Landmass into a Landmass of its own, in the same Group. The first
     /// part keeps `id`; `new_ids` name the rest, in order, so there must be one fewer than
     /// there are parts.
     SplitApart {
@@ -466,12 +468,12 @@ pub enum Command {
         /// The new default Shore style.
         shore: ShoreStyle,
     },
-    /// Places a Label with the given id inside Layer `parent` (the top level when `None`). `index` counts from the bottom
+    /// Places a Label with the given id inside Group `parent` (the top level when `None`). `index` counts from the bottom
     /// of the Stacking order; omitted, the Label goes on top.
     CreateLabel {
         /// The id the new Label gets.
         id: Id,
-        /// The Layer to place it in, or `None` for the top level.
+        /// The Group to place it in, or `None` for the top level.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parent: Option<Id>,
         /// Where the node goes among its siblings, counted from the bottom of the Stacking order.
@@ -511,12 +513,12 @@ pub enum Command {
         /// The Label style to delete.
         id: Id,
     },
-    /// Places a Stamp with the given id inside Layer `parent` (the top level when `None`). `index` counts from the bottom
+    /// Places a Stamp with the given id inside Group `parent` (the top level when `None`). `index` counts from the bottom
     /// of the Stacking order; omitted, the Stamp goes on top.
     CreateStamp {
         /// The id the new Stamp gets.
         id: Id,
-        /// The Layer to place it in, or `None` for the top level.
+        /// The Group to place it in, or `None` for the top level.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parent: Option<Id>,
         /// Where the node goes among its siblings, counted from the bottom of the Stacking order.
@@ -532,16 +534,16 @@ pub enum Command {
         /// Its new content.
         stamp: Box<Stamp>,
     },
-    /// Places many Stamps inside Layer `parent` (the top level when `None`) on top, in the order given, as one edit. A
+    /// Places many Stamps inside Group `parent` (the top level when `None`) on top, in the order given, as one edit. A
     /// brush resolves its randomness first, so this names every Stamp it creates.
     PlaceStamps {
-        /// The Layer to place them in, or `None` for the top level.
+        /// The Group to place them in, or `None` for the top level.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parent: Option<Id>,
         /// The Stamps to place, each with its id.
         stamps: Vec<PlacedStamp>,
     },
-    /// Copies Layers and Objects, each with everything inside it, to just above the original.
+    /// Copies Groups and Objects, each with everything inside it, to just above the original.
     /// Ids that sit inside another listed id come with it. `new_ids` names every copied node:
     /// the listed ids in order, each followed by its descendants in tree order. Copies are
     /// named "... copy", are unlocked, and keep every other setting (a Landmass keeps its
@@ -556,7 +558,7 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "is_zero")]
         offset: [f64; 2],
     },
-    /// Pastes copied branches of the tree into Layer `parent` (the root when `None`) at
+    /// Pastes copied branches of the tree into Group `parent` (the root when `None`) at
     /// `index` (the top when `None`), as one edit. `subtrees` are the branches as copied, with
     /// their original ids; `new_ids` names every pasted node as in `Duplicate`: each branch in
     /// order, a node followed by its descendants in tree order. Nodes keep their names,
@@ -565,7 +567,7 @@ pub enum Command {
     /// Landmass when that is pasted too, stays if the Landmass is still in the Map, and is
     /// dropped otherwise.
     Paste {
-        /// The Layer to paste into, or `None` for the top level.
+        /// The Group to paste into, or `None` for the top level.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parent: Option<Id>,
         /// Where to paste among its children, or `None` for the top.
@@ -613,8 +615,8 @@ impl Command {
     /// A short name for menus and the undo history.
     pub fn label(&self) -> &'static str {
         match self {
-            Command::CreateLayer { .. } => "Create Group",
-            Command::RenameLayer { .. } => "Rename Group",
+            Command::CreateEmptyGroup { .. } => "Create Group",
+            Command::RenameGroup { .. } => "Rename Group",
             Command::RenameObject { .. } => "Rename Object",
             Command::Move { .. } => "Move",
             Command::SetVisible { .. } => "Change Visibility",
@@ -689,24 +691,24 @@ impl Command {
     /// Checks the Command against `map` and returns the Ops it applies, in order.
     pub(crate) fn compile(&self, map: &Map) -> Result<Vec<Op>, CommandError> {
         match self {
-            Command::CreateLayer {
+            Command::CreateEmptyGroup {
                 id,
                 parent,
                 index,
                 name,
-            } => layer::create_layer(map, *id, *parent, *index, name),
-            Command::RenameLayer { id, name } => layer::rename_layer(map, *id, name),
-            Command::RenameObject { id, name } => layer::rename_object(map, *id, name),
-            Command::Move { id, parent, index } => layer::move_node(map, *id, *parent, *index),
-            Command::SetVisible { id, visible } => layer::set_visible(map, *id, *visible),
-            Command::SetLocked { id, locked } => layer::set_locked(map, *id, *locked),
-            Command::SetMoveLocked { id, locked } => layer::set_move_locked(map, *id, *locked),
-            Command::SetOpacity { id, opacity } => layer::set_opacity(map, *id, *opacity),
+            } => nodes::create_empty_group(map, *id, *parent, *index, name),
+            Command::RenameGroup { id, name } => nodes::rename_group(map, *id, name),
+            Command::RenameObject { id, name } => nodes::rename_object(map, *id, name),
+            Command::Move { id, parent, index } => nodes::move_node(map, *id, *parent, *index),
+            Command::SetVisible { id, visible } => nodes::set_visible(map, *id, *visible),
+            Command::SetLocked { id, locked } => nodes::set_locked(map, *id, *locked),
+            Command::SetMoveLocked { id, locked } => nodes::set_move_locked(map, *id, *locked),
+            Command::SetOpacity { id, opacity } => nodes::set_opacity(map, *id, *opacity),
             Command::SetDepthSort { id, depth_sort } => {
-                layer::set_depth_sort(map, *id, *depth_sort)
+                nodes::set_depth_sort(map, *id, *depth_sort)
             }
-            Command::SetClip { id, target } => layer::set_clip(map, *id, *target),
-            Command::SetAttached { id, attached } => layer::set_attached(map, *id, *attached),
+            Command::SetClip { id, target } => nodes::set_clip(map, *id, *target),
+            Command::SetAttached { id, attached } => nodes::set_attached(map, *id, *attached),
             Command::CreateGroup { id, ids, name } => group::create_group(map, *id, ids, name),
             Command::Ungroup { ids } => group::ungroup(map, ids),
             Command::Link { id, ids } => link::link(map, *id, ids),
@@ -776,7 +778,7 @@ impl Command {
                 origin,
                 width,
                 height,
-            } => layer::resize_canvas(*origin, *width, *height),
+            } => nodes::resize_canvas(*origin, *width, *height),
             Command::CreateBoard {
                 id,
                 name,

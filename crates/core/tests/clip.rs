@@ -1,4 +1,4 @@
-//! Clip: a Layer restricted to a Landmass, and how it follows the Landmass's fate.
+//! Clip: a Group restricted to a Landmass, and how it follows the Landmass's fate.
 
 use ssmap_core::{
     Canvas, Command, CommandError, DistanceUnit, History, Id, Map, MultiPolygon, Node, Point,
@@ -19,11 +19,11 @@ fn run(map: &mut Map, command: Command) {
         .unwrap_or_else(|err| panic!("{command:?}: {err}"));
 }
 
-fn layer(map: &mut Map, name: &str) -> Id {
+fn empty_group(map: &mut Map, name: &str) -> Id {
     let id = Id::new();
     run(
         map,
-        Command::CreateLayer {
+        Command::CreateEmptyGroup {
             id,
             parent: None,
             index: None,
@@ -48,20 +48,20 @@ fn landmass(map: &mut Map, parent: Id, min: [f64; 2]) -> Id {
     id
 }
 
-fn clip_of(map: &Map, layer: Id) -> Option<Id> {
-    match map.node(layer) {
-        Some(Node::Layer(layer)) => layer.clip,
+fn clip_of(map: &Map, group: Id) -> Option<Id> {
+    match map.node(group) {
+        Some(Node::Group(group)) => group.clip,
         _ => panic!("not a Layer"),
     }
 }
 
-/// A Map with two Landmasses and a Layer clipped to the first.
+/// A Map with two Landmasses and a Group clipped to the first.
 fn clipped() -> (Map, Id, Id, Id) {
     let mut map = Map::new(Canvas::new(200, 200, Scale::new(1.0, DistanceUnit::Miles)));
-    let land = layer(&mut map, "Land");
+    let land = empty_group(&mut map, "Land");
     let first = landmass(&mut map, land, [0.0, 0.0]);
     let second = landmass(&mut map, land, [30.0, 0.0]);
-    let art = layer(&mut map, "Art");
+    let art = empty_group(&mut map, "Art");
     run(
         &mut map,
         Command::SetClip {

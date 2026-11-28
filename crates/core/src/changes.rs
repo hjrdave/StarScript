@@ -74,7 +74,7 @@ pub struct Changes {
     pub inserted: Vec<Id>,
     /// The Map-wide defaults (Roughness, Shore styles, Label styles) were replaced.
     pub defaults: bool,
-    /// Something else changed: a node was removed or moved, a Layer or board did, or a file
+    /// Something else changed: a node was removed or moved, a Group or board did, or a file
     /// was embedded. Derived data should rebuild.
     pub other: bool,
 }

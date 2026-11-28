@@ -40,7 +40,7 @@ fn block([left, top]: [f64; 2], [right, bottom]: [f64; 2]) -> MultiPolygon {
     }])
 }
 
-/// Overlapping Landmasses in two Layers, so a wrong stacking order shows.
+/// Overlapping Landmasses in two Groups, so a wrong stacking order shows.
 fn map() -> (Map, Vec<Id>, Id) {
     let mut map = Map::new(Canvas::new(
         WIDTH,
@@ -51,7 +51,7 @@ fn map() -> (Map, Vec<Id>, Id) {
     for (id, name) in [(lower, "Lower"), (upper, "Upper")] {
         execute(
             &mut map,
-            Command::CreateLayer {
+            Command::CreateEmptyGroup {
                 id,
                 parent: None,
                 index: None,

@@ -1,12 +1,12 @@
 //! The layer tree: the Map's tree shown top of the Stacking order first, with selection,
 //! rename, hide, lock, collapse and drag-and-drop. Every change goes through a Command.
-//! Rows are virtualised, so a Layer holding 100k Objects only lays out what is on screen.
+//! Rows are virtualised, so a Group holding 100k Objects only lays out what is on screen.
 
 use std::cell::Cell;
 use std::collections::HashSet;
 
 use eframe::egui;
-use ssmap_core::{Command, Id, Layer, Map, Node};
+use ssmap_core::{Command, Group, Id, Map, Node};
 
 use crate::editor::Editor;
 use crate::icons::{self, Icon};
@@ -20,7 +20,7 @@ const ROW_BUTTON: f32 = 18.0;
 /// Glyph size inside a row.
 const ROW_GLYPH: f32 = 14.0;
 
-/// Why a Depth-sorted Layer's Stamps can't be reordered by hand.
+/// Why a Depth-sorted Group's Stamps can't be reordered by hand.
 pub(crate) const DEPTH_SORT_HINT: &str = "Depth sort is on for this Group: Stamps are listed in the order they draw, by Anchor height. Move a Stamp to re-sort it.";
 
 mod model;
@@ -43,7 +43,7 @@ pub(crate) struct LayerTree {
     scroll_to: Option<Id>,
     /// Rows cached by Map revision and collapse state, so huge trees aren't walked every frame.
     cache: Option<(u64, u64, Vec<Row>)>,
-    /// Object and Layer counts by Map revision, for the same reason.
+    /// Object and Group counts by Map revision, for the same reason.
     counts: Cell<Option<(u64, (usize, usize))>>,
     collapse_generation: u64,
     /// Turns the Opacity slider into one Undo step per drag.
@@ -107,15 +107,15 @@ enum Action {
     CancelRename,
 }
 
-/// The first selected Layer that holds something, if any: deleting it takes its contents too.
+/// The first selected Group that holds something, if any: deleting it takes its contents too.
 fn filled_group(map: &Map, selection: &[Id]) -> Option<Id> {
     selection
         .iter()
         .copied()
-        .find(|&id| map.node(id).is_some_and(Node::is_layer) && !map.children(Some(id)).is_empty())
+        .find(|&id| map.node(id).is_some_and(Node::is_group) && !map.children(Some(id)).is_empty())
 }
 
-/// How many nodes sit inside the selected Layers, at any depth.
+/// How many nodes sit inside the selected Groups, at any depth.
 fn contents(map: &Map, selection: &[Id]) -> usize {
     let mut pending: Vec<Id> = selection.to_vec();
     let mut count = 0;
@@ -134,11 +134,11 @@ pub(crate) fn delete_message(name: &str, inside: usize) -> String {
 }
 
 impl LayerTree {
-    /// The Object and Layer counts for the sidebar's bottom bar. They follow the Map whichever
+    /// The Object and Group counts for the sidebar's bottom bar. They follow the Map whichever
     /// panel is open, and are only recounted when the Map's revision changes.
     pub(crate) fn counts_text(&self, map: &Map) -> String {
         let revision = map.revision();
-        let (objects, layers) = match self.counts.get() {
+        let (objects, groups) = match self.counts.get() {
             Some((r, counts)) if r == revision => counts,
             _ => {
                 let fresh = counts(map);
@@ -146,7 +146,7 @@ impl LayerTree {
                 fresh
             }
         };
-        footer_text(objects, layers)
+        footer_text(objects, groups)
     }
 
     /// Shows the tree. The sidebar's bottom bar sits under it, so it is not drawn here.
@@ -285,7 +285,7 @@ impl LayerTree {
                     {
                         let command = match editor.map().node(id) {
                             Some(Node::Object(_)) => Command::RenameObject { id, name },
-                            _ => Command::RenameLayer { id, name },
+                            _ => Command::RenameGroup { id, name },
                         };
                         let _ = editor.run(command);
                     }
@@ -297,14 +297,14 @@ impl LayerTree {
         self.confirm_delete_dialog(ui.ctx(), editor);
     }
 
-    /// Opens the rename box on `id`, expanding the Layers around it and scrolling to its row.
+    /// Opens the rename box on `id`, expanding the Groups around it and scrolling to its row.
     fn start_rename_revealed(&mut self, editor: &Editor, id: Id) {
         let mut parent = editor.map().parent(id);
-        while let Some(layer) = parent {
-            if self.collapsed.remove(&layer) {
+        while let Some(group) = parent {
+            if self.collapsed.remove(&group) {
                 self.collapse_generation += 1;
             }
-            parent = editor.map().parent(layer);
+            parent = editor.map().parent(group);
         }
         self.scroll_to = Some(id);
         self.renaming = Some((id, node_name(editor.map(), id)));

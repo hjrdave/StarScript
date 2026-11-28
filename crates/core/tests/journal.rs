@@ -5,20 +5,20 @@ use std::io::Write;
 use ssmap_core::file::{
     Journal, JournalBase, JournalError, MapFile, Recovered, recovery_path, remove_journal,
 };
-use ssmap_core::{Canvas, DistanceUnit, Id, Layer, Map, Node, Op, Property, Scale, Subtree};
+use ssmap_core::{Canvas, DistanceUnit, Group, Id, Map, Node, Op, Property, Scale, Subtree};
 use uuid::Uuid;
 
 fn empty_map() -> Map {
     Map::new(Canvas::new(100, 100, Scale::new(1.0, DistanceUnit::Miles)))
 }
 
-fn insert_layer(id: Id, name: &str) -> Op {
+fn insert_group(id: Id, name: &str) -> Op {
     Op::Insert {
         parent: None,
         index: 0,
         subtree: Subtree {
             id,
-            node: Node::Layer(Layer::new(name)),
+            node: Node::Group(Group::new(name)),
             children: Vec::new(),
         },
     }
@@ -48,11 +48,11 @@ fn appended_ops_read_back_in_order_and_replay() {
         generation: file.save_generation(),
     };
     let path = recovery_path(&map_path);
-    let layer = Id::new();
-    let mut journal = Journal::create(&path, &base, &[insert_layer(layer, "Land")]).unwrap();
-    journal.append(&[rename(layer, "Coast")]).unwrap();
+    let group = Id::new();
+    let mut journal = Journal::create(&path, &base, &[insert_group(group, "Land")]).unwrap();
+    journal.append(&[rename(group, "Coast")]).unwrap();
     journal.append(&[]).unwrap();
-    journal.append(&[rename(layer, "Sea")]).unwrap();
+    journal.append(&[rename(group, "Sea")]).unwrap();
     drop(journal);
 
     let recovered = Recovered::read(&path).unwrap().unwrap();
@@ -62,8 +62,8 @@ fn appended_ops_read_back_in_order_and_replay() {
     assert!(!recovered.torn);
     let mut map = empty_map();
     recovered.replay(&mut map).unwrap();
-    match map.node(layer) {
-        Some(Node::Layer(layer)) => assert_eq!(layer.name, "Sea"),
+    match map.node(group) {
+        Some(Node::Group(group)) => assert_eq!(group.name, "Sea"),
         other => panic!("{other:?}"),
     }
 }
@@ -75,8 +75,8 @@ fn a_torn_last_line_is_dropped() {
     let base = JournalBase::Unsaved {
         map: Box::new(empty_map().view()),
     };
-    let layer = Id::new();
-    drop(Journal::create(&path, &base, &[insert_layer(layer, "Land")]).unwrap());
+    let group = Id::new();
+    drop(Journal::create(&path, &base, &[insert_group(group, "Land")]).unwrap());
     let mut file = std::fs::OpenOptions::new()
         .append(true)
         .open(&path)
@@ -86,7 +86,7 @@ fn a_torn_last_line_is_dropped() {
     let recovered = Recovered::read(&path).unwrap().unwrap();
     assert!(recovered.torn);
     assert_eq!(recovered.base, base);
-    assert_eq!(recovered.ops, vec![insert_layer(layer, "Land")]);
+    assert_eq!(recovered.ops, vec![insert_group(group, "Land")]);
 }
 
 #[test]
@@ -96,8 +96,8 @@ fn a_failed_replay_leaves_the_map_unchanged_and_lenient_replay_skips() {
     let base = JournalBase::File {
         generation: Uuid::nil(),
     };
-    let layer = Id::new();
-    let ops = [insert_layer(layer, "Land"), rename(Id::new(), "Gone")];
+    let group = Id::new();
+    let ops = [insert_group(group, "Land"), rename(Id::new(), "Gone")];
     drop(Journal::create(&path, &base, &ops).unwrap());
 
     let mut map = empty_map();
@@ -105,7 +105,7 @@ fn a_failed_replay_leaves_the_map_unchanged_and_lenient_replay_skips() {
     assert!(recovered.clone().replay(&mut map).is_err());
     assert!(map.children(None).is_empty());
     assert_eq!(recovered.replay_lenient(&mut map), 1);
-    assert_eq!(map.children(None), &[layer]);
+    assert_eq!(map.children(None), &[group]);
 }
 
 #[test]

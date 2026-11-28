@@ -9,21 +9,21 @@ use ssmap_core::{
     Map, Scale,
 };
 
-fn map_with_layer() -> (Map, Id) {
+fn map_with_group() -> (Map, Id) {
     let mut map = Map::new(Canvas::new(
         2000,
         2000,
         Scale::new(1.0, DistanceUnit::Miles),
     ));
-    let layer = Id::new();
-    map.execute(&Command::CreateLayer {
-        id: layer,
+    let group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: group,
         parent: None,
         index: None,
         name: "Labels".into(),
     })
     .unwrap();
-    (map, layer)
+    (map, group)
 }
 
 fn style(name: &str, size: f64) -> LabelStyle {
@@ -34,11 +34,11 @@ fn style(name: &str, size: f64) -> LabelStyle {
     }
 }
 
-fn place(map: &mut Map, layer: Id, label: Label) -> Id {
+fn place(map: &mut Map, group: Id, label: Label) -> Id {
     let id = Id::new();
     map.execute(&Command::CreateLabel {
         id,
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         label: Box::new(Label {
             text: "Name".into(),
@@ -51,7 +51,7 @@ fn place(map: &mut Map, layer: Id, label: Label) -> Id {
 
 #[test]
 fn restyling_a_thousand_labels_is_one_undo_step() {
-    let (mut map, layer) = map_with_layer();
+    let (mut map, group) = map_with_group();
     let realm = style("Realm", 80.0);
     map.execute(&Command::CreateLabelStyle {
         style: realm.clone(),
@@ -61,7 +61,7 @@ fn restyling_a_thousand_labels_is_one_undo_step() {
         .map(|i| {
             place(
                 &mut map,
-                layer,
+                group,
                 Label {
                     style: realm.id,
                     position: [i as f64, 0.0],
@@ -97,7 +97,7 @@ fn restyling_a_thousand_labels_is_one_undo_step() {
 
 #[test]
 fn an_override_wins_over_its_style() {
-    let (mut map, layer) = map_with_layer();
+    let (mut map, group) = map_with_group();
     let realm = style("Realm", 80.0);
     map.execute(&Command::CreateLabelStyle {
         style: realm.clone(),
@@ -105,7 +105,7 @@ fn an_override_wins_over_its_style() {
     .unwrap();
     let own = place(
         &mut map,
-        layer,
+        group,
         Label {
             style: realm.id,
             size: Some(30.0),
@@ -114,7 +114,7 @@ fn an_override_wins_over_its_style() {
     );
     let followed = place(
         &mut map,
-        layer,
+        group,
         Label {
             style: realm.id,
             ..Label::default()
@@ -133,7 +133,7 @@ fn an_override_wins_over_its_style() {
 
 #[test]
 fn deleting_a_style_in_use_changes_nothing_visible_and_undoes_in_one_step() {
-    let (mut map, layer) = map_with_layer();
+    let (mut map, group) = map_with_group();
     let realm = style("Realm", 80.0);
     map.execute(&Command::CreateLabelStyle {
         style: realm.clone(),
@@ -141,7 +141,7 @@ fn deleting_a_style_in_use_changes_nothing_visible_and_undoes_in_one_step() {
     .unwrap();
     let plain = place(
         &mut map,
-        layer,
+        group,
         Label {
             style: realm.id,
             ..Label::default()
@@ -149,14 +149,14 @@ fn deleting_a_style_in_use_changes_nothing_visible_and_undoes_in_one_step() {
     );
     let tweaked = place(
         &mut map,
-        layer,
+        group,
         Label {
             style: realm.id,
             size: Some(12.0),
             ..Label::default()
         },
     );
-    let elsewhere = place(&mut map, layer, Label::default());
+    let elsewhere = place(&mut map, group, Label::default());
     let before: Vec<_> = [plain, tweaked, elsewhere]
         .map(|id| map.resolved_label(id).unwrap())
         .into();
@@ -185,7 +185,7 @@ fn deleting_a_style_in_use_changes_nothing_visible_and_undoes_in_one_step() {
 
 #[test]
 fn deleting_a_style_rewrites_locked_labels_too() {
-    let (mut map, layer) = map_with_layer();
+    let (mut map, group) = map_with_group();
     let realm = style("Realm", 80.0);
     map.execute(&Command::CreateLabelStyle {
         style: realm.clone(),
@@ -193,7 +193,7 @@ fn deleting_a_style_rewrites_locked_labels_too() {
     .unwrap();
     let id = place(
         &mut map,
-        layer,
+        group,
         Label {
             style: realm.id,
             ..Label::default()
@@ -208,7 +208,7 @@ fn deleting_a_style_rewrites_locked_labels_too() {
 
 #[test]
 fn the_default_style_stays_and_names_stay_unique() {
-    let (mut map, _) = map_with_layer();
+    let (mut map, _) = map_with_group();
     assert!(
         map.execute(&Command::DeleteLabelStyle {
             id: LabelStyle::DEFAULT_ID
@@ -254,10 +254,10 @@ fn starter_styles_are_valid_and_survive_a_save() {
 
 #[test]
 fn a_label_must_name_a_known_style() {
-    let (mut map, layer) = map_with_layer();
+    let (mut map, group) = map_with_group();
     let result = map.execute(&Command::CreateLabel {
         id: Id::new(),
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         label: Box::new(Label {
             text: "Lost".into(),
@@ -272,7 +272,7 @@ fn a_label_must_name_a_known_style() {
 fn styles_survive_a_save_and_reopen() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("styled.ssmap");
-    let (mut map, layer) = map_with_layer();
+    let (mut map, group) = map_with_group();
     let realm = style("Realm", 80.0);
     map.execute(&Command::CreateLabelStyle {
         style: realm.clone(),
@@ -280,7 +280,7 @@ fn styles_survive_a_save_and_reopen() {
     .unwrap();
     let label = place(
         &mut map,
-        layer,
+        group,
         Label {
             style: realm.id,
             ..Label::default()
@@ -372,7 +372,7 @@ fn display_text_is_uppercase_only_with_all_caps() {
 
 #[test]
 fn used_font_families_lists_each_family_once() {
-    let (mut map, layer) = map_with_layer();
+    let (mut map, group) = map_with_group();
     assert!(map.used_font_families().is_empty());
     for family in ["Test Serif", "Test Serif", "Test Sans"] {
         let font = FontFace {
@@ -381,7 +381,7 @@ fn used_font_families_lists_each_family_once() {
         };
         place(
             &mut map,
-            layer,
+            group,
             Label {
                 font: Some(font),
                 ..Label::default()
@@ -389,7 +389,7 @@ fn used_font_families_lists_each_family_once() {
         );
     }
     let default_family = Label::default().resolve(map.label_styles()).font.family;
-    place(&mut map, layer, Label::default());
+    place(&mut map, group, Label::default());
     let used = map.used_font_families();
     assert_eq!(used.len(), 3);
     assert!(used.contains("Test Serif") && used.contains("Test Sans"));

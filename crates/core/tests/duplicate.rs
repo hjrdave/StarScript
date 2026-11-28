@@ -1,4 +1,4 @@
-//! Duplicate: copies of Layers and Objects go just above the originals, as one Command.
+//! Duplicate: copies of Groups and Objects go just above the originals, as one Command.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -13,9 +13,9 @@ fn new_map() -> Map {
     Map::new(Canvas::new(100, 100, Scale::new(1.0, DistanceUnit::Miles)))
 }
 
-fn layer(map: &mut Map, name: &str) -> Id {
+fn empty_group(map: &mut Map, name: &str) -> Id {
     let id = Id::new();
-    map.execute(&Command::CreateLayer {
+    map.execute(&Command::CreateEmptyGroup {
         id,
         parent: None,
         index: None,
@@ -54,7 +54,7 @@ fn duplicate(
 
 fn name(map: &Map, id: Id) -> String {
     match map.node(id).unwrap() {
-        Node::Layer(layer) => layer.name.clone(),
+        Node::Group(group) => group.name.clone(),
         Node::Object(object) => object.name.clone().unwrap_or_default(),
     }
 }
@@ -62,8 +62,8 @@ fn name(map: &Map, id: Id) -> String {
 #[test]
 fn a_copy_sits_directly_above_its_original_with_a_unique_name() {
     let mut map = new_map();
-    let a = layer(&mut map, "Pine cluster");
-    let b = layer(&mut map, "Other");
+    let a = empty_group(&mut map, "Pine cluster");
+    let b = empty_group(&mut map, "Other");
     let first = duplicate(&mut map, &[a], 1, [0.0; 2]).unwrap();
     assert_eq!(map.children(None), &[a, first[0], b]);
     assert_eq!(name(&map, first[0]), "Pine cluster copy");
@@ -78,7 +78,7 @@ fn a_copy_sits_directly_above_its_original_with_a_unique_name() {
 #[test]
 fn a_group_is_copied_with_everything_inside_and_keeps_its_settings() {
     let mut map = new_map();
-    let group = layer(&mut map, "Forest");
+    let group = empty_group(&mut map, "Forest");
     let (s1, s2) = (stamp(&mut map, group, 1.0), stamp(&mut map, group, 2.0));
     map.execute(&Command::SetOpacity {
         id: group,
@@ -95,9 +95,9 @@ fn a_group_is_copied_with_everything_inside_and_keeps_its_settings() {
         locked: true,
     })
     .unwrap();
-    // Naming a nested Layer too: the group, then both Stamps.
+    // Naming a nested Group too: the group, then both Stamps.
     let copies = duplicate(&mut map, &[group, s1], 3, [0.0; 2]).unwrap();
-    let Some(Node::Layer(copy)) = map.node(copies[0]) else {
+    let Some(Node::Group(copy)) = map.node(copies[0]) else {
         panic!("a Layer");
     };
     assert_eq!(copy.opacity, 0.5);
@@ -110,7 +110,7 @@ fn a_group_is_copied_with_everything_inside_and_keeps_its_settings() {
 #[test]
 fn several_objects_keep_their_order_and_move_with_the_offset() {
     let mut map = new_map();
-    let l = layer(&mut map, "Trees");
+    let l = empty_group(&mut map, "Trees");
     let (a, b, c) = (
         stamp(&mut map, l, 1.0),
         stamp(&mut map, l, 2.0),
@@ -130,7 +130,7 @@ fn several_objects_keep_their_order_and_move_with_the_offset() {
 #[test]
 fn the_new_ids_must_match_what_is_copied() {
     let mut map = new_map();
-    let l = layer(&mut map, "A");
+    let l = empty_group(&mut map, "A");
     let s = stamp(&mut map, l, 0.0);
     assert!(matches!(
         duplicate(&mut map, &[l], 1, [0.0; 2]),
@@ -139,7 +139,7 @@ fn the_new_ids_must_match_what_is_copied() {
             got: 1
         })
     ));
-    // An id inside a listed Layer comes with it rather than being copied twice.
+    // An id inside a listed Group comes with it rather than being copied twice.
     assert!(duplicate(&mut map, &[l, s], 2, [0.0; 2]).is_ok());
     let taken = vec![s, Id::new()];
     assert!(matches!(
@@ -155,7 +155,7 @@ fn the_new_ids_must_match_what_is_copied() {
 #[test]
 fn a_clip_follows_a_copied_landmass() {
     let mut map = new_map();
-    let l = layer(&mut map, "Land");
+    let l = empty_group(&mut map, "Land");
     let land = Id::new();
     map.execute(&Command::CreateLandmass {
         id: land,
@@ -165,14 +165,14 @@ fn a_clip_follows_a_copied_landmass() {
         fill: None,
     })
     .unwrap();
-    let clipped = layer(&mut map, "Clipped");
+    let clipped = empty_group(&mut map, "Clipped");
     map.execute(&Command::SetClip {
         id: clipped,
         target: Some(land),
     })
     .unwrap();
     let copies = duplicate(&mut map, &[l, clipped], 3, [0.0; 2]).unwrap();
-    let Some(Node::Layer(copy)) = map.node(copies[2]) else {
+    let Some(Node::Group(copy)) = map.node(copies[2]) else {
         panic!("a Layer");
     };
     assert_eq!(copy.clip, Some(copies[1]));
@@ -181,7 +181,7 @@ fn a_clip_follows_a_copied_landmass() {
 #[test]
 fn a_whole_duplicate_is_one_undo_step() {
     let mut map = new_map();
-    let l = layer(&mut map, "A");
+    let l = empty_group(&mut map, "A");
     stamp(&mut map, l, 0.0);
     let before = map.view();
     let inverses = map

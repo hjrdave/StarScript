@@ -19,12 +19,12 @@ fn square() -> MultiPolygon {
     }])
 }
 
-/// A Map with one Layer holding a Landmass and a Lake.
+/// A Map with one Group holding a Landmass and a Lake.
 fn map_with_land_and_lake() -> (Map, Id, Id) {
     let mut map = Map::new(Canvas::new(100, 100, Scale::new(1.0, DistanceUnit::Miles)));
-    let layer = Id::new();
-    map.execute(&Command::CreateLayer {
-        id: layer,
+    let group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: group,
         parent: None,
         index: None,
         name: "Land".into(),
@@ -33,7 +33,7 @@ fn map_with_land_and_lake() -> (Map, Id, Id) {
     let (land, lake) = (Id::new(), Id::new());
     map.execute(&Command::CreateLandmass {
         id: land,
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         geometry: square(),
         fill: None,
@@ -41,7 +41,7 @@ fn map_with_land_and_lake() -> (Map, Id, Id) {
     .unwrap();
     map.execute(&Command::CreateLake {
         id: lake,
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         geometry: square(),
         fill: None,
@@ -115,10 +115,10 @@ fn the_map_default_is_flat_and_new_landmasses_follow_it() {
     assert_eq!(style_of(&map, land), both());
     // A Landmass created afterwards follows it too, with no override of its own.
     let later = Id::new();
-    let layer = map.children(None)[0];
+    let group = map.children(None)[0];
     map.execute(&Command::CreateLandmass {
         id: later,
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         geometry: square(),
         fill: None,
@@ -346,11 +346,11 @@ fn a_locked_landmass_refuses_the_change() {
 }
 
 #[test]
-fn a_layer_has_no_fill_style() {
+fn a_group_has_no_fill_style() {
     let (mut map, ..) = map_with_land_and_lake();
-    let layer = map.children(None)[0];
+    let group = map.children(None)[0];
     let result = map.apply(ssmap_core::Op::SetProperty {
-        id: layer,
+        id: group,
         property: Property::FillStyle(Some(FillStyle::FLAT)),
     });
     assert!(result.is_err());

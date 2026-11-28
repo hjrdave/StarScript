@@ -31,17 +31,17 @@ fn map() -> (Map, Id, Id) {
         1000,
         Scale::new(1.0, DistanceUnit::Miles),
     ));
-    let (layer, island, board) = (Id::new(), Id::new(), Id::new());
+    let (group, island, board) = (Id::new(), Id::new(), Id::new());
     for command in [
-        Command::CreateLayer {
-            id: layer,
+        Command::CreateEmptyGroup {
+            id: group,
             parent: None,
             index: None,
             name: "Land".into(),
         },
         Command::CreateLandmass {
             id: island,
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             geometry: MultiPolygon(vec![Polygon {
                 exterior: square(0.0, 400.0),

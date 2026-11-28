@@ -28,7 +28,7 @@ fn area(region: &MultiPolygon) -> f64 {
         .sum()
 }
 
-/// A rough island with a fixed seed, alone in its Layer.
+/// A rough island with a fixed seed, alone in its Group.
 fn rough_island() -> (Map, Id, Id) {
     let mut map = Map::new(Canvas::new(
         1000,
@@ -37,7 +37,7 @@ fn rough_island() -> (Map, Id, Id) {
     ));
     let (land, island) = (Id::new(), Id::new());
     for command in [
-        Command::CreateLayer {
+        Command::CreateEmptyGroup {
             id: land,
             parent: None,
             index: None,

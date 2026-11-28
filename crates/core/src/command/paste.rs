@@ -8,7 +8,7 @@ use crate::map::{Map, Subtree};
 use crate::node::{Lake, Landmass, Node, ObjectKind};
 use crate::op::Op;
 
-use super::check::{existing, layer, unlocked};
+use super::check::{existing, group, unlocked};
 use super::{CommandError, is_zero};
 
 /// The name a copy of `name` gets: "Pine copy", then "Pine copy 2", the first not in `taken`.
@@ -37,10 +37,10 @@ fn copy_name(name: &str, taken: &HashSet<String>) -> String {
     }
 }
 
-/// The name a node shows in its Layer, if it has one.
+/// The name a node shows in its Group, if it has one.
 fn own_name(node: &Node) -> Option<&str> {
     match node {
-        Node::Layer(layer) => Some(&layer.name),
+        Node::Group(group) => Some(&group.name),
         Node::Object(object) => object.name.as_deref(),
     }
 }
@@ -117,10 +117,10 @@ pub(super) fn duplicate(
             .ok_or(CommandError::NotFound(source))?;
         let mut subtree = copied_subtree(map, source, &renamed, &translate, offset)?;
         match &mut subtree.node {
-            Node::Layer(layer) => {
-                layer.locked = false;
-                layer.name = copy_name(&layer.name, taken);
-                taken.insert(layer.name.clone());
+            Node::Group(group) => {
+                group.locked = false;
+                group.name = copy_name(&group.name, taken);
+                taken.insert(group.name.clone());
             }
             Node::Object(object) => {
                 object.locked = false;
@@ -153,7 +153,7 @@ pub(super) fn paste(
         return Err(CommandError::InvalidTransform(Affine::translate(offset).0));
     }
     if let Some(parent) = parent {
-        layer(map, parent)?;
+        group(map, parent)?;
         unlocked(map, parent)?;
     }
     let siblings = map.children(parent);
@@ -188,11 +188,11 @@ pub(super) fn paste(
     for (n, source) in subtrees.iter().enumerate() {
         let mut subtree = pasted_subtree(map, source, &renamed, &translate, offset)?;
         match &mut subtree.node {
-            Node::Layer(layer) => {
-                if taken.contains(&layer.name) {
-                    layer.name = copy_name(&layer.name, &taken);
+            Node::Group(group) => {
+                if taken.contains(&group.name) {
+                    group.name = copy_name(&group.name, &taken);
                 }
-                taken.insert(layer.name.clone());
+                taken.insert(group.name.clone());
             }
             Node::Object(object) => {
                 if let Some(name) = &object.name {
@@ -262,14 +262,14 @@ fn pasted_subtree(
     offset: [f64; 2],
 ) -> Result<Subtree, CommandError> {
     let mut node = source.node.clone();
-    if let Node::Layer(layer) = &mut node
-        && let Some(clip) = layer.clip
+    if let Node::Group(group) = &mut node
+        && let Some(clip) = group.clip
     {
         let still_a_landmass = matches!(
             map.node(clip),
             Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_))
         );
-        layer.clip = match renamed.get(&clip) {
+        group.clip = match renamed.get(&clip) {
             Some(&new) => Some(new),
             None if still_a_landmass => Some(clip),
             None => None,
@@ -321,9 +321,9 @@ fn copied_subtree(
             .map(|first| renamed[first]),
     );
     match &mut node {
-        Node::Layer(layer) => {
-            if let Some(clip) = layer.clip {
-                layer.clip = Some(renamed.get(&clip).copied().unwrap_or(clip));
+        Node::Group(group) => {
+            if let Some(clip) = group.clip {
+                group.clip = Some(renamed.get(&clip).copied().unwrap_or(clip));
             }
         }
         Node::Object(object) if !is_zero(&offset) => match &mut object.kind {

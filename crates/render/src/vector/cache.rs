@@ -41,7 +41,7 @@ struct TessellationInner {
 
 struct TessellationEntry {
     version: u64,
-    /// What `meshes` were made from: a Layer's opacity changes a group without changing its
+    /// What `meshes` were made from: a Group's opacity changes a group without changing its
     /// Object's version, so the groups themselves are compared too.
     source: Vec<VectorGroup>,
     meshes: Vec<Arc<GroupMesh>>,

@@ -309,7 +309,7 @@ pub fn brush_command(
 
 /// `group` if it is a Group on the Map, else `None`: the top level.
 fn group_on(map: &Map, group: Option<Id>) -> Option<Id> {
-    group.filter(|&id| matches!(map.node(id), Some(Node::Layer(_))))
+    group.filter(|&id| matches!(map.node(id), Some(Node::Group(_))))
 }
 
 /// What a water brush stroke does, given the editor's Selection:

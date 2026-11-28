@@ -87,7 +87,7 @@ fn edit_menu_titles_carry_the_undo_name_and_enable_with_the_state() {
     harness.key_press(egui::Key::Escape);
     harness.run();
 
-    common::new_layer(&mut harness);
+    common::new_empty_group(&mut harness);
     common::open_menu(&mut harness, "Edit");
     let label = harness.state().tabs()[0]
         .editor()
@@ -181,7 +181,7 @@ fn a_switched_off_shortcut_is_left_alone() {
     harness
         .state_mut()
         .set_shortcut_enabled(Command::NewGroup, false);
-    let layers = harness.state().tabs()[0]
+    let groups = harness.state().tabs()[0]
         .editor()
         .map()
         .children(None)
@@ -197,7 +197,7 @@ fn a_switched_off_shortcut_is_left_alone() {
             .map()
             .children(None)
             .len(),
-        layers
+        groups
     );
     harness
         .state_mut()
@@ -213,6 +213,6 @@ fn a_switched_off_shortcut_is_left_alone() {
             .map()
             .children(None)
             .len(),
-        layers + 1
+        groups + 1
     );
 }

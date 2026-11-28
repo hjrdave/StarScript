@@ -1,4 +1,4 @@
-//! Attach to Layer Below: a Layer clips to the Landmasses in the Layer below it.
+//! Attach to Layer Below: a Group clips to the Landmasses in the Layer below it.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -15,9 +15,9 @@ fn new_map() -> Map {
     Map::new(Canvas::new(100, 100, Scale::new(1.0, DistanceUnit::Miles)))
 }
 
-fn layer(map: &mut Map, parent: Option<Id>) -> Id {
+fn empty_group(map: &mut Map, parent: Option<Id>) -> Id {
     let id = Id::new();
-    map.execute(&Command::CreateLayer {
+    map.execute(&Command::CreateEmptyGroup {
         id,
         parent,
         index: None,
@@ -61,17 +61,17 @@ fn attach(map: &mut Map, id: Id, attached: bool) -> Result<(), CommandError> {
 }
 
 fn is_attached(map: &Map, id: Id) -> bool {
-    matches!(map.node(id), Some(Node::Layer(l)) if l.attached)
+    matches!(map.node(id), Some(Node::Group(l)) if l.attached)
 }
 
 #[test]
 fn an_attached_layer_clips_to_the_landmasses_in_the_layer_below_at_any_depth() {
     let mut map = new_map();
-    let below = layer(&mut map, None);
-    let above = layer(&mut map, None);
+    let below = empty_group(&mut map, None);
+    let above = empty_group(&mut map, None);
     let (a, b) = (land(&mut map, below), land(&mut map, below));
     // A Group inside the Layer below counts too, and a Stamp in it does not.
-    let group = layer(&mut map, Some(below));
+    let group = empty_group(&mut map, Some(below));
     let deep = land(&mut map, group);
     stamp(&mut map, group);
     let covered = stamp(&mut map, above);
@@ -92,8 +92,8 @@ fn an_attached_layer_clips_to_the_landmasses_in_the_layer_below_at_any_depth() {
 #[test]
 fn the_layer_below_is_in_the_same_parent_and_the_lowest_has_none() {
     let mut map = new_map();
-    let bottom = layer(&mut map, None);
-    let top = layer(&mut map, None);
+    let bottom = empty_group(&mut map, None);
+    let top = empty_group(&mut map, None);
     assert_eq!(map.layer_below(top), Some(bottom));
     assert_eq!(map.layer_below(bottom), None);
     assert_eq!(
@@ -101,24 +101,27 @@ fn the_layer_below_is_in_the_same_parent_and_the_lowest_has_none() {
         Err(CommandError::NothingBelow(bottom))
     );
     // Inside a Group, "below" is the next one down in that Group, not outside it.
-    let group = layer(&mut map, None);
-    let (low, high) = (layer(&mut map, Some(group)), layer(&mut map, Some(group)));
+    let group = empty_group(&mut map, None);
+    let (low, high) = (
+        empty_group(&mut map, Some(group)),
+        empty_group(&mut map, Some(group)),
+    );
     assert_eq!(map.layer_below(high), Some(low));
     assert_eq!(map.layer_below(low), None);
 }
 
 #[test]
-fn a_layer_nested_in_an_attached_group_clips_the_same_way_and_a_nearer_setting_wins() {
+fn a_group_nested_in_an_attached_group_clips_the_same_way_and_a_nearer_setting_wins() {
     let mut map = new_map();
-    let below = layer(&mut map, None);
+    let below = empty_group(&mut map, None);
     let a = land(&mut map, below);
-    let group = layer(&mut map, None);
-    let inner = layer(&mut map, Some(group));
+    let group = empty_group(&mut map, None);
+    let inner = empty_group(&mut map, Some(group));
     let covered = stamp(&mut map, inner);
     attach(&mut map, group, true).unwrap();
     assert_eq!(map.clip_targets(covered), vec![a]);
 
-    // The inner Layer's own Clip replaces the Group's.
+    // The inner Group's own Clip replaces the Group's.
     let other = land(&mut map, below);
     map.execute(&Command::SetClip {
         id: inner,
@@ -131,9 +134,9 @@ fn a_layer_nested_in_an_attached_group_clips_the_same_way_and_a_nearer_setting_w
 #[test]
 fn attaching_replaces_a_clip_to_one_landmass_in_the_same_step_and_undo_restores_it() {
     let mut map = new_map();
-    let below = layer(&mut map, None);
+    let below = empty_group(&mut map, None);
     let a = land(&mut map, below);
-    let above = layer(&mut map, None);
+    let above = empty_group(&mut map, None);
     map.execute(&Command::SetClip {
         id: above,
         target: Some(a),
@@ -150,23 +153,23 @@ fn attaching_replaces_a_clip_to_one_landmass_in_the_same_step_and_undo_restores_
             vec![],
         )
         .unwrap();
-    let Some(Node::Layer(l)) = map.node(above) else {
+    let Some(Node::Group(l)) = map.node(above) else {
         panic!("a Layer")
     };
     assert!(l.attached && l.clip.is_none());
     assert_eq!(history.undo_label(), Some("Attach to Layer Below"));
     history.undo(&mut map).unwrap();
-    let Some(Node::Layer(l)) = map.node(above) else {
+    let Some(Node::Group(l)) = map.node(above) else {
         panic!("a Layer")
     };
     assert!(!l.attached && l.clip == Some(a));
 }
 
 #[test]
-fn a_locked_layer_refuses_and_an_object_is_not_a_layer() {
+fn a_locked_group_refuses_and_an_object_is_not_a_group() {
     let mut map = new_map();
-    let below = layer(&mut map, None);
-    let above = layer(&mut map, None);
+    let below = empty_group(&mut map, None);
+    let above = empty_group(&mut map, None);
     let s = stamp(&mut map, above);
     map.execute(&Command::SetLocked {
         id: above,
@@ -179,19 +182,19 @@ fn a_locked_layer_refuses_and_an_object_is_not_a_layer() {
     );
     assert!(matches!(
         attach(&mut map, s, true),
-        Err(CommandError::NotALayer(_) | CommandError::InLockedLayer { .. })
+        Err(CommandError::NotAGroup(_) | CommandError::InLockedGroup { .. })
     ));
     let _ = below;
 }
 
 #[test]
-fn an_attached_layer_survives_a_save_and_reopen_and_older_files_open_unattached() {
+fn an_attached_group_survives_a_save_and_reopen_and_older_files_open_unattached() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("attached.ssmap");
     let mut map = new_map();
-    let below = layer(&mut map, None);
+    let below = empty_group(&mut map, None);
     land(&mut map, below);
-    let above = layer(&mut map, None);
+    let above = empty_group(&mut map, None);
     attach(&mut map, above, true).unwrap();
     MapFile::create(&path, &map, None).unwrap();
     let (_, reopened) = MapFile::open(&path).unwrap();

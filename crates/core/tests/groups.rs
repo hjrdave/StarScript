@@ -1,4 +1,4 @@
-//! Groups: Layers nested in Layers, with Lock and Hide inherited (issue #261).
+//! Groups: Groups nested in Groups, with Lock and Hide inherited (issue #261).
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -14,9 +14,9 @@ fn empty_map() -> Map {
     Map::new(Canvas::new(100, 100, Scale::new(1.0, DistanceUnit::Miles)))
 }
 
-fn layer(map: &mut Map, parent: Option<Id>, name: &str) -> Id {
+fn empty_group(map: &mut Map, parent: Option<Id>, name: &str) -> Id {
     let id = Id::new();
-    map.execute(&Command::CreateLayer {
+    map.execute(&Command::CreateEmptyGroup {
         id,
         parent,
         index: None,
@@ -56,8 +56,8 @@ fn set_locked(map: &mut Map, id: Id, locked: bool) {
 #[test]
 fn groups_nest_inside_groups() {
     let mut map = empty_map();
-    let a = layer(&mut map, None, "A");
-    let b = layer(&mut map, None, "B");
+    let a = empty_group(&mut map, None, "A");
+    let b = empty_group(&mut map, None, "B");
     let inner = group(&mut map, &[a, b]);
     let s = stamp(&mut map, a);
     let outer = group(&mut map, &[inner]);
@@ -73,11 +73,11 @@ fn groups_nest_inside_groups() {
 #[test]
 fn a_group_takes_the_place_of_its_topmost_member_and_keeps_their_order() {
     let mut map = empty_map();
-    let bottom = layer(&mut map, None, "Bottom");
-    let a = layer(&mut map, None, "A");
-    let middle = layer(&mut map, None, "Middle");
-    let b = layer(&mut map, None, "B");
-    let top = layer(&mut map, None, "Top");
+    let bottom = empty_group(&mut map, None, "Bottom");
+    let a = empty_group(&mut map, None, "A");
+    let middle = empty_group(&mut map, None, "Middle");
+    let b = empty_group(&mut map, None, "B");
+    let top = empty_group(&mut map, None, "Top");
     // Listed out of order on purpose.
     let g = group(&mut map, &[b, a]);
     assert_eq!(map.children(None), [bottom, middle, g, top]);
@@ -87,9 +87,9 @@ fn a_group_takes_the_place_of_its_topmost_member_and_keeps_their_order() {
 #[test]
 fn grouping_needs_siblings_and_unlocked_members() {
     let mut map = empty_map();
-    let a = layer(&mut map, None, "A");
-    let b = layer(&mut map, None, "B");
-    let inside = layer(&mut map, Some(a), "Inside");
+    let a = empty_group(&mut map, None, "A");
+    let b = empty_group(&mut map, None, "B");
+    let inside = empty_group(&mut map, Some(a), "Inside");
     let create = |ids: Vec<Id>| Command::CreateGroup {
         id: Id::new(),
         ids,
@@ -115,7 +115,7 @@ fn grouping_needs_siblings_and_unlocked_members() {
 #[test]
 fn locking_a_group_locks_everything_inside_but_leaves_it_selectable() {
     let mut map = empty_map();
-    let a = layer(&mut map, None, "A");
+    let a = empty_group(&mut map, None, "A");
     let s = stamp(&mut map, a);
     let g = group(&mut map, &[a]);
     set_locked(&mut map, g, true);
@@ -129,11 +129,11 @@ fn locking_a_group_locks_everything_inside_but_leaves_it_selectable() {
 
     // Edits and moves are refused, and a child can't be unlocked on its own.
     assert!(matches!(
-        map.execute(&Command::RenameLayer {
+        map.execute(&Command::RenameGroup {
             id: a,
             name: "X".into()
         }),
-        Err(CommandError::InLockedLayer { .. })
+        Err(CommandError::InLockedGroup { .. })
     ));
     assert!(
         map.execute(&Command::Translate {
@@ -164,10 +164,10 @@ fn locking_a_group_locks_everything_inside_but_leaves_it_selectable() {
 #[test]
 fn a_locked_group_refuses_new_content() {
     let mut map = empty_map();
-    let outside = layer(&mut map, None, "Outside");
+    let outside = empty_group(&mut map, None, "Outside");
     let moved = stamp(&mut map, outside);
-    let g = layer(&mut map, None, "G");
-    let nested = layer(&mut map, Some(g), "Nested");
+    let g = empty_group(&mut map, None, "G");
+    let nested = empty_group(&mut map, Some(g), "Nested");
     set_locked(&mut map, g, true);
 
     assert!(!map.accepts_children(g));
@@ -185,7 +185,7 @@ fn a_locked_group_refuses_new_content() {
             .is_err()
         );
         assert!(
-            map.execute(&Command::CreateLayer {
+            map.execute(&Command::CreateEmptyGroup {
                 id: Id::new(),
                 parent: Some(parent),
                 index: None,
@@ -200,7 +200,7 @@ fn a_locked_group_refuses_new_content() {
 #[test]
 fn hiding_a_group_hides_everything_inside() {
     let mut map = empty_map();
-    let a = layer(&mut map, None, "A");
+    let a = empty_group(&mut map, None, "A");
     let s = stamp(&mut map, a);
     let g = group(&mut map, &[a]);
     assert_eq!(map.draw_order(), [s]);
@@ -212,7 +212,7 @@ fn hiding_a_group_hides_everything_inside() {
     assert!(map.is_hidden(g) && map.is_hidden(a) && map.is_hidden(s));
     assert!(map.draw_order().is_empty());
     // The child's own flag is untouched, so showing the Group brings it back.
-    assert!(matches!(map.node(a), Some(Node::Layer(l)) if l.visible));
+    assert!(matches!(map.node(a), Some(Node::Group(l)) if l.visible));
     map.execute(&Command::SetVisible {
         id: g,
         visible: true,
@@ -224,7 +224,7 @@ fn hiding_a_group_hides_everything_inside() {
 #[test]
 fn deleting_a_group_deletes_its_contents() {
     let mut map = empty_map();
-    let a = layer(&mut map, None, "A");
+    let a = empty_group(&mut map, None, "A");
     let s = stamp(&mut map, a);
     let g = group(&mut map, &[a]);
     map.execute(&Command::Delete { ids: vec![g] }).unwrap();
@@ -234,10 +234,10 @@ fn deleting_a_group_deletes_its_contents() {
 #[test]
 fn ungrouping_moves_the_contents_up_in_place() {
     let mut map = empty_map();
-    let below = layer(&mut map, None, "Below");
-    let a = layer(&mut map, None, "A");
-    let b = layer(&mut map, None, "B");
-    let above = layer(&mut map, None, "Above");
+    let below = empty_group(&mut map, None, "Below");
+    let a = empty_group(&mut map, None, "A");
+    let b = empty_group(&mut map, None, "B");
+    let above = empty_group(&mut map, None, "Above");
     let g = group(&mut map, &[a, b]);
     map.execute(&Command::Ungroup { ids: vec![g] }).unwrap();
     assert_eq!(map.children(None), [below, a, b, above]);
@@ -248,8 +248,8 @@ fn ungrouping_moves_the_contents_up_in_place() {
 #[test]
 fn ungrouping_nested_groups_together_flattens_them() {
     let mut map = empty_map();
-    let a = layer(&mut map, None, "A");
-    let b = layer(&mut map, None, "B");
+    let a = empty_group(&mut map, None, "A");
+    let b = empty_group(&mut map, None, "B");
     let inner = group(&mut map, &[a]);
     let outer = group(&mut map, &[inner, b]);
     map.execute(&Command::Ungroup {
@@ -263,7 +263,7 @@ fn ungrouping_nested_groups_together_flattens_them() {
 #[test]
 fn a_locked_group_cannot_be_ungrouped() {
     let mut map = empty_map();
-    let a = layer(&mut map, None, "A");
+    let a = empty_group(&mut map, None, "A");
     let g = group(&mut map, &[a]);
     set_locked(&mut map, g, true);
     assert!(map.execute(&Command::Ungroup { ids: vec![g] }).is_err());
@@ -289,10 +289,10 @@ fn one_undo_step(map: &mut Map, command: &Command) {
 #[test]
 fn create_ungroup_reparent_and_delete_are_each_one_undo_step() {
     let mut map = empty_map();
-    let a = layer(&mut map, None, "A");
-    let b = layer(&mut map, None, "B");
+    let a = empty_group(&mut map, None, "A");
+    let b = empty_group(&mut map, None, "B");
     let s = stamp(&mut map, a);
-    let dest = layer(&mut map, None, "Dest");
+    let dest = empty_group(&mut map, None, "Dest");
 
     let g = Id::new();
     one_undo_step(
@@ -320,8 +320,8 @@ fn groups_round_trip_through_the_map_file() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("groups.ssmap");
     let mut map = empty_map();
-    let a = layer(&mut map, None, "A");
-    let b = layer(&mut map, None, "B");
+    let a = empty_group(&mut map, None, "A");
+    let b = empty_group(&mut map, None, "B");
     let s = stamp(&mut map, a);
     let inner = group(&mut map, &[a]);
     let outer = group(&mut map, &[inner, b]);
@@ -344,7 +344,7 @@ fn groups_round_trip_through_the_map_file() {
 #[test]
 fn a_big_tree_groups_and_ungroups() {
     let mut map = empty_map();
-    let root = layer(&mut map, None, "Root");
+    let root = empty_group(&mut map, None, "Root");
     let ids: Vec<Id> = (0..2000).map(|_| stamp(&mut map, root)).collect();
     let g = group(&mut map, &ids);
     assert_eq!(map.children(Some(g)), ids);
@@ -355,8 +355,8 @@ fn a_big_tree_groups_and_ungroups() {
 #[test]
 fn ungrouping_at_the_top_level_leaves_its_objects_there() {
     let mut map = empty_map();
-    let below = layer(&mut map, None, "Below");
-    let holder = layer(&mut map, None, "Group");
+    let below = empty_group(&mut map, None, "Below");
+    let holder = empty_group(&mut map, None, "Group");
     let a = stamp(&mut map, holder);
     let b = stamp(&mut map, holder);
     map.execute(&Command::Ungroup { ids: vec![holder] })

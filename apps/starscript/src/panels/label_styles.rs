@@ -490,7 +490,7 @@ mod tests {
             100,
             Scale::new(1.0, DistanceUnit::Miles),
         )));
-        let layer = editor.new_layer().expect("a Layer");
+        let group = editor.new_empty_group().expect("a Layer");
         let style = LabelStyle::new(Id::new(), "Realm");
         let style_id = style.id;
         assert!(editor.run(Command::CreateLabelStyle { style }).is_ok());
@@ -499,7 +499,7 @@ mod tests {
             editor
                 .run(Command::CreateLabel {
                     id: label_id,
-                    parent: Some(layer),
+                    parent: Some(group),
                     index: None,
                     label: Box::new(Label {
                         text: "Valdren".into(),

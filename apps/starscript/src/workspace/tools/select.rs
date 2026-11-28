@@ -251,9 +251,9 @@ pub(crate) fn selection_knobs(editor: &Editor) -> handles::Knobs {
 pub(crate) enum SelectionMode {
     /// Not all Pinned or Locked.
     Neither,
-    /// Everything selected is Pinned to the Canvas, itself or through a Layer.
+    /// Everything selected is Pinned to the Canvas, itself or through a Group.
     Pinned,
-    /// Everything selected is Locked, itself or through a Layer. Wins over Pinned.
+    /// Everything selected is Locked, itself or through a Group. Wins over Pinned.
     Locked,
 }
 
@@ -602,16 +602,16 @@ mod tests {
         let (mut editor, view, mut state) = (land_editor(), view(), ToolState::default());
         paint_stroke(&mut editor, &view, &mut state, false);
         let object = editor.selection().to_vec();
-        let Some(layer) = editor.map().parent(object[0]) else {
+        let Some(group) = editor.map().parent(object[0]) else {
             panic!("no parent Layer");
         };
         editor.set_selection_pinned(false);
         assert_eq!(selection_mode(&editor), SelectionMode::Neither);
-        editor.select(vec![layer]);
+        editor.select(vec![group]);
         editor.set_selection_pinned(true);
         editor.select(object.clone());
         assert_eq!(selection_mode(&editor), SelectionMode::Pinned);
-        editor.select(vec![layer]);
+        editor.select(vec![group]);
         editor.set_selection_locked(true);
         editor.select(object);
         assert_eq!(selection_mode(&editor), SelectionMode::Locked);

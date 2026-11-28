@@ -17,12 +17,12 @@ fn stamp_at(x: f64) -> Box<Stamp> {
     Box::new(Stamp::new("base/tree".parse().unwrap(), [x, 10.0]))
 }
 
-/// A Map with a Layer holding `count` Stamps.
+/// A Map with a Group holding `count` Stamps.
 fn with_stamps(count: usize) -> (Map, Id, Vec<Id>) {
     let mut map = new_map();
-    let layer = Id::new();
-    map.execute(&Command::CreateLayer {
-        id: layer,
+    let group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: group,
         parent: None,
         index: None,
         name: "Trees".into(),
@@ -32,13 +32,13 @@ fn with_stamps(count: usize) -> (Map, Id, Vec<Id>) {
     for (i, &id) in ids.iter().enumerate() {
         map.execute(&Command::CreateStamp {
             id,
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             stamp: stamp_at(i as f64),
         })
         .unwrap();
     }
-    (map, layer, ids)
+    (map, group, ids)
 }
 
 #[test]
@@ -126,11 +126,11 @@ fn undo_is_a_change_like_any_other() {
 
 #[test]
 fn moving_an_outline_is_an_edit_of_that_landmass() {
-    let (mut map, layer, _) = with_stamps(1);
+    let (mut map, group, _) = with_stamps(1);
     let land = Id::new();
     map.execute(&Command::CreateLandmass {
         id: land,
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         geometry: MultiPolygon(vec![Polygon {
             exterior: vec![[0.0, 0.0], [40.0, 0.0], [40.0, 40.0], [0.0, 40.0]],
@@ -157,12 +157,12 @@ fn moving_an_outline_is_an_edit_of_that_landmass() {
 
 #[test]
 fn placed_stamps_are_inserted_and_an_inserted_node_edited_later_is_only_inserted() {
-    let (mut map, layer, ids) = with_stamps(2);
+    let (mut map, group, ids) = with_stamps(2);
     let before = map.revision();
     let fresh = Id::new();
     map.execute(&Command::CreateStamp {
         id: fresh,
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         stamp: stamp_at(80.0),
     })

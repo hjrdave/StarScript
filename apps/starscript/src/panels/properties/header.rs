@@ -26,10 +26,10 @@ impl PropertiesPanel {
     ) {
         let palette = theme::palette(ui.ctx());
         let map = editor.map();
-        let layer = ids
+        let group = ids
             .first()
             .and_then(|&id| map.parent(id))
-            .filter(|&layer| ids.iter().all(|&id| map.parent(id) == Some(layer)));
+            .filter(|&group| ids.iter().all(|&id| map.parent(id) == Some(group)));
         let locked = ids
             .iter()
             .all(|&id| matches!(map.node(id), Some(Node::Object(object)) if object.locked));
@@ -49,7 +49,7 @@ impl PropertiesPanel {
         ui.horizontal(|ui| {
             ui.add_space(theme::SPACING[3]);
             ui.spacing_mut().item_spacing.x = theme::SPACING[1];
-            if let Some((layer, node)) = layer.and_then(|id| Some((id, map.node(id)?))) {
+            if let Some((group, node)) = group.and_then(|id| Some((id, map.node(id)?))) {
                 // The icon of the Group's row in the Layers panel says the first part is the
                 // Group the Objects are in.
                 let (rect, hover) =
@@ -66,7 +66,7 @@ impl PropertiesPanel {
                 );
                 hover.on_hover_text("Group");
                 for (text, colour) in [
-                    (node_name(map, layer), palette.text_tertiary),
+                    (node_name(map, group), palette.text_tertiary),
                     ("›".to_owned(), palette.text_tertiary),
                 ] {
                     ui.label(egui::RichText::new(text).size(theme::CAPTION).color(colour));

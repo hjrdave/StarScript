@@ -67,17 +67,17 @@ fn map(art_origin: [f64; 2], [left, right]: [f64; 2], on_art_board: Option<bool>
         shore: ShoreStyle::plain(),
     })
     .expect("a valid Shore style");
-    let (layer, block) = (Id::new(), Id::new());
+    let (group, block) = (Id::new(), Id::new());
     let mut commands = vec![
-        Command::CreateLayer {
-            id: layer,
+        Command::CreateEmptyGroup {
+            id: group,
             parent: None,
             index: None,
             name: "Land".into(),
         },
         Command::CreateLandmass {
             id: block,
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             geometry: MultiPolygon(vec![Polygon {
                 exterior: vec![[left, 50.0], [right, 50.0], [right, 150.0], [left, 150.0]],

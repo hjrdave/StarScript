@@ -203,7 +203,7 @@ impl Editor {
                 err,
                 ExecuteError::Command(
                     CommandError::Locked(_)
-                        | CommandError::InLockedLayer { .. }
+                        | CommandError::InLockedGroup { .. }
                         | CommandError::ContainsLocked { .. }
                         | CommandError::LinkedLocked { .. }
                 )

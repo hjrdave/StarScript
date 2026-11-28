@@ -9,23 +9,23 @@ use ssmap_core::{
     Canvas, Command, DistanceUnit, Id, Map, MultiPolygon, Node, PlacedStamp, Polygon, Scale, Stamp,
 };
 
-fn map_with_layer() -> (Map, Id) {
+fn map_with_group() -> (Map, Id) {
     let mut map = Map::new(Canvas::new(100, 100, Scale::new(1.0, DistanceUnit::Miles)));
-    let layer = Id::new();
-    map.execute(&Command::CreateLayer {
-        id: layer,
+    let group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: group,
         parent: None,
         index: None,
         name: "Layer 001".into(),
     })
     .unwrap();
-    (map, layer)
+    (map, group)
 }
 
 fn name(map: &Map, id: Id) -> String {
     match map.node(id) {
         Some(Node::Object(object)) => object.name.clone().unwrap_or_default(),
-        Some(Node::Layer(layer)) => layer.name.clone(),
+        Some(Node::Group(group)) => group.name.clone(),
         None => panic!("no such node"),
     }
 }
@@ -51,8 +51,8 @@ fn square() -> MultiPolygon {
 
 #[test]
 fn stamps_count_up_from_001_and_each_kind_counts_on_its_own() {
-    let (mut map, layer) = map_with_layer();
-    let (a, b) = (stamp(&mut map, layer), stamp(&mut map, layer));
+    let (mut map, group) = map_with_group();
+    let (a, b) = (stamp(&mut map, group), stamp(&mut map, group));
     assert_eq!(
         (name(&map, a).as_str(), name(&map, b).as_str()),
         ("Stamp 001", "Stamp 002")
@@ -60,7 +60,7 @@ fn stamps_count_up_from_001_and_each_kind_counts_on_its_own() {
     let land = Id::new();
     map.execute(&Command::CreateLandmass {
         id: land,
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         geometry: square(),
         fill: None,
@@ -69,7 +69,7 @@ fn stamps_count_up_from_001_and_each_kind_counts_on_its_own() {
     let lake = Id::new();
     map.execute(&Command::CreateLake {
         id: lake,
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         geometry: square(),
         fill: None,
@@ -81,10 +81,10 @@ fn stamps_count_up_from_001_and_each_kind_counts_on_its_own() {
 
 #[test]
 fn the_next_number_is_one_above_the_highest_and_a_deleted_middle_one_is_not_refilled() {
-    let (mut map, layer) = map_with_layer();
-    let ids: Vec<Id> = (0..3).map(|_| stamp(&mut map, layer)).collect();
+    let (mut map, group) = map_with_group();
+    let ids: Vec<Id> = (0..3).map(|_| stamp(&mut map, group)).collect();
     map.execute(&Command::Delete { ids: vec![ids[1]] }).unwrap();
-    let fourth = stamp(&mut map, layer);
+    let fourth = stamp(&mut map, group);
     assert_eq!(name(&map, fourth), "Stamp 004");
     // A user's own name does not count, and numbers past 999 keep counting.
     map.execute(&Command::RenameObject {
@@ -97,14 +97,14 @@ fn the_next_number_is_one_above_the_highest_and_a_deleted_middle_one_is_not_refi
         name: "Castle".into(),
     })
     .unwrap();
-    let next = stamp(&mut map, layer);
+    let next = stamp(&mut map, group);
     assert_eq!(name(&map, next), "Stamp 1201");
 }
 
 #[test]
 fn placed_stamps_are_numbered_one_after_another() {
-    let (mut map, layer) = map_with_layer();
-    stamp(&mut map, layer);
+    let (mut map, group) = map_with_group();
+    stamp(&mut map, group);
     let placed: Vec<PlacedStamp> = (0..3)
         .map(|_| PlacedStamp {
             id: Id::new(),
@@ -113,7 +113,7 @@ fn placed_stamps_are_numbered_one_after_another() {
         .collect();
     let ids: Vec<Id> = placed.iter().map(|p| p.id).collect();
     map.execute(&Command::PlaceStamps {
-        parent: Some(layer),
+        parent: Some(group),
         stamps: placed,
     })
     .unwrap();
@@ -123,12 +123,12 @@ fn placed_stamps_are_numbered_one_after_another() {
 
 #[test]
 fn a_name_is_stored_so_undo_and_redo_keep_it() {
-    let (mut map, layer) = map_with_layer();
+    let (mut map, group) = map_with_group();
     let id = Id::new();
     let inverse = map
         .execute(&Command::CreateStamp {
             id,
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             stamp: Box::new(Stamp::default()),
         })
@@ -138,7 +138,7 @@ fn a_name_is_stored_so_undo_and_redo_keep_it() {
     // The same Command run again after the undo names it the same way.
     map.execute(&Command::CreateStamp {
         id,
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         stamp: Box::new(Stamp::default()),
     })
@@ -189,9 +189,9 @@ fn run(map: &mut Map, command: Command) -> Vec<ssmap_core::Op> {
 
 #[test]
 fn the_number_index_follows_creates_renames_deletes_and_undo() {
-    let (mut map, layer) = map_with_layer();
+    let (mut map, group) = map_with_group();
     assert_numbers_match(&map);
-    let stamps: Vec<Id> = (0..5).map(|_| stamp(&mut map, layer)).collect();
+    let stamps: Vec<Id> = (0..5).map(|_| stamp(&mut map, group)).collect();
     assert_numbers_match(&map);
     assert_eq!(map.next_number("Stamp"), 6);
 
@@ -240,15 +240,15 @@ fn the_number_index_follows_creates_renames_deletes_and_undo() {
     assert_eq!(map.next_number("Stamp"), 1, "no Stamp is numbered now");
     run(
         &mut map,
-        Command::RenameLayer {
-            id: layer,
+        Command::RenameGroup {
+            id: group,
             name: "Layer 009".into(),
         },
     );
     assert_eq!(map.next_number("Layer"), 10);
 
     // Two nodes with the same number: deleting one keeps the number taken.
-    let twin = stamp(&mut map, layer);
+    let twin = stamp(&mut map, group);
     run(
         &mut map,
         Command::RenameObject {
@@ -271,8 +271,8 @@ fn the_number_index_follows_creates_renames_deletes_and_undo() {
     assert_numbers_match(&map);
     assert_eq!(map.next_number("Hill"), 13);
 
-    // Deleting the Layer takes everything inside it.
-    run(&mut map, Command::Delete { ids: vec![layer] });
+    // Deleting the Group takes everything inside it.
+    run(&mut map, Command::Delete { ids: vec![group] });
     for prefix in ["Stamp", "Hill", "Big Hill", "Layer"] {
         assert_eq!(map.next_number(prefix), 1, "{prefix}");
     }
@@ -280,7 +280,7 @@ fn the_number_index_follows_creates_renames_deletes_and_undo() {
 
 #[test]
 fn placed_stamps_and_a_map_built_from_a_view_keep_the_index() {
-    let (mut map, layer) = map_with_layer();
+    let (mut map, group) = map_with_group();
     let placed: Vec<PlacedStamp> = (0..300)
         .map(|_| PlacedStamp {
             id: Id::new(),
@@ -290,7 +290,7 @@ fn placed_stamps_and_a_map_built_from_a_view_keep_the_index() {
     let undo = run(
         &mut map,
         Command::PlaceStamps {
-            parent: Some(layer),
+            parent: Some(group),
             stamps: placed,
         },
     );

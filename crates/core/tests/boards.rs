@@ -48,9 +48,9 @@ fn create_board(map: &mut Map, x: f64) -> Id {
 }
 
 fn add_landmass(map: &mut Map) -> Id {
-    let layer = Id::new();
-    map.execute(&Command::CreateLayer {
-        id: layer,
+    let group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: group,
         parent: None,
         index: None,
         name: "Land".into(),
@@ -59,7 +59,7 @@ fn add_landmass(map: &mut Map) -> Id {
     let id = Id::new();
     map.execute(&Command::CreateLandmass {
         id,
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         geometry: square(10.0, 10.0, 20.0),
         fill: None,

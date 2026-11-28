@@ -1,14 +1,14 @@
-//! Grouping Layers and dissolving Groups.
+//! Grouping Groups and dissolving Groups.
 
 use std::collections::{HashMap, HashSet};
 
 use crate::id::Id;
 use crate::map::{Map, Subtree};
-use crate::node::{Layer, Node};
+use crate::node::{Group, Node};
 use crate::op::Op;
 
 use super::CommandError;
-use super::check::{layer, unlocked, unlocked_branch};
+use super::check::{group, unlocked, unlocked_branch};
 
 pub(super) fn create_group(
     map: &Map,
@@ -50,7 +50,7 @@ pub(super) fn create_group(
         index: top + 1,
         subtree: Subtree {
             id,
-            node: Node::Layer(Layer::new(name.trim())),
+            node: Node::Group(Group::new(name.trim())),
             children: Vec::new(),
         },
     }];
@@ -70,7 +70,7 @@ pub(super) fn create_group(
 pub(super) fn ungroup(map: &Map, ids: &[Id]) -> Result<Vec<Op>, CommandError> {
     let mut seen = HashSet::new();
     for &id in ids {
-        layer(map, id)?;
+        group(map, id)?;
         unlocked(map, id)?;
         if !seen.insert(id) {
             return Err(CommandError::DuplicateTarget(id));

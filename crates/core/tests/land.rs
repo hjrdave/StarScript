@@ -19,11 +19,11 @@ fn run(map: &mut Map, command: Command) {
         .unwrap_or_else(|err| panic!("{command:?}: {err}"));
 }
 
-fn layer(map: &mut Map, name: &str) -> Id {
+fn empty_group(map: &mut Map, name: &str) -> Id {
     let id = Id::new();
     run(
         map,
-        Command::CreateLayer {
+        Command::CreateEmptyGroup {
             id,
             parent: None,
             index: None,
@@ -71,10 +71,10 @@ fn empty_map() -> Map {
     ))
 }
 
-/// An island with a hole, a Lake listed beneath it in the tree, and a second Layer on top.
+/// An island with a hole, a Lake listed beneath it in the tree, and a second Group on top.
 fn world() -> (Map, Id, Id, Id) {
     let mut map = empty_map();
-    let land = layer(&mut map, "Land");
+    let land = empty_group(&mut map, "Land");
     let island = landmass(
         &mut map,
         land,
@@ -86,13 +86,13 @@ fn world() -> (Map, Id, Id, Id) {
         Some(0),
         region(square([10.0, 10.0], 20.0), vec![]),
     );
-    let top = layer(&mut map, "Top");
+    let top = empty_group(&mut map, "Top");
     let cover = landmass(&mut map, top, region(square([80.0, 80.0], 40.0), vec![]));
     (map, island, water, cover)
 }
 
 #[test]
-fn lakes_draw_above_the_land_in_their_layer() {
+fn lakes_draw_above_the_land_in_their_group() {
     let (mut map, island, water, cover) = world();
     assert_eq!(map.draw_order(), vec![island, water, cover]);
     let top = map.parent(cover).unwrap();
@@ -255,7 +255,7 @@ fn the_water_brush_creates_a_lake_then_merges_and_erases() {
     use ssmap_core::land::water_command;
 
     let mut map = empty_map();
-    let water = layer(&mut map, "Water");
+    let water = empty_group(&mut map, "Water");
     let mut cache = RoughnessCache::default();
     let new_id = Id::new();
 
@@ -330,7 +330,7 @@ fn with_no_group_the_land_brush_works_at_the_top_level() {
     use ssmap_core::land::brush_command;
 
     let mut map = empty_map();
-    let group = layer(&mut map, "Land");
+    let group = empty_group(&mut map, "Land");
     let mut cache = RoughnessCache::default();
 
     // A stroke on water with no Group makes a top-level Landmass.
@@ -386,7 +386,7 @@ fn the_land_brush_ignores_a_selected_lake() {
     use ssmap_core::land::brush_command;
 
     let mut map = empty_map();
-    let layer_id = layer(&mut map, "Land");
+    let layer_id = empty_group(&mut map, "Land");
     let lake_id = lake(
         &mut map,
         layer_id,
