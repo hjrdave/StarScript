@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use crate::asset::AssetRef;
 use crate::command::{Command, PlacedStamp};
-use crate::geometry::{MultiPolygon, Point};
+use crate::geometry::{MultiPolygon, Point, Rect};
 use crate::id::Id;
 use crate::map::Map;
 use crate::node::{Node, Object, ObjectKind, Stamp};
@@ -64,8 +64,36 @@ impl Default for ScatterBrush {
 /// The roughened outlines of a Map's Landmasses and Lakes, taken at the moment of placement.
 #[derive(Clone, Default, Debug)]
 pub struct Terrain {
-    land: Vec<Arc<MultiPolygon>>,
-    lakes: Vec<Arc<MultiPolygon>>,
+    land: Vec<Boxed>,
+    lakes: Vec<Boxed>,
+}
+
+/// An outline with the box around each of its parts, so a point outside a part's box is
+/// rejected without walking its rings. A scatter stroke tests thousands of points against
+/// every outline of the Map, and most are far from most outlines.
+#[derive(Clone, Debug)]
+struct Boxed {
+    outline: Arc<MultiPolygon>,
+    /// One per part of `outline`; `None` for a part with no points.
+    parts: Vec<Option<Rect>>,
+}
+
+impl Boxed {
+    fn new(outline: Arc<MultiPolygon>) -> Self {
+        let parts = outline.0.iter().map(|part| part.bounds()).collect();
+        Self { outline, parts }
+    }
+
+    /// The same as [`MultiPolygon::contains`].
+    fn contains(&self, point: Point) -> bool {
+        self.outline
+            .0
+            .iter()
+            .zip(&self.parts)
+            .any(|(part, bounds)| {
+                bounds.is_some_and(|bounds| bounds.contains(point)) && part.contains(point)
+            })
+    }
 }
 
 impl Terrain {
@@ -82,7 +110,7 @@ impl Terrain {
                 _ => continue,
             };
             if let Some(outline) = cache.outline(map, id) {
-                target.push(outline);
+                target.push(Boxed::new(outline));
             }
         }
         terrain
@@ -146,8 +174,8 @@ pub struct ScatterStroke<'a> {
     pub points: &'a [Point],
     /// The brush radius in Canvas units.
     pub radius: f64,
-    /// The Layer that receives the Stamps.
-    pub parent: Id,
+    /// The Group that receives the Stamps, or `None` for the top level.
+    pub parent: Option<Id>,
     /// Supplies the Asset, scale, rotation, flip, tint, fill and opacity the jitter varies.
     pub base: &'a Stamp,
     /// The Assets `random_variant` may pick from; empty means only the base Asset.
@@ -243,18 +271,23 @@ pub fn scatter_command(
         None
     } else {
         Some(Command::PlaceStamps {
-            parent: Some(parent),
+            parent,
             stamps: placed,
         })
     }
 }
 
-/// The Command for a Stamp eraser stroke: removes Stamps directly inside `layer` whose Anchor
-/// is within `radius` of `stroke`. Stamps in other Layers, and locked ones, stay. `None` when
-/// the stroke touches none.
-pub fn erase_command(map: &Map, layer: Id, stroke: &[Point], radius: f64) -> Option<Command> {
+/// The Command for a Stamp eraser stroke: removes Stamps directly inside `group` (`None` for the
+/// top level) whose Anchor is within `radius` of `stroke`. Stamps in other Groups, and locked
+/// ones, stay. `None` when the stroke touches none.
+pub fn erase_command(
+    map: &Map,
+    group: Option<Id>,
+    stroke: &[Point],
+    radius: f64,
+) -> Option<Command> {
     let ids: Vec<Id> = map
-        .children(Some(layer))
+        .children(group)
         .iter()
         .copied()
         .filter(|&id| !map.is_locked(id))

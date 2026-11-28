@@ -33,6 +33,8 @@ fn app() -> (Harness<'static, MapMakerApp>, [Id; 3]) {
     harness.run();
     common::expand_layers(&mut harness);
     let editor = harness.state_mut().active_editor_mut().unwrap();
+    // A Group to hold the Labels, so the Layers panel has a row that holds them.
+    editor.new_layer().expect("a Group is made");
     let ids = [A, B, C].map(|at| {
         let (id, gesture) = editor.place_label(at).expect("a Label is placed");
         editor.end_gesture(gesture);
@@ -195,7 +197,7 @@ fn the_canvas_and_the_layers_panel_share_one_selection() {
     let (mut harness, [a, b, _]) = app();
     let (from, to) = around(&harness, A, B);
     box_drag(&mut harness, from, to, egui::Modifiers::NONE);
-    // Both Labels sit in the template's Layer, which the panel shows with the selection's
+    // Both Labels sit in the Group the fixture made, which the panel shows as the selection's
     // active Layer: grouping from the panel's menu acts on what the Canvas selected.
     let layer = harness.state().editor().map().parent(a).unwrap();
     assert_eq!(harness.state().editor().map().parent(b), Some(layer));
@@ -203,7 +205,7 @@ fn the_canvas_and_the_layers_panel_share_one_selection() {
     // And the other way: a row clicked in the panel is what the Canvas now has selected.
     // The Properties header names the Layer too; the Layers panel is the first match.
     harness
-        .get_all_by_label("Layer 001")
+        .get_all_by_label("Group 001")
         .next()
         .expect("the Layers row")
         .click();
@@ -217,8 +219,9 @@ fn right_click_on_an_unselected_object_selects_it_and_opens_the_menu() {
     click_at(&mut harness, A, false);
     right_click(&mut harness, B);
     assert_eq!(selection(&harness), vec![b]);
+    // By role: the Properties header also has a "Group" (the icon of the Group it is in).
     for item in ["Copy", "Cut", "Paste", "Group", "Delete"] {
-        harness.get_by_label(item);
+        harness.get_by_role_and_label(egui::accesskit::Role::Button, item);
     }
     assert!(harness.state().editor().map().contains(a));
 }
@@ -270,7 +273,9 @@ fn the_menu_groups_and_deletes() {
     box_drag(&mut harness, from, to, egui::Modifiers::NONE);
 
     right_click(&mut harness, A);
-    harness.get_by_label("Group").click();
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::Button, "Group")
+        .click();
     harness.run();
     let editor = harness.state().editor();
     let [group] = editor.selection() else {
@@ -302,7 +307,7 @@ fn the_panel_menu_pastes_what_the_canvas_copied() {
     let layer = harness.state().editor().map().parent(a).unwrap();
     let before = harness.state().editor().map().children(Some(layer)).len();
     harness
-        .get_all_by_label("Layer 001")
+        .get_all_by_label("Group 001")
         .next()
         .expect("the Layers row")
         .click_secondary();

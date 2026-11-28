@@ -1,9 +1,9 @@
-//! Tessellation of groups, merged into draws and split into chunks that are rebuilt one by one.
+//! Tessellation of groups, merged into draws and split to fit the device's buffers.
 
 use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use lyon::tessellation::{
     BuffersBuilder, FillOptions, FillTessellator, FillVertex, LineCap, LineJoin, StrokeOptions,
@@ -14,7 +14,7 @@ use ssmap_core::{
     MIN_MOTTLE_SCALE, MIN_TEXTURE_SCALE,
 };
 
-use super::cache::{TessellationCache, mesh_object};
+use super::cache::{Previous, TessellationCache, mesh_object};
 use super::{ObjectRef, Paint, VectorGroup, VectorShape};
 use crate::color::ColorExt as _;
 use crate::fill_texture::slot_for;
@@ -365,193 +365,6 @@ pub(super) fn split(built: Built, max_bytes: u64) -> Vec<Built> {
         .collect()
 }
 
-/// What a frame may spend applying finished background results to the drawn geometry. Anything
-/// over carries to the next frame, so input is never held up for more than about one frame.
-pub(crate) const APPLY_BUDGET: Duration = Duration::from_millis(4);
-
-/// Groups per chunk. An Object that lands marks only the chunks holding its groups dirty.
-const CHUNK_GROUPS: usize = 64;
-
-/// A stretch of groups inside one run, merged and uploaded on its own.
-pub(super) struct Chunk<P> {
-    groups: Range<usize>,
-    /// What was last built for the chunk; `None` until the first build.
-    pub(super) part: Option<P>,
-    /// The groups changed since `part` was built.
-    stale: bool,
-    /// Objects left out of `part` because they were not ready.
-    missing: Vec<ObjectRef>,
-}
-
-/// The groups split into chunks that are rebuilt one by one within a time budget, giving the
-/// same triangles in the same order as merging everything at once (see [`merge`]). Cuts are
-/// chunk edges, so a run is a whole number of chunks.
-pub(super) struct Chunked<P> {
-    pub(super) chunks: Vec<Chunk<P>>,
-    /// The chunks of each run.
-    pub(super) runs: Vec<Range<usize>>,
-    /// The groups of each Object, which are not always next to each other.
-    objects: HashMap<Id, Vec<usize>>,
-}
-
-impl<P> Chunked<P> {
-    /// Splits `groups` at `cuts` (see `LyonRenderer::set_runs`) and every [`CHUNK_GROUPS`]
-    /// groups, and marks every chunk for a rebuild. A chunk that covers the same groups as
-    /// before keeps its old part, which keeps drawing until it is replaced.
-    pub(super) fn new(
-        previous: Option<Chunked<P>>,
-        groups: &[VectorGroup],
-        cuts: &[usize],
-        cache: &TessellationCache,
-    ) -> Self {
-        let mut old = previous.map(|p| p.chunks).unwrap_or_default().into_iter();
-        let mut chunks = Vec::new();
-        let mut runs = Vec::new();
-        let mut start = 0;
-        for end in cuts
-            .iter()
-            .map(|&cut| cut.min(groups.len()))
-            .chain([groups.len()])
-        {
-            let first = chunks.len();
-            let mut at = start;
-            while at < end {
-                let next = (at + CHUNK_GROUPS).min(end);
-                let kept = old.next().filter(|chunk| chunk.groups == (at..next));
-                chunks.push(Chunk {
-                    groups: at..next,
-                    part: kept.and_then(|chunk| chunk.part),
-                    stale: true,
-                    missing: Vec::new(),
-                });
-                at = next;
-            }
-            runs.push(first..chunks.len());
-            start = end.max(start);
-        }
-        let mut objects: HashMap<Id, Vec<usize>> = HashMap::new();
-        for (index, group) in groups.iter().enumerate() {
-            if let Some(object) = group.object {
-                objects.entry(object.id).or_default().push(index);
-                cache.note_version(object.id, object.version);
-            }
-        }
-        if !cache.is_building() {
-            cache.retain(|id| objects.contains_key(&id));
-        }
-        Self {
-            chunks,
-            runs,
-            objects,
-        }
-    }
-
-    /// Rebuilds the chunks that are stale or were missing an Object that is ready now, until
-    /// `budget` would be spent (a chunk is never left half built, and one is always built).
-    /// Returns whether none is left to rebuild.
-    pub(super) fn apply(
-        &mut self,
-        groups: &[VectorGroup],
-        cache: &TessellationCache,
-        budget: Option<Duration>,
-        upload: impl FnMut(Built) -> P,
-    ) -> bool {
-        let origin = Instant::now();
-        self.apply_timed(groups, cache, budget, || origin.elapsed(), upload)
-    }
-
-    /// Like [`Chunked::apply`], reading the time spent so far from `elapsed` (a test gives
-    /// it a clock it controls, so the budget is checked without depending on the machine).
-    fn apply_timed(
-        &mut self,
-        groups: &[VectorGroup],
-        cache: &TessellationCache,
-        budget: Option<Duration>,
-        elapsed: impl Fn() -> Duration,
-        mut upload: impl FnMut(Built) -> P,
-    ) -> bool {
-        let start = elapsed();
-        let mut tessellators = Tessellators::default();
-        let building = cache.is_building();
-        let mut slowest = Duration::ZERO;
-        let mut built = false;
-        for chunk in &mut self.chunks {
-            let dirty = chunk.part.is_none()
-                || chunk.stale
-                || chunk
-                    .missing
-                    .iter()
-                    .any(|object| cache.has_version(object.id, object.version));
-            if !dirty {
-                continue;
-            }
-            if let Some(budget) = budget
-                && built
-                && elapsed() - start + slowest > budget
-            {
-                return false;
-            }
-            let began = elapsed();
-            let (meshes, missing) = resolve_chunk(
-                groups,
-                &self.objects,
-                &chunk.groups,
-                cache,
-                &mut tessellators,
-                building,
-            );
-            chunk.part = Some(upload(merge(&meshes, &[])));
-            chunk.stale = false;
-            chunk.missing = missing;
-            slowest = slowest.max(elapsed() - began);
-            built = true;
-        }
-        true
-    }
-}
-
-/// Like [`resolve`] for the groups in `range` only. Looks an Object up by all its groups,
-/// wherever they are, so chunk edges never split what the cache keeps whole.
-fn resolve_chunk(
-    groups: &[VectorGroup],
-    objects: &HashMap<Id, Vec<usize>>,
-    range: &Range<usize>,
-    cache: &TessellationCache,
-    tessellators: &mut Tessellators,
-    building: bool,
-) -> (Vec<Option<Arc<GroupMesh>>>, Vec<ObjectRef>) {
-    let _stage = profile::stage(Stage::Tessellation);
-    let mut found: HashMap<Id, Option<Vec<Arc<GroupMesh>>>> = HashMap::new();
-    let mut missing = Vec::new();
-    let meshes = range
-        .clone()
-        .map(|index| {
-            let group = &groups[index];
-            let Some(object) = group.object else {
-                return Some(Arc::new(mesh_group(group, tessellators)));
-            };
-            let indices = &objects[&object.id];
-            let meshes = found.entry(object.id).or_insert_with(|| {
-                let sources: Vec<&VectorGroup> = indices.iter().map(|&i| &groups[i]).collect();
-                if let Some(meshes) = cache.lookup(object, &sources) {
-                    return Some(meshes);
-                }
-                if building {
-                    missing.push(object);
-                    return None;
-                }
-                let previous = cache.previous(object.id);
-                let meshes = mesh_object(&sources, previous.as_ref(), tessellators);
-                cache.store(object, &sources, meshes.clone());
-                Some(meshes)
-            });
-            let position = indices.binary_search(&index).ok()?;
-            meshes.as_ref().map(|meshes| meshes[position].clone())
-        })
-        .collect();
-    (meshes, missing)
-}
-
 type ObjectMeshes = std::vec::IntoIter<Arc<GroupMesh>>;
 
 /// The mesh of each group, `None` for the groups of an Object left out of the frame.
@@ -562,14 +375,39 @@ pub(super) fn resolve(
 ) -> Vec<Option<Arc<GroupMesh>>> {
     let _stage = profile::stage(Stage::Tessellation);
     let mut by_object: HashMap<Id, Vec<&VectorGroup>> = HashMap::new();
+    let mut objects: Vec<ObjectRef> = Vec::new();
     for group in groups {
         if let Some(object) = group.object {
-            by_object.entry(object.id).or_default().push(group);
+            let sources = by_object.entry(object.id).or_default();
+            if sources.is_empty() {
+                objects.push(object);
+            }
+            sources.push(group);
             cache.note_version(object.id, object.version);
         }
     }
     let building = cache.is_building();
+    // Every Object is looked up first, so the ones to tessellate are meshed together.
     let mut found: HashMap<Id, Option<ObjectMeshes>> = HashMap::new();
+    let mut misses: Vec<(ObjectRef, Option<Previous>)> = Vec::new();
+    for &object in &objects {
+        if let Some(meshes) = cache.lookup(object, &by_object[&object.id]) {
+            found.insert(object.id, Some(meshes.into_iter()));
+        } else if building {
+            found.insert(object.id, None);
+        } else {
+            misses.push((object, cache.previous(object.id)));
+        }
+    }
+    let jobs: Vec<(&[&VectorGroup], Option<&Previous>)> = misses
+        .iter()
+        .map(|(object, previous)| (by_object[&object.id].as_slice(), previous.as_ref()))
+        .collect();
+    let meshed = mesh_objects(&jobs, tessellators);
+    for ((object, _), meshes) in misses.iter().zip(meshed) {
+        cache.store(*object, &by_object[&object.id], meshes.clone());
+        found.insert(object.id, Some(meshes.into_iter()));
+    }
     let out = groups
         .iter()
         .map(|group| {
@@ -577,21 +415,8 @@ pub(super) fn resolve(
                 return Some(Arc::new(mesh_group(group, tessellators)));
             };
             found
-                .entry(object.id)
-                .or_insert_with(|| {
-                    let sources = &by_object[&object.id];
-                    if let Some(meshes) = cache.lookup(object, sources) {
-                        return Some(meshes.into_iter());
-                    }
-                    if building {
-                        return None;
-                    }
-                    let previous = cache.previous(object.id);
-                    let meshes = mesh_object(sources, previous.as_ref(), tessellators);
-                    cache.store(object, sources, meshes.clone());
-                    Some(meshes.into_iter())
-                })
-                .as_mut()
+                .get_mut(&object.id)
+                .and_then(Option::as_mut)
                 .and_then(Iterator::next)
         })
         .collect();
@@ -601,10 +426,60 @@ pub(super) fn resolve(
     out
 }
 
+/// Meshes the groups of each Object in `jobs` (see [`mesh_object`]), giving the same meshes in
+/// the same order as meshing them one by one. Several Objects are meshed on a thread per core,
+/// as when a Shore setting changes every Landmass's outline at once (#692); one is meshed here.
+pub(super) fn mesh_objects(
+    jobs: &[(&[&VectorGroup], Option<&Previous>)],
+    tessellators: &mut Tessellators,
+) -> Vec<Vec<Arc<GroupMesh>>> {
+    let threads = std::thread::available_parallelism()
+        .map_or(1, std::num::NonZeroUsize::get)
+        .min(jobs.len());
+    if threads <= 1 {
+        return jobs
+            .iter()
+            .map(|&(sources, previous)| mesh_object(sources, previous, tessellators))
+            .collect();
+    }
+    let next = AtomicUsize::new(0);
+    let mut meshed: Vec<Vec<Arc<GroupMesh>>> = vec![Vec::new(); jobs.len()];
+    std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut tessellators = Tessellators::default();
+                    let mut done = Vec::new();
+                    loop {
+                        let at = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(&(sources, previous)) = jobs.get(at) else {
+                            break;
+                        };
+                        done.push((at, mesh_object(sources, previous, &mut tessellators)));
+                    }
+                    done
+                })
+            })
+            .collect();
+        for worker in workers {
+            match worker.join() {
+                Ok(done) => {
+                    for (at, meshes) in done {
+                        meshed[at] = meshes;
+                    }
+                }
+                Err(panic) => std::panic::resume_unwind(panic),
+            }
+        }
+    });
+    meshed
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::color::Color;
+    use crate::vector::ObjectRef;
     use lyon::math::point;
     use lyon::path::Path;
 
@@ -771,187 +646,49 @@ mod tests {
         assert_eq!(positions(&built.geometry), positions(&expected));
     }
 
-    /// The triangles of a run, corner by corner in draw order.
-    fn run_triangles(built: &Built, run: usize) -> Vec<[f32; 2]> {
-        built.draws[built.runs[run].clone()]
+    /// The corners of `mesh`'s triangles, in order.
+    fn corners(mesh: &GroupMesh) -> Vec<[f32; 2]> {
+        mesh.indices
             .iter()
-            .flat_map(|draw| draw.indices.clone())
-            .map(|i| built.geometry.vertices[built.geometry.indices[i as usize] as usize].position)
-            .collect()
-    }
-
-    /// Objects whose groups are not next to each other, like ripples drawn before the fill.
-    fn interleaved(objects: usize) -> Vec<VectorGroup> {
-        let refs: Vec<ObjectRef> = (0..objects).map(|_| object(1)).collect();
-        let mut groups = Vec::new();
-        for (i, &o) in refs.iter().enumerate() {
-            groups.push(stroke(30.0 * i as f32, o));
-        }
-        for (i, &o) in refs.iter().enumerate() {
-            groups.push(fill(30.0 * i as f32, Some(o)));
-            groups.push(fill(-30.0 * i as f32, None));
-        }
-        groups
-    }
-
-    fn chunked(
-        groups: &[VectorGroup],
-        cuts: &[usize],
-        cache: &TessellationCache,
-    ) -> Chunked<Built> {
-        Chunked::new(None, groups, cuts, cache)
-    }
-
-    /// The triangles of `run` that a chunked frame would draw.
-    fn chunked_triangles(chunks: &Chunked<Built>, run: usize) -> Vec<[f32; 2]> {
-        chunks.chunks[chunks.runs[run].clone()]
-            .iter()
-            .filter_map(|chunk| chunk.part.as_ref())
-            .flat_map(|built| run_triangles(built, 0))
+            .map(|&i| mesh.vertices[i as usize].position)
             .collect()
     }
 
     #[test]
-    fn chunks_give_the_triangles_of_the_full_merge() {
-        let groups = interleaved(100);
-        let cuts = [70, 70, 140];
-        let cache = TessellationCache::new();
-        cache.rebuild(&groups).run(|| {});
-        let full = build(&groups, &cuts, &cache);
-        let mut chunks = chunked(&groups, &cuts, &cache);
-        assert!(chunks.apply(&groups, &cache, None, |built| built));
-        assert_eq!(chunks.runs.len(), full.runs.len());
-        for run in 0..full.runs.len() {
-            assert_eq!(
-                chunked_triangles(&chunks, run),
-                run_triangles(&full, run),
-                "run {run}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_landing_object_rebuilds_only_its_chunks() {
-        let groups = interleaved(300);
-        let cache = TessellationCache::new();
-        let rebuild = cache.rebuild(&groups);
-        let mut chunks = chunked(&groups, &[], &cache);
-        let mut uploads = 0;
-        // Nothing is ready: every chunk is built once, empty of Objects.
-        assert!(chunks.apply(&groups, &cache, None, |built| {
-            uploads += 1;
-            built
-        }));
-        let total = uploads;
-        assert!(total > 4);
-        uploads = 0;
-        assert!(chunks.apply(&groups, &cache, None, |built| {
-            uploads += 1;
-            built
-        }));
-        assert_eq!(uploads, 0, "nothing landed");
-        let mut landed = 0;
-        rebuild.run(|| {
-            landed += 1;
-            if landed == 1 {
-                uploads = 0;
-                assert!(chunks.apply(&groups, &cache, None, |built| {
-                    uploads += 1;
-                    built
-                }));
-            }
-        });
-        // The first Object has one group in the strokes and one in the fills.
-        assert_eq!(uploads, 2);
-    }
-
-    #[test]
-    fn a_frame_leaves_work_over_budget_for_the_next() {
-        let groups = interleaved(300);
-        let cache = TessellationCache::new();
-        cache.rebuild(&groups).run(|| {});
-        let mut chunks = chunked(&groups, &[], &cache);
-        let mut frames = 0;
-        loop {
-            let mut uploads = 0;
-            let done = chunks.apply(&groups, &cache, Some(Duration::ZERO), |built| {
-                uploads += 1;
-                built
-            });
-            assert_eq!(uploads, 1, "a frame with no budget builds one chunk");
-            frames += 1;
-            if done {
-                break;
-            }
-        }
-        assert_eq!(frames, chunks.chunks.len());
-        assert!(chunks.chunks.iter().all(|chunk| chunk.part.is_some()));
-    }
-
-    #[test]
-    fn applying_results_stays_inside_the_frame_budget() {
-        // Big outlines, as on the large benchmark Map.
-        let objects: Vec<ObjectRef> = (0..600).map(|_| object(1)).collect();
+    fn objects_meshed_together_get_the_meshes_of_one_by_one() {
+        let objects: Vec<ObjectRef> = (0..40).map(|_| object(1)).collect();
         let groups: Vec<VectorGroup> = objects
             .iter()
             .enumerate()
-            .map(|(i, &o)| {
-                let mut builder = Path::builder();
-                let n = 400;
-                for k in 0..n {
-                    let angle = k as f32 / n as f32 * std::f32::consts::TAU;
-                    let radius = 40.0 + (k % 7) as f32;
-                    let p = point(50.0 * i as f32 + radius * angle.cos(), radius * angle.sin());
-                    if k == 0 {
-                        builder.begin(p);
-                    } else {
-                        builder.line_to(p);
-                    }
-                }
-                builder.close();
-                VectorGroup::fill(
-                    builder.build(),
-                    Color::rgb(1, 2, 3),
-                    lyon::tessellation::FillRule::EvenOdd,
-                )
-                .of_object(o)
+            .flat_map(|(i, &o)| {
+                let x = 30.0 * i as f32;
+                [stroke(x, o), fill(x, Some(o))]
             })
             .collect();
+        let sources: Vec<Vec<&VectorGroup>> = objects
+            .iter()
+            .map(|o| groups.iter().filter(|g| g.object == Some(*o)).collect())
+            .collect();
+        let jobs: Vec<(&[&VectorGroup], Option<&Previous>)> =
+            sources.iter().map(|s| (s.as_slice(), None)).collect();
+        let together = mesh_objects(&jobs, &mut Tessellators::default());
+        let mut tessellators = Tessellators::default();
+        assert_eq!(together.len(), objects.len());
+        for (job, meshes) in jobs.iter().zip(&together) {
+            let alone = mesh_object(job.0, None, &mut tessellators);
+            let corners_of = |meshes: &[Arc<GroupMesh>]| -> Vec<Vec<[f32; 2]>> {
+                meshes.iter().map(|m| corners(m)).collect()
+            };
+            assert_eq!(corners_of(meshes), corners_of(&alone));
+        }
+        // And through `resolve`, which stores each in the cache.
         let cache = TessellationCache::new();
-        let rebuild = cache.rebuild(&groups);
-        let mut chunks = chunked(&groups, &[], &cache);
-        let budget = APPLY_BUDGET;
-        // A fake clock: every chunk uploaded costs a millisecond, whatever the machine.
-        let clock = std::cell::Cell::new(Duration::ZERO);
-        let tick = Duration::from_millis(1);
-        let allowed = (budget.as_millis() as usize).max(1);
-        let mut frames = Vec::new();
-        let mut frame = |chunks: &mut Chunked<Built>| {
-            let mut uploads = 0;
-            let done = chunks.apply_timed(
-                &groups,
-                &cache,
-                Some(budget),
-                || clock.get(),
-                |built| {
-                    uploads += 1;
-                    clock.set(clock.get() + tick);
-                    built
-                },
-            );
-            frames.push(uploads);
-            done
-        };
-        rebuild.run(|| {
-            frame(&mut chunks);
-        });
-        while !frame(&mut chunks) {}
-        assert!(
-            frames.iter().all(|&uploads| uploads <= allowed),
-            "a frame built more chunks than the {budget:?} budget allows: {frames:?}"
-        );
-        assert!(frames.contains(&allowed), "{frames:?}");
-        assert!(chunks.chunks.iter().all(|chunk| chunk.part.is_some()));
+        let resolved = resolve(&groups, &cache, &mut Tessellators::default());
+        assert_eq!(cache.len(), objects.len());
+        for (group, mesh) in groups.iter().zip(&resolved) {
+            let alone = mesh_group(group, &mut tessellators);
+            assert_eq!(corners(mesh.as_ref().unwrap()), corners(&alone));
+        }
     }
 
     #[test]

@@ -70,6 +70,82 @@ fn island() -> (Map, Id, Id, Id) {
     (map, terrain, land, mountains)
 }
 
+/// Terrain's answer for every point of a grid over `map`, against the outlines' own
+/// `contains`: land is inside a Landmass and outside every Lake.
+fn assert_terrain_matches_outlines(map: &Map) {
+    let mut cache = RoughnessCache::new();
+    let terrain = Terrain::of(map, &mut cache);
+    let mut land = Vec::new();
+    let mut lakes = Vec::new();
+    for id in map.ids() {
+        let Some(Node::Object(object)) = map.node(id) else {
+            continue;
+        };
+        let target = match object.kind {
+            ObjectKind::Landmass(_) => &mut land,
+            ObjectKind::Lake(_) | ObjectKind::River(_) => &mut lakes,
+            _ => continue,
+        };
+        target.push(cache.outline(map, id).unwrap());
+    }
+    let mut checked = [0; 2];
+    // Every 12.5 units, so points land on edges and corners as well as between them.
+    for i in -8..=88 {
+        for j in -8..=88 {
+            let point = [f64::from(i) * 12.5, f64::from(j) * 12.5];
+            let is_land = land.iter().any(|outline| outline.contains(point))
+                && !lakes.iter().any(|outline| outline.contains(point));
+            assert_eq!(terrain.allows(Placement::Land, point), is_land, "{point:?}");
+            assert_eq!(
+                terrain.allows(Placement::Water, point),
+                !is_land,
+                "{point:?}"
+            );
+            assert!(terrain.allows(Placement::Anywhere, point));
+            checked[usize::from(is_land)] += 1;
+        }
+    }
+    assert!(
+        checked[0] > 0 && checked[1] > 0,
+        "the grid has land and water"
+    );
+}
+
+#[test]
+fn terrain_agrees_with_the_outlines_everywhere() {
+    let (map, ..) = island();
+    assert_terrain_matches_outlines(&map);
+}
+
+#[test]
+fn terrain_agrees_with_outlines_of_several_parts_with_holes() {
+    let (mut map, terrain, ..) = island();
+    // Two islands in one Landmass, the second with a hole, far from the first.
+    map.execute(&Command::CreateLandmass {
+        id: Id::new(),
+        parent: Some(terrain),
+        index: None,
+        geometry: MultiPolygon(vec![
+            Polygon {
+                exterior: vec![[600.0, 50.0], [900.0, 120.0], [700.0, 300.0]],
+                holes: Vec::new(),
+            },
+            Polygon {
+                exterior: square(500.0, 950.0),
+                holes: vec![square(600.0, 700.0), square(800.0, 900.0)],
+            },
+        ]),
+        fill: None,
+    })
+    .unwrap();
+    // A rough default outline, so the outlines are not the shapes as drawn.
+    map.execute(&Command::SetDefaultRoughness {
+        roughness: ssmap_core::Roughness::new(20.0, 80.0, 3),
+    })
+    .unwrap();
+    assert_terrain_matches_outlines(&map);
+}
+
 fn brush(placement: Placement) -> ScatterBrush {
     ScatterBrush {
         density: 40.0,
@@ -103,7 +179,7 @@ fn scatter(map: &Map, layer: Id, placement: Placement, seed: u64) -> Option<Comm
         ScatterStroke {
             points: &points,
             radius: 80.0,
-            parent: layer,
+            parent: Some(layer),
             base: &base,
             variants: &variants,
         },
@@ -206,7 +282,7 @@ fn nothing_is_placed_when_the_constraint_allows_nowhere() {
         ScatterStroke {
             points: &points,
             radius: 50.0,
-            parent: mountains,
+            parent: Some(mountains),
             base: &base,
             variants: &[],
         },
@@ -269,15 +345,64 @@ fn the_eraser_removes_stamps_in_the_active_layer_only() {
             .unwrap();
         }
     }
-    let command = erase_command(&map, mountains, &[[0.0, 20.0], [60.0, 20.0]], 15.0).unwrap();
+    let command = erase_command(&map, Some(mountains), &[[0.0, 20.0], [60.0, 20.0]], 15.0).unwrap();
     map.execute(&command).unwrap();
     let left: Vec<f64> = positions(&map, mountains).iter().map(|p| p[0]).collect();
     assert_eq!(left, vec![300.0]);
     assert_eq!(positions(&map, other).len(), 3);
     assert_eq!(
-        erase_command(&map, mountains, &[[600.0, 600.0]], 15.0),
+        erase_command(&map, Some(mountains), &[[600.0, 600.0]], 15.0),
         None
     );
+}
+
+#[test]
+fn with_no_group_the_eraser_removes_top_level_stamps_only() {
+    let (mut map, _, _, mountains) = island();
+    for parent in [None, Some(mountains)] {
+        map.execute(&Command::CreateStamp {
+            id: Id::new(),
+            parent,
+            index: None,
+            stamp: Box::new(Stamp::new(asset("peak-1"), [10.0, 20.0])),
+        })
+        .unwrap();
+    }
+    let command = erase_command(&map, None, &[[0.0, 20.0], [60.0, 20.0]], 15.0).unwrap();
+    map.execute(&command).unwrap();
+    let top_stamps = map
+        .children(None)
+        .iter()
+        .filter(|&&id| matches!(map.node(id), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Stamp(_))))
+        .count();
+    assert_eq!(top_stamps, 0);
+    assert_eq!(positions(&map, mountains).len(), 1);
+}
+
+#[test]
+fn a_scatter_with_no_group_places_stamps_at_the_top_level() {
+    let (mut map, _, _, _) = island();
+    let terrain = Terrain::of(&map, &mut RoughnessCache::new());
+    let base = Stamp::new(asset("peak-1"), [0.0, 0.0]);
+    let points = [[50.0, 150.0], [250.0, 150.0]];
+    let command = scatter_command(
+        &brush(Placement::Anywhere),
+        ScatterStroke {
+            points: &points,
+            radius: 80.0,
+            parent: None,
+            base: &base,
+            variants: &[],
+        },
+        &terrain,
+        1,
+        sequential_ids(),
+    )
+    .unwrap();
+    assert!(matches!(command, Command::PlaceStamps { parent: None, .. }));
+    let before = map.children(None).len();
+    map.execute(&command).unwrap();
+    assert!(map.children(None).len() > before);
 }
 
 #[test]

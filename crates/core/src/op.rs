@@ -222,7 +222,7 @@ pub enum OpError {
     #[error("no node has id {0}")]
     NotFound(Id),
     /// The node is an Object, and only Layers hold children.
-    #[error("{0} is an Object; only Layers hold children")]
+    #[error("{0} is an Object; only Groups hold children")]
     NotALayer(Id),
     /// The index is past the end of the parent's children.
     #[error("index {index} is past the end of {len} children")]
@@ -312,6 +312,13 @@ impl Map {
                 if let Property::Link(was) = &old {
                     let now = self.node(id).and_then(Node::link);
                     self.relink(id, *was, now);
+                }
+                if let Property::Name(was) = &old {
+                    let now = self
+                        .node(id)
+                        .and_then(crate::map::node_name)
+                        .map(str::to_owned);
+                    self.renumber(Some(was), now.as_deref());
                 }
                 self.touch(Some(id));
                 Op::SetProperty { id, property: old }

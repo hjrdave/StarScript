@@ -56,7 +56,7 @@ fn launches_and_creates_a_layer() {
     let map = &harness.state().editor().map();
     assert_eq!(map.children(None).len(), 1);
     // The new Layer shows in the tree (and in the Properties breadcrumb) and is selected.
-    assert!(harness.query_all_by_label("Layer 001").next().is_some());
+    assert!(harness.query_all_by_label("Group 001").next().is_some());
     assert_eq!(harness.state().editor().selection(), map.children(None));
 
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
@@ -118,7 +118,7 @@ fn a_locked_layer_refuses_edits_with_a_visible_message() {
     let mut harness = app();
     common::new_layer(&mut harness);
     // Lock and eye show on hover; the Layers panel lists the new, topmost Layer first.
-    layers_row(&harness, "Layer 001").hover();
+    layers_row(&harness, "Group 001").hover();
     harness.run();
     harness.query_all_by_label("Lock").next().unwrap().click();
     harness.run();
@@ -132,12 +132,12 @@ fn a_locked_layer_refuses_edits_with_a_visible_message() {
     assert!(harness.state().editor().map().node(layer).unwrap().locked());
 
     // The hide toggle is refused, and the reason shows as a toast.
-    layers_row(&harness, "Layer 001").hover();
+    layers_row(&harness, "Group 001").hover();
     harness.run();
     harness.query_all_by_label("Hide").next().unwrap().click();
     harness.run();
     let editor = harness.state().editor();
-    let message = "“Layer 001” is locked";
+    let message = "“Group 001” is locked";
     assert_eq!(editor.notice().map(|n| n.text.as_str()), Some(message));
     harness.get_by_label(&format!("Error: {message}"));
     assert!(matches!(
@@ -226,7 +226,7 @@ fn save_as_then_open_round_trips_the_map() {
     assert_eq!(harness.state().editor().map().view(), edited_view);
     assert!(harness.state().editor().can_undo());
     assert_ne!(edited_view, saved_view);
-    assert!(harness.query_all_by_label("Layer 002").next().is_some());
+    assert!(harness.query_all_by_label("Group 002").next().is_some());
     assert_eq!(harness.state().recent_files(), std::slice::from_ref(&saved));
     // Undo the extra edit so the Ctrl+S below leaves the file with one more Layer.
     common::undo(&mut harness);
@@ -307,12 +307,8 @@ fn the_label_tool_places_a_label_and_types_its_text_in_one_undo_step() {
     let id = *id;
     assert_eq!(editor.label(id).map(|l| l.text.as_str()), Some("Ærendál"));
     assert_eq!(editor.undo_label(), Some("Add Label"));
-    // The Map had no Layer, so one was made for it.
-    let parent = editor.map().parent(id).unwrap();
-    assert!(matches!(
-        editor.map().node(parent),
-        Some(ssmap_core::Node::Layer(layer)) if layer.name == "Layer 001"
-    ));
+    // The Map had no Group, so the Label sits at the top level.
+    assert_eq!(editor.map().parent(id), None);
     // Its first line names it in the Layers panel and, with the Select tool back, in the
     // Properties breadcrumb. The Properties title is "Label", not its name.
     assert_eq!(
@@ -362,7 +358,7 @@ fn the_label_tool_places_a_label_and_types_its_text_in_one_undo_step() {
         harness.run();
     }
     let editor = harness.state().editor();
-    assert!(editor.map().children(Some(parent)).is_empty());
+    assert!(!editor.map().contains(id));
 }
 
 /// One Layer holding an island with a hole (0..400) and a Lake (100..200) above it.
