@@ -7,8 +7,9 @@
 
 use ssmap_core::file::MapFile;
 use ssmap_core::{
-    Canvas, Color, Command, CommandError, DistanceUnit, FillStyle, FillTexture, Grain, Id, Map,
-    Mottle, MultiPolygon, Node, ObjectKind, Polygon, Property, Scale,
+    Canvas, Color, Command, CommandError, DistanceUnit, FillStyle, FillTexture, Grain, Id,
+    MAX_TEXTURE_SCALE, MIN_TEXTURE_SCALE, Map, Mottle, MultiPolygon, Node, ObjectKind, Polygon,
+    Property, Scale,
 };
 
 fn square() -> MultiPolygon {
@@ -426,4 +427,15 @@ fn setting_a_textured_style_is_one_undoable_command() {
     let inverses = set_default(&mut map, textured()).unwrap();
     map.revert(inverses);
     assert_eq!(map.defaults().fill_style, FillStyle::FLAT);
+}
+
+/// Issue #712: a freshly picked texture starts at a middling strength with tiles 256 Canvas
+/// units wide, inside the allowed range, so the built-in textures don't visibly repeat.
+#[test]
+fn a_new_texture_starts_with_256_unit_tiles() {
+    let texture = FillTexture::new("textures/parchment".parse().unwrap());
+    assert_eq!(texture.scale, 256.0);
+    assert_eq!(texture.amount, 0.5);
+    assert_eq!(texture.problem(), None);
+    assert!((MIN_TEXTURE_SCALE..=MAX_TEXTURE_SCALE).contains(&texture.scale));
 }
