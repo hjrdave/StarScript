@@ -1,4 +1,11 @@
-// Tessellated vector fills. Colours arrive linear and premultiplied.
+// Tessellated vector fills and strokes. Colours arrive linear and premultiplied.
+//
+// A stroke vertex arrives where it sits on its path, with its normal, and the vertex stage
+// moves it out by half its stroke's width, read from `stroke_widths` (ADR 0021), so a width
+// change is a write to that table, not a new mesh. The fourth byte of `tex` says which kind a
+// vertex is: 1 for a stroke (`STROKE` in `vector/chunk.rs`), else 0. A stroke's `look` is its
+// normal as two f16 values and its `tint` its width slot, as a u32. Strokes have no grain,
+// mottle or texture, so the fragment stage gets zeros for those.
 //
 // A fill can carry grain (fine speckle), a mottle (large soft patches of a second colour) and
 // a texture (a tiling image). All are worked out from the Canvas position, so they stay put
@@ -10,16 +17,21 @@
 //   tex = (texture slot, texture amount, texture scale, unused). The slot is 0 for no texture,
 //         else slot * 255 is one more than its layer in the texture array.
 // The sizes and the scales are on log scales: min * pow(max / min, value).
+// The three attributes arrive as u32s, their first byte lowest, and a fill's are unpacked here.
 
 @group(1) @binding(0) var fill_textures: texture_2d_array<f32>;
 @group(1) @binding(1) var fill_sampler: sampler;
+// One width per texel, `WIDTH_ROW` a row (`WIDTH_ROW` in `vector/renderer.rs`).
+@group(2) @binding(0) var stroke_widths: texture_2d<f32>;
+
+const WIDTH_ROW: u32 = 1024u;
 
 struct VertexIn {
     @location(0) position: vec2<f32>,
     @location(1) color: vec4<f32>,
-    @location(2) look: vec4<f32>,
-    @location(3) tint: vec4<f32>,
-    @location(4) tex: vec4<f32>,
+    @location(2) look: u32,
+    @location(3) tint: u32,
+    @location(4) tex: u32,
 };
 
 struct VertexOut {
@@ -31,15 +43,37 @@ struct VertexOut {
     @location(4) @interpolate(flat) tex: vec4<f32>,
 };
 
+// Four bytes as numbers from 0 to 1, as a Unorm8x4 attribute gives them. Written out because
+// GLSL ES 3.0 has no unpackUnorm4x8.
+fn unorm_bytes(packed: u32) -> vec4<f32> {
+    return vec4<f32>(
+        f32(packed & 255u),
+        f32((packed >> 8u) & 255u),
+        f32((packed >> 16u) & 255u),
+        f32(packed >> 24u),
+    ) / 255.0;
+}
+
 @vertex
 fn vs_main(in: VertexIn) -> VertexOut {
     var out: VertexOut;
-    out.position = to_clip(in.position);
+    var position = in.position;
+    if ((in.tex >> 24u) == 1u) {
+        let normal = unpack2x16float(in.look);
+        let slot = vec2<i32>(i32(in.tint % WIDTH_ROW), i32(in.tint / WIDTH_ROW));
+        let width = textureLoad(stroke_widths, slot, 0).r;
+        position = in.position + normal * (width * 0.5);
+        out.look = vec4<f32>(0.0);
+        out.tint = vec4<f32>(0.0);
+        out.tex = vec4<f32>(0.0);
+    } else {
+        out.look = unorm_bytes(in.look);
+        out.tint = unorm_bytes(in.tint);
+        out.tex = unorm_bytes(in.tex);
+    }
+    out.position = to_clip(position);
     out.color = in.color;
-    out.look = in.look;
-    out.tint = in.tint;
-    out.tex = in.tex;
-    out.canvas = in.position;
+    out.canvas = position;
     return out;
 }
 

@@ -548,9 +548,9 @@ impl CanvasRenderer {
                 mask_cuts.push(mask_groups.len());
             }
             if !same_groups {
-                self.masks.set_runs(device, &mask_groups, &mask_cuts);
+                self.masks.set_runs(device, queue, &mask_groups, &mask_cuts);
             }
-            self.set_paint(device, scene.content.paint());
+            self.set_paint(device, queue, scene.content.paint());
             self.content_cuts = cuts;
             self.drawn_content = Some(scene.content.clone());
         }
@@ -674,7 +674,12 @@ impl CanvasRenderer {
         cuts
     }
 
-    fn set_paint(&mut self, device: &wgpu::Device, paint: Option<&Arc<PaintLayer>>) {
+    fn set_paint(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        paint: Option<&Arc<PaintLayer>>,
+    ) {
         let same = match (&self.drawn_paint, paint) {
             (Some(drawn), Some(paint)) => Arc::ptr_eq(drawn, paint),
             (None, None) => true,
@@ -703,8 +708,8 @@ impl CanvasRenderer {
         // One more run than cuts, so the last boundary is the end.
         cuts.pop();
         mask_cuts.pop();
-        self.paint.set_runs(device, &groups, &cuts);
-        self.paint_masks.set_runs(device, &masks, &mask_cuts);
+        self.paint.set_runs(device, queue, &groups, &cuts);
+        self.paint_masks.set_runs(device, queue, &masks, &mask_cuts);
     }
 
     /// Draws the Map's paint over the Canvas, clipped to land. Each step of the paint is drawn
@@ -786,7 +791,7 @@ impl CanvasRenderer {
                 VectorGroup::fill(builder.build(), board.backdrop.water, FillRule::NonZero)
             })
             .collect();
-        self.backdrop.set_groups(device, &fills);
+        self.backdrop.set_groups(device, queue, &fills);
         let oceans: Vec<OceanUniform> = boards
             .iter()
             .map(|board| OceanUniform {
