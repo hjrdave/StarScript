@@ -15,7 +15,7 @@ use ssmap_core::{
 };
 
 use super::cache::{Previous, TessellationCache, mesh_object};
-use super::{ObjectRef, Paint, VectorGroup, VectorShape};
+use super::{ObjectRef, Paint, VectorGroup, VectorShape, tessellated_width};
 use crate::color::ColorExt as _;
 use crate::fill_texture::slot_for;
 use crate::profile::{self, Stage};
@@ -242,8 +242,10 @@ fn bounds_of(vertices: &[Vertex], widths: &[f32]) -> [f32; 4] {
 /// Curve flattening tolerance in Canvas units.
 const TOLERANCE: f32 = 0.05;
 
-/// Adds one shape's triangles. A stroke also adds its width to `widths`, and its vertices
-/// point at it. A path lyon cannot tessellate draws nothing rather than failing the frame.
+/// Adds one shape's triangles. A stroke is tessellated at the top of its width range (see
+/// [`tessellated_width`]), and adds that width to `widths`, which its vertices point at; it is
+/// drawn at its own width by writing that to the width table instead. A path lyon cannot
+/// tessellate draws nothing rather than failing the frame.
 fn tessellate(
     shape: &VectorShape,
     geometry: &mut VertexBuffers<Vertex, u32>,
@@ -270,6 +272,7 @@ fn tessellate(
             );
         }
         Paint::Stroke { width } => {
+            let width = tessellated_width(width);
             let options = StrokeOptions::tolerance(TOLERANCE)
                 .with_line_width(width)
                 .with_line_join(LineJoin::Round)
@@ -296,7 +299,8 @@ fn tessellate(
 pub(super) struct GroupMesh {
     pub(super) vertices: Vec<Vertex>,
     pub(super) indices: Vec<u32>,
-    /// The width of each stroke in the group, which its vertices' width slots count from.
+    /// The width each stroke in the group was tessellated at, which its vertices' width slots
+    /// count from. It is drawn at the widest it can be, so its bounds hold any narrower one.
     pub(super) widths: Vec<f32>,
     pub(super) once: bool,
     pub(super) effect: bool,
@@ -331,6 +335,42 @@ pub(super) fn mesh_group(group: &VectorGroup, tessellators: &mut Tessellators) -
     }
 }
 
+/// The width each group's strokes are drawn at, in group order, as one array.
+#[derive(Default)]
+pub(super) struct DrawnWidths {
+    values: Vec<f32>,
+    /// Where each group's widths end in `values`.
+    ends: Vec<usize>,
+}
+
+impl DrawnWidths {
+    pub(super) fn of(groups: &[VectorGroup]) -> Self {
+        let mut drawn = Self {
+            values: Vec::new(),
+            ends: Vec::with_capacity(groups.len()),
+        };
+        for group in groups {
+            drawn.values.extend(group.stroke_widths());
+            drawn.ends.push(drawn.values.len());
+        }
+        drawn
+    }
+
+    /// The widths that the mesh of group `position` is drawn at: the group's own, or the ones
+    /// the mesh was tessellated at if the group is not known (or its strokes don't match).
+    pub(super) fn for_mesh<'a>(&'a self, position: usize, mesh: &'a GroupMesh) -> &'a [f32] {
+        let start = position
+            .checked_sub(1)
+            .and_then(|before| self.ends.get(before))
+            .copied()
+            .unwrap_or(0);
+        match self.ends.get(position) {
+            Some(&end) if end - start == mesh.widths.len() => &self.values[start..end],
+            _ => &mesh.widths,
+        }
+    }
+}
+
 /// The merged buffers and draws for a list of groups.
 pub(super) struct Built {
     pub(super) geometry: VertexBuffers<Vertex, u32>,
@@ -347,11 +387,16 @@ pub(super) struct Built {
 pub(super) fn build(groups: &[VectorGroup], cuts: &[usize], cache: &TessellationCache) -> Built {
     let mut tessellators = Tessellators::default();
     let meshes = resolve(groups, cache, &mut tessellators);
-    merge(&meshes, cuts)
+    merge(&meshes, &DrawnWidths::of(groups), cuts)
 }
 
-/// Merges the triangles of resolved groups into draws, split into runs at `cuts`.
-pub(super) fn merge(meshes: &[Option<Arc<GroupMesh>>], cuts: &[usize]) -> Built {
+/// Merges the triangles of resolved groups into draws, split into runs at `cuts`, with their
+/// strokes drawn at `drawn`.
+pub(super) fn merge(
+    meshes: &[Option<Arc<GroupMesh>>],
+    drawn: &DrawnWidths,
+    cuts: &[usize],
+) -> Built {
     let mut geometry: VertexBuffers<Vertex, u32> = VertexBuffers::new();
     let mut widths: Vec<f32> = Vec::new();
     let mut draws: Vec<Draw> = Vec::new();
@@ -373,7 +418,7 @@ pub(super) fn merge(meshes: &[Option<Arc<GroupMesh>>], cuts: &[usize]) -> Built 
         let start = geometry.indices.len() as u32;
         let base = geometry.vertices.len() as u32;
         let width_base = widths.len() as u32;
-        widths.extend_from_slice(&mesh.widths);
+        widths.extend_from_slice(drawn.for_mesh(position, mesh));
         geometry.vertices.extend(
             mesh.vertices
                 .iter()
@@ -630,7 +675,7 @@ mod tests {
             .map(|g| Some(Arc::new(mesh_group(g, &mut tessellators))))
             .collect();
         // A cut after every second group, and once-draws, so draws stay separate.
-        merge(&meshes, &[2, 4])
+        merge(&meshes, &DrawnWidths::default(), &[2, 4])
     }
 
     #[test]
@@ -752,7 +797,10 @@ mod tests {
         for shape in groups.iter().flat_map(|group| &group.shapes) {
             tessellate(shape, &mut geometry, &mut widths, &mut fill, &mut stroke);
         }
-        (geometry, widths)
+        // Drawn at the groups' own widths, not the tops of their ranges.
+        let drawn: Vec<f32> = groups.iter().flat_map(VectorGroup::stroke_widths).collect();
+        assert_eq!(drawn.len(), widths.len());
+        (geometry, drawn)
     }
 
     /// Where each vertex is drawn.
@@ -1097,6 +1145,165 @@ mod tests {
     }
 
     #[test]
+    fn a_width_change_within_its_range_keeps_every_mesh() {
+        let id = Id::new();
+        let cache = TessellationCache::new();
+        let before = landmass(id, 1, 0.0, 2.5);
+        build(&before, &[], &cache);
+        let old = kept(&cache, &before);
+        // Within (2, 4]: the same version, as a Shore edit leaves the Object.
+        let after = landmass(id, 1, 0.0, 3.9);
+        assert!(cache.is_ready(id, 1, &after), "nothing to tessellate");
+        let built = build(&after, &[], &cache);
+        let new = kept(&cache, &after);
+        assert!(old.iter().zip(&new).all(|(a, b)| Arc::ptr_eq(a, b)));
+        assert_eq!(built.widths, [3.9], "drawn at the new width");
+        // Out of the range: the outline is tessellated again.
+        let wider = landmass(id, 1, 0.0, 4.1);
+        assert!(!cache.is_ready(id, 1, &wider));
+        build(&wider, &[], &cache);
+        let newer = kept(&cache, &wider);
+        assert!(Arc::ptr_eq(&old[0], &newer[0]));
+        assert!(!Arc::ptr_eq(&old[1], &newer[1]));
+        assert_eq!(newer[1].widths, [8.0]);
+    }
+
+    /// A path with sharp turns, close and nearly back on itself, where lyon folds inner joins.
+    fn zigzag() -> Path {
+        let mut builder = Path::builder();
+        builder.begin(point(0.0, 0.0));
+        for (i, (x, y)) in [
+            (30.0, 2.0),
+            (4.0, 9.0),
+            (40.0, 14.0),
+            (38.0, 40.0),
+            (36.0, 15.0),
+            (60.0, 30.0),
+            (61.0, 0.0),
+            (70.0, 31.0),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            if i == 4 {
+                builder.quadratic_bezier_to(point(50.0, 60.0), point(x, y));
+            } else {
+                builder.line_to(point(x, y));
+            }
+        }
+        builder.end(false);
+        builder.build()
+    }
+
+    /// How a mesh covers a grid of samples over `path`'s stroke at `width`: how many samples it
+    /// covers outside the true stroke, and how many inside it are left uncovered.
+    fn coverage(path: &Path, width: f32, mesh: &[[[f32; 2]; 3]]) -> (usize, usize) {
+        let segments: Vec<([f32; 2], [f32; 2])> = {
+            let mut segments = Vec::new();
+            for event in lyon::path::iterator::PathIterator::flattened(path.iter(), TOLERANCE / 4.0)
+            {
+                if let lyon::path::Event::Line { from, to } = event {
+                    segments.push((from.to_array(), to.to_array()));
+                }
+            }
+            segments
+        };
+        let distance = |[x, y]: [f32; 2]| {
+            segments
+                .iter()
+                .map(|&([ax, ay], [bx, by])| {
+                    let (dx, dy) = (bx - ax, by - ay);
+                    let t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy).max(1e-12))
+                        .clamp(0.0, 1.0);
+                    (x - ax - t * dx).hypot(y - ay - t * dy)
+                })
+                .fold(f32::MAX, f32::min)
+        };
+        let inside = |[x, y]: [f32; 2], [a, b, c]: &[[f32; 2]; 3]| {
+            let side = |[px, py]: [f32; 2], [qx, qy]: [f32; 2]| {
+                (qx - px) * (y - py) - (qy - py) * (x - px)
+            };
+            let (d0, d1, d2) = (side(*a, *b), side(*b, *c), side(*c, *a));
+            (d0 >= 0.0 && d1 >= 0.0 && d2 >= 0.0) || (d0 <= 0.0 && d1 <= 0.0 && d2 <= 0.0)
+        };
+        let margin = TOLERANCE * 1.5;
+        let step = (width / 5.0).max(0.15);
+        let (mut outside, mut gaps) = (0, 0);
+        let mut y = -width - 2.0;
+        while y < 60.0 + width {
+            let mut x = -width - 2.0;
+            while x < 72.0 + width {
+                let d = distance([x, y]);
+                let covered = mesh.iter().any(|triangle| inside([x, y], triangle));
+                if covered && d > width / 2.0 + margin {
+                    outside += 1;
+                }
+                if !covered && d < width / 2.0 - margin {
+                    gaps += 1;
+                }
+                x += step;
+            }
+            y += step;
+        }
+        (outside, gaps)
+    }
+
+    /// `path`'s stroke tessellated at `tessellated` and drawn at `drawn`, as triangles.
+    fn stroke_triangles(path: &Path, tessellated: f32, drawn: f32) -> Vec<[[f32; 2]; 3]> {
+        let mut geometry: VertexBuffers<Vertex, u32> = VertexBuffers::new();
+        let options = StrokeOptions::tolerance(TOLERANCE)
+            .with_line_width(tessellated)
+            .with_line_join(LineJoin::Round)
+            .with_line_cap(LineCap::Round);
+        let _ = StrokeTessellator::new().tessellate_path(
+            path,
+            &options,
+            &mut BuffersBuilder::new(&mut geometry, |v: StrokeVertex| {
+                Vertex::stroke(
+                    v.position_on_path().to_array(),
+                    v.normal().to_array(),
+                    [0.0; 4],
+                    0,
+                )
+            }),
+        );
+        let corner = |i: u32| geometry.vertices[i as usize].drawn_position(&[drawn]);
+        geometry
+            .indices
+            .chunks_exact(3)
+            .map(|t| [corner(t[0]), corner(t[1]), corner(t[2])])
+            .collect()
+    }
+
+    /// The check on `WIDTH_RANGE` (ADR 0021): a mesh narrowed to the bottom of its range covers
+    /// what a fresh tessellation at that width covers, outside the stroke and inside it.
+    /// Widening, the control, draws outside, which shows the check can tell. The gaps that rule
+    /// out ranges of 3 and 4 are thinner than this grid sees; #692 measured them by rasterizing
+    /// the generated Map's coasts and sharp paths finely.
+    #[test]
+    fn a_mesh_narrowed_within_its_range_covers_what_a_fresh_one_does() {
+        for path in [wiggle(), zigzag()] {
+            for top in [2.0, 4.0, 8.0, 16.0] {
+                for drawn in [top / crate::vector::WIDTH_RANGE * 1.001, top * 0.7] {
+                    let fresh = coverage(&path, drawn, &stroke_triangles(&path, drawn, drawn));
+                    let narrowed = coverage(&path, drawn, &stroke_triangles(&path, top, drawn));
+                    assert!(
+                        narrowed.0 <= fresh.0 && narrowed.1 <= fresh.1 + 2,
+                        "{top} drawn at {drawn}: narrowed {narrowed:?}, fresh {fresh:?}"
+                    );
+                }
+            }
+        }
+        let path = zigzag();
+        let widened = coverage(&path, 16.0, &stroke_triangles(&path, 4.0, 16.0));
+        let fresh = coverage(&path, 16.0, &stroke_triangles(&path, 16.0, 16.0));
+        assert!(
+            widened.0 > fresh.0 + 3,
+            "widened {widened:?}, fresh {fresh:?}"
+        );
+    }
+
+    #[test]
     fn a_moved_fill_is_tessellated_again() {
         let id = Id::new();
         let cache = TessellationCache::new();
@@ -1171,7 +1378,8 @@ mod tests {
 
     #[test]
     fn a_stroke_is_drawn_where_lyon_puts_it_to_within_f16_precision() {
-        for width in [0.5, 2.0, 20.0] {
+        // Widths at the top of their range, so the mesh is tessellated at the width drawn.
+        for width in [0.5, 2.0, 16.0] {
             let group = VectorGroup {
                 shapes: vec![VectorShape {
                     path: Arc::new(wiggle()),
@@ -1234,8 +1442,11 @@ mod tests {
             .iter()
             .map(|g| Some(Arc::new(mesh_group(g, &mut Tessellators::default()))))
             .collect();
-        let built = merge(&meshes, &[]);
+        let built = merge(&meshes, &DrawnWidths::of(&groups), &[]);
         assert_eq!(built.widths, [2.0, 6.0]);
+        // Without the groups' widths, the meshes draw at the widths they were tessellated at.
+        let tops = merge(&meshes, &DrawnWidths::default(), &[]);
+        assert_eq!(tops.widths, [2.0, 8.0]);
         let slots: Vec<Option<u32>> = built
             .geometry
             .vertices

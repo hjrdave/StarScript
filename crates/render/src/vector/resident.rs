@@ -17,7 +17,7 @@ use std::ops::Range;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::chunk::{Draw, GroupMesh, MERGE_LIMIT, Vertex, union};
+use super::chunk::{Draw, DrawnWidths, GroupMesh, MERGE_LIMIT, Vertex, union};
 
 /// Space left over when the pages are laid out again, as a fraction of what is in them, so the
 /// next edits fit without another layout.
@@ -223,9 +223,12 @@ impl Resident {
     /// write so far (at least one mesh is always written), and the meshes not written are left
     /// out of the draws until a later update writes them. A budgeted update that runs out of
     /// room adds a page instead of laying every page out again, which would write everything.
+    /// Strokes are drawn at `widths`: a mesh already in the pages whose widths changed has only
+    /// its widths written (ADR 0021).
     pub(super) fn update(
         &mut self,
         meshes: &[Option<Arc<GroupMesh>>],
+        widths: &DrawnWidths,
         cuts: &[usize],
         budget: Option<Budget<'_>>,
         pages: &mut impl Pages,
@@ -288,6 +291,7 @@ impl Resident {
             written = self.lay_out(&drawn, pages);
             done = true;
         }
+        self.set_widths(meshes, widths);
         if let Some(dirty) = self.dirty_widths.take() {
             pages.write_widths(
                 dirty.start,
@@ -331,6 +335,29 @@ impl Resident {
             return Some(vertices as usize);
         }
         None
+    }
+
+    /// Puts the widths each mesh is drawn at in its width slots, marking the slots that change.
+    fn set_widths(&mut self, meshes: &[Option<Arc<GroupMesh>>], drawn: &DrawnWidths) {
+        for (position, mesh) in meshes.iter().enumerate() {
+            let Some(mesh) = mesh else { continue };
+            let Some(slot) = self.slots.get(&key(mesh)) else {
+                continue;
+            };
+            let range = slot.widths.start as usize..slot.widths.end as usize;
+            let want = drawn.for_mesh(position, mesh);
+            let Some(have) = self.width_values.get_mut(range.clone()) else {
+                continue;
+            };
+            if have != want && have.len() == want.len() {
+                have.copy_from_slice(want);
+                let range = slot.widths.clone();
+                self.dirty_widths = Some(match self.dirty_widths.take() {
+                    Some(dirty) => dirty.start.min(range.start)..dirty.end.max(range.end),
+                    None => range,
+                });
+            }
+        }
     }
 
     /// Finds width slots for `mesh`'s strokes and writes their widths there, growing the width
@@ -695,7 +722,7 @@ mod tests {
 
     /// The corners `merge` gives for run `run` of the same meshes.
     fn merged(meshes: &[Option<Arc<GroupMesh>>], cuts: &[usize], run: usize) -> Vec<[f32; 2]> {
-        let built = merge(meshes, cuts);
+        let built = merge(meshes, &DrawnWidths::default(), cuts);
         built.draws[built.runs[run].clone()]
             .iter()
             .flat_map(|draw| draw.indices.clone())
@@ -788,10 +815,13 @@ mod tests {
         let cuts = [3, 3, 8];
         let mut resident = Resident::new(u64::MAX);
         let mut arrays = Arrays::default();
-        resident.update(&meshes, &cuts, None, &mut arrays);
+        resident.update(&meshes, &DrawnWidths::default(), &cuts, None, &mut arrays);
         check_every_run(&resident, &arrays, &meshes, &cuts);
         // Laid out in order on one page, so neighbours merge into as few draws as `merge`.
-        assert_eq!(resident.draws.len(), merge(&meshes, &cuts).draws.len());
+        assert_eq!(
+            resident.draws.len(),
+            merge(&meshes, &DrawnWidths::default(), &cuts).draws.len()
+        );
     }
 
     #[test]
@@ -801,20 +831,24 @@ mod tests {
         let cuts = [10];
         let mut resident = Resident::new(u64::MAX);
         let mut arrays = Arrays::default();
-        resident.update(&meshes, &cuts, None, &mut arrays);
+        resident.update(&meshes, &DrawnWidths::default(), &cuts, None, &mut arrays);
         // Group 4 is edited into a bigger shape, which no longer fits its old place.
         let edited = meshes_of(&[blob(80.0, 40)]).remove(0);
         let size = edited.as_ref().unwrap().vertices.len();
         meshes[4] = edited;
-        let written = resident.update(&meshes, &cuts, None, &mut arrays).written;
+        let written = resident
+            .update(&meshes, &DrawnWidths::default(), &cuts, None, &mut arrays)
+            .written;
         assert_eq!(written, size, "only the edited mesh is written");
         assert_eq!(arrays.resets, 1, "the spare room took it");
         check_every_run(&resident, &arrays, &meshes, &cuts);
         // The edited group now sits apart from its neighbours, so its draw splits from theirs.
-        assert!(resident.draws.len() > merge(&meshes, &cuts).draws.len());
+        assert!(resident.draws.len() > merge(&meshes, &DrawnWidths::default(), &cuts).draws.len());
         // Nothing changed: nothing is written.
         assert_eq!(
-            resident.update(&meshes, &cuts, None, &mut arrays).written,
+            resident
+                .update(&meshes, &DrawnWidths::default(), &cuts, None, &mut arrays)
+                .written,
             0
         );
         check_every_run(&resident, &arrays, &meshes, &cuts);
@@ -826,10 +860,15 @@ mod tests {
         let mut meshes = meshes_of(&groups);
         let mut resident = Resident::new(u64::MAX);
         let mut arrays = Arrays::default();
-        resident.update(&meshes, &[], None, &mut arrays);
+        resident.update(&meshes, &DrawnWidths::default(), &[], None, &mut arrays);
         // A Group moved up: the same meshes in another stacking order.
         meshes.swap(1, 4);
-        assert_eq!(resident.update(&meshes, &[], None, &mut arrays).written, 0);
+        assert_eq!(
+            resident
+                .update(&meshes, &DrawnWidths::default(), &[], None, &mut arrays)
+                .written,
+            0
+        );
         check_every_run(&resident, &arrays, &meshes, &[]);
     }
 
@@ -839,18 +878,20 @@ mod tests {
         let mut meshes = meshes_of(&groups);
         let mut resident = Resident::new(u64::MAX);
         let mut arrays = Arrays::default();
-        resident.update(&meshes, &[], None, &mut arrays);
+        resident.update(&meshes, &DrawnWidths::default(), &[], None, &mut arrays);
         // Far more than the spare room: every group becomes a big blob.
         let blobs: Vec<VectorGroup> = (0..4).map(|i| blob(i as f32 * 30.0, 4000)).collect();
         meshes = meshes_of(&blobs);
         let total: usize = meshes.iter().flatten().map(|m| m.vertices.len()).sum();
-        let written = resident.update(&meshes, &[], None, &mut arrays).written;
+        let written = resident
+            .update(&meshes, &DrawnWidths::default(), &[], None, &mut arrays)
+            .written;
         assert_eq!(arrays.resets, 2);
         assert_eq!(written, total);
         check_every_run(&resident, &arrays, &meshes, &[]);
         assert_eq!(
             resident.draws.len(),
-            merge(&meshes, &[]).draws.len(),
+            merge(&meshes, &DrawnWidths::default(), &[]).draws.len(),
             "laid out in order again, so it merges as before"
         );
     }
@@ -869,7 +910,7 @@ mod tests {
         let limit = (biggest * 8).max(MIN_PAGE.1 as usize * 4) as u64;
         let mut resident = Resident::new(limit);
         let mut arrays = Arrays::default();
-        resident.update(&meshes, &[7], None, &mut arrays);
+        resident.update(&meshes, &DrawnWidths::default(), &[7], None, &mut arrays);
         assert!(resident.page_count() > 1);
         for (vertices, indices) in &arrays.pages {
             assert!(vertices.len() as u64 * 36 <= limit);
@@ -883,7 +924,7 @@ mod tests {
         let meshes = meshes_of(&[square(0.0, 10.0), blob(30.0, 4000), square(60.0, 10.0)]);
         let mut resident = Resident::new(1024 * 36);
         let mut arrays = Arrays::default();
-        resident.update(&meshes, &[], None, &mut arrays);
+        resident.update(&meshes, &DrawnWidths::default(), &[], None, &mut arrays);
         let small: Vec<_> = vec![meshes[0].clone(), None, meshes[2].clone()];
         assert_eq!(drawn(&resident, &arrays, 0), merged(&small, &[], 0));
     }
@@ -894,10 +935,10 @@ mod tests {
         let meshes = meshes_of(&groups);
         let mut resident = Resident::new(u64::MAX);
         let mut arrays = Arrays::default();
-        resident.update(&meshes, &[], None, &mut arrays);
+        resident.update(&meshes, &DrawnWidths::default(), &[], None, &mut arrays);
         let before = arrays.pages[0].0.len();
         let few = meshes[..2].to_vec();
-        resident.update(&few, &[], None, &mut arrays);
+        resident.update(&few, &DrawnWidths::default(), &[], None, &mut arrays);
         assert_eq!(arrays.resets, 2);
         assert!(arrays.pages[0].0.len() < before / 4);
         check_every_run(&resident, &arrays, &few, &[]);
@@ -951,7 +992,7 @@ mod tests {
         let meshes = resolved(&groups, &cache);
         let mut resident = Resident::new(u64::MAX);
         let mut arrays = Arrays::default();
-        resident.update(&meshes, &cuts, None, &mut arrays);
+        resident.update(&meshes, &DrawnWidths::default(), &cuts, None, &mut arrays);
         check_every_run(&resident, &arrays, &meshes, &cuts);
     }
 
@@ -964,7 +1005,7 @@ mod tests {
         let mut arrays = Arrays::default();
         // Nothing is ready: only the groups of no Object are drawn.
         let before = resolved(&groups, &cache);
-        resident.update(&before, &[], None, &mut arrays);
+        resident.update(&before, &DrawnWidths::default(), &[], None, &mut arrays);
         let plain: usize = before.iter().flatten().map(|m| m.vertices.len()).sum();
         let mut landed = 0;
         let mut first = None;
@@ -984,7 +1025,8 @@ mod tests {
                     limit: APPLY_BUDGET,
                     elapsed: &|| Duration::ZERO,
                 });
-                let update = resident.update(&meshes, &[], budget, &mut arrays);
+                let update =
+                    resident.update(&meshes, &DrawnWidths::default(), &[], budget, &mut arrays);
                 check_every_run(&resident, &arrays, &meshes, &[]);
                 first = Some((new.len(), update, size));
             }
@@ -1018,7 +1060,8 @@ mod tests {
                 limit: Duration::ZERO,
                 elapsed: &over,
             });
-            let update = resident.update(&meshes, &[], budget, &mut arrays);
+            let update =
+                resident.update(&meshes, &DrawnWidths::default(), &[], budget, &mut arrays);
             assert!(update.written > 0, "an update always writes a mesh");
             updates += 1;
             if update.done {
@@ -1058,6 +1101,7 @@ mod tests {
             let before = arrays.writes;
             let update = resident.update(
                 &meshes,
+                &DrawnWidths::default(),
                 &[],
                 Some(Budget {
                     limit: APPLY_BUDGET,
@@ -1108,13 +1152,13 @@ mod tests {
         let mut meshes = meshes_of(&groups);
         let mut resident = Resident::new(u64::MAX);
         let mut arrays = Arrays::default();
-        resident.update(&meshes, &[], None, &mut arrays);
+        resident.update(&meshes, &DrawnWidths::default(), &[], None, &mut arrays);
         check_every_run(&resident, &arrays, &meshes, &[]);
         // The middle stroke is edited: its old slot is freed and a new one written.
         let mut edited = outline(25.0, object());
         edited.shapes[0].paint = Paint::Stroke { width: 3.0 };
         meshes[1] = meshes_of(&[edited]).remove(0);
-        resident.update(&meshes, &[], None, &mut arrays);
+        resident.update(&meshes, &DrawnWidths::default(), &[], None, &mut arrays);
         assert_eq!(arrays.resets, 1, "the spare room took it");
         check_every_run(&resident, &arrays, &meshes, &[]);
     }
@@ -1125,7 +1169,7 @@ mod tests {
         let mut meshes = meshes_of(&[blob(0.0, 20_000), outline(0.0, object())]);
         let mut resident = Resident::new(u64::MAX);
         let mut arrays = Arrays::default();
-        resident.update(&meshes, &[], None, &mut arrays);
+        resident.update(&meshes, &DrawnWidths::default(), &[], None, &mut arrays);
         let strokes: Vec<VectorGroup> = (0..MIN_WIDTHS * 2)
             .map(|i| {
                 let mut group = outline(i as f32 * 3.0, object());
@@ -1136,13 +1180,50 @@ mod tests {
             })
             .collect();
         meshes.extend(meshes_of(&strokes));
-        resident.update(&meshes, &[], None, &mut arrays);
+        resident.update(&meshes, &DrawnWidths::default(), &[], None, &mut arrays);
         assert_eq!(
             arrays.resets, 1,
             "the pages had room, so nothing was laid out"
         );
         assert!(arrays.width_resets > 1, "the width buffer grew");
         check_every_run(&resident, &arrays, &meshes, &[]);
+    }
+
+    #[test]
+    fn a_width_change_within_its_range_writes_only_the_widths() {
+        let a = object();
+        let shore = |width: f32| -> Vec<VectorGroup> {
+            let mut outline = outline(0.0, a);
+            outline.shapes[0].paint = Paint::Stroke { width };
+            vec![square(0.0, 10.0).of_object(a), outline]
+        };
+        let cache = TessellationCache::new();
+        let mut resident = Resident::new(u64::MAX);
+        let mut arrays = Arrays::default();
+        let before = shore(2.5);
+        let meshes = resolved(&before, &cache);
+        resident.update(&meshes, &DrawnWidths::of(&before), &[], None, &mut arrays);
+        let writes = arrays.writes;
+        let after = shore(3.75);
+        let same = resolved(&after, &cache);
+        assert!(
+            meshes.iter().zip(&same).all(|(a, b)| match (a, b) {
+                (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+                _ => false,
+            }),
+            "the cache keeps the meshes"
+        );
+        let update = resident.update(&same, &DrawnWidths::of(&after), &[], None, &mut arrays);
+        assert_eq!(update.written, 0, "no vertices");
+        assert_eq!(arrays.writes, writes, "no mesh written");
+        let expected = merge(&same, &DrawnWidths::of(&after), &[]);
+        let corners: Vec<[f32; 2]> = expected
+            .geometry
+            .indices
+            .iter()
+            .map(|&i| expected.geometry.vertices[i as usize].drawn_position(&expected.widths))
+            .collect();
+        assert_eq!(drawn(&resident, &arrays, 0), corners, "drawn at 3.75");
     }
 
     /// Pages whose writes move a fake clock on.
