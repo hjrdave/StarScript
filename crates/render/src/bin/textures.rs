@@ -54,7 +54,7 @@ fn noise(seed: u32, cells_x: u32, cells_y: u32, u: f64, v: f64) -> f64 {
     top + (bottom - top) * ty
 }
 
-/// Layers of noise, each twice as fine and `persistence` times as strong as the last, from 0 to 1.
+/// Groups of noise, each twice as fine and `persistence` times as strong as the last, from 0 to 1.
 fn fractal(seed: u32, cells: u32, octaves: u32, persistence: f64, u: f64, v: f64) -> f64 {
     let (mut sum, mut weight, mut amplitude) = (0.0, 0.0, 1.0);
     for octave in 0..octaves {

@@ -13,21 +13,21 @@ use ssmap_core::{
     NodeRef, ObjectKind, PickIndex, Polygon, River, RiverPoint, RoughnessCache, Scale,
 };
 
-fn map_with_layer() -> (Map, Id) {
+fn map_with_group() -> (Map, Id) {
     let mut map = Map::new(Canvas::new(
         2048,
         2048,
         Scale::new(1.0, DistanceUnit::Miles),
     ));
-    let layer = Id::new();
-    map.execute(&Command::CreateLayer {
-        id: layer,
+    let group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: group,
         parent: None,
         index: None,
         name: "Water".into(),
     })
     .unwrap();
-    (map, layer)
+    (map, group)
 }
 
 fn path() -> Vec<RiverPoint> {
@@ -38,11 +38,11 @@ fn path() -> Vec<RiverPoint> {
     ]
 }
 
-fn add_river(map: &mut Map, layer: Id, river: River) -> Id {
+fn add_river(map: &mut Map, group: Id, river: River) -> Id {
     let id = Id::new();
     map.execute(&Command::CreateRiver {
         id,
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         river: Box::new(river),
     })
@@ -72,13 +72,13 @@ fn point(index: usize) -> NodeRef {
 
 #[test]
 fn a_river_has_an_outline_and_undo_removes_it() {
-    let (mut map, layer) = map_with_layer();
+    let (mut map, group) = map_with_group();
     let before = map.clone();
     let id = Id::new();
     let inverses = map
         .execute(&Command::CreateRiver {
             id,
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             river: Box::new(River::new(path())),
         })
@@ -88,17 +88,17 @@ fn a_river_has_an_outline_and_undo_removes_it() {
     assert!(outline.contains([400.0, 250.0]));
     map.revert(inverses);
     assert_eq!(map.node(id), None);
-    assert_eq!(map.children(Some(layer)), before.children(Some(layer)));
+    assert_eq!(map.children(Some(group)), before.children(Some(group)));
 }
 
 #[test]
 fn an_invalid_river_is_refused() {
-    let (mut map, layer) = map_with_layer();
+    let (mut map, group) = map_with_group();
     let one_point = River::new(vec![RiverPoint::new([0.0, 0.0], 5.0)]);
     let err = map
         .execute(&Command::CreateRiver {
             id: Id::new(),
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             river: Box::new(one_point),
         })
@@ -108,8 +108,8 @@ fn an_invalid_river_is_refused() {
 
 #[test]
 fn moving_a_point_regenerates_the_outline_and_undo_restores_it() {
-    let (mut map, layer) = map_with_layer();
-    let id = add_river(&mut map, layer, River::new(path()));
+    let (mut map, group) = map_with_group();
+    let id = add_river(&mut map, group, River::new(path()));
     let original = river(&map, id).clone();
     let inverses = map
         .execute(&Command::MoveNodes {
@@ -128,8 +128,8 @@ fn moving_a_point_regenerates_the_outline_and_undo_restores_it() {
 
 #[test]
 fn an_inserted_point_takes_the_width_where_it_lands() {
-    let (mut map, layer) = map_with_layer();
-    let id = add_river(&mut map, layer, River::new(path()));
+    let (mut map, group) = map_with_group();
+    let id = add_river(&mut map, group, River::new(path()));
     map.execute(&Command::InsertNode {
         id,
         edge: point(1),
@@ -143,8 +143,8 @@ fn an_inserted_point_takes_the_width_where_it_lands() {
 
 #[test]
 fn a_river_keeps_two_points() {
-    let (mut map, layer) = map_with_layer();
-    let id = add_river(&mut map, layer, River::new(path()));
+    let (mut map, group) = map_with_group();
+    let id = add_river(&mut map, group, River::new(path()));
     map.execute(&Command::DeleteNodes {
         id,
         nodes: vec![point(1)],
@@ -162,8 +162,8 @@ fn a_river_keeps_two_points() {
 
 #[test]
 fn transforming_a_river_moves_its_points_and_scales_its_widths() {
-    let (mut map, layer) = map_with_layer();
-    let id = add_river(&mut map, layer, River::new(path()));
+    let (mut map, group) = map_with_group();
+    let id = add_river(&mut map, group, River::new(path()));
     map.execute(&Command::Transform {
         ids: vec![id],
         transform: Affine([2.0, 0.0, 0.0, 2.0, 10.0, 0.0]),
@@ -176,8 +176,8 @@ fn transforming_a_river_moves_its_points_and_scales_its_widths() {
 
 #[test]
 fn a_new_seed_changes_the_bends_and_keeps_the_points() {
-    let (mut map, layer) = map_with_layer();
-    let id = add_river(&mut map, layer, River::new(path()));
+    let (mut map, group) = map_with_group();
+    let id = add_river(&mut map, group, River::new(path()));
     let before = river(&map, id).clone();
     map.execute(&Command::SetRiver {
         id,
@@ -191,8 +191,8 @@ fn a_new_seed_changes_the_bends_and_keeps_the_points() {
 
 #[test]
 fn rivers_refuse_region_edits_and_roughness() {
-    let (mut map, layer) = map_with_layer();
-    let id = add_river(&mut map, layer, River::new(path()));
+    let (mut map, group) = map_with_group();
+    let id = add_river(&mut map, group, River::new(path()));
     let region = MultiPolygon(vec![Polygon {
         exterior: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]],
         holes: Vec::new(),
@@ -217,12 +217,12 @@ fn rivers_refuse_region_edits_and_roughness() {
 
 #[test]
 fn rivers_draw_with_the_lakes_above_land() {
-    let (mut map, layer) = map_with_layer();
-    let id = add_river(&mut map, layer, River::new(path()));
+    let (mut map, group) = map_with_group();
+    let id = add_river(&mut map, group, River::new(path()));
     let land = Id::new();
     map.execute(&Command::CreateLandmass {
         id: land,
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         geometry: MultiPolygon(vec![Polygon {
             exterior: vec![[0.0, 0.0], [1000.0, 0.0], [1000.0, 1000.0], [0.0, 1000.0]],
@@ -236,10 +236,10 @@ fn rivers_draw_with_the_lakes_above_land() {
 
 #[test]
 fn a_river_is_picked_and_is_not_land_for_scatter() {
-    let (mut map, layer) = map_with_layer();
+    let (mut map, group) = map_with_group();
     map.execute(&Command::CreateLandmass {
         id: Id::new(),
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         geometry: MultiPolygon(vec![Polygon {
             exterior: vec![[0.0, 0.0], [1000.0, 0.0], [1000.0, 1000.0], [0.0, 1000.0]],
@@ -248,7 +248,7 @@ fn a_river_is_picked_and_is_not_land_for_scatter() {
         fill: None,
     })
     .unwrap();
-    let id = add_river(&mut map, layer, River::new(path()));
+    let id = add_river(&mut map, group, River::new(path()));
     let mut cache = RoughnessCache::new();
     let index = PickIndex::build(&map, &mut cache);
     assert_eq!(index.pick([400.0, 250.0]), Some(id));
@@ -260,10 +260,10 @@ fn a_river_is_picked_and_is_not_land_for_scatter() {
 
 #[test]
 fn a_river_survives_saving_and_opening() {
-    let (mut map, layer) = map_with_layer();
+    let (mut map, group) = map_with_group();
     let id = add_river(
         &mut map,
-        layer,
+        group,
         River::new(path()).with_seed(9).with_meander(0.8),
     );
     let dir = tempfile::tempdir().unwrap();
@@ -275,8 +275,8 @@ fn a_river_survives_saving_and_opening() {
 
 #[test]
 fn a_duplicated_river_moves_by_the_offset() {
-    let (mut map, layer) = map_with_layer();
-    let id = add_river(&mut map, layer, River::new(path()));
+    let (mut map, group) = map_with_group();
+    let id = add_river(&mut map, group, River::new(path()));
     let copy = Id::new();
     map.execute(&Command::Duplicate {
         ids: vec![id],

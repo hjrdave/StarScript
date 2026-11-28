@@ -58,7 +58,8 @@ enum Action {
     Brush {
         #[serde(default)]
         selection: Selection,
-        active_layer: Option<Id>,
+        #[serde(rename = "active_layer")]
+        active_group: Option<Id>,
         start: Point,
         region: MultiPolygon,
         #[serde(default)]
@@ -93,7 +94,7 @@ fn run(script: Script) -> Value {
             Action::Redo => restored(history.redo(&mut map)),
             Action::Brush {
                 selection,
-                active_layer,
+                active_group,
                 start,
                 region,
                 erase,
@@ -109,7 +110,7 @@ fn run(script: Script) -> Value {
                     &map,
                     &mut roughness,
                     &selection,
-                    active_layer,
+                    active_group,
                     stroke,
                     new_id,
                 ) {
@@ -151,8 +152,8 @@ fn restored<E: std::fmt::Display>(result: Result<Option<Selection>, E>) -> Value
 fn check(map: &Map) {
     map.validate().expect("the tree stays valid");
     for id in map.ids() {
-        if let Some(Node::Layer(layer)) = map.node(id)
-            && let Some(target) = layer.clip
+        if let Some(Node::Group(group)) = map.node(id)
+            && let Some(target) = group.clip
         {
             let is_landmass = matches!(
                 map.node(target),

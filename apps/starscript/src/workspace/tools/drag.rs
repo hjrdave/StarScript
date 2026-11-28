@@ -417,7 +417,7 @@ mod link_tests {
         }])
     }
 
-    /// Two Landmasses and a Stamp in three Layers, linked, with the first Landmass selected.
+    /// Two Landmasses and a Stamp in three Groups, linked, with the first Landmass selected.
     fn linked() -> (Editor, [Id; 3]) {
         let mut editor = Editor::new(Map::new(Canvas::new(
             500,
@@ -426,11 +426,11 @@ mod link_tests {
         )));
         let mut ids = [Id::new(), Id::new(), Id::new()];
         for (n, id) in ids.iter_mut().enumerate() {
-            let layer = Id::new();
+            let group = Id::new();
             assert!(
                 editor
-                    .run(Command::CreateLayer {
-                        id: layer,
+                    .run(Command::CreateEmptyGroup {
+                        id: group,
                         parent: None,
                         index: None,
                         name: format!("Layer {n}"),
@@ -440,14 +440,14 @@ mod link_tests {
             let command = if n == 2 {
                 Command::CreateStamp {
                     id: *id,
-                    parent: Some(layer),
+                    parent: Some(group),
                     index: None,
                     stamp: Box::new(MapStamp::new("pack/asset".parse().unwrap(), [200.0, 5.0])),
                 }
             } else {
                 Command::CreateLandmass {
                     id: *id,
-                    parent: Some(layer),
+                    parent: Some(group),
                     index: None,
                     geometry: square(n as f64 * 100.0),
                     fill: None,

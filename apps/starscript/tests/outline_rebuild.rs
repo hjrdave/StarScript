@@ -32,10 +32,10 @@ fn editor() -> Editor {
         1000,
         Scale::new(1.0, DistanceUnit::Miles),
     )));
-    let layer = Id::new();
+    let group = Id::new();
     editor
-        .run(Command::CreateLayer {
-            id: layer,
+        .run(Command::CreateEmptyGroup {
+            id: group,
             parent: None,
             index: None,
             name: "Land".into(),
@@ -45,7 +45,7 @@ fn editor() -> Editor {
         editor
             .run(Command::CreateLandmass {
                 id: Id::new(),
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 geometry: square(x),
                 fill: None,

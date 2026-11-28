@@ -34,7 +34,7 @@ fn app() -> (Harness<'static, MapMakerApp>, [Id; 3]) {
     common::expand_layers(&mut harness);
     let editor = harness.state_mut().active_editor_mut().unwrap();
     // A Group to hold the Labels, so the Layers panel has a row that holds them.
-    editor.new_layer().expect("a Group is made");
+    editor.new_empty_group().expect("a Group is made");
     let ids = [A, B, C].map(|at| {
         let (id, gesture) = editor.place_label(at).expect("a Label is placed");
         editor.end_gesture(gesture);
@@ -198,19 +198,19 @@ fn the_canvas_and_the_layers_panel_share_one_selection() {
     let (from, to) = around(&harness, A, B);
     box_drag(&mut harness, from, to, egui::Modifiers::NONE);
     // Both Labels sit in the Group the fixture made, which the panel shows as the selection's
-    // active Layer: grouping from the panel's menu acts on what the Canvas selected.
-    let layer = harness.state().editor().map().parent(a).unwrap();
-    assert_eq!(harness.state().editor().map().parent(b), Some(layer));
-    assert_eq!(harness.state().editor().active_layer(), Some(layer));
+    // active Group: grouping from the panel's menu acts on what the Canvas selected.
+    let group = harness.state().editor().map().parent(a).unwrap();
+    assert_eq!(harness.state().editor().map().parent(b), Some(group));
+    assert_eq!(harness.state().editor().active_group(), Some(group));
     // And the other way: a row clicked in the panel is what the Canvas now has selected.
-    // The Properties header names the Layer too; the Layers panel is the first match.
+    // The Properties header names the Group too; the Layers panel is the first match.
     harness
         .get_all_by_label("Group 001")
         .next()
         .expect("the Layers row")
         .click();
     harness.run();
-    assert_eq!(selection(&harness), vec![layer]);
+    assert_eq!(selection(&harness), vec![group]);
 }
 
 #[test]
@@ -304,8 +304,8 @@ fn the_panel_menu_pastes_what_the_canvas_copied() {
     harness.get_by_label("Copy").click();
     harness.run();
 
-    let layer = harness.state().editor().map().parent(a).unwrap();
-    let before = harness.state().editor().map().children(Some(layer)).len();
+    let group = harness.state().editor().map().parent(a).unwrap();
+    let before = harness.state().editor().map().children(Some(group)).len();
     harness
         .get_all_by_label("Group 001")
         .next()
@@ -316,5 +316,5 @@ fn the_panel_menu_pastes_what_the_canvas_copied() {
     harness.run();
     harness.run();
     let editor = harness.state().editor();
-    assert_eq!(editor.map().children(Some(layer)).len(), before + 1);
+    assert_eq!(editor.map().children(Some(group)).len(), before + 1);
 }

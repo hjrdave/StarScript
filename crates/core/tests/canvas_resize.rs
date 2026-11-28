@@ -21,9 +21,9 @@ fn square(x: f64, y: f64, size: f64) -> MultiPolygon {
 
 fn map_with_landmass(geometry: MultiPolygon) -> (Map, Id) {
     let mut map = Map::new(Canvas::new(100, 80, Scale::new(1.0, DistanceUnit::Miles)));
-    let layer = Id::new();
-    map.execute(&Command::CreateLayer {
-        id: layer,
+    let group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: group,
         parent: None,
         index: None,
         name: "Land".into(),
@@ -32,7 +32,7 @@ fn map_with_landmass(geometry: MultiPolygon) -> (Map, Id) {
     let id = Id::new();
     map.execute(&Command::CreateLandmass {
         id,
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         geometry,
         fill: None,
@@ -110,10 +110,10 @@ fn membership_changes_only_when_asked() {
 #[test]
 fn membership_needs_an_unlocked_object() {
     let (mut map, id) = map_with_landmass(square(0.0, 0.0, 5.0));
-    let layer = map.view().layers[0].id;
+    let group = map.view().layers[0].id;
     assert!(matches!(
         map.execute(&Command::SetMembership {
-            ids: vec![layer],
+            ids: vec![group],
             membership: Membership::OffCanvas,
         }),
         Err(CommandError::NotAnObject(_))

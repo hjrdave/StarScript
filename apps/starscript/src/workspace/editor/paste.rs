@@ -86,7 +86,7 @@ impl Editor {
         })
     }
 
-    /// Copies the selected Layers and Objects, with everything inside them, locked ones too.
+    /// Copies the selected Groups and Objects, with everything inside them, locked ones too.
     /// Returns false when nothing is selected.
     pub fn copy_selection(&mut self) -> bool {
         let roots = self.selected_roots();
@@ -122,7 +122,7 @@ impl Editor {
         Clipboard::new(subtrees, centre)
     }
 
-    /// Copies the selection, then removes the originals as one Undo step. Locked Layers and
+    /// Copies the selection, then removes the originals as one Undo step. Locked Groups and
     /// Objects are copied but stay.
     pub fn cut_selection(&mut self) {
         if self.gesture.is_some() || !self.copy_selection() {
@@ -142,7 +142,7 @@ impl Editor {
         }
     }
 
-    /// Whether `id`, a Layer above it or anything inside it is locked.
+    /// Whether `id`, a Group above it or anything inside it is locked.
     pub(super) fn branch_locked(&self, id: Id) -> bool {
         let mut stack = vec![id];
         self.map.is_locked(id) || {
@@ -156,7 +156,7 @@ impl Editor {
     }
 
     /// Pastes what Copy or Cut took, as one Undo step, with the middle of the pasted Objects
-    /// at `at` (Canvas units). It goes above the selected Layer, or on top when nothing is
+    /// at `at` (Canvas units). It goes above the selected Group, or on top when nothing is
     /// selected, and the pasted items become the Selection. Returns their ids.
     pub fn paste(&mut self, at: [f64; 2]) -> Option<Vec<Id>> {
         if self.gesture.is_some() {
@@ -167,7 +167,7 @@ impl Editor {
     }
 
     /// Pastes `clipboard` as [`Editor::paste`] does, leaving this Map's own clipboard alone:
-    /// what a Layer or Object dragged in from another window's Map copies.
+    /// what a Group or Object dragged in from another window's Map copies.
     pub fn paste_clipboard(&mut self, mut clipboard: Clipboard, at: [f64; 2]) -> Option<Vec<Id>> {
         if self.gesture.is_some() {
             return None;
@@ -237,10 +237,10 @@ impl Editor {
                 None => (None, None),
             });
         }
-        let group = match selected.and_then(|id| self.map.node(id).map(|n| (id, n.is_layer()))) {
+        let group = match selected.and_then(|id| self.map.node(id).map(|n| (id, n.is_group()))) {
             Some((id, true)) => Some(id),
             Some((id, false)) => self.map.parent(id),
-            None => self.active_layer.filter(|&id| self.map.contains(id)),
+            None => self.active_group.filter(|&id| self.map.contains(id)),
         };
         Some((group, None))
     }

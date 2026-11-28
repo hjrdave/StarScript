@@ -1,5 +1,5 @@
 //! The "what's missing, proceed?" popup shown before a Paste into a Map that lacks something
-//! the copied layers need.
+//! the copied groups need.
 
 use eframe::egui;
 use ssmap_core::PasteGaps;

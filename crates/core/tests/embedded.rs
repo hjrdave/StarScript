@@ -56,12 +56,12 @@ fn font(file: &str, data: &[u8]) -> EmbedFont {
     }
 }
 
-/// A Map with a Layer and a Stamp of each of `assets`.
+/// A Map with a Group and a Stamp of each of `assets`.
 fn map_with_stamps(assets: &[&str]) -> Map {
     let mut map = empty_map();
-    let layer = Id::new();
-    map.execute(&Command::CreateLayer {
-        id: layer,
+    let group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: group,
         parent: None,
         index: None,
         name: "Land".into(),
@@ -70,7 +70,7 @@ fn map_with_stamps(assets: &[&str]) -> Map {
     for asset in assets {
         map.execute(&Command::CreateStamp {
             id: Id::new(),
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             stamp: Box::new(Stamp::new(
                 AssetRef::new("test-pack", *asset).unwrap(),

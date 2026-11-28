@@ -13,12 +13,12 @@ fn empty_map() -> Map {
     Map::new(Canvas::new(100, 100, Scale::new(1.0, DistanceUnit::Miles)))
 }
 
-/// A Map with one Layer holding one Stamp; returns `(map, layer, stamp)`.
+/// A Map with one Group holding one Stamp; returns `(map, group, stamp)`.
 fn map_with_stamp() -> (Map, Id, Id) {
     let mut map = empty_map();
-    let layer = Id::new();
-    map.execute(&Command::CreateLayer {
-        id: layer,
+    let group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: group,
         parent: None,
         index: None,
         name: "Land".into(),
@@ -27,12 +27,12 @@ fn map_with_stamp() -> (Map, Id, Id) {
     let stamp = Id::new();
     map.execute(&Command::CreateStamp {
         id: stamp,
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         stamp: Box::new(Stamp::default()),
     })
     .unwrap();
-    (map, layer, stamp)
+    (map, group, stamp)
 }
 
 fn object_name(map: &Map, id: Id) -> Option<String> {
@@ -64,11 +64,11 @@ fn trims_the_name() {
 }
 
 #[test]
-fn a_layer_is_not_an_object() {
-    let (mut map, layer, _) = map_with_stamp();
+fn a_group_is_not_an_object() {
+    let (mut map, group, _) = map_with_stamp();
     assert!(matches!(
-        map.execute(&rename(layer, "Nope")),
-        Err(CommandError::NotAnObject(id)) if id == layer
+        map.execute(&rename(group, "Nope")),
+        Err(CommandError::NotAnObject(id)) if id == group
     ));
 }
 

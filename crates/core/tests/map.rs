@@ -4,7 +4,7 @@
     reason = "tests and benches may panic on failure"
 )]
 use ssmap_core::{
-    Canvas, DistanceUnit, Id, Lake, Landmass, Layer, Map, MapView, MultiPolygon, Node, Object,
+    Canvas, DistanceUnit, Group, Id, Lake, Landmass, Map, MapView, MultiPolygon, Node, Object,
     ObjectKind, Op, OpError, Polygon, Property, Scale, Stamp, Subtree,
 };
 
@@ -16,10 +16,10 @@ fn empty_map() -> Map {
     ))
 }
 
-fn layer(name: &str) -> Subtree {
+fn empty_group(name: &str) -> Subtree {
     Subtree {
         id: Id::new(),
-        node: Node::Layer(Layer::new(name)),
+        node: Node::Group(Group::new(name)),
         children: Vec::new(),
     }
 }
@@ -53,14 +53,14 @@ fn ids_are_uuid_v7() {
 fn objects_can_sit_at_the_top_level() {
     let mut map = empty_map();
     let stamp = insert(&mut map, None, object(ObjectKind::Stamp(Stamp::default())));
-    let group = insert(&mut map, None, layer("Group"));
+    let group = insert(&mut map, None, empty_group("Group"));
     assert_eq!(map.children(None), [stamp, group]);
     assert_eq!(map.parent(stamp), None);
     assert_eq!(map.validate(), Ok(()));
     let copy = Map::from_view(map.view()).unwrap();
     assert_eq!(copy.view(), map.view());
 
-    // Into a Layer and back out, undone by the inverse Op.
+    // Into a Group and back out, undone by the inverse Op.
     let to = |parent, index| Op::Move {
         id: stamp,
         parent,
@@ -75,12 +75,12 @@ fn objects_can_sit_at_the_top_level() {
 }
 
 #[test]
-fn top_level_objects_and_layers_draw_in_one_order_with_water_above_its_run() {
+fn top_level_objects_and_groups_draw_in_one_order_with_water_above_its_run() {
     let mut map = empty_map();
     let mut add = |parent, kind| insert(&mut map, parent, object(kind));
     let lake = add(None, ObjectKind::Lake(Lake::default()));
     let land = add(None, ObjectKind::Landmass(Landmass::default()));
-    let group = insert(&mut map, None, layer("Group"));
+    let group = insert(&mut map, None, empty_group("Group"));
     let mut add = |parent, kind| insert(&mut map, parent, object(kind));
     let inside = add(Some(group), ObjectKind::Stamp(Stamp::default()));
     let top = add(None, ObjectKind::Stamp(Stamp::default()));
@@ -90,7 +90,7 @@ fn top_level_objects_and_layers_draw_in_one_order_with_water_above_its_run() {
 #[test]
 fn objects_cannot_hold_children() {
     let mut map = empty_map();
-    let land = insert(&mut map, None, layer("Land"));
+    let land = insert(&mut map, None, empty_group("Land"));
     let stamp = insert(
         &mut map,
         Some(land),
@@ -103,14 +103,14 @@ fn objects_cannot_hold_children() {
             index: 0,
         })
         .unwrap_err();
-    assert_eq!(err, OpError::NotALayer(stamp));
+    assert_eq!(err, OpError::NotAGroup(stamp));
 }
 
 #[test]
-fn a_layer_cannot_move_into_its_own_descendant() {
+fn a_group_cannot_move_into_its_own_descendant() {
     let mut map = empty_map();
-    let outer = insert(&mut map, None, layer("Outer"));
-    let inner = insert(&mut map, Some(outer), layer("Inner"));
+    let outer = insert(&mut map, None, empty_group("Outer"));
+    let inner = insert(&mut map, Some(outer), empty_group("Inner"));
     let err = map
         .apply(Op::Move {
             id: outer,
@@ -122,9 +122,9 @@ fn a_layer_cannot_move_into_its_own_descendant() {
 }
 
 #[test]
-fn objects_refuse_the_properties_only_a_layer_has() {
+fn objects_refuse_the_properties_only_a_group_has() {
     let mut map = empty_map();
-    let land = insert(&mut map, None, layer("Land"));
+    let land = insert(&mut map, None, empty_group("Land"));
     let stamp = insert(
         &mut map,
         Some(land),
@@ -148,7 +148,7 @@ fn objects_refuse_the_properties_only_a_layer_has() {
 #[test]
 fn only_landmasses_and_lakes_have_geometry() {
     let mut map = empty_map();
-    let land = insert(&mut map, None, layer("Land"));
+    let land = insert(&mut map, None, empty_group("Land"));
     let stamp = insert(
         &mut map,
         Some(land),
@@ -166,7 +166,7 @@ fn only_landmasses_and_lakes_have_geometry() {
 #[test]
 fn touched_nodes_get_a_new_version_and_others_keep_theirs() {
     let mut map = empty_map();
-    let land = insert(&mut map, None, layer("Land"));
+    let land = insert(&mut map, None, empty_group("Land"));
     let island = insert(
         &mut map,
         Some(land),
@@ -202,8 +202,8 @@ fn touched_nodes_get_a_new_version_and_others_keep_theirs() {
 #[test]
 fn moving_touches_both_parents() {
     let mut map = empty_map();
-    let a = insert(&mut map, None, layer("A"));
-    let b = insert(&mut map, None, layer("B"));
+    let a = insert(&mut map, None, empty_group("A"));
+    let b = insert(&mut map, None, empty_group("B"));
     let stamp = insert(
         &mut map,
         Some(a),
@@ -222,10 +222,10 @@ fn moving_touches_both_parents() {
 }
 
 #[test]
-fn removing_a_layer_returns_its_whole_branch() {
+fn removing_a_group_returns_its_whole_branch() {
     let mut map = empty_map();
-    let land = insert(&mut map, None, layer("Land"));
-    let group = insert(&mut map, Some(land), layer("Group"));
+    let land = insert(&mut map, None, empty_group("Land"));
+    let group = insert(&mut map, Some(land), empty_group("Group"));
     let stamp = insert(
         &mut map,
         Some(group),
@@ -243,14 +243,14 @@ fn removing_a_layer_returns_its_whole_branch() {
 
 #[test]
 fn from_view_rejects_duplicate_ids() {
-    let layer = layer("Land");
+    let group = empty_group("Land");
     let view = MapView {
         canvas: empty_map().canvas().clone(),
         boards: Vec::new(),
         primary: None,
         defaults: Default::default(),
         strokes: Vec::new(),
-        layers: vec![layer.clone(), layer],
+        layers: vec![group.clone(), group],
         embedded: Default::default(),
         export_settings: Default::default(),
         brush_settings: Default::default(),

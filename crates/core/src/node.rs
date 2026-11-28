@@ -15,7 +15,7 @@ use crate::river::River;
 use crate::roughness::Roughness;
 use crate::shore::{ShoreKind, ShoreStyle};
 
-/// A Layer or an Object.
+/// A Group or an Object.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
 #[allow(
@@ -23,29 +23,30 @@ use crate::shore::{ShoreKind, ShoreStyle};
     reason = "nodes live inline in the entry map and are never moved in bulk; boxing every Object costs an allocation per Object"
 )]
 pub enum Node {
-    /// A Layer.
-    Layer(Layer),
+    /// A Group. Stored as `layer`, its name before ADR 0018.
+    #[serde(rename = "layer")]
+    Group(Group),
     /// An Object.
     Object(Object),
 }
 
 impl Node {
-    /// Whether this is a Layer.
-    pub fn is_layer(&self) -> bool {
-        matches!(self, Node::Layer(_))
+    /// Whether this is a Group.
+    pub fn is_group(&self) -> bool {
+        matches!(self, Node::Group(_))
     }
 
-    /// Whether this node is locked itself, not counting a locked Layer above it.
+    /// Whether this node is locked itself, not counting a locked Group above it.
     pub fn locked(&self) -> bool {
         match self {
-            Node::Layer(layer) => layer.locked,
+            Node::Group(group) => group.locked,
             Node::Object(object) => object.locked,
         }
     }
 
     pub(crate) fn set_link(&mut self, link: Option<Id>) {
         match self {
-            Node::Layer(layer) => layer.link = link,
+            Node::Group(group) => group.link = link,
             Node::Object(object) => object.link = link,
         }
     }
@@ -53,38 +54,38 @@ impl Node {
     /// The Link set this node belongs to, if any.
     pub fn link(&self) -> Option<Id> {
         match self {
-            Node::Layer(layer) => layer.link,
+            Node::Group(group) => group.link,
             Node::Object(object) => object.link,
         }
     }
 }
 
-/// A container of Objects and other Layers. A Group is just a nested Layer.
+/// A container of Objects and other Groups. A Group is just a nested Group.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
-pub struct Layer {
-    /// The Layer's name.
+pub struct Group {
+    /// The Group's name.
     pub name: String,
-    /// Whether the Layer and what it holds are drawn.
+    /// Whether the Group and what it holds are drawn.
     pub visible: bool,
-    /// Whether the Layer refuses Commands, along with everything inside it.
+    /// Whether the Group refuses Commands, along with everything inside it.
     pub locked: bool,
-    /// Whether everything inside the Layer is pinned to the Canvas: it refuses to be moved or
+    /// Whether everything inside the Group is pinned to the Canvas: it refuses to be moved or
     /// transformed, as a pinned Object does, while its shape and settings stay editable.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pinned: bool,
     /// From 0 (transparent) to 1 (opaque).
     pub opacity: f32,
-    /// The Landmass this Layer is clipped to, if any.
+    /// The Landmass this Group is clipped to, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clip: Option<Id>,
-    /// Whether the Layer is attached to the Layer below it: it clips to the Landmasses in that
-    /// Layer, at any depth. Takes the place of `clip` while on.
+    /// Whether the Group is attached to the Layer below it: it clips to the Landmasses in that
+    /// Group, at any depth. Takes the place of `clip` while on.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub attached: bool,
     /// Draws the Stamps directly inside by Anchor height, lower in front (ADR 0003).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub depth_sort: bool,
-    /// The Link set this Layer belongs to: Layers and Objects with the same id move and
+    /// The Link set this Group belongs to: Groups and Objects with the same id move and
     /// transform together. A set of one links nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub link: Option<Id>,
@@ -93,8 +94,8 @@ pub struct Layer {
     pub extra: Extra,
 }
 
-impl Layer {
-    /// A visible, unlocked, fully opaque Layer called `name`, with nothing set.
+impl Group {
+    /// A visible, unlocked, fully opaque Group called `name`, with nothing set.
     pub fn new(name: impl Into<String>) -> Self {
         Self {
             name: name.into(),
@@ -119,10 +120,10 @@ pub struct Object {
     pub name: Option<String>,
     /// Whether the Object refuses Commands.
     pub locked: bool,
-    /// Whether the Object is drawn. A hidden Layer above hides it as well.
+    /// Whether the Object is drawn. A hidden Group above hides it as well.
     #[serde(default = "shown", skip_serializing_if = "is_shown")]
     pub visible: bool,
-    /// From 0 (transparent) to 1 (opaque), multiplied by the opacity of every Layer above.
+    /// From 0 (transparent) to 1 (opaque), multiplied by the opacity of every Group above.
     #[serde(default = "opaque", skip_serializing_if = "is_opaque")]
     pub opacity: f32,
     /// Whether the Object refuses to be moved or transformed, while its shape and settings
@@ -135,7 +136,7 @@ pub struct Object {
     pub membership: Membership,
     /// What the Object is, with that kind's own settings.
     pub kind: ObjectKind,
-    /// The Link set this Object belongs to, as on a [`Layer`].
+    /// The Link set this Object belongs to, as on a [`Group`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub link: Option<Id>,
     /// Fields from a newer file format that this version keeps without reading.

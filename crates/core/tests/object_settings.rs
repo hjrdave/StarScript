@@ -1,5 +1,5 @@
 //! An Object's own visibility and opacity, which every Object has whether or not it sits in a
-//! Layer (ADR 0018).
+//! Group (ADR 0018).
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -64,7 +64,7 @@ fn a_hidden_object_does_not_draw_and_undo_shows_it() {
 }
 
 #[test]
-fn a_hidden_layer_hides_a_visible_object_inside_it() {
+fn a_hidden_group_hides_a_visible_object_inside_it() {
     let (mut map, [a, _]) = two_landmasses();
     let group = Id::new();
     map.execute(&Command::CreateGroup {

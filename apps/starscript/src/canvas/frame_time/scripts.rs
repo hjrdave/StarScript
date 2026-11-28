@@ -109,7 +109,7 @@ pub(super) fn names() -> String {
 pub(super) struct World {
     pub map: Map,
     pub cache: RoughnessCache,
-    layer: Id,
+    group: Id,
     landmasses: Vec<Id>,
     stamps: Vec<Id>,
     terrain: Terrain,
@@ -118,10 +118,10 @@ pub(super) struct World {
 }
 
 impl World {
-    /// Wraps a generated Map: `layer` holds its `landmasses`, then its Stamps. For a script
+    /// Wraps a generated Map: `group` holds its `landmasses`, then its Stamps. For a script
     /// that needs it, the Map gets a high Map-wide Roughness first.
-    pub(super) fn new(mut map: Map, layer: Id, landmasses: usize, script: Script) -> Self {
-        let children = map.children(Some(layer)).to_vec();
+    pub(super) fn new(mut map: Map, group: Id, landmasses: usize, script: Script) -> Self {
+        let children = map.children(Some(group)).to_vec();
         let (land, stamps) = children.split_at(landmasses.min(children.len()));
         let (land, stamps) = (land.to_vec(), stamps.to_vec());
         if script.rough() {
@@ -144,7 +144,7 @@ impl World {
         Self {
             map,
             cache,
-            layer,
+            group,
             landmasses: land,
             stamps,
             terrain,
@@ -239,7 +239,7 @@ pub(super) fn edit(script: Script, frame: usize, world: &mut World) {
                 &world.map,
                 &mut world.cache,
                 selection,
-                Some(world.layer),
+                Some(world.group),
                 stroke,
                 Id::new(),
             );
@@ -292,7 +292,7 @@ pub(super) fn edit(script: Script, frame: usize, world: &mut World) {
                 ScatterStroke {
                     points: &points,
                     radius: 150.0,
-                    parent: Some(world.layer),
+                    parent: Some(world.group),
                     base: &world.base_stamp,
                     variants: &[],
                 },

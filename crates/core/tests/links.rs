@@ -1,4 +1,4 @@
-//! Links: Layers and Objects that move and transform together (issue #263).
+//! Links: Groups and Objects that move and transform together (issue #263).
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -19,9 +19,9 @@ fn empty_map() -> Map {
     ))
 }
 
-fn layer(map: &mut Map, parent: Option<Id>, name: &str) -> Id {
+fn empty_group(map: &mut Map, parent: Option<Id>, name: &str) -> Id {
     let id = Id::new();
-    map.execute(&Command::CreateLayer {
+    map.execute(&Command::CreateEmptyGroup {
         id,
         parent,
         index: None,
@@ -94,7 +94,10 @@ fn translate(map: &mut Map, ids: &[Id], offset: [f64; 2]) -> Result<(), CommandE
 /// Two Landmasses in different Groups, linked.
 fn linked_pair() -> (Map, Id, Id, Id, Id) {
     let mut map = empty_map();
-    let (g1, g2) = (layer(&mut map, None, "G1"), layer(&mut map, None, "G2"));
+    let (g1, g2) = (
+        empty_group(&mut map, None, "G1"),
+        empty_group(&mut map, None, "G2"),
+    );
     let a = landmass(&mut map, g1, [0.0, 0.0]);
     let b = landmass(&mut map, g2, [100.0, 100.0]);
     link(&mut map, &[a, b]);
@@ -205,11 +208,14 @@ fn transforming_applies_the_same_transform_to_the_linked_nodes() {
 }
 
 #[test]
-fn a_linked_layer_moves_the_objects_inside_it() {
+fn a_linked_group_moves_the_objects_inside_it() {
     let mut map = empty_map();
-    let (g1, g2) = (layer(&mut map, None, "G1"), layer(&mut map, None, "G2"));
+    let (g1, g2) = (
+        empty_group(&mut map, None, "G1"),
+        empty_group(&mut map, None, "G2"),
+    );
     let a = landmass(&mut map, g1, [0.0, 0.0]);
-    let inner = layer(&mut map, Some(g2), "Inner");
+    let inner = empty_group(&mut map, Some(g2), "Inner");
     let deep = landmass(&mut map, inner, [100.0, 0.0]);
     link(&mut map, &[a, g2]);
     translate(&mut map, &[a], [1.0, 1.0]).unwrap();
@@ -235,7 +241,7 @@ fn a_locked_linked_node_blocks_the_move_and_is_named() {
     );
     assert_eq!(map.view(), locked, "nothing moved");
 
-    // Locked through a Layer above counts, and names that Layer.
+    // Locked through a Group above counts, and names that Group.
     map.execute(&Command::SetLocked {
         id: b,
         locked: false,
@@ -354,7 +360,7 @@ fn pasting_keeps_links_among_the_pasted_nodes_only() {
     let (mut map, a, b, g1, _) = linked_pair();
     let c = landmass(&mut map, g1, [300.0, 300.0]);
     link(&mut map, &[b, c]);
-    let dest = layer(&mut map, None, "Dest");
+    let dest = empty_group(&mut map, None, "Dest");
 
     // a, b and c are one set. Pasting all three keeps them linked, apart from the originals.
     let all = vec![branch(&map, a), branch(&map, b), branch(&map, c)];
@@ -391,7 +397,7 @@ fn pasting_keeps_links_among_the_pasted_nodes_only() {
 #[test]
 fn many_linked_nodes_move_together() {
     let mut map = empty_map();
-    let root = layer(&mut map, None, "Root");
+    let root = empty_group(&mut map, None, "Root");
     let ids: Vec<Id> = (0..2000)
         .map(|i| landmass(&mut map, root, [f64::from(i) * 20.0, 0.0]))
         .collect();

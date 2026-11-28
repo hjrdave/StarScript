@@ -72,10 +72,10 @@ pub enum TemplateError {
     Trash(TrashError),
 }
 
-/// The Layers new Objects go into while no Layer is active, so a new Map is ready to paint
-/// land, scatter Stamps and add Labels with no setup. A Layer the Map no longer has is ignored.
+/// The Groups new Objects go into while no Group is active, so a new Map is ready to paint
+/// land, scatter Stamps and add Labels with no setup. A Group the Map no longer has is ignored.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
-pub struct DefaultLayers {
+pub struct DefaultGroups {
     /// Where new Landmasses and Lakes go.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub land: Option<Id>,
@@ -92,8 +92,8 @@ struct TemplateFile {
     format_version: String,
     /// The name the template is listed under.
     name: String,
-    #[serde(default)]
-    default_layers: DefaultLayers,
+    #[serde(default, rename = "default_layers")]
+    default_groups: DefaultGroups,
     #[serde(flatten)]
     view: MapView,
 }
@@ -103,7 +103,8 @@ struct TemplateFile {
 struct TemplateOut<'a> {
     format_version: String,
     name: &'a str,
-    default_layers: DefaultLayers,
+    #[serde(rename = "default_layers")]
+    default_groups: DefaultGroups,
     #[serde(flatten)]
     view: &'a MapView,
 }
@@ -118,7 +119,7 @@ pub struct MapTemplate {
     id: String,
     name: String,
     view: MapView,
-    default_layers: DefaultLayers,
+    default_groups: DefaultGroups,
 }
 
 impl MapTemplate {
@@ -141,13 +142,13 @@ impl MapTemplate {
             id: String::new(),
             name: file.name,
             view: file.view,
-            default_layers: file.default_layers,
+            default_groups: file.default_groups,
         })
     }
 
-    /// The Layers new Objects go into at first.
-    pub fn default_layers(&self) -> DefaultLayers {
-        self.default_layers
+    /// The Groups new Objects go into at first.
+    pub fn default_groups(&self) -> DefaultGroups {
+        self.default_groups
     }
 
     /// The template's file name without its extension, which names it in code. Empty for a
@@ -235,15 +236,15 @@ impl MapTemplate {
     }
 
     /// A template with `name` that gives new Maps `map`'s background, shore and lake styles,
-    /// Label styles and Layers (without their Objects). A Map made from it takes the Canvas
+    /// Label styles and Groups (without their Objects). A Map made from it takes the Canvas
     /// size and scale chosen then.
-    pub fn from_map(name: &str, map: &Map, default_layers: DefaultLayers) -> Self {
+    pub fn from_map(name: &str, map: &Map, default_groups: DefaultGroups) -> Self {
         let mut view = map.view();
         view.canvas.template = None;
         view.embedded = Default::default();
         view.export_settings = Default::default();
         view.brush_settings = Default::default();
-        view.layers = view.layers.into_iter().map(layers_only).collect();
+        view.layers = view.layers.into_iter().map(groups_only).collect();
         let keep = |id: Option<Id>| id.filter(|&id| map.contains(id));
         Self {
             path: None,
@@ -251,10 +252,10 @@ impl MapTemplate {
             id: String::new(),
             name: name.trim().to_owned(),
             view,
-            default_layers: DefaultLayers {
-                land: keep(default_layers.land),
-                assets: keep(default_layers.assets),
-                labels: keep(default_layers.labels),
+            default_groups: DefaultGroups {
+                land: keep(default_groups.land),
+                assets: keep(default_groups.assets),
+                labels: keep(default_groups.labels),
             },
         }
     }
@@ -264,7 +265,7 @@ impl MapTemplate {
         let out = TemplateOut {
             format_version: FORMAT_VERSION.to_string(),
             name: &self.name,
-            default_layers: self.default_layers,
+            default_groups: self.default_groups,
             view: &self.view,
         };
         // Plain data with string keys, so serialising cannot fail.
@@ -360,13 +361,13 @@ impl MapTemplate {
     }
 }
 
-/// `subtree` with every Object removed, keeping the Layers.
-fn layers_only(mut subtree: Subtree) -> Subtree {
+/// `subtree` with every Object removed, keeping the Groups.
+fn groups_only(mut subtree: Subtree) -> Subtree {
     subtree.children = subtree
         .children
         .into_iter()
-        .filter(|child| child.node.is_layer())
-        .map(layers_only)
+        .filter(|child| child.node.is_group())
+        .map(groups_only)
         .collect();
     subtree
 }

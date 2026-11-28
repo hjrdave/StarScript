@@ -21,7 +21,7 @@ impl Editor {
                 }]))),
                 kind => kind.geometry().map(Cow::Borrowed),
             },
-            Node::Layer(_) => None,
+            Node::Group(_) => None,
         }
     }
 
@@ -38,7 +38,7 @@ impl Editor {
     pub fn edited_area(&self) -> Option<&MultiPolygon> {
         match self.map.node(self.node_edit.as_ref()?.id)? {
             Node::Object(object) => object.kind.geometry(),
-            Node::Layer(_) => None,
+            Node::Group(_) => None,
         }
     }
 

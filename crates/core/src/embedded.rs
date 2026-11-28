@@ -364,7 +364,7 @@ impl Map {
                     ObjectKind::Stamp(stamp) => Some(stamp.asset.clone()),
                     _ => None,
                 },
-                Node::Layer(_) => None,
+                Node::Group(_) => None,
             })
             .collect()
     }
@@ -379,7 +379,7 @@ impl Map {
                     }
                     _ => None,
                 },
-                Node::Layer(_) => None,
+                Node::Group(_) => None,
             })
             .collect()
     }

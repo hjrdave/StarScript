@@ -485,7 +485,7 @@ impl LabelLayout {
     }
 
     /// What to draw for `label`: its fill on top of its halo, faded by `opacity` (such as
-    /// the Layers above it) as well as the Label's own.
+    /// the Groups above it) as well as the Label's own.
     pub fn group(&self, label: &ResolvedLabel, opacity: f32) -> VectorGroup {
         let opacity = opacity * label.opacity;
         let path = Arc::new(self.outlines.clone().transformed(&transform(label)));

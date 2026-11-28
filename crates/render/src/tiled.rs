@@ -104,7 +104,7 @@ impl TiledExport<'_> {
     /// calls `row` with each row of 8-bit sRGB RGBA, top to bottom, `width * 4` bytes long.
     /// `status` is told what the export is doing.
     ///
-    /// Hidden Layers are left out and locked ones drawn. Editor visuals are never drawn: the
+    /// Hidden Groups are left out and locked ones drawn. Editor visuals are never drawn: the
     /// scene is the Map's own content over the ocean.
     pub fn run<E: std::error::Error + 'static>(
         self,

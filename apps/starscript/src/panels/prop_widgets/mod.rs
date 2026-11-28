@@ -1110,7 +1110,7 @@ mod tests {
             100,
             Scale::new(1.0, DistanceUnit::Miles),
         )));
-        let layer = editor.new_layer().expect("a Layer is made");
+        let group = editor.new_empty_group().expect("a Layer is made");
         let mut live = LiveEdit::default();
         let scrub = |began, changed, finished| Edit {
             began,
@@ -1123,7 +1123,7 @@ mod tests {
                 &mut editor,
                 scrub(i == 0, true, false),
                 "Change Opacity",
-                || Command::SetOpacity { id: layer, opacity },
+                || Command::SetOpacity { id: group, opacity },
             );
             assert!(editor.gesture_open());
         }

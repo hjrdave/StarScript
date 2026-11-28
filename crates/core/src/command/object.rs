@@ -1,4 +1,4 @@
-//! Creating, deleting and transforming Objects and the Layers that hold them.
+//! Creating, deleting and transforming Objects and the Groups that hold them.
 
 use std::collections::HashSet;
 
@@ -17,7 +17,7 @@ pub(super) fn delete(map: &Map, ids: &[Id]) -> Result<Vec<Op>, CommandError> {
     for &id in ids {
         unlocked_branch(map, id)?;
     }
-    // Deleting a Layer deletes what it holds, so drop ids already inside another one.
+    // Deleting a Group deletes what it holds, so drop ids already inside another one.
     let requested: HashSet<Id> = ids.iter().copied().collect();
     let mut roots: Vec<Id> = Vec::new();
     for &id in ids {
@@ -37,7 +37,7 @@ pub(super) fn delete(map: &Map, ids: &[Id]) -> Result<Vec<Op>, CommandError> {
     let mut clipped: Vec<Id> = map
         .ids()
         .filter(|id| !removed.contains(id))
-        .filter(|&id| matches!(map.node(id), Some(Node::Layer(l)) if l.clip.is_some_and(|c| removed.contains(&c))))
+        .filter(|&id| matches!(map.node(id), Some(Node::Group(l)) if l.clip.is_some_and(|c| removed.contains(&c))))
         .collect();
     clipped.sort();
     for id in clipped {
@@ -128,7 +128,7 @@ pub(super) fn transform(
     Ok(ops)
 }
 
-/// Creates a Landmass in Layer `parent`, or at the top level when `None`. Without a `fill` it takes the Map's land colour.
+/// Creates a Landmass in Group `parent`, or at the top level when `None`. Without a `fill` it takes the Map's land colour.
 pub(super) fn create_landmass(
     map: &Map,
     id: Id,
@@ -144,7 +144,7 @@ pub(super) fn create_landmass(
     create_object(map, id, parent, index, ObjectKind::Landmass(landmass))
 }
 
-/// Creates a Lake in Layer `parent`, or at the top level when `None`. Without a `fill` it takes the default water colour.
+/// Creates a Lake in Group `parent`, or at the top level when `None`. Without a `fill` it takes the default water colour.
 pub(super) fn create_lake(
     map: &Map,
     id: Id,
@@ -160,7 +160,7 @@ pub(super) fn create_lake(
     create_object(map, id, parent, index, ObjectKind::Lake(lake))
 }
 
-/// Sets whether Objects belong to the Canvas or sit off it. Layers are refused, and so are
+/// Sets whether Objects belong to the Canvas or sit off it. Groups are refused, and so are
 /// locked Objects.
 pub(super) fn set_membership(
     map: &Map,

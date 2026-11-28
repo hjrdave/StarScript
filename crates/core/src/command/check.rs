@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use crate::id::Id;
 use crate::map::Map;
-use crate::node::{Layer, Node};
+use crate::node::{Group, Node};
 use crate::op::{Op, Property};
 
 use super::CommandError;
@@ -17,39 +17,39 @@ pub(super) fn existing(map: &Map, id: Id) -> Result<&Node, CommandError> {
     map.node(id).ok_or(CommandError::NotFound(id))
 }
 
-pub(super) fn layer(map: &Map, id: Id) -> Result<&Layer, CommandError> {
+pub(super) fn group(map: &Map, id: Id) -> Result<&Group, CommandError> {
     match existing(map, id)? {
-        Node::Layer(layer) => Ok(layer),
-        Node::Object(_) => Err(CommandError::NotALayer(id)),
+        Node::Group(group) => Ok(group),
+        Node::Object(_) => Err(CommandError::NotAGroup(id)),
     }
 }
 
-/// Fails unless new nodes can go into `parent`: an unlocked Layer, or the top level (`None`).
+/// Fails unless new nodes can go into `parent`: an unlocked Group, or the top level (`None`).
 pub(super) fn container(map: &Map, parent: Option<Id>) -> Result<(), CommandError> {
     let Some(parent) = parent else {
         return Ok(());
     };
-    layer(map, parent)?;
+    group(map, parent)?;
     unlocked(map, parent)
 }
 
-/// The nearest locked Layer above `id`.
+/// The nearest locked Group above `id`.
 pub(super) fn locked_ancestor(map: &Map, id: Id) -> Option<Id> {
     map.locked_ancestor(id)
 }
 
-/// Fails if `id` or any Layer above it is locked.
+/// Fails if `id` or any Group above it is locked.
 pub(super) fn unlocked(map: &Map, id: Id) -> Result<(), CommandError> {
     if existing(map, id)?.locked() {
         return Err(CommandError::Locked(id));
     }
     match locked_ancestor(map, id) {
-        Some(layer) => Err(CommandError::InLockedLayer { target: id, layer }),
+        Some(group) => Err(CommandError::InLockedGroup { target: id, group }),
         None => Ok(()),
     }
 }
 
-/// Fails if `id`, a Layer above it, or anything inside it is locked.
+/// Fails if `id`, a Group above it, or anything inside it is locked.
 pub(super) fn unlocked_branch(map: &Map, id: Id) -> Result<(), CommandError> {
     unlocked(map, id)?;
     let mut stack = map.children(Some(id)).to_vec();

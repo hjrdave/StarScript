@@ -258,9 +258,9 @@ mod tests {
         let redo = find(&m, "Edit", Command::Redo).accelerator.unwrap();
         assert!(redo.command && redo.shift && !redo.alt);
         assert_eq!(redo.key, "z");
-        let layers = find(&m, "View", Command::ToggleLayers).accelerator.unwrap();
-        assert!(layers.command && layers.alt && !layers.shift);
-        assert_eq!(layers.key, "1");
+        let groups = find(&m, "View", Command::ToggleLayers).accelerator.unwrap();
+        assert!(groups.command && groups.alt && !groups.shift);
+        assert_eq!(groups.key, "1");
         assert_eq!(
             find(&m, "View", Command::ZoomIn).accelerator.unwrap().key,
             "+"

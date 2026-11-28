@@ -15,18 +15,18 @@ use ssmap_core::{Canvas, Command, DistanceUnit, Id, Map, Node, Scale};
 
 struct Fixture {
     editor: Editor,
-    layer: Id,
+    group: Id,
     live: LiveEdit,
 }
 
 fn opacity(fixture: &Fixture) -> f32 {
-    match fixture.editor.map().node(fixture.layer) {
-        Some(Node::Layer(layer)) => layer.opacity,
+    match fixture.editor.map().node(fixture.group) {
+        Some(Node::Group(group)) => group.opacity,
         _ => panic!("the Layer is gone"),
     }
 }
 
-/// A Layer at 100% shown with an opacity field (below 100% counts as overriding the default),
+/// A Group at 100% shown with an opacity field (below 100% counts as overriding the default),
 /// whose edits go through the Editor the way a Properties section's would.
 fn harness(use_slider: bool) -> Harness<'static, Fixture> {
     let mut editor = Editor::new(Map::new(Canvas::new(
@@ -34,10 +34,10 @@ fn harness(use_slider: bool) -> Harness<'static, Fixture> {
         100,
         Scale::new(1.0, DistanceUnit::Miles),
     )));
-    let layer = editor.new_layer().expect("a Layer");
+    let group = editor.new_empty_group().expect("a Layer");
     let fixture = Fixture {
         editor,
-        layer,
+        group,
         live: LiveEdit::default(),
     };
     let mut harness = Harness::builder()
@@ -60,7 +60,7 @@ fn harness(use_slider: bool) -> Harness<'static, Fixture> {
                 } else {
                     scrub_field(ui, &mut value, &spec)
                 };
-                let id = state.layer;
+                let id = state.group;
                 if edit.reset {
                     state
                         .editor
@@ -154,7 +154,7 @@ fn one_slider_drag_is_one_undo_step() {
 #[test]
 fn the_reset_arrow_clears_an_override() {
     let mut harness = harness(false);
-    let id = harness.state().layer;
+    let id = harness.state().group;
     harness
         .state_mut()
         .editor

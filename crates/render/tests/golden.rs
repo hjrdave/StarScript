@@ -291,14 +291,14 @@ fn rivers() -> Map {
         1000,
         Scale::new(1.0, DistanceUnit::Miles),
     ));
-    let layer = Id::new();
+    let group = Id::new();
     let run = |map: &mut Map, command: Command| {
         map.execute(&command).expect("the Command applies");
     };
     run(
         &mut map,
-        Command::CreateLayer {
-            id: layer,
+        Command::CreateEmptyGroup {
+            id: group,
             parent: None,
             index: None,
             name: "Land".into(),
@@ -314,7 +314,7 @@ fn rivers() -> Map {
         &mut map,
         Command::CreateLandmass {
             id: Id::new(),
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             geometry: square(&[[80.0, 60.0], [920.0, 100.0], [880.0, 760.0], [120.0, 900.0]]),
             fill: None,
@@ -324,7 +324,7 @@ fn rivers() -> Map {
         &mut map,
         Command::CreateLake {
             id: Id::new(),
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             geometry: square(&[
                 [560.0, 420.0],
@@ -384,7 +384,7 @@ fn rivers() -> Map {
             &mut map,
             Command::CreateRiver {
                 id: Id::new(),
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 river: Box::new(river),
             },
@@ -522,17 +522,17 @@ fn hand_drawn_shore() {
     }
 }
 
-/// Two islands a few ripple-widths apart, in one Layer, with ripples but no outline or shading.
-/// Ripples draw beneath every fill of the Layer, so neither island's ripples may cover the
+/// Two islands a few ripple-widths apart, in one Group, with ripples but no outline or shading.
+/// Ripples draw beneath every fill of the Group, so neither island's ripples may cover the
 /// other island: every pixel inside either island is the land colour.
 #[test]
 fn ripples_of_nearby_islands_never_cover_land() {
     let Some(gpu) = gpu() else { return };
     let (Gpu::Software(headless) | Gpu::Hardware(headless)) = &gpu;
     let mut map = Map::new(Canvas::new(400, 200, Scale::new(1.0, DistanceUnit::Miles)));
-    let layer = Id::new();
-    map.execute(&Command::CreateLayer {
-        id: layer,
+    let group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: group,
         parent: None,
         index: None,
         name: "Land".into(),
@@ -550,7 +550,7 @@ fn ripples_of_nearby_islands_never_cover_land() {
     ] {
         map.execute(&Command::CreateLandmass {
             id: Id::new(),
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             geometry,
             fill: None,
@@ -682,16 +682,16 @@ fn atlas_page() {
     }
 }
 
-/// A Map with one Layer holding `labels`, rendered whole at half size.
+/// A Map with one Group holding `labels`, rendered whole at half size.
 fn render_labels(headless: &Headless, size: [u32; 2], labels: Vec<Label>) -> RgbaImage {
     let mut map = Map::new(Canvas::new(
         size[0],
         size[1],
         Scale::new(1.0, DistanceUnit::Miles),
     ));
-    let layer = Id::new();
-    map.execute(&Command::CreateLayer {
-        id: layer,
+    let group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: group,
         parent: None,
         index: None,
         name: "Labels".into(),
@@ -700,7 +700,7 @@ fn render_labels(headless: &Headless, size: [u32; 2], labels: Vec<Label>) -> Rgb
     for label in labels {
         map.execute(&Command::CreateLabel {
             id: Id::new(),
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             label: Box::new(label),
         })
@@ -835,9 +835,9 @@ fn deleting_a_style_in_use_changes_nothing_visually() {
     let (Gpu::Software(headless) | Gpu::Hardware(headless)) = &gpu;
     let mut map = Map::new(Canvas::new(1200, 600, Scale::new(1.0, DistanceUnit::Miles)))
         .with_label_styles(LabelStyles::starter());
-    let layer = Id::new();
-    map.execute(&Command::CreateLayer {
-        id: layer,
+    let group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: group,
         parent: None,
         index: None,
         name: "Labels".into(),
@@ -847,7 +847,7 @@ fn deleting_a_style_in_use_changes_nothing_visually() {
     for (i, style) in styles.iter().enumerate() {
         map.execute(&Command::CreateLabel {
             id: Id::new(),
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             label: Box::new(Label {
                 text: "Thule".into(),
@@ -906,9 +906,9 @@ fn render_stamps_sorted(
     depth_sort: bool,
 ) -> RgbaImage {
     let mut map = Map::new(Canvas::new(480, 320, Scale::new(1.0, DistanceUnit::Miles)));
-    let layer = Id::new();
-    map.execute(&Command::CreateLayer {
-        id: layer,
+    let group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: group,
         parent: None,
         index: None,
         name: "Assets".into(),
@@ -916,7 +916,7 @@ fn render_stamps_sorted(
     .unwrap();
     if depth_sort {
         map.execute(&Command::SetDepthSort {
-            id: layer,
+            id: group,
             depth_sort,
         })
         .unwrap();
@@ -924,7 +924,7 @@ fn render_stamps_sorted(
     for stamp in stamps {
         map.execute(&Command::CreateStamp {
             id: Id::new(),
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             stamp: Box::new(stamp),
         })
@@ -1010,7 +1010,7 @@ fn depth_sorted_mountain_range() {
     }
 }
 
-/// A square of land with a Lake in it, and a Layer of Stamps over both, optionally clipped to
+/// A square of land with a Lake in it, and a Group of Stamps over both, optionally clipped to
 /// the land.
 fn render_clipped(headless: &Headless, clip: bool, stamps: &[ssmap_core::Stamp]) -> RgbaImage {
     use ssmap_core::{MultiPolygon, Polygon};
@@ -1020,9 +1020,9 @@ fn render_clipped(headless: &Headless, clip: bool, stamps: &[ssmap_core::Stamp])
             holes: vec![],
         }])
     };
-    let new_layer = |map: &mut Map, name: &str| {
+    let new_empty_group = |map: &mut Map, name: &str| {
         let id = Id::new();
-        map.execute(&Command::CreateLayer {
+        map.execute(&Command::CreateEmptyGroup {
             id,
             parent: None,
             index: None,
@@ -1032,11 +1032,11 @@ fn render_clipped(headless: &Headless, clip: bool, stamps: &[ssmap_core::Stamp])
         id
     };
     let mut map = Map::new(Canvas::new(480, 320, Scale::new(1.0, DistanceUnit::Miles)));
-    let land_layer = new_layer(&mut map, "Land");
+    let land_group = new_empty_group(&mut map, "Land");
     let land = Id::new();
     map.execute(&Command::CreateLandmass {
         id: land,
-        parent: Some(land_layer),
+        parent: Some(land_group),
         index: None,
         geometry: square([120.0, 60.0], [360.0, 260.0]),
         fill: None,
@@ -1044,13 +1044,13 @@ fn render_clipped(headless: &Headless, clip: bool, stamps: &[ssmap_core::Stamp])
     .unwrap();
     map.execute(&Command::CreateLake {
         id: Id::new(),
-        parent: Some(land_layer),
+        parent: Some(land_group),
         index: None,
         geometry: square([220.0, 110.0], [300.0, 200.0]),
         fill: None,
     })
     .unwrap();
-    let art = new_layer(&mut map, "Art");
+    let art = new_empty_group(&mut map, "Art");
     if clip {
         map.execute(&Command::SetClip {
             id: art,
@@ -1091,7 +1091,7 @@ fn render_clipped(headless: &Headless, clip: bool, stamps: &[ssmap_core::Stamp])
     .expect("the readback succeeds")
 }
 
-/// Stamps on a clipped Layer are cut at the coast and absent inside a Lake.
+/// Stamps on a clipped Group are cut at the coast and absent inside a Lake.
 #[test]
 fn clipped_stamps_stop_at_the_coast_and_the_lake() {
     let Some(gpu) = gpu() else { return };
@@ -1180,9 +1180,9 @@ fn ten_thousand_stamps() {
         2500,
         Scale::new(1.0, DistanceUnit::Miles),
     ));
-    let layer = Id::new();
-    map.execute(&Command::CreateLayer {
-        id: layer,
+    let group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: group,
         parent: None,
         index: None,
         name: "Assets".into(),
@@ -1201,7 +1201,7 @@ fn ten_thousand_stamps() {
         s.flip = i % 2 == 0;
         map.execute(&Command::CreateStamp {
             id: Id::new(),
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             stamp: Box::new(s),
         })
@@ -1260,9 +1260,9 @@ fn progressive_map() -> Map {
         roughness: Roughness::new(6.0, 30.0, 5),
     })
     .unwrap();
-    let layer = Id::new();
-    map.execute(&Command::CreateLayer {
-        id: layer,
+    let group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: group,
         parent: None,
         index: None,
         name: "Land".into(),
@@ -1273,7 +1273,7 @@ fn progressive_map() -> Map {
         let y = 200.0 + (i / 4) as f64 * 400.0;
         map.execute(&Command::CreateLandmass {
             id: Id::new(),
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             geometry: MultiPolygon(vec![Polygon {
                 exterior: vec![
@@ -1292,7 +1292,7 @@ fn progressive_map() -> Map {
     for i in 0..300usize {
         map.execute(&Command::CreateStamp {
             id: Id::new(),
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             stamp: Box::new(stamp(
                 assets[i % assets.len()],

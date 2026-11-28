@@ -232,8 +232,8 @@ impl PropertiesPanel {
             [id] => {
                 let id = *id;
                 match editor.map().node(id).cloned() {
-                    // A Layer's own fields are edited in the Layers panel.
-                    Some(Node::Layer(_)) => {
+                    // A Group's own fields are edited in the Layers panel.
+                    Some(Node::Group(_)) => {
                         breadcrumb(ui, editor.map(), id);
                     }
                     Some(Node::Object(object)) if matches!(object.kind, ObjectKind::Label(_)) => {
@@ -450,7 +450,7 @@ fn is_tabbed(map: &Map, id: Id) -> bool {
     )
 }
 
-/// "Layer › Object" for a selected Object, or the Layer's own name.
+/// "Group › Object" for a selected Object, or the Group's own name.
 /// Whether `id` is a Label.
 fn is_label(map: &Map, id: Id) -> bool {
     matches!(
@@ -461,8 +461,8 @@ fn is_label(map: &Map, id: Id) -> bool {
 
 fn breadcrumb(ui: &mut egui::Ui, map: &Map, id: Id) {
     let text = match (map.node(id), map.parent(id)) {
-        (Some(Node::Object(_)), Some(layer)) => {
-            format!("{} › {}", node_name(map, layer), node_name(map, id))
+        (Some(Node::Object(_)), Some(group)) => {
+            format!("{} › {}", node_name(map, group), node_name(map, id))
         }
         _ => node_name(map, id),
     };
@@ -537,7 +537,7 @@ fn selection_summary(map: &Map, ids: &[Id]) -> String {
     let mut counts = [0usize; 6];
     for &id in ids {
         let kind = match map.node(id) {
-            Some(Node::Layer(_)) => 0,
+            Some(Node::Group(_)) => 0,
             Some(Node::Object(object)) => match object.kind {
                 ObjectKind::Landmass(_) => 1,
                 ObjectKind::Lake(_) => 2,

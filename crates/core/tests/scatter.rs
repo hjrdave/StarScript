@@ -29,9 +29,9 @@ fn asset(name: &str) -> AssetRef {
     format!("pack/{name}").parse().unwrap()
 }
 
-fn layer(map: &mut Map, name: &str) -> Id {
+fn empty_group(map: &mut Map, name: &str) -> Id {
     let id = Id::new();
-    map.execute(&Command::CreateLayer {
+    map.execute(&Command::CreateEmptyGroup {
         id,
         parent: None,
         index: None,
@@ -48,7 +48,7 @@ fn island() -> (Map, Id, Id, Id) {
         1000,
         Scale::new(1.0, DistanceUnit::Miles),
     ));
-    let terrain = layer(&mut map, "Terrain");
+    let terrain = empty_group(&mut map, "Terrain");
     let land = Id::new();
     map.execute(&Command::CreateLandmass {
         id: land,
@@ -66,7 +66,7 @@ fn island() -> (Map, Id, Id, Id) {
         fill: None,
     })
     .unwrap();
-    let mountains = layer(&mut map, "Mountains");
+    let mountains = empty_group(&mut map, "Mountains");
     (map, terrain, land, mountains)
 }
 
@@ -169,7 +169,7 @@ fn uuid_from(n: u128) -> uuid::Uuid {
 }
 
 /// Scatters over a wide stroke across land, Lake and ocean.
-fn scatter(map: &Map, layer: Id, placement: Placement, seed: u64) -> Option<Command> {
+fn scatter(map: &Map, group: Id, placement: Placement, seed: u64) -> Option<Command> {
     let terrain = Terrain::of(map, &mut RoughnessCache::new());
     let base = Stamp::new(asset("peak-1"), [0.0, 0.0]);
     let variants = [asset("peak-1"), asset("peak-2"), asset("peak-3")];
@@ -179,7 +179,7 @@ fn scatter(map: &Map, layer: Id, placement: Placement, seed: u64) -> Option<Comm
         ScatterStroke {
             points: &points,
             radius: 80.0,
-            parent: Some(layer),
+            parent: Some(group),
             base: &base,
             variants: &variants,
         },
@@ -317,8 +317,8 @@ fn editing_a_coastline_afterwards_moves_no_stamps() {
     assert_eq!(positions(&map, mountains), before);
 }
 
-fn positions(map: &Map, layer: Id) -> Vec<Point> {
-    map.children(Some(layer))
+fn positions(map: &Map, group: Id) -> Vec<Point> {
+    map.children(Some(group))
         .iter()
         .filter_map(|&id| match map.node(id) {
             Some(Node::Object(o)) => match &o.kind {
@@ -331,9 +331,9 @@ fn positions(map: &Map, layer: Id) -> Vec<Point> {
 }
 
 #[test]
-fn the_eraser_removes_stamps_in_the_active_layer_only() {
+fn the_eraser_removes_stamps_in_the_active_group_only() {
     let (mut map, _, _, mountains) = island();
-    let other = layer(&mut map, "Trees");
+    let other = empty_group(&mut map, "Trees");
     for parent in [mountains, other] {
         for x in [10.0, 50.0, 300.0] {
             map.execute(&Command::CreateStamp {

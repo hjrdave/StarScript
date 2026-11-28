@@ -27,7 +27,7 @@ pub struct StampDraw {
     pub tint: Option<Color>,
     /// The Silhouette's fill.
     pub fill: Color,
-    /// Already faded by the Layers holding the Stamp.
+    /// Already faded by the Groups holding the Stamp.
     pub opacity: f32,
 }
 
@@ -709,7 +709,7 @@ mod tests {
         let Some(headless) = gpu() else { return };
         let mut map = Map::new(Canvas::new(240, 160, Scale::new(1.0, DistanceUnit::Miles)));
         let layer = Id::new();
-        map.execute(&Command::CreateLayer {
+        map.execute(&Command::CreateEmptyGroup {
             id: layer,
             parent: None,
             index: None,
@@ -763,7 +763,7 @@ mod tests {
         let Some(headless) = gpu() else { return };
         let mut map = Map::new(Canvas::new(240, 160, Scale::new(1.0, DistanceUnit::Miles)));
         let layer = Id::new();
-        map.execute(&Command::CreateLayer {
+        map.execute(&Command::CreateEmptyGroup {
             id: layer,
             parent: None,
             index: None,

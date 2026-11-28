@@ -1,4 +1,4 @@
-//! Tiled export (ADR 0007): no seams between tiles, hidden Layers absent and locked ones
+//! Tiled export (ADR 0007): no seams between tiles, hidden Groups absent and locked ones
 //! present, and an export started during a rebuild equal to one made after it.
 //!
 //! Needs a GPU adapter; without one each test returns early, as the golden tests do.
@@ -41,11 +41,11 @@ fn execute(map: &mut Map, command: Command) {
     map.execute(&command).expect("the Command applies");
 }
 
-fn layer(map: &mut Map, name: &str) -> Id {
+fn empty_group(map: &mut Map, name: &str) -> Id {
     let id = Id::new();
     execute(
         map,
-        Command::CreateLayer {
+        Command::CreateEmptyGroup {
             id,
             parent: None,
             index: None,
@@ -155,7 +155,7 @@ fn coastal_map() -> Map {
             roughness: Roughness::new(8.0, 40.0, 5),
         },
     );
-    let land = layer(&mut map, "Land");
+    let land = empty_group(&mut map, "Land");
     landmass(
         &mut map,
         land,
@@ -322,14 +322,14 @@ fn geometry_past_the_buffer_limit_exports_the_same() {
 }
 
 #[test]
-fn hidden_layers_are_absent_and_locked_layers_present() {
+fn hidden_groups_are_absent_and_locked_groups_present() {
     let Some(headless) = gpu() else { return };
     let mut map = Map::new(canvas());
     let hidden_fill = Color::rgb(0xff, 0x00, 0x00);
     let locked_fill = Color::rgb(0x00, 0x00, 0xff);
-    let hidden = layer(&mut map, "Hidden");
+    let hidden = empty_group(&mut map, "Hidden");
     landmass(&mut map, hidden, square(50.0, 250.0), hidden_fill);
-    let locked = layer(&mut map, "Locked");
+    let locked = empty_group(&mut map, "Locked");
     landmass(&mut map, locked, square(350.0, 550.0), locked_fill);
     execute(
         &mut map,
@@ -367,7 +367,7 @@ fn hidden_layers_are_absent_and_locked_layers_present() {
 /// A Map with rough coasts and Stamps, whose derived data takes time to build.
 fn busy_map() -> Map {
     let mut map = coastal_map();
-    let assets = layer(&mut map, "Assets");
+    let assets = empty_group(&mut map, "Assets");
     for i in 0..6 {
         let stamp = Stamp::new(
             "test-pack/mountain-1".parse().expect("a valid reference"),

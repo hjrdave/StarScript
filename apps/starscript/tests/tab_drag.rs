@@ -37,14 +37,14 @@ fn a_tab_dropped_on_the_strip_reorders() {
     let mut harness = app();
     harness.state_mut().run_command(Command::NewGroup);
     harness.run();
-    let layers = harness.state().editor().map().children(None).len();
+    let groups = harness.state().editor().map().children(None).len();
     // The active second tab goes before the first.
     let at = on_strip(&harness, 0);
     harness.state_mut().drop_tab(1, at);
     harness.run();
     assert_eq!(harness.state().tabs().len(), 2);
     assert_eq!(harness.state().active_tab(), 0);
-    assert_eq!(harness.state().editor().map().children(None).len(), layers);
+    assert_eq!(harness.state().editor().map().children(None).len(), groups);
 }
 
 #[test]
@@ -52,9 +52,9 @@ fn a_tab_dropped_off_the_strip_stays_put() {
     let mut harness = app();
     harness.state_mut().run_command(Command::NewGroup);
     harness.run();
-    let layers = harness.state().editor().map().children(None).len();
+    let groups = harness.state().editor().map().children(None).len();
     harness.state_mut().drop_tab(1, egui::pos2(600.0, 400.0));
     harness.run();
     assert_eq!(harness.state().active_tab(), 1);
-    assert_eq!(harness.state().editor().map().children(None).len(), layers);
+    assert_eq!(harness.state().editor().map().children(None).len(), groups);
 }

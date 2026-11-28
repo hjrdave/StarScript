@@ -53,8 +53,8 @@ fn dialog_harness<'a, S>(
     )
 }
 
-fn new_layer(harness: &mut Harness<'_, MapMakerApp>) {
-    common::new_layer(harness);
+fn new_empty_group(harness: &mut Harness<'_, MapMakerApp>) {
+    common::new_empty_group(harness);
 }
 
 #[test]
@@ -65,7 +65,7 @@ fn esc_cancels_the_unsaved_changes_question() {
     let mut harness = app(dir.path());
     harness.state_mut().open_path(&file);
     harness.run();
-    new_layer(&mut harness);
+    new_empty_group(&mut harness);
 
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::W);
     harness.run();
@@ -86,7 +86,7 @@ fn esc_closes_the_recovery_question_and_keeps_the_journal() {
     MapFile::create(&file, &Map::new(canvas()), None).unwrap();
     let mut harness = app(dir.path());
     assert!(harness.state_mut().open_path(&file));
-    new_layer(&mut harness);
+    new_empty_group(&mut harness);
     let started = Instant::now();
     while harness.state().has_unjournaled_changes() {
         harness.step();
@@ -194,7 +194,7 @@ fn user_template_dialog(user: &Path) -> Harness<'static, NewMapDialog> {
         .find(|t| t.id() == "parchment")
         .unwrap();
     let map = parchment.new_map(canvas());
-    ssmap_core::MapTemplate::from_map("Moonlit Atlas", &map, parchment.default_layers())
+    ssmap_core::MapTemplate::from_map("Moonlit Atlas", &map, parchment.default_groups())
         .save_to(user)
         .unwrap();
     let mut dialog = NewMapDialog::with_user_dir(Some(user.to_path_buf()));

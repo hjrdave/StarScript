@@ -131,7 +131,7 @@ struct WindowState {
     pack_trash: fn(&Path) -> Result<(), TrashError>,
     /// The name being typed in the Save as Template dialog, while it is open.
     template_prompt: Option<String>,
-    /// A Paste into a Map that lacks something the copied layers need: the popup asks first.
+    /// A Paste into a Map that lacks something the copied groups need: the popup asks first.
     paste_prompt: Option<PastePrompt>,
     /// The Asset picker is open, over the window.
     asset_picker: bool,

@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 use ssmap_core::asset::{PackLibrary, PackRoots};
 use ssmap_core::file::MapFile;
 use ssmap_core::{
-    AssetRef, Canvas, Command, DistanceUnit, Id, Landmass, Layer, Map, MultiPolygon, Node, Object,
+    AssetRef, Canvas, Command, DistanceUnit, Group, Id, Landmass, Map, MultiPolygon, Node, Object,
     ObjectKind, Op, PlacedStamp, Polygon, RoughnessCache, Scale, ShoreKind, ShoreStyle, Stamp,
     Subtree,
 };
@@ -93,7 +93,7 @@ fn large_map(scale: f64) -> Map {
         shore: outline_only,
     })
     .unwrap();
-    let layer = insert(&mut map, None, Node::Layer(Layer::new("Bench")));
+    let group = insert(&mut map, None, Node::Group(Group::new("Bench")));
     for i in 0..LANDMASSES {
         let geometry = coastline(
             [
@@ -106,7 +106,7 @@ fn large_map(scale: f64) -> Map {
             geometry,
             ..Default::default()
         }));
-        insert(&mut map, Some(layer), Node::Object(object));
+        insert(&mut map, Some(group), Node::Object(object));
     }
     let assets = ["test-pack/mountain-1", "test-pack/castle", "test-pack/tree"];
     let stamps = (0..(STAMPS as f64 * scale) as usize)
@@ -122,7 +122,7 @@ fn large_map(scale: f64) -> Map {
         })
         .collect();
     map.execute(&Command::PlaceStamps {
-        parent: Some(layer),
+        parent: Some(group),
         stamps,
     })
     .unwrap();

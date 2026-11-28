@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use ssmap_core::asset::{PackLibrary, PackSource, parse_manifest};
 use ssmap_core::{
-    Canvas, DistanceUnit, Id, Layer, Map, Node, Object, ObjectKind, Op, Scale, Stamp, Subtree,
+    Canvas, DistanceUnit, Group, Id, Map, Node, Object, ObjectKind, Op, Scale, Stamp, Subtree,
 };
 
 fn credit_pack(id: &str, attribution_required: bool, authors: &[(&str, &str)]) -> String {
@@ -69,13 +69,13 @@ fn the_query_returns_the_attributed_assets_a_map_uses() {
         credit_pack("free", false, &[("tree", "Someone")]),
     ]);
     let mut map = Map::new(Canvas::new(64, 64, Scale::new(1.0, DistanceUnit::Miles)));
-    let layer = Id::new();
+    let group = Id::new();
     map.apply(Op::Insert {
         parent: None,
         index: 0,
         subtree: Subtree {
-            id: layer,
-            node: Node::Layer(Layer::new("Stamps")),
+            id: group,
+            node: Node::Group(Group::new("Stamps")),
             children: Vec::new(),
         },
     })
@@ -89,7 +89,7 @@ fn the_query_returns_the_attributed_assets_a_map_uses() {
         "unloaded/thing",
         "icons/missing",
     ] {
-        place(&mut map, layer, asset);
+        place(&mut map, group, asset);
     }
     let used = library.attribution_required_assets(&map);
     assert_eq!(used.len(), 1, "{used:#?}");
@@ -108,7 +108,7 @@ fn the_query_returns_the_attributed_assets_a_map_uses() {
         Some("https://creativecommons.org/licenses/by/3.0/")
     );
 
-    place(&mut map, layer, "icons/shield");
+    place(&mut map, group, "icons/shield");
     let refs: Vec<String> = library
         .attribution_required_assets(&map)
         .iter()
@@ -128,13 +128,13 @@ fn credit_lines_and_export_output_follow_the_options() {
         &[("sword", "Lorc"), ("shield", "Delapouite")],
     )]);
     let mut map = Map::new(Canvas::new(64, 64, Scale::new(1.0, DistanceUnit::Miles)));
-    let layer = Id::new();
+    let group = Id::new();
     map.apply(Op::Insert {
         parent: None,
         index: 0,
         subtree: Subtree {
-            id: layer,
-            node: Node::Layer(Layer::new("Stamps")),
+            id: group,
+            node: Node::Group(Group::new("Stamps")),
             children: Vec::new(),
         },
     })
@@ -145,8 +145,8 @@ fn credit_lines_and_export_output_follow_the_options() {
     let none = options.output(&credit_lines(&library.attribution_required_assets(&map)));
     assert_eq!((none.file, none.chunk), (None, None));
 
-    place(&mut map, layer, "icons/sword");
-    place(&mut map, layer, "icons/shield");
+    place(&mut map, group, "icons/sword");
+    place(&mut map, group, "icons/shield");
     let lines = credit_lines(&library.attribution_required_assets(&map));
     assert_eq!(
         lines,

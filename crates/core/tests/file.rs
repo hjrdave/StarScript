@@ -11,7 +11,7 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 use ssmap_core::file::{FORMAT_VERSION, FileError, MapFile, SaveStats, read_canvas, read_preview};
 use ssmap_core::{
-    Canvas, Color, Command, DistanceUnit, Halo, Id, Label, Lake, Landmass, Layer, Map, MapDefaults,
+    Canvas, Color, Command, DistanceUnit, Group, Halo, Id, Label, Lake, Landmass, Map, MapDefaults,
     MultiPolygon, Node, Object, ObjectKind, Op, Polygon, Property, Roughness, Scale, Stamp,
     Subtree,
 };
@@ -63,7 +63,7 @@ fn sample_map() -> (Map, Id, Id) {
         },
     })
     .unwrap();
-    let land = insert(&mut map, None, Node::Layer(Layer::new("Land")));
+    let land = insert(&mut map, None, Node::Group(Group::new("Land")));
     let landmass = insert(
         &mut map,
         Some(land),
@@ -81,14 +81,14 @@ fn sample_map() -> (Map, Id, Id) {
             ..Default::default()
         })),
     );
-    let mut assets = Layer::new("Assets");
+    let mut assets = Group::new("Assets");
     assets.opacity = 0.3;
     assets.clip = Some(landmass);
-    let assets = insert(&mut map, None, Node::Layer(assets));
-    let mut group = Layer::new("Forest “north”");
+    let assets = insert(&mut map, None, Node::Group(assets));
+    let mut group = Group::new("Forest “north”");
     group.visible = false;
     group.locked = true;
-    let group = insert(&mut map, Some(assets), Node::Layer(group));
+    let group = insert(&mut map, Some(assets), Node::Group(group));
     for _ in 0..3 {
         insert(
             &mut map,
@@ -112,7 +112,7 @@ fn sample_map() -> (Map, Id, Id) {
     label.locked = true;
     label.name = Some("Kingdom name".into());
     insert(&mut map, Some(assets), Node::Object(label));
-    insert(&mut map, None, Node::Layer(Layer::new("Empty")));
+    insert(&mut map, None, Node::Group(Group::new("Empty")));
     (map, land, landmass)
 }
 
@@ -193,7 +193,7 @@ fn saves_write_only_what_changed() {
         }
     );
 
-    // Moving the bottom Layer to the top shifts its siblings, which only change place.
+    // Moving the bottom Group to the top shifts its siblings, which only change place.
     map.apply(Op::Move {
         id: land,
         parent: None,
@@ -248,12 +248,12 @@ fn every_save_stamps_a_new_generation() {
 fn saved_revision_tells_whether_the_map_has_unsaved_changes() {
     let dir = tempfile::tempdir().unwrap();
     let file_path = path(&dir, "world.ssmap");
-    let (mut map, layer, _) = sample_map();
+    let (mut map, group, _) = sample_map();
     let (mut file, _) = MapFile::create(&file_path, &map, None).unwrap();
     assert_eq!(file.saved_revision(), map.revision());
 
-    map.execute(&Command::RenameLayer {
-        id: layer,
+    map.execute(&Command::RenameGroup {
+        id: group,
         name: "Renamed".into(),
     })
     .unwrap();
@@ -413,7 +413,7 @@ fn a_top_level_object_round_trips_and_splits_in_place() {
     let (mut file, mut opened) = MapFile::open(&file_path).unwrap();
     assert_eq!(opened.view(), map.view());
 
-    // An incremental save of a move into a Layer.
+    // An incremental save of a move into a Group.
     opened
         .apply(Op::Move {
             id: part,
@@ -459,10 +459,10 @@ fn unknown_fields_from_a_newer_minor_version_round_trip() {
 
     let (mut file, mut opened) = MapFile::open(&file_path).unwrap();
     assert_eq!(file.format_version().to_string(), "1.22");
-    let Some(Node::Layer(layer)) = opened.node(land) else {
+    let Some(Node::Group(group)) = opened.node(land) else {
         panic!("a Layer")
     };
-    assert_eq!(layer.extra["blend"], "multiply");
+    assert_eq!(group.extra["blend"], "multiply");
     // Edit the nodes that carry unknown fields, so their rows are rewritten.
     opened
         .apply(Op::SetProperty {
@@ -608,8 +608,8 @@ const KILL_CHILD_FILE: &str = "SSMAP_TEST_KILL_CHILD_FILE";
 const KILL_LANDMASSES: usize = 20_000;
 
 /// The first point of each outline records which save wrote it.
-fn generation_map(map: &mut Map, layer: Id, generation: u32) {
-    let ids = map.children(Some(layer)).to_vec();
+fn generation_map(map: &mut Map, group: Id, generation: u32) {
+    let ids = map.children(Some(group)).to_vec();
     for id in ids {
         map.apply(Op::ReplaceGeometry {
             id,
@@ -620,9 +620,9 @@ fn generation_map(map: &mut Map, layer: Id, generation: u32) {
 }
 
 fn saved_generations(map: &Map) -> Vec<f64> {
-    let layer = map.children(None)[0];
+    let group = map.children(None)[0];
     let mut generations: Vec<f64> = map
-        .children(Some(layer))
+        .children(Some(group))
         .iter()
         .map(|&id| match map.node(id) {
             Some(Node::Object(object)) => object.kind.geometry().unwrap().0[0].exterior[0][0],
@@ -642,9 +642,9 @@ fn kill_child() {
         return;
     };
     let (mut file, mut map) = MapFile::open(&file_path).unwrap();
-    let layer = map.children(None)[0];
+    let group = map.children(None)[0];
     for generation in 1.. {
-        generation_map(&mut map, layer, generation);
+        generation_map(&mut map, group, generation);
         println!("saving {generation}");
         file.save(&map, None).unwrap();
         println!("saved {generation}");
@@ -659,15 +659,15 @@ fn killing_the_process_mid_save_leaves_the_previous_save_intact() {
     let dir = tempfile::tempdir().unwrap();
     let file_path = path(&dir, "killed.ssmap");
     let mut map = Map::new(Canvas::new(100, 100, Scale::new(1.0, DistanceUnit::Miles)));
-    let layer = insert(&mut map, None, Node::Layer(Layer::new("Land")));
+    let group = insert(&mut map, None, Node::Group(Group::new("Land")));
     for _ in 0..KILL_LANDMASSES {
         insert(
             &mut map,
-            Some(layer),
+            Some(group),
             object(ObjectKind::Landmass(Landmass::default())),
         );
     }
-    generation_map(&mut map, layer, 0);
+    generation_map(&mut map, group, 0);
     MapFile::create(&file_path, &map, None).unwrap();
 
     let journal = path(&dir, "killed.ssmap-journal");
@@ -793,4 +793,46 @@ fn outlines_saved_before_fills_existed_open_with_the_default_fill() {
         }
         _ => panic!("a Landmass"),
     }
+}
+
+/// The container was called Layer in code before ADR 0018. Files and JSON still spell it
+/// `layer`, so files, scripts and journals from before the rename read the same.
+#[test]
+fn a_group_is_stored_as_layer_and_reads_back_as_a_group() {
+    let dir = tempfile::tempdir().unwrap();
+    let file_path = path(&dir, "groups.ssmap");
+    let mut map = Map::new(Canvas::new(500, 400, Scale::new(1.0, DistanceUnit::Miles)));
+    let group = insert(&mut map, None, Node::Group(Group::new("Land")));
+    insert(
+        &mut map,
+        Some(group),
+        object(ObjectKind::Landmass(Landmass::new(island(0.0)))),
+    );
+    MapFile::create(&file_path, &map, None).unwrap();
+
+    let kind: String = Connection::open(&file_path)
+        .unwrap()
+        .query_row("SELECT kind FROM nodes WHERE parent IS NULL", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(kind, "layer");
+    let (_, reopened) = MapFile::open(&file_path).unwrap();
+    assert!(matches!(reopened.node(group), Some(Node::Group(g)) if g.name == "Land"));
+
+    let node = serde_json::to_value(map.node(group).unwrap()).unwrap();
+    assert_eq!(node["type"], "layer");
+    let create: Command = serde_json::from_value(json!({
+        "command": "create_layer", "id": Id::new(), "parent": null, "name": "Sea"
+    }))
+    .unwrap();
+    assert!(matches!(create, Command::CreateEmptyGroup { .. }));
+    let rename: Command = serde_json::from_value(json!({
+        "command": "rename_layer", "id": group, "name": "Coast"
+    }))
+    .unwrap();
+    assert_eq!(
+        serde_json::to_value(&rename).unwrap()["command"],
+        "rename_layer"
+    );
 }

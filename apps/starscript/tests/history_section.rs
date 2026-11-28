@@ -31,7 +31,7 @@ const BOTH: egui::Modifiers = egui::Modifiers {
     mac_cmd: false,
 };
 
-fn layer_count(harness: &Harness<'_, MapMakerApp>) -> usize {
+fn group_count(harness: &Harness<'_, MapMakerApp>) -> usize {
     harness.state().tabs()[harness.state().active_tab()]
         .editor()
         .map()
@@ -73,9 +73,13 @@ fn the_shortcut_expands_a_collapsed_sidebar() {
 #[test]
 fn the_section_lists_the_steps_and_a_click_jumps_to_one() {
     let mut harness = app();
-    let before = layer_count(&harness);
+    let before = group_count(&harness);
     for _ in 0..3 {
-        harness.state_mut().active_editor_mut().unwrap().new_layer();
+        harness
+            .state_mut()
+            .active_editor_mut()
+            .unwrap()
+            .new_empty_group();
     }
     harness.run();
     show_history(&mut harness);
@@ -83,12 +87,12 @@ fn the_section_lists_the_steps_and_a_click_jumps_to_one() {
     assert_eq!((steps.len(), applied), (3, 3));
     let name = steps[0].clone();
     assert_eq!(harness.query_all_by_label(&name).count(), 3);
-    assert_eq!(layer_count(&harness), before + 3);
+    assert_eq!(group_count(&harness), before + 3);
 
     // Jump back to the first step; the later two stay available to redo.
     harness.get_all_by_label(&name).next().unwrap().click();
     harness.run();
-    assert_eq!(layer_count(&harness), before + 1);
+    assert_eq!(group_count(&harness), before + 1);
     let editor = harness.state().tabs()[0].editor();
     assert_eq!(editor.history_steps().1, 1);
     assert!(editor.can_redo());
@@ -96,21 +100,25 @@ fn the_section_lists_the_steps_and_a_click_jumps_to_one() {
     // And forward again.
     harness.get_all_by_label(&name).last().unwrap().click();
     harness.run();
-    assert_eq!(layer_count(&harness), before + 3);
+    assert_eq!(group_count(&harness), before + 3);
 
     // Original is the point before every step.
     harness.get_by_label("Original").click();
     harness.run();
-    assert_eq!(layer_count(&harness), before);
+    assert_eq!(group_count(&harness), before);
     assert!(!harness.state().tabs()[0].editor().can_undo());
 }
 
 #[test]
 fn step_back_and_step_forward_move_one_step_like_undo_and_redo() {
     let mut harness = app();
-    let before = layer_count(&harness);
+    let before = group_count(&harness);
     for _ in 0..2 {
-        harness.state_mut().active_editor_mut().unwrap().new_layer();
+        harness
+            .state_mut()
+            .active_editor_mut()
+            .unwrap()
+            .new_empty_group();
     }
     harness.run();
     show_history(&mut harness);
@@ -119,10 +127,10 @@ fn step_back_and_step_forward_move_one_step_like_undo_and_redo() {
         |harness: &Harness<'_, MapMakerApp>| harness.state().tabs()[0].editor().history_steps().1;
     harness.get_by_label_contains("Step Back").click();
     harness.run();
-    assert_eq!((applied(&harness), layer_count(&harness)), (1, before + 1));
+    assert_eq!((applied(&harness), group_count(&harness)), (1, before + 1));
     harness.get_by_label_contains("Step Forward").click();
     harness.run();
-    assert_eq!((applied(&harness), layer_count(&harness)), (2, before + 2));
+    assert_eq!((applied(&harness), group_count(&harness)), (2, before + 2));
 
     // On Original there is nothing to step back to: the button is disabled and does nothing.
     harness.get_by_label("Original").click();
