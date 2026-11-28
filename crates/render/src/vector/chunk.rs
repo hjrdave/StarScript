@@ -23,14 +23,136 @@ use crate::profile::{self, Stage};
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub(super) struct Vertex {
+    /// Where a fill vertex is drawn, or where a stroke vertex sits on its path (the shader
+    /// moves it out along its normal by half the stroke's width; ADR 0021).
     pub(super) position: [f32; 2],
     color: [f32; 4],
-    /// Grain and mottle settings, packed as the shader unpacks them (see [`pack_style`]).
+    /// A fill's grain and mottle settings, packed as the shader unpacks them (see
+    /// [`pack_style`]). A stroke's normal, as two f16 values (x, then y).
     look: [u8; 4],
-    /// The mottle colour (sRGB) and the byte that offsets its patches.
+    /// A fill's mottle colour (sRGB) and the byte that offsets its patches. A stroke's width
+    /// slot, as a little-endian `u32`: an index into the width buffer.
     tint: [u8; 4],
-    /// The texture: its slot (0 for none), its amount and its scale (see [`pack_texture`]).
+    /// A fill's texture: its slot (0 for none), its amount and its scale (see
+    /// [`pack_texture`]). The fourth byte is [`STROKE`] for a stroke vertex, else 0.
     texture: [u8; 4],
+}
+
+/// The fourth byte of a stroke vertex's `texture`, which tells the shader to read `look` and
+/// `tint` as a normal and a width slot. `fill.wgsl` checks for the same value.
+const STROKE: u8 = 1;
+
+impl Vertex {
+    /// A stroke vertex at `on_path`, moved out along `normal` by half the width in `slot`.
+    fn stroke(on_path: [f32; 2], normal: [f32; 2], color: [f32; 4], slot: u32) -> Self {
+        let [x, y] = normal.map(f16_bits);
+        let [x0, x1] = x.to_le_bytes();
+        let [y0, y1] = y.to_le_bytes();
+        Self {
+            position: on_path,
+            color,
+            look: [x0, x1, y0, y1],
+            tint: slot.to_le_bytes(),
+            texture: [0, 0, 0, STROKE],
+        }
+    }
+
+    pub(super) fn is_stroke(&self) -> bool {
+        self.texture[3] == STROKE
+    }
+
+    /// The index of a stroke vertex's width in the width buffer.
+    pub(super) fn width_slot(&self) -> u32 {
+        u32::from_le_bytes(self.tint)
+    }
+
+    /// The vertex with its width slot moved on by `base`, as when its mesh's widths are put
+    /// after others in one width buffer. A fill vertex is left as it is.
+    pub(super) fn rebased(mut self, base: u32) -> Self {
+        if self.is_stroke() {
+            self.tint = (self.width_slot() + base).to_le_bytes();
+        }
+        self
+    }
+
+    /// `vertices`, rebased by `base` as [`Vertex::rebased`] does, added to `out`. It has no
+    /// branch per vertex, so it keeps up with a plain copy of a large mesh.
+    pub(super) fn extend_rebased(out: &mut Vec<Vertex>, vertices: &[Vertex], base: u32) {
+        out.extend(vertices.iter().map(|vertex| {
+            let mut vertex = *vertex;
+            let stroke = u32::from(vertex.texture[3] == STROKE);
+            vertex.tint = (u32::from_le_bytes(vertex.tint) + base * stroke).to_le_bytes();
+            vertex
+        }));
+    }
+
+    /// A stroke vertex's normal, as the shader reads it.
+    fn normal(&self) -> [f32; 2] {
+        [
+            f16_value(u16::from_le_bytes([self.look[0], self.look[1]])),
+            f16_value(u16::from_le_bytes([self.look[2], self.look[3]])),
+        ]
+    }
+
+    /// Where the vertex is drawn, as the shader works it out, with `widths` as the width
+    /// buffer.
+    pub(super) fn drawn_position(&self, widths: &[f32]) -> [f32; 2] {
+        if !self.is_stroke() {
+            return self.position;
+        }
+        let half = widths
+            .get(self.width_slot() as usize)
+            .copied()
+            .unwrap_or(0.0)
+            * 0.5;
+        let [nx, ny] = self.normal();
+        [self.position[0] + nx * half, self.position[1] + ny * half]
+    }
+}
+
+/// `value` as the bits of an f16, rounded to the nearest (ties to even), as the shader's
+/// `unpack2x16float` reads them. Too big gives infinity.
+fn f16_bits(value: f32) -> u16 {
+    let bits = value.to_bits();
+    let sign = ((bits >> 16) & 0x8000) as u16;
+    let exponent = ((bits >> 23) & 0xff) as i32;
+    let mantissa = bits & 0x7f_ffff;
+    if exponent == 0xff {
+        return sign | 0x7c00 | if mantissa == 0 { 0 } else { 0x200 };
+    }
+    let half_exponent = exponent - 127 + 15;
+    if half_exponent >= 0x1f {
+        return sign | 0x7c00;
+    }
+    // Drops the low `shift` bits of `value`, rounding to the nearest, ties to even.
+    let round = |value: u32, shift: u32| {
+        let kept = value >> shift;
+        let rest = value & ((1 << shift) - 1);
+        let halfway = 1 << (shift - 1);
+        kept + u32::from(rest > halfway || (rest == halfway && kept & 1 == 1))
+    };
+    if half_exponent <= 0 {
+        // Subnormal: the implicit bit shows, and the value is a multiple of 2^-24.
+        if half_exponent < -10 {
+            return sign;
+        }
+        return sign | round(mantissa | 0x80_0000, (14 - half_exponent) as u32) as u16;
+    }
+    // A carry out of the mantissa moves into the exponent, which is what rounding up wants.
+    sign | round(((half_exponent as u32) << 23) | mantissa, 13) as u16
+}
+
+/// The value of f16 `bits`.
+fn f16_value(bits: u16) -> f32 {
+    let sign = if bits & 0x8000 == 0 { 1.0 } else { -1.0 };
+    let exponent = i32::from((bits >> 10) & 0x1f);
+    let mantissa = f32::from(bits & 0x3ff);
+    sign * match exponent {
+        0 => mantissa * 2f32.powi(-24),
+        0x1f if mantissa == 0.0 => f32::INFINITY,
+        0x1f => f32::NAN,
+        _ => (1.0 + mantissa / 1024.0) * 2f32.powi(exponent - 15),
+    }
 }
 
 /// A value on a log scale from `min` to `max`, as a byte. The shader undoes it with
@@ -110,9 +232,9 @@ pub(super) fn union(a: [f32; 4], b: [f32; 4]) -> [f32; 4] {
     ]
 }
 
-fn bounds_of(vertices: &[Vertex]) -> [f32; 4] {
+fn bounds_of(vertices: &[Vertex], widths: &[f32]) -> [f32; 4] {
     vertices.iter().fold(EMPTY_BOUNDS, |bounds, v| {
-        let [x, y] = v.position;
+        let [x, y] = v.drawn_position(widths);
         union(bounds, [x, y, x, y])
     })
 }
@@ -120,24 +242,20 @@ fn bounds_of(vertices: &[Vertex]) -> [f32; 4] {
 /// Curve flattening tolerance in Canvas units.
 const TOLERANCE: f32 = 0.05;
 
-/// Adds one shape's triangles. A path lyon cannot tessellate draws nothing rather than
-/// failing the frame.
+/// Adds one shape's triangles. A stroke also adds its width to `widths`, and its vertices
+/// point at it. A path lyon cannot tessellate draws nothing rather than failing the frame.
 fn tessellate(
     shape: &VectorShape,
     geometry: &mut VertexBuffers<Vertex, u32>,
+    widths: &mut Vec<f32>,
     fill: &mut FillTessellator,
     stroke: &mut StrokeTessellator,
 ) {
     let color = shape.color.to_linear_premultiplied();
-    let (look, tint, texture) = match shape.paint {
-        Paint::Fill(_) => {
-            let (look, tint) = pack_style(&shape.style);
-            (look, tint, pack_texture(&shape.style))
-        }
-        Paint::Stroke { .. } => ([0; 4], [0; 4], [0; 4]),
-    };
     match shape.paint {
         Paint::Fill(rule) => {
+            let (look, tint) = pack_style(&shape.style);
+            let texture = pack_texture(&shape.style);
             let options = FillOptions::tolerance(TOLERANCE).with_fill_rule(rule);
             let _ = fill.tessellate_path(
                 &*shape.path,
@@ -156,15 +274,18 @@ fn tessellate(
                 .with_line_width(width)
                 .with_line_join(LineJoin::Round)
                 .with_line_cap(LineCap::Round);
+            let slot = widths.len() as u32;
+            widths.push(width);
             let _ = stroke.tessellate_path(
                 &*shape.path,
                 &options,
-                &mut BuffersBuilder::new(geometry, |vertex: StrokeVertex| Vertex {
-                    position: vertex.position().to_array(),
-                    color,
-                    look,
-                    tint,
-                    texture,
+                &mut BuffersBuilder::new(geometry, |vertex: StrokeVertex| {
+                    Vertex::stroke(
+                        vertex.position_on_path().to_array(),
+                        vertex.normal().to_array(),
+                        color,
+                        slot,
+                    )
                 }),
             );
         }
@@ -175,6 +296,8 @@ fn tessellate(
 pub(super) struct GroupMesh {
     pub(super) vertices: Vec<Vertex>,
     pub(super) indices: Vec<u32>,
+    /// The width of each stroke in the group, which its vertices' width slots count from.
+    pub(super) widths: Vec<f32>,
     pub(super) once: bool,
     pub(super) effect: bool,
     pub(super) bounds: [f32; 4],
@@ -188,18 +311,21 @@ pub(super) struct Tessellators {
 
 pub(super) fn mesh_group(group: &VectorGroup, tessellators: &mut Tessellators) -> GroupMesh {
     let mut geometry: VertexBuffers<Vertex, u32> = VertexBuffers::new();
+    let mut widths = Vec::new();
     for shape in &group.shapes {
         tessellate(
             shape,
             &mut geometry,
+            &mut widths,
             &mut tessellators.fill,
             &mut tessellators.stroke,
         );
     }
     GroupMesh {
-        bounds: bounds_of(&geometry.vertices),
+        bounds: bounds_of(&geometry.vertices, &widths),
         vertices: geometry.vertices,
         indices: geometry.indices,
+        widths,
         once: group.may_overlap(),
         effect: group.effect,
     }
@@ -208,6 +334,8 @@ pub(super) fn mesh_group(group: &VectorGroup, tessellators: &mut Tessellators) -
 /// The merged buffers and draws for a list of groups.
 pub(super) struct Built {
     pub(super) geometry: VertexBuffers<Vertex, u32>,
+    /// The width buffer the stroke vertices' slots index.
+    pub(super) widths: Vec<f32>,
     pub(super) draws: Vec<Draw>,
     pub(super) runs: Vec<Range<usize>>,
 }
@@ -225,6 +353,7 @@ pub(super) fn build(groups: &[VectorGroup], cuts: &[usize], cache: &Tessellation
 /// Merges the triangles of resolved groups into draws, split into runs at `cuts`.
 pub(super) fn merge(meshes: &[Option<Arc<GroupMesh>>], cuts: &[usize]) -> Built {
     let mut geometry: VertexBuffers<Vertex, u32> = VertexBuffers::new();
+    let mut widths: Vec<f32> = Vec::new();
     let mut draws: Vec<Draw> = Vec::new();
     let mut runs: Vec<Range<usize>> = Vec::new();
     let mut run_start = 0;
@@ -243,7 +372,13 @@ pub(super) fn merge(meshes: &[Option<Arc<GroupMesh>>], cuts: &[usize]) -> Built 
         }
         let start = geometry.indices.len() as u32;
         let base = geometry.vertices.len() as u32;
-        geometry.vertices.extend_from_slice(&mesh.vertices);
+        let width_base = widths.len() as u32;
+        widths.extend_from_slice(&mesh.widths);
+        geometry.vertices.extend(
+            mesh.vertices
+                .iter()
+                .map(|vertex| vertex.rebased(width_base)),
+        );
         geometry
             .indices
             .extend(mesh.indices.iter().map(|&index| index + base));
@@ -275,6 +410,7 @@ pub(super) fn merge(meshes: &[Option<Arc<GroupMesh>>], cuts: &[usize]) -> Built 
     runs.push(run_start..draws.len());
     Built {
         geometry,
+        widths,
         draws,
         runs,
     }
@@ -283,7 +419,8 @@ pub(super) fn merge(meshes: &[Option<Arc<GroupMesh>>], cuts: &[usize]) -> Built 
 /// Splits `built` into pieces whose vertex and index data each fit in `max_bytes`, so each
 /// can be one GPU buffer (the device caps `max_buffer_size`). A piece has its own vertices,
 /// indices counted from its first vertex, draws, and one range of draws per run of `built`
-/// (empty if the piece has none of that run). A draw that alone is too big is left out.
+/// (empty if the piece has none of that run). A draw that alone is too big is left out. Every
+/// piece keeps the whole width buffer, so its stroke vertices' slots stay as they are.
 pub(super) fn split(built: Built, max_bytes: u64) -> Vec<Built> {
     let max_vertices = (max_bytes / std::mem::size_of::<Vertex>() as u64).max(1);
     let max_indices = max_bytes / std::mem::size_of::<u32>() as u64;
@@ -295,6 +432,7 @@ pub(super) fn split(built: Built, max_bytes: u64) -> Vec<Built> {
     }
     let Built {
         geometry,
+        widths,
         draws,
         runs,
     } = built;
@@ -358,6 +496,7 @@ pub(super) fn split(built: Built, max_bytes: u64) -> Vec<Built> {
                         .map(|&index| index - base)
                         .collect(),
                 },
+                widths: widths.clone(),
                 draws: piece_draws,
                 runs: piece_runs,
             }
@@ -605,18 +744,24 @@ mod tests {
     }
 
     /// Every group tessellated into one shared buffer, as the batched pass did before the cache.
-    fn batched(groups: &[VectorGroup]) -> VertexBuffers<Vertex, u32> {
+    fn batched(groups: &[VectorGroup]) -> (VertexBuffers<Vertex, u32>, Vec<f32>) {
         let mut geometry = VertexBuffers::new();
+        let mut widths = Vec::new();
         let mut fill = FillTessellator::new();
         let mut stroke = StrokeTessellator::new();
         for shape in groups.iter().flat_map(|group| &group.shapes) {
-            tessellate(shape, &mut geometry, &mut fill, &mut stroke);
+            tessellate(shape, &mut geometry, &mut widths, &mut fill, &mut stroke);
         }
-        geometry
+        (geometry, widths)
     }
 
-    fn positions(geometry: &VertexBuffers<Vertex, u32>) -> Vec<[f32; 2]> {
-        geometry.vertices.iter().map(|v| v.position).collect()
+    /// Where each vertex is drawn.
+    fn positions(geometry: &VertexBuffers<Vertex, u32>, widths: &[f32]) -> Vec<[f32; 2]> {
+        geometry
+            .vertices
+            .iter()
+            .map(|v| v.drawn_position(widths))
+            .collect()
     }
 
     #[test]
@@ -629,13 +774,17 @@ mod tests {
             fill(60.0, Some(c)),
             stroke(80.0, a),
         ];
-        let expected = batched(&groups);
+        let (expected, widths) = batched(&groups);
         let cache = TessellationCache::new();
         // Tessellated on the spot, then again from the cache.
         for _ in 0..2 {
             let built = build(&groups, &[2], &cache);
             assert_eq!(built.geometry.indices, expected.indices);
-            assert_eq!(positions(&built.geometry), positions(&expected));
+            assert_eq!(built.widths, widths);
+            assert_eq!(
+                positions(&built.geometry, &built.widths),
+                positions(&expected, &widths)
+            );
             assert_eq!(built.runs.len(), 2);
         }
         // Filled by a worker instead.
@@ -643,7 +792,10 @@ mod tests {
         background.rebuild(&groups).run(|| {});
         let built = build(&groups, &[2], &background);
         assert_eq!(built.geometry.indices, expected.indices);
-        assert_eq!(positions(&built.geometry), positions(&expected));
+        assert_eq!(
+            positions(&built.geometry, &built.widths),
+            positions(&expected, &widths)
+        );
     }
 
     /// The corners of `mesh`'s triangles, in order.
@@ -714,9 +866,10 @@ mod tests {
         assert!(!cache.is_building());
         // After the first Object only its two groups (a), then all three, then the end.
         let one = batched(&[groups[0].clone(), groups[2].clone()])
+            .0
             .indices
             .len();
-        let all = batched(&groups).indices.len();
+        let all = batched(&groups).0.indices.len();
         assert_eq!(landed, vec![(1, one), (2, all), (2, all)]);
     }
 
@@ -763,16 +916,22 @@ mod tests {
         let plain = fill(20.0, Some(object));
         let mut stroked = stroke(40.0, object);
         stroked.shapes[0].style = style.clone();
-        let built = batched(&[styled, plain, stroked]);
+        let (built, _) = batched(&[styled, plain, stroked]);
+        let (strokes, fills): (Vec<&Vertex>, Vec<&Vertex>) =
+            built.vertices.iter().partition(|v| v.is_stroke());
         let (with, without): (Vec<&Vertex>, Vec<&Vertex>) =
-            built.vertices.iter().partition(|v| v.position[0] < 15.0);
+            fills.into_iter().partition(|v| v.position[0] < 15.0);
         let (look, tint) = pack_style(&style);
         assert!(with.iter().all(|v| v.look == look && v.tint == tint));
         assert_eq!(look[0], 128, "half the grain amount");
         assert_eq!(look[2], 255, "full contrast");
         assert_eq!(tint[..3], [10, 20, 30]);
-        // Plain fills and strokes carry nothing, even if a stroke was given a style.
+        // Plain fills carry nothing, and a stroke carries its normal and width slot, not the
+        // style it was given.
         assert!(without.iter().all(|v| v.look == [0; 4] && v.tint == [0; 4]));
+        assert!(!strokes.is_empty());
+        assert!(strokes.iter().all(|v| v.texture == [0, 0, 0, STROKE]));
+        assert!(strokes.iter().all(|v| v.width_slot() == 0));
     }
 
     #[test]
@@ -885,7 +1044,7 @@ mod tests {
         let built = build(&faded, &[], &cache);
         assert_eq!(
             built.geometry.vertices[0].color,
-            batched(&faded).vertices[0].color
+            batched(&faded).0.vertices[0].color
         );
     }
 
@@ -930,7 +1089,11 @@ mod tests {
             "the fill is not tessellated again"
         );
         assert!(!Arc::ptr_eq(&old[1], &new[1]), "the outline is");
-        assert_eq!(positions(&built.geometry), positions(&batched(&after)));
+        let (expected, widths) = batched(&after);
+        assert_eq!(
+            positions(&built.geometry, &built.widths),
+            positions(&expected, &widths)
+        );
     }
 
     #[test]
@@ -946,7 +1109,11 @@ mod tests {
         assert!(!Arc::ptr_eq(&old[0], &new[0]));
         // The outline is unchanged, so it keeps its mesh.
         assert!(Arc::ptr_eq(&old[1], &new[1]));
-        assert_eq!(positions(&built.geometry), positions(&batched(&after)));
+        let (expected, widths) = batched(&after);
+        assert_eq!(
+            positions(&built.geometry, &built.widths),
+            positions(&expected, &widths)
+        );
     }
 
     #[test]
@@ -961,5 +1128,124 @@ mod tests {
         let new = kept(&cache, &after);
         assert!(Arc::ptr_eq(&old[0], &new[0]));
         assert!(!Arc::ptr_eq(&old[1], &new[1]));
+    }
+
+    #[test]
+    fn f16_packing_matches_ieee_half_precision() {
+        for (value, bits) in [
+            (0.0, 0x0000),
+            (-0.0, 0x8000),
+            (1.0, 0x3c00),
+            (-2.0, 0xc000),
+            (0.5, 0x3800),
+            (65504.0, 0x7bff),
+            (1.0e6, 0x7c00),
+            (2f32.powi(-24), 0x0001),
+            (2f32.powi(-14), 0x0400),
+            // Halfway between 1 and the next f16 rounds to the even one.
+            (1.0 + 2f32.powi(-11), 0x3c00),
+            (1.0 + 3.0 * 2f32.powi(-11), 0x3c02),
+        ] {
+            assert_eq!(f16_bits(value), bits, "{value}");
+        }
+        for value in [0.0, 1.0, -0.75, 0.333, 1.414, -3.9, 2f32.powi(-20)] {
+            let back = f16_value(f16_bits(value));
+            assert!(
+                (back - value).abs() <= value.abs() / 2048.0,
+                "{value} → {back}"
+            );
+        }
+    }
+
+    /// A stroke with curves and sharp turns, so it has round joins and folded inner joins.
+    fn wiggle() -> Path {
+        let mut builder = Path::builder();
+        builder.begin(point(0.0, 0.0));
+        builder.line_to(point(40.0, 3.0));
+        builder.quadratic_bezier_to(point(80.0, 60.0), point(20.0, 50.0));
+        builder.line_to(point(35.0, 10.0));
+        builder.cubic_bezier_to(point(90.0, -30.0), point(120.0, 80.0), point(60.0, 90.0));
+        builder.end(false);
+        builder.build()
+    }
+
+    #[test]
+    fn a_stroke_is_drawn_where_lyon_puts_it_to_within_f16_precision() {
+        for width in [0.5, 2.0, 20.0] {
+            let group = VectorGroup {
+                shapes: vec![VectorShape {
+                    path: Arc::new(wiggle()),
+                    color: Color::rgb(1, 2, 3),
+                    paint: Paint::Stroke { width },
+                    style: FillStyle::FLAT,
+                }],
+                effect: false,
+                object: None,
+                placement: crate::vector::Placement::Canvas,
+            };
+            let mesh = mesh_group(&group, &mut Tessellators::default());
+            assert_eq!(mesh.widths, [width]);
+            let mut lyon: VertexBuffers<[f32; 2], u32> = VertexBuffers::new();
+            let options = StrokeOptions::tolerance(TOLERANCE)
+                .with_line_width(width)
+                .with_line_join(LineJoin::Round)
+                .with_line_cap(LineCap::Round);
+            let _ = StrokeTessellator::new().tessellate_path(
+                &wiggle(),
+                &options,
+                &mut BuffersBuilder::new(&mut lyon, |v: StrokeVertex| v.position().to_array()),
+            );
+            assert_eq!(mesh.indices, lyon.indices);
+            let worst = mesh
+                .vertices
+                .iter()
+                .zip(&lyon.vertices)
+                .map(|(v, &[x, y])| {
+                    let [dx, dy] = v.drawn_position(&mesh.widths);
+                    (dx - x).hypot(dy - y)
+                })
+                .fold(0.0, f32::max);
+            // ADR 0021: about 0.02 Canvas units at a width of 20, under `TOLERANCE`.
+            assert!(
+                worst <= 0.001 * width.max(1.0),
+                "width {width}: off by {worst}"
+            );
+            // The bounds take in the stroke's width.
+            let expected = lyon
+                .vertices
+                .iter()
+                .fold(EMPTY_BOUNDS, |b, &[x, y]| union(b, [x, y, x, y]));
+            for (got, want) in mesh.bounds.iter().zip(expected) {
+                assert!(
+                    (got - want).abs() <= 0.001 * width.max(1.0),
+                    "{got} vs {want}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn merging_moves_each_meshs_width_slots_after_the_ones_before() {
+        let (a, b) = (object(1), object(1));
+        let mut wide = stroke(20.0, b);
+        wide.shapes[0].paint = Paint::Stroke { width: 6.0 };
+        let groups = [fill(0.0, Some(a)), stroke(0.0, a), wide];
+        let meshes: Vec<_> = groups
+            .iter()
+            .map(|g| Some(Arc::new(mesh_group(g, &mut Tessellators::default()))))
+            .collect();
+        let built = merge(&meshes, &[]);
+        assert_eq!(built.widths, [2.0, 6.0]);
+        let slots: Vec<Option<u32>> = built
+            .geometry
+            .vertices
+            .iter()
+            .map(|v| v.is_stroke().then(|| v.width_slot()))
+            .collect();
+        let fills = meshes[0].as_ref().map_or(0, |m| m.vertices.len());
+        let first = meshes[1].as_ref().map_or(0, |m| m.vertices.len());
+        assert!(slots[..fills].iter().all(Option::is_none));
+        assert!(slots[fills..fills + first].iter().all(|&s| s == Some(0)));
+        assert!(slots[fills + first..].iter().all(|&s| s == Some(1)));
     }
 }
