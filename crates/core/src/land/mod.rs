@@ -10,6 +10,7 @@ use geo::{BooleanOps, Buffer, Intersects, LineString, Orient, Simplify, buffer::
 use crate::geometry::{MultiPolygon, Point, Polygon};
 
 mod brush;
+mod near_cut;
 mod nodes;
 mod shore_lines;
 #[cfg(test)]
@@ -30,7 +31,20 @@ pub fn union(outline: &MultiPolygon, region: &MultiPolygon) -> MultiPolygon {
 }
 
 /// `outline` with `region` cut out. Parts it splits stay parts of one outline.
+///
+/// On a large outline and a small region, only the part of the outline near the region is cut,
+/// and the rest keeps its points exactly: an Erase stroke on a long coast stays quick (#696).
 pub fn difference(outline: &MultiPolygon, region: &MultiPolygon) -> MultiPolygon {
+    if near_cut::worth_it(outline, region)
+        && let Some(cut) = near_cut::difference(outline, region)
+    {
+        return cut;
+    }
+    whole_difference(outline, region)
+}
+
+/// [`difference`] with the boolean run over the whole outline.
+fn whole_difference(outline: &MultiPolygon, region: &MultiPolygon) -> MultiPolygon {
     normalised(to_geo(outline).difference(&to_geo(region)))
 }
 

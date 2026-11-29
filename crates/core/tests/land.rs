@@ -423,3 +423,47 @@ fn the_land_brush_ignores_a_selected_lake() {
     );
     assert_eq!(erased, None);
 }
+
+#[test]
+fn erasing_a_long_coast_cuts_near_the_stroke_and_undoes_exactly() {
+    let n = 5_000;
+    let coast: Vec<Point> = (0..n)
+        .map(|i| {
+            let t = f64::from(i) / f64::from(n) * std::f64::consts::TAU;
+            let r = 400.0 * (1.0 + 0.05 * (t * 41.0).sin());
+            [500.0 + r * t.cos(), 500.0 + r * t.sin()]
+        })
+        .collect();
+    let mut map = empty_map();
+    let group = empty_group(&mut map, "Land");
+    let island = landmass(&mut map, group, region(coast.clone(), Vec::new()));
+    let before = map.view();
+    let bite = ssmap_core::land::stroke_region(&[[900.0, 500.0]], 30.0);
+    let mut history = History::default();
+    let command = Command::SubtractRegion {
+        ids: vec![island],
+        region: bite.clone(),
+    };
+    history.begin("Erase", vec![island]).unwrap();
+    history.execute(&mut map, &command).unwrap();
+    history.commit(vec![island]).unwrap();
+
+    let Some(Node::Object(object)) = map.node(island) else {
+        panic!("a Landmass")
+    };
+    let cut = object.kind.geometry().unwrap();
+    assert!(
+        !cut.contains([900.0, 500.0]),
+        "the stroke's centre is cut away"
+    );
+    assert!(cut.contains([500.0, 500.0]), "the rest of the island stays");
+    let far = coast[n as usize / 2];
+    assert!(
+        cut.0[0].exterior.contains(&far),
+        "the far coast keeps its points exactly"
+    );
+    assert!(cut.0[0].exterior.len() < coast.len() + 100);
+
+    history.undo(&mut map).unwrap();
+    assert_eq!(map.view(), before, "bit-for-bit");
+}

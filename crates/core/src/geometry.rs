@@ -243,7 +243,7 @@ impl MultiPolygon {
 }
 
 /// Even-odd ray casting against one implicitly closed ring.
-fn ring_contains(ring: &[Point], [x, y]: Point) -> bool {
+pub(crate) fn ring_contains(ring: &[Point], [x, y]: Point) -> bool {
     let mut inside = false;
     let mut previous = match ring.last() {
         Some(&last) => last,
