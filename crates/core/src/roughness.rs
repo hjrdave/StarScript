@@ -107,6 +107,26 @@ pub(crate) fn roughen_ring_of(
     roughen_ring(ring, roughness, origin_of(outline))
 }
 
+/// An open stretch of a ring of `outline`, from its first point to its last, roughened as
+/// [`roughen`] roughens those edges there.
+pub(crate) fn roughen_chain(
+    outline: &MultiPolygon,
+    chain: &[Point],
+    roughness: &Roughness,
+) -> Vec<Point> {
+    if roughness.is_smooth() || chain.len() < 2 {
+        return chain.to_vec();
+    }
+    let origin = origin_of(outline);
+    let mut out = Vec::with_capacity(chain.len() * 8);
+    for pair in chain.windows(2) {
+        out.push(pair[0]);
+        roughen_edge(pair[0], pair[1], roughness, origin, &mut out);
+    }
+    out.extend(chain.last().copied());
+    out
+}
+
 fn roughen_ring(ring: &[Point], roughness: &Roughness, origin: Point) -> Vec<Point> {
     if ring.len() < 3 {
         return ring.to_vec();

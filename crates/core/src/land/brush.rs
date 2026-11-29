@@ -1,6 +1,7 @@
 //! Brush and lasso strokes: smoothing a stroke into a region, and the Commands that add it to
 //! or cut it from an outline.
 
+use geo::bool_ops::{FillRule, OpType};
 use geo::{BooleanOps, Buffer, ChaikinSmoothing, LineString, Simplify, buffer::BufferStyle};
 
 use crate::command::Command;
@@ -8,9 +9,13 @@ use crate::geometry::{MultiPolygon, Point, Polygon};
 use crate::id::Id;
 use crate::map::Map;
 use crate::node::{Node, ObjectKind};
-use crate::roughness::{Roughness, RoughnessCache, roughen, roughen_ring_of};
+use crate::roughness::{Roughness, RoughnessCache, roughen, roughen_chain, roughen_ring_of};
 
-use super::{difference, from_geo, intersects, local_cut, normalised, signed_area, to_geo, union};
+use super::keep_coast::Origins;
+use super::{
+    difference, difference_with_origins, from_geo, intersects, local_cut, normalised, signed_area,
+    to_geo, union, union_with_origins,
+};
 
 /// Chaikin passes over a stroke's centreline before it becomes a region. Each pass doubles
 /// the points and rounds every corner.
@@ -401,8 +406,13 @@ pub fn preview_area(
         }
         Command::AddRegion { id, region } => {
             let geometry = outline_of(map, *id)?;
-            let after = roughen(&union(geometry, region), map.roughness(*id)?);
-            difference(&after, &*roughness.outline(map, *id)?)
+            let rough = map.roughness(*id)?;
+            let (after, origins) = union_with_origins(geometry, region);
+            let before = roughness.outline(map, *id)?;
+            match changed_loops(geometry, &after, &origins, rough) {
+                Some(loops) => between(&loops, false),
+                None => between(&whole_loops(&after, &before, rough), false),
+            }
         }
         Command::SubtractRegion { ids, region } => {
             let mut removed = MultiPolygon::default();
@@ -418,8 +428,12 @@ pub fn preview_area(
                 let gone = match removed_inside(geometry, &cut, region, rough) {
                     Some(gone) => gone,
                     None => {
+                        let (cut, origins) = difference_with_origins(geometry, region);
                         let before = roughness.outline(map, id)?;
-                        difference(&before, &roughen(&cut, rough))
+                        match changed_loops(geometry, &cut, &origins, rough) {
+                            Some(loops) => between(&loops, true),
+                            None => between(&whole_loops(&cut, &before, rough), true),
+                        }
                     }
                 };
                 removed = union(&removed, &gone);
@@ -499,6 +513,163 @@ fn removed_inside(
     Some(difference(&gained, &kept))
 }
 
+/// Closed loops around everything an edit changed in the roughened coast, from `before` to
+/// `after` (whose vertices `origins` traces back to `before`'s), without roughening or comparing
+/// the coast the edit left alone (#729). Each stretch of a ring that changed is the new rough
+/// coast between two unchanged vertices, back along the old one between the same two. Rings
+/// all new are loops as they are, and rings gone are loops run backwards.
+///
+/// `None` when this can't be worked out locally: the edit moved the first vertex (which every
+/// edge's rough detail is measured from), or split a ring or joined two.
+fn changed_loops(
+    before: &MultiPolygon,
+    after: &MultiPolygon,
+    origins: &Origins,
+    rough: &Roughness,
+) -> Option<Vec<Vec<Point>>> {
+    let first = |m: &MultiPolygon| m.0.first().and_then(|p| p.exterior.first()).copied();
+    if first(before) != first(after) {
+        return None;
+    }
+    let old: Vec<&[Point]> = before.0.iter().flat_map(Polygon::rings).collect();
+    let new: Vec<&[Point]> = after.0.iter().flat_map(Polygon::rings).collect();
+    if new.len() != origins.len() {
+        return None;
+    }
+    let mut used = vec![false; old.len()];
+    let mut loops = Vec::new();
+    for (ring, from) in new.iter().zip(origins) {
+        let mut rings = from.iter().flatten().map(|&(r, _)| r);
+        let Some(r) = rings.next() else {
+            loops.push(roughen_ring_of(after, ring, rough));
+            continue;
+        };
+        if rings.any(|other| other != r) || std::mem::replace(&mut used[r], true) {
+            return None;
+        }
+        loops.extend(stretch_loops(before, after, old[r], ring, from, rough)?);
+    }
+    for (r, ring) in old.iter().enumerate() {
+        if !used[r] {
+            let mut gone = roughen_ring_of(before, ring, rough);
+            gone.reverse();
+            loops.push(gone);
+        }
+    }
+    Some(loops)
+}
+
+/// The loops of [`changed_loops`] for one ring of `after` and the ring of `before` it came
+/// from (`from` gives each vertex's index there).
+fn stretch_loops(
+    before: &MultiPolygon,
+    after: &MultiPolygon,
+    old: &[Point],
+    ring: &[Point],
+    from: &[Option<(usize, usize)>],
+    rough: &Roughness,
+) -> Option<Vec<Vec<Point>>> {
+    let (n, m) = (old.len(), ring.len());
+    let index = |k: usize| from[k % m].map(|(_, i)| i);
+    // The edge from vertex k to the next is the old coast's, unchanged.
+    let steady = |k: usize| match (index(k), index(k + 1)) {
+        (Some(i), Some(j)) => j == (i + 1) % n,
+        _ => false,
+    };
+    let Some(start) = (0..m).find(|&k| steady(k)) else {
+        // Nothing of the old ring is left as it was: the whole ring is the change.
+        let mut gone = roughen_ring_of(before, old, rough);
+        gone.reverse();
+        return Some(vec![roughen_ring_of(after, ring, rough), gone]);
+    };
+    let mut loops = Vec::new();
+    let mut k = start;
+    while k < start + m {
+        if steady(k) {
+            k += 1;
+            continue;
+        }
+        // A stretch from vertex k (on the old coast: the edge before it was steady) to the
+        // next vertex on the old coast whose following edge is steady again.
+        let begin = k;
+        let mut end = k + 1;
+        while !(index(end).is_some() && steady(end)) {
+            end += 1;
+            if end > begin + m {
+                return None;
+            }
+        }
+        let (i, j) = (index(begin)?, index(end)?);
+        let new_chain: Vec<Point> = (begin..=end).map(|t| ring[t % m]).collect();
+        let span = match (j + n - i) % n {
+            0 => n,
+            span => span,
+        };
+        let old_chain: Vec<Point> = (0..=span).map(|t| old[(i + t) % n]).collect();
+        let mut lap = roughen_chain(after, &new_chain, rough);
+        let back = roughen_chain(before, &old_chain, rough);
+        lap.extend(back.iter().rev().skip(1).take(back.len().saturating_sub(2)));
+        loops.push(lap);
+        k = end;
+    }
+    Some(loops)
+}
+
+/// What the edit [`changed_loops`] traced changed, on one side: the land it took away if
+/// `taken`, else the land it added. Land lies left of every stored ring, so the loops wind once
+/// anticlockwise around land added and once clockwise around land taken away.
+fn between(loops: &[Vec<Point>], taken: bool) -> MultiPolygon {
+    winding(
+        loops,
+        if taken {
+            FillRule::Negative
+        } else {
+            FillRule::Positive
+        },
+    )
+}
+
+/// Loops for [`between`] when [`changed_loops`] can't find the stretches that changed: every
+/// ring of `after` roughened, and every ring of `before` (already roughened) run backwards.
+/// Exact, but the whole coast goes through the boolean. Comparing the two roughened coasts
+/// with a plain difference is not exact now that they share long stretches vertex for vertex
+/// (#729): i_overlay then gives some of the change to the wrong side.
+fn whole_loops(after: &MultiPolygon, before: &MultiPolygon, rough: &Roughness) -> Vec<Vec<Point>> {
+    let mut loops: Vec<Vec<Point>> = roughen(after, rough)
+        .0
+        .iter()
+        .flat_map(Polygon::rings)
+        .map(<[Point]>::to_vec)
+        .collect();
+    loops.extend(
+        before
+            .0
+            .iter()
+            .flat_map(Polygon::rings)
+            .map(|ring| ring.iter().rev().copied().collect()),
+    );
+    loops
+}
+
+/// The area the closed `loops` cover, filled by `rule`.
+fn winding(loops: &[Vec<Point>], rule: FillRule) -> MultiPolygon {
+    let rings = MultiPolygon(
+        loops
+            .iter()
+            .filter(|ring| ring.len() >= 3)
+            .map(|ring| Polygon {
+                exterior: ring.clone(),
+                holes: Vec::new(),
+            })
+            .collect(),
+    );
+    normalised(to_geo(&rings).boolean_op_with_fill_rule(
+        &geo::MultiPolygon::new(Vec::new()),
+        OpType::Union,
+        rule,
+    ))
+}
+
 fn outline_of(map: &Map, id: Id) -> Option<&MultiPolygon> {
     match map.node(id)? {
         Node::Object(o) => o.kind.geometry(),
@@ -512,4 +683,61 @@ fn centreline(points: &[Point]) -> LineString<f64> {
 
 fn distance(a: Point, b: Point) -> f64 {
     (a[0] - b[0]).hypot(a[1] - b[1])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn square(x: f64, y: f64, size: f64) -> MultiPolygon {
+        MultiPolygon(vec![Polygon {
+            exterior: vec![[x, y], [x + size, y], [x + size, y + size], [x, y + size]],
+            holes: Vec::new(),
+        }])
+    }
+
+    fn area(region: &MultiPolygon) -> f64 {
+        region
+            .0
+            .iter()
+            .flat_map(Polygon::rings)
+            .map(signed_area)
+            .sum()
+    }
+
+    /// The loops' added land less their lost land is how much the roughened coast grew, by the
+    /// shoelace formula: the local preview agrees with the coasts it stands for.
+    #[test]
+    fn the_changed_loops_account_for_exactly_the_change_in_rough_land() {
+        let rough = Roughness::new(8.0, 25.0, 7);
+        let land = difference(&square(100.0, 100.0, 600.0), &square(500.0, 500.0, 60.0));
+        let edits: [(MultiPolygon, bool); 4] = [
+            (square(660.0, 150.0, 80.0), true),
+            (stroke_region(&[[300.0, 100.0], [500.0, 90.0]], 25.0), true),
+            (square(490.0, 490.0, 80.0), true),
+            (
+                stroke_region(&[[400.0, 100.0], [420.0, 140.0]], 30.0),
+                false,
+            ),
+        ];
+        for (region, add) in edits {
+            let (after, origins) = if add {
+                union_with_origins(&land, &region)
+            } else {
+                difference_with_origins(&land, &region)
+            };
+            let loops = changed_loops(&land, &after, &origins, &rough).expect("worked out locally");
+            let before = roughen(&land, &rough);
+            let grew = area(&roughen(&after, &rough)) - area(&before);
+            let added = area(&between(&loops, false));
+            let taken = area(&between(&loops, true));
+            assert!(added + taken > 0.0, "add = {add}");
+            // To i_overlay's accuracy on jagged loops; the whole-coast boolean this replaces was
+            // off by over 1% of the change here.
+            assert!(
+                (added - taken - grew).abs() < 1e-4 * (added + taken),
+                "add = {add}: added {added} less taken {taken} vs grew {grew}"
+            );
+        }
+    }
 }

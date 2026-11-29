@@ -500,3 +500,126 @@ fn a_curved_stroke_whose_box_reaches_the_coast_still_leaves_the_coast_alone() {
     );
     assert_eq!(cut.0[0].holes.len(), 1);
 }
+
+/// What `union` gave before #729: one boolean, every vertex as i_overlay returns it.
+fn full_union(outline: &MultiPolygon, region: &MultiPolygon) -> MultiPolygon {
+    normalised(to_geo(outline).union(&to_geo(region)))
+}
+
+/// A hand-drawn-scale island: 400 vertices on uneven coordinates, edges about 16 units.
+fn drawn_island() -> (MultiPolygon, Point) {
+    let centre = [503.17, 498.71];
+    let ring = (0..400)
+        .map(|i| {
+            let t = f64::from(i) / 400.0 * std::f64::consts::TAU;
+            let r = 1_000.0 + 37.3 * (t * 7.0).sin();
+            [centre[0] + r * t.cos(), centre[1] + r * t.sin()]
+        })
+        .collect();
+    let island = MultiPolygon(vec![Polygon {
+        exterior: ring,
+        holes: Vec::new(),
+    }]);
+    (island, centre)
+}
+
+/// The roughened points of `outline` on the far (left) side of the island.
+fn far_side(outline: &MultiPolygon, centre: Point) -> Vec<Point> {
+    let rough = crate::Roughness::new(8.0, 25.0, 7);
+    crate::roughen(outline, &rough)
+        .0
+        .iter()
+        .flat_map(Polygon::rings)
+        .flatten()
+        .copied()
+        .filter(|p| p[0] < centre[0] - 900.0)
+        .collect()
+}
+
+#[test]
+fn adding_on_the_coast_leaves_the_far_coast_and_its_rough_detail_as_they_were() {
+    let (island, centre) = drawn_island();
+    // At the top of the island: away from its first vertex, which roughening measures from.
+    let region = stroke_region(
+        &[
+            [centre[0], centre[1] + 1_000.0],
+            [centre[0], centre[1] + 1_100.0],
+        ],
+        30.0,
+    );
+    let joined = union(&island, &region);
+    assert_same_land(&joined, &full_union(&island, &region));
+    assert_eq!(
+        joined.0[0].exterior[0], island.0[0].exterior[0],
+        "it starts where it did"
+    );
+    for p in island.0[0].exterior.iter().filter(|p| p[0] < centre[0]) {
+        assert!(joined.0[0].exterior.contains(p), "{p:?} is kept exactly");
+    }
+    assert_eq!(far_side(&joined, centre), far_side(&island, centre));
+}
+
+#[test]
+fn a_bite_across_the_coast_leaves_the_far_rough_detail_as_it_was() {
+    let (island, centre) = drawn_island();
+    let region = stroke_region(
+        &[
+            [centre[0], centre[1] + 950.0],
+            [centre[0], centre[1] + 1_100.0],
+        ],
+        40.0,
+    );
+    let cut = difference(&island, &region);
+    assert_same_land(&cut, &full_difference(&island, &region));
+    assert!(area(&cut) < area(&island));
+    assert_eq!(far_side(&cut, centre), far_side(&island, centre));
+}
+
+#[test]
+fn points_the_boolean_drops_on_a_straight_coast_come_back() {
+    // A square whose bottom edge has extra points on the line.
+    let mut land = square(0.0, 100.0);
+    land.0[0].exterior = vec![
+        [0.0, 0.0],
+        [25.0, 0.0],
+        [50.0, 0.0],
+        [75.0, 0.0],
+        [100.0, 0.0],
+        [100.0, 100.0],
+        [0.0, 100.0],
+    ];
+    let joined = union(&land, &square(90.0, 120.0));
+    assert_same_land(&joined, &full_union(&land, &square(90.0, 120.0)));
+    for p in [[25.0, 0.0], [50.0, 0.0], [75.0, 0.0]] {
+        assert!(joined.0[0].exterior.contains(&p), "{p:?} is back");
+    }
+}
+
+#[test]
+fn random_strokes_on_the_coast_cut_and_join_as_the_plain_boolean_does() {
+    let (mut land, centre) = drawn_island();
+    let mut seed = 0x9e37_79b9_u64;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % 10_000) as f64 / 10_000.0
+    };
+    for k in 0..60 {
+        let angle = next() * std::f64::consts::TAU;
+        let r = 900.0 + next() * 250.0;
+        let from = [centre[0] + r * angle.cos(), centre[1] + r * angle.sin()];
+        let to = [
+            from[0] + next() * 200.0 - 100.0,
+            from[1] + next() * 200.0 - 100.0,
+        ];
+        let region = stroke_region(&[from, to], 10.0 + next() * 50.0);
+        let (expected, edited) = if k % 2 == 0 {
+            (full_union(&land, &region), union(&land, &region))
+        } else {
+            (full_difference(&land, &region), difference(&land, &region))
+        };
+        assert_same_land(&edited, &expected);
+        land = edited;
+    }
+}

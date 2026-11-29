@@ -6,7 +6,7 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::land::{BrushStroke, brush_command, difference, preview_area, signed_area};
+use ssmap_core::land::{BrushStroke, brush_command, preview_area};
 use ssmap_core::{
     Canvas, Command, DistanceUnit, Id, Map, MultiPolygon, Polygon, Roughness, RoughnessCache, Scale,
 };
@@ -19,13 +19,50 @@ fn square(min: [f64; 2], size: f64) -> MultiPolygon {
     }])
 }
 
-fn area(region: &MultiPolygon) -> f64 {
-    region
-        .0
-        .iter()
-        .flat_map(Polygon::rings)
-        .map(signed_area)
-        .sum()
+/// Asserts `preview` is the land the commit added (`added`) or took away, from `before` to
+/// `after` (both roughened), point by point over `around`: inside one coast and not the other.
+/// Points, not a boolean, since a boolean on two coasts that share long stretches exactly
+/// splits the change between added and lost land wrongly by up to a percent (#729).
+fn assert_matches_commit(
+    preview: &MultiPolygon,
+    before: &MultiPolygon,
+    after: &MultiPolygon,
+    added: bool,
+    around: MultiPolygon,
+) {
+    let bounds = around.bounds().unwrap();
+    let (min, max) = (
+        [bounds.min[0] - 20.0, bounds.min[1] - 20.0],
+        [bounds.max[0] + 20.0, bounds.max[1] + 20.0],
+    );
+    let steps = 150;
+    // An irrational share of a step, so no point lands on the round coordinates the test
+    // shapes' edges sit on, where it could fall either way.
+    const OFF_GRID: f64 = std::f64::consts::FRAC_1_SQRT_2;
+    let mut wrong = 0;
+    let mut changed = 0;
+    for i in 0..steps {
+        for j in 0..steps {
+            let p = [
+                min[0] + (max[0] - min[0]) * (f64::from(i) + OFF_GRID) / f64::from(steps),
+                min[1] + (max[1] - min[1]) * (f64::from(j) + OFF_GRID) / f64::from(steps),
+            ];
+            let expected = if added {
+                after.contains(p) && !before.contains(p)
+            } else {
+                before.contains(p) && !after.contains(p)
+            };
+            changed += usize::from(expected);
+            wrong += usize::from(preview.contains(p) != expected);
+        }
+    }
+    assert!(changed > 0, "the commit changes land here");
+    // A point a hair from both coasts may fall either way.
+    assert!(
+        wrong <= 2,
+        "{wrong} of {} points differ ({changed} changed)",
+        steps * steps
+    );
 }
 
 /// A rough island with a fixed seed, alone in its Group.
@@ -88,20 +125,7 @@ fn the_live_preview_is_the_committed_shore() {
         map.execute(&command).unwrap();
         let after = cache.outline(&map, island).unwrap();
         // What the committed stroke added to the rough shore, or cut from it.
-        let changed = if erase {
-            difference(&before, &after)
-        } else {
-            difference(&after, &before)
-        };
-        assert!(area(&changed) > 0.0, "erase = {erase}");
-        assert!(
-            (area(&preview) - area(&changed)).abs() < 1e-6 * area(&before),
-            "erase = {erase}: preview {} vs committed {}",
-            area(&preview),
-            area(&changed),
-        );
-        // And it sits where the committed shore is: nothing of it lies outside the change.
-        assert!(area(&difference(&preview, &changed)) < 1e-6 * area(&before));
+        assert_matches_commit(&preview, &before, &after, !erase, stroke(erase).region);
     }
 }
 
@@ -128,6 +152,7 @@ fn big_island_with_lake() -> (Map, Id, Id) {
 fn assert_preview_is_the_cut(map: &mut Map, land: Id, island: Id, region: MultiPolygon) {
     let mut cache = RoughnessCache::new();
     let before = cache.outline(map, island).unwrap();
+    let region_for_check = region.clone();
     let stroke = BrushStroke {
         start: region.0[0].exterior[0],
         region,
@@ -137,15 +162,7 @@ fn assert_preview_is_the_cut(map: &mut Map, land: Id, island: Id, region: MultiP
     let preview = preview_area(map, &mut cache, &command).expect("the stroke cuts land");
     map.execute(&command).unwrap();
     let after = cache.outline(map, island).unwrap();
-    let cut = difference(&before, &after);
-    let apart = area(&difference(&preview, &cut)) + area(&difference(&cut, &preview));
-    assert!(area(&cut) > 0.0);
-    assert!(
-        apart < 1e-6 * area(&before),
-        "preview {} vs committed {}, apart {apart}",
-        area(&preview),
-        area(&cut)
-    );
+    assert_matches_commit(&preview, &before, &after, false, region_for_check);
 }
 
 fn disc(centre: [f64; 2], radius: f64) -> MultiPolygon {
@@ -185,4 +202,64 @@ fn an_erase_near_the_coast_still_previews_what_it_cuts() {
     assert_preview_is_the_cut(&mut map, land, island, disc([400.0, 125.0], 10.0));
     // And across it.
     assert_preview_is_the_cut(&mut map, land, island, disc([400.0, 100.0], 30.0));
+}
+
+/// Asserts the add preview of `region`, into `island`, is what committing it adds to the rough
+/// shore, then commits it.
+fn assert_preview_is_the_addition(map: &mut Map, island: Id, region: MultiPolygon) {
+    let mut cache = RoughnessCache::new();
+    let before = cache.outline(map, island).unwrap();
+    let region_for_check = region.clone();
+    let command = Command::AddRegion { id: island, region };
+    let preview = preview_area(map, &mut cache, &command).expect("the stroke adds land");
+    map.execute(&command).unwrap();
+    let after = cache.outline(map, island).unwrap();
+    assert_matches_commit(&preview, &before, &after, true, region_for_check);
+}
+
+#[test]
+fn adding_along_the_coast_previews_exactly_what_it_adds() {
+    let (mut map, _, island) = big_island_with_lake();
+    for region in [
+        disc([400.0, 100.0], 30.0),
+        ssmap_core::land::stroke_region(&[[400.0, 100.0], [600.0, 90.0], [700.0, 200.0]], 25.0),
+        ssmap_core::land::stroke_region(&[[100.0, 300.0], [100.0, 500.0]], 15.0),
+    ] {
+        assert_preview_is_the_addition(&mut map, island, region);
+    }
+}
+
+#[test]
+fn filling_a_lake_previews_the_lake() {
+    let (mut map, _, island) = big_island_with_lake();
+    assert_preview_is_the_addition(&mut map, island, square([550.0, 550.0], 80.0));
+}
+
+#[test]
+fn land_added_apart_from_the_coast_previews_as_a_new_island() {
+    let (mut map, _, island) = big_island_with_lake();
+    assert_preview_is_the_addition(&mut map, island, disc([850.0, 400.0], 30.0));
+}
+
+#[test]
+fn closing_a_bay_previews_what_it_adds() {
+    let (mut map, land, island) = big_island_with_lake();
+    // Bite a bay out of the bottom coast, then close its mouth with a bar.
+    assert_preview_is_the_cut(&mut map, land, island, square([350.0, 60.0], 100.0));
+    let bar = MultiPolygon(vec![Polygon {
+        exterior: vec![[330.0, 95.0], [470.0, 95.0], [470.0, 105.0], [330.0, 105.0]],
+        holes: Vec::new(),
+    }]);
+    assert_preview_is_the_addition(&mut map, island, bar);
+}
+
+#[test]
+fn an_erase_across_the_coast_previews_exactly_what_it_cuts() {
+    let (mut map, land, island) = big_island_with_lake();
+    for region in [
+        disc([400.0, 100.0], 40.0),
+        ssmap_core::land::stroke_region(&[[700.0, 300.0], [700.0, 500.0]], 30.0),
+    ] {
+        assert_preview_is_the_cut(&mut map, land, island, region);
+    }
 }
