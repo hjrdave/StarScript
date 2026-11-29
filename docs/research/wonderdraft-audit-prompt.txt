@@ -1,0 +1,256 @@
+StarScript – Wonderdraft Competitive Feature Gap Audit
+
+Act as a senior software architect, product manager, UX researcher, and digital cartography specialist.
+
+I want you to perform a comprehensive competitive feature audit of StarScript, comparing it against Wonderdraft, one of the leading fantasy map-making applications.
+
+Your objective is to determine:
+
+1. What features Wonderdraft provides.
+2. What features StarScript currently implements.
+3. What features StarScript is missing.
+4. What StarScript implements but could improve.
+5. What opportunities exist for StarScript to surpass Wonderdraft.
+
+This is a codebase audit, not a brainstorming exercise. Inspect the actual implementation before making conclusions.
+
+Phase 1 – Audit the StarScript codebase
+
+Explore the entire repository, including:
+
+* Application architecture
+* UI components and pages
+* Map editor and canvas implementation
+* Drawing and rendering systems
+* Landmass and coastline generation
+* Terrain and biome systems
+* Rivers, lakes, and water
+* Mountains, forests, and vegetation
+* Symbols and asset management
+* Labels and typography
+* Roads, paths, and routes
+* Layers and object management
+* Map themes and styling
+* Grids, frames, compass roses, and scale bars
+* Import and export functionality
+* Project persistence and file formats
+* Undo/redo and editing history
+* Keyboard shortcuts and interaction patterns
+* AI integrations and generation workflows
+* CLI and agent integration capabilities
+
+Inspect source code, not just UI screenshots or documentation.
+
+For every feature, determine whether it is:
+
+* Fully implemented and functional
+* Partially implemented
+* UI-only / placeholder
+* Planned but not implemented
+* Completely missing
+
+Do not assume a feature works simply because a button or menu item exists.
+
+Phase 2 – Wonderdraft feature inventory
+
+Research Wonderdraft comprehensively.
+
+Use its official website, documentation, developer wiki, tutorials, demonstrations, and community resources.
+
+Audit these feature categories:
+
+1. Map creation and canvas navigation
+2. Procedural landmass generation
+3. Manual landmass drawing and editing
+4. Coastline smoothing and shaping
+5. Ocean and water styling
+6. Rivers and lakes
+7. Terrain and biome painting
+8. Mountains and mountain ranges
+9. Forests and vegetation
+10. Symbol placement and brushes
+11. Custom assets and asset packs
+12. Labels, typography, and text styling
+13. Roads, paths, and trade routes
+14. Layers and object manipulation
+15. Themes and visual effects
+16. Reference image tracing
+17. Grids and coordinate systems
+18. Frames and borders
+19. Compass roses and windroses
+20. Scale bars and measurements
+21. Undo/redo and editing history
+22. Keyboard shortcuts
+23. Save, import, and export
+24. High-resolution rendering
+25. User experience and editor workflow
+
+Identify advanced features and smaller quality-of-life features too. Do not limit the research to headline features.
+
+Phase 3 – Feature comparison matrix
+
+Create a comprehensive comparison table.
+
+Use these columns:
+
+Feature	Wonderdraft	StarScript	Gap	Priority
+
+For StarScript status, use:
+
+* Complete
+* Partial
+* UI Only
+* Planned
+* Missing
+
+For priority, use:
+
+* P0 – Critical
+* P1 – High
+* P2 – Medium
+* P3 – Low
+
+Every assessment must be based on evidence.
+
+For StarScript, reference actual files, components, functions, or modules that support your conclusions.
+
+For Wonderdraft, provide research sources.
+
+Do not invent capabilities or mark features complete without verifying their implementation.
+
+Phase 4 – Identify StarScript's competitive advantages
+
+Look beyond feature parity.
+
+Identify capabilities that could make StarScript substantially better than Wonderdraft.
+
+Pay particular attention to:
+
+AI-assisted cartography
+
+* Natural-language map generation
+* Regenerating selected regions
+* AI-assisted terrain placement
+* Intelligent river generation
+* Plausible biome distribution
+* AI-assisted settlement placement
+* Natural-language editing commands
+* Repeatable generation with seeds and constraints
+
+Structured worldbuilding
+
+* Geographic entities and relationships
+* Continents, kingdoms, regions, and territories
+* Settlement information and metadata
+* Cultural and political boundaries
+* Lore attached to map objects
+* Linked world and regional maps
+
+Advanced cartography
+
+* Multiple map scales
+* Consistent geography across maps
+* Terrain-aware roads and rivers
+* Geographic projections
+* Elevation and heightmaps
+* Procedural erosion
+* Hydrology and watershed generation
+
+Developer and agent capabilities
+
+* CLI map generation
+* Programmatic map editing
+* Agent-accessible tools
+* Scriptable workflows
+* MCP or other agent integration opportunities
+* Batch generation
+* Reproducible map generation
+
+Do not recommend features just because they sound impressive. Explain their practical value and development complexity.
+
+Phase 5 – UX and workflow audit
+
+Compare how users accomplish common tasks in Wonderdraft and StarScript.
+
+Evaluate:
+
+* Discoverability
+* Number of interactions required
+* Editing precision
+* Tool organization
+* Contextual controls
+* Canvas performance
+* Asset discovery
+* Keyboard efficiency
+* Beginner onboarding
+* Advanced-user workflows
+
+Identify places where StarScript could simplify or improve the experience.
+
+Phase 6 – Development roadmap
+
+Produce a prioritized implementation roadmap.
+
+Organize recommendations into:
+
+* Foundation: essential editor capabilities
+* Feature parity: important Wonderdraft functionality
+* Differentiation: features that make StarScript better
+* Advanced: ambitious capabilities for future releases
+
+For each recommendation include:
+
+* Feature description
+* Current implementation status
+* Why it matters
+* Dependencies
+* Estimated complexity (S/M/L/XL)
+* Suggested implementation approach
+* Acceptance criteria
+
+Do not suggest rewriting working systems without a compelling technical reason.
+
+Phase 7 – Deliverables
+
+Create the following documents in a dedicated audit directory:
+
+1. STARScript_FEATURE_AUDIT.md
+    * Executive summary
+    * Wonderdraft feature inventory
+    * StarScript implementation findings
+    * Complete feature comparison matrix
+    * Competitive advantages
+    * UX findings
+2. STARScript_GAP_ANALYSIS.md
+    * Every missing or incomplete feature
+    * Evidence from the codebase
+    * Impact on the product
+    * Priority ranking
+3. STARScript_DEVELOPMENT_ROADMAP.md
+    * Recommended development phases
+    * Dependencies
+    * Complexity estimates
+    * Acceptance criteria
+4. STARScript_AUDIT_SUMMARY.md
+    * Most important findings
+    * Top 10 recommended improvements
+    * Biggest competitive weaknesses
+    * Biggest opportunities to surpass Wonderdraft
+
+Important instructions
+
+* Do not modify existing application code.
+* Do not implement features during this audit.
+* Do not create speculative implementation claims.
+* Research Wonderdraft rather than relying on assumptions.
+* Inspect the actual StarScript implementation.
+* Distinguish between implemented, partially implemented, and merely planned features.
+* Cite source files and relevant code locations.
+* Cite external research sources.
+* Identify uncertainty rather than guessing.
+* Avoid recommending features that duplicate existing functionality.
+* Preserve the existing architecture and identify opportunities to build upon it.
+
+At the end, provide a concise executive briefing explaining where StarScript stands against Wonderdraft and what should be built next.
+
+The ultimate goal is to make StarScript a serious alternative to Wonderdraft, with AI-native capabilities and a more powerful worldbuilding experience.
