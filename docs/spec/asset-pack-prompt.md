@@ -29,9 +29,9 @@ licence = "CC0-1.0"            # required, the default licence for every Asset
 credits = "Art by …"           # required, shown wherever the pack is credited
 licence_url = "https://…"      # optional
 attribution_required = false   # optional; true means exports must credit the pack
-author = "…"                   # optional default for every Asset
-source_url = "https://…"       # optional default for every Asset
-modified = "2026-11-25"        # optional default for every Asset
+author = "…"                   # needed: every Asset and texture's author (see below)
+source_url = "https://…"       # optional default for every Asset and texture
+modified = "2026-11-25"        # needed: every Asset and texture's date, YYYY-MM-DD
 
 [[asset]]                      # one table per Stamp
 id = "mountain-1"              # required, unique among the pack's Assets
@@ -51,7 +51,9 @@ tags = ["paper"]               # optional
 ```
 
 An Asset or texture may also set its own `author`, `source_url`, `licence` and `modified`. When
-it doesn't, the `[pack]` values apply.
+it doesn't, the `[pack]` values apply. Every Asset and texture must end up with an `author` and a
+`modified` date, so set both in `[pack]` (as the built-in pack does) unless every entry sets its
+own. Without either, the pack doesn't load ("is missing, and `[pack]` has no default for it").
 
 ## Rules the app checks
 
@@ -78,8 +80,9 @@ it doesn't, the `[pack]` values apply.
 - **Size limit:** no image over 4096 px on its longer side. Some machines can only draw 2048 px,
   so 2048 is the safest limit.
 - **Textures:** PNG only, and seamless: the left edge must match the right and the top must match
-  the bottom. 512 × 512 or 1024 × 1024. Keep them subtle, because they are blended over a fill
-  colour.
+  the bottom. Make them square, ideally 256 × 256: the app resamples every texture to 256 px square
+  and drops transparency, so a larger image adds nothing and a non-square one is stretched. Keep
+  them subtle, because they are blended over a fill colour.
 
 ## Anchor
 
