@@ -10,8 +10,8 @@ use std::f64::consts::TAU;
 use ssmap_core::land::{self, BrushStroke};
 use ssmap_core::scatter::{ScatterBrush, ScatterStroke, Terrain, scatter_command};
 use ssmap_core::{
-    Command, History, Id, Map, Node, ObjectKind, PickIndex, Point, Rect, Roughness, RoughnessCache,
-    Selection, ShoreKind, ShoreStyle, Stamp,
+    Color, Command, History, Id, Map, Node, ObjectKind, PaintStroke, PickIndex, Point, Rect,
+    Roughness, RoughnessCache, Selection, ShoreKind, ShoreStyle, Stamp,
 };
 use ssmap_render::View;
 
@@ -39,6 +39,12 @@ const ROUGHNESS: (f64, f64, u32) = (60.0, 200.0, 7);
 /// Stamps moved per frame by `drag-stamps`.
 const DRAGGED_STAMPS: usize = 2_000;
 
+/// Paint strokes on the Map before `colour-paint` starts: a well-painted Map.
+const PAINTED_STROKES: usize = 1_000;
+
+/// Every this many paint strokes, `colour-paint` erases instead.
+const ERASE_EVERY: usize = 8;
+
 /// The landmass the edits work on, near the middle of the grid.
 const TARGET_LANDMASS: usize = 12;
 
@@ -55,10 +61,11 @@ pub(super) enum Script {
     SliderShore,
     SliderOutline,
     Marquee,
+    ColourPaint,
 }
 
 impl Script {
-    pub(super) const ALL: [Script; 11] = [
+    pub(super) const ALL: [Script; 12] = [
         Script::PanZoom,
         Script::Paint,
         Script::Erase,
@@ -70,6 +77,7 @@ impl Script {
         Script::SliderShore,
         Script::SliderOutline,
         Script::Marquee,
+        Script::ColourPaint,
     ];
 
     pub(super) fn name(self) -> &'static str {
@@ -84,6 +92,7 @@ impl Script {
             Script::SliderScale => "slider-scale",
             Script::SliderShore => "slider-shore",
             Script::SliderOutline => "slider-outline",
+            Script::ColourPaint => "colour-paint",
             Script::Marquee => "marquee",
         }
     }
@@ -137,6 +146,17 @@ impl World {
                 "a valid Roughness",
             );
         }
+        if script == Script::ColourPaint {
+            let centre = work_centre();
+            for k in 0..PAINTED_STROKES {
+                let stroke = colour_stroke(centre, k);
+                run(
+                    &mut map,
+                    &Command::AddPaintStroke { stroke },
+                    "a valid paint stroke",
+                );
+            }
+        }
         let base_stamp = stamps
             .first()
             .and_then(|&id| stamp_of(&map, id))
@@ -174,6 +194,37 @@ fn stamp_of(map: &Map, id: Id) -> Option<Stamp> {
 /// Where landmass `i` of the generated Map sits.
 pub(super) fn centre_of(i: usize) -> Point {
     [(i % 5) as f64 * 3_000.0, (i / 5) as f64 * 3_000.0]
+}
+
+/// Paint stroke `k` of `colour-paint`: a short soft stroke of 16 points somewhere over the
+/// edited landmass, at an angle and in a colour that change from stroke to stroke. Every
+/// [`ERASE_EVERY`]th stroke is an eraser, so the paint has as many steps as a Map painted and
+/// touched up by hand.
+fn colour_stroke(centre: Point, k: usize) -> PaintStroke {
+    // A low-discrepancy spread: the golden angle around the centre, out to about the coast.
+    let a = k as f64 * 2.399_963;
+    let r = 1_100.0 * ((k % 97) as f64 / 97.0).sqrt();
+    let start = [centre[0] + r * a.cos(), centre[1] + r * a.sin()];
+    let heading = a * 1.7;
+    let points = (0..16)
+        .map(|i| {
+            let along = i as f64 * 25.0;
+            [
+                start[0] + along * heading.cos(),
+                start[1] + along * heading.sin(),
+            ]
+        })
+        .collect();
+    let shade = (k * 37 % 200) as u8;
+    PaintStroke {
+        id: Id::new(),
+        points,
+        color: Color::rgb(55 + shade, 120, 255 - shade),
+        size: 80.0,
+        softness: 0.4,
+        opacity: 0.7,
+        erase: k % ERASE_EVERY == ERASE_EVERY - 1,
+    }
 }
 
 /// The edited landmass's centre.
@@ -350,6 +401,16 @@ pub(super) fn edit(script: Script, frame: usize, world: &mut World) {
                     shore,
                 },
                 "a valid Shore style",
+            );
+        }
+        Script::ColourPaint => {
+            // One committed stroke per frame, as quick dabs of the Paint tool give: a stroke
+            // in progress only moves the cursor, and the release adds it to the Map.
+            let stroke = colour_stroke(centre, PAINTED_STROKES + frame);
+            run(
+                &mut world.map,
+                &Command::AddPaintStroke { stroke },
+                "a valid paint stroke",
             );
         }
         Script::Marquee => {
