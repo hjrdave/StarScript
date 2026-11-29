@@ -66,6 +66,14 @@ impl Vertex {
         u32::from_le_bytes(self.tint)
     }
 
+    /// The vertex pointing at width slot `slot`, if it is a stroke vertex.
+    fn with_width_slot(mut self, slot: u32) -> Self {
+        if self.is_stroke() {
+            self.tint = slot.to_le_bytes();
+        }
+        self
+    }
+
     /// The vertex with its width slot moved on by `base`, as when its mesh's widths are put
     /// after others in one width buffer. A fill vertex is left as it is.
     pub(super) fn rebased(mut self, base: u32) -> Self {
@@ -299,6 +307,8 @@ fn tessellate(
 pub(super) struct GroupMesh {
     pub(super) vertices: Vec<Vertex>,
     pub(super) indices: Vec<u32>,
+    /// Where each of the group's shapes put its triangles, in shape order.
+    shapes: Vec<ShapeMesh>,
     /// The width each stroke in the group was tessellated at, which its vertices' width slots
     /// count from. It is drawn at the widest it can be, so its bounds hold any narrower one.
     pub(super) widths: Vec<f32>,
@@ -313,19 +323,69 @@ pub(super) struct Tessellators {
     stroke: StrokeTessellator,
 }
 
+/// The vertices and indices one shape added to its group's mesh.
+#[derive(Clone)]
+struct ShapeMesh {
+    vertices: Range<usize>,
+    indices: Range<usize>,
+}
+
 pub(super) fn mesh_group(group: &VectorGroup, tessellators: &mut Tessellators) -> GroupMesh {
+    mesh_group_keeping(group, None, tessellators)
+}
+
+/// Meshes `group`, copying from `kept` (an earlier group and its mesh) the triangles of every
+/// shape that meshes like the shape at the same place there, so only the shapes that changed
+/// are tessellated. An eraser stroke inside land changes the holes but not the coast (#696).
+pub(super) fn mesh_group_keeping(
+    group: &VectorGroup,
+    kept: Option<(&VectorGroup, &GroupMesh)>,
+    tessellators: &mut Tessellators,
+) -> GroupMesh {
     let mut geometry: VertexBuffers<Vertex, u32> = VertexBuffers::new();
     let mut widths = Vec::new();
-    for shape in &group.shapes {
-        tessellate(
-            shape,
-            &mut geometry,
-            &mut widths,
-            &mut tessellators.fill,
-            &mut tessellators.stroke,
-        );
+    let mut shapes = Vec::with_capacity(group.shapes.len());
+    for (i, shape) in group.shapes.iter().enumerate() {
+        let (vertices, indices) = (geometry.vertices.len(), geometry.indices.len());
+        let same = kept.and_then(|(old, mesh)| {
+            let old_shape = old.shapes.get(i)?;
+            let range = mesh.shapes.get(i)?;
+            old_shape.meshes_like(shape).then_some((mesh, range))
+        });
+        match same {
+            Some((mesh, range)) => {
+                let slot = widths.len() as u32;
+                if let Paint::Stroke { width } = shape.paint {
+                    widths.push(tessellated_width(width));
+                }
+                let base = vertices as u32;
+                let old_base = range.vertices.start as u32;
+                geometry.vertices.extend(
+                    mesh.vertices[range.vertices.clone()]
+                        .iter()
+                        .map(|v| v.with_width_slot(slot)),
+                );
+                geometry.indices.extend(
+                    mesh.indices[range.indices.clone()]
+                        .iter()
+                        .map(|&index| index - old_base + base),
+                );
+            }
+            None => tessellate(
+                shape,
+                &mut geometry,
+                &mut widths,
+                &mut tessellators.fill,
+                &mut tessellators.stroke,
+            ),
+        }
+        shapes.push(ShapeMesh {
+            vertices: vertices..geometry.vertices.len(),
+            indices: indices..geometry.indices.len(),
+        });
     }
     GroupMesh {
+        shapes,
         bounds: bounds_of(&geometry.vertices, &widths),
         vertices: geometry.vertices,
         indices: geometry.indices,
@@ -1166,6 +1226,71 @@ mod tests {
         assert!(Arc::ptr_eq(&old[0], &newer[0]));
         assert!(!Arc::ptr_eq(&old[1], &newer[1]));
         assert_eq!(newer[1].widths, [8.0]);
+    }
+
+    /// A stroke group of one square per `x`, red, 2 wide.
+    fn squares(xs: &[f32], object: ObjectRef) -> VectorGroup {
+        let mut group = stroke(xs[0], object);
+        let shape = group.shapes[0].clone();
+        group.shapes = xs
+            .iter()
+            .map(|&x| VectorShape {
+                path: Arc::new(square(x)),
+                ..shape.clone()
+            })
+            .collect();
+        group
+    }
+
+    fn same_mesh(a: &GroupMesh, b: &GroupMesh) -> bool {
+        bytemuck::cast_slice::<Vertex, u8>(&a.vertices)
+            == bytemuck::cast_slice::<Vertex, u8>(&b.vertices)
+            && a.indices == b.indices
+            && a.widths == b.widths
+    }
+
+    #[test]
+    fn a_group_keeps_the_triangles_of_the_shapes_that_did_not_change() {
+        let object = object(1);
+        let mut tessellators = Tessellators::default();
+        let before = squares(&[0.0, 20.0], object);
+        let mut old = mesh_group(&before, &mut tessellators);
+        // Marked, to tell kept triangles from fresh ones.
+        let coast = old.shapes[0].vertices.clone();
+        for vertex in &mut old.vertices[coast] {
+            vertex.color = [0.25; 4];
+        }
+        // The first square as it was (another Arc, the same points), the second moved.
+        let after = squares(&[0.0, 50.0], object);
+        let kept = mesh_group_keeping(&after, Some((&before, &old)), &mut tessellators);
+        let fresh = mesh_group(&after, &mut tessellators);
+        let marked = |mesh: &GroupMesh, shape: usize| {
+            mesh.vertices[mesh.shapes[shape].vertices.clone()]
+                .iter()
+                .all(|v| v.color == [0.25; 4])
+        };
+        assert!(marked(&kept, 0), "the unchanged square is copied");
+        assert!(!marked(&kept, 1), "the moved one is tessellated");
+        // Unmarked, the kept mesh is the fresh one exactly.
+        let old = mesh_group(&before, &mut tessellators);
+        let kept = mesh_group_keeping(&after, Some((&before, &old)), &mut tessellators);
+        assert!(same_mesh(&kept, &fresh));
+    }
+
+    #[test]
+    fn a_kept_stroke_points_at_its_new_width_slot() {
+        let object = object(1);
+        let mut tessellators = Tessellators::default();
+        let before = squares(&[0.0, 20.0], object);
+        let old = mesh_group(&before, &mut tessellators);
+        // The first shape becomes a fill, so the kept stroke's width moves to slot 0.
+        let mut after = before.clone();
+        after.shapes[0].paint = Paint::Fill(lyon::tessellation::FillRule::EvenOdd);
+        let kept = mesh_group_keeping(&after, Some((&before, &old)), &mut tessellators);
+        assert_eq!(kept.widths.len(), 1);
+        let range = kept.shapes[1].vertices.clone();
+        assert!(kept.vertices[range].iter().all(|v| v.width_slot() == 0));
+        assert!(same_mesh(&kept, &mesh_group(&after, &mut tessellators)));
     }
 
     /// A path with sharp turns, close and nearly back on itself, where lyon folds inner joins.

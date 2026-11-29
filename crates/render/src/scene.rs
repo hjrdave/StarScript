@@ -1009,12 +1009,12 @@ impl MapScene {
                         groups,
                     );
                     if shore.outline.width > 0.0 {
-                        let path = match river {
-                            Some(river) => lines_path(&river.banks()),
-                            None => region_path(&outline),
+                        let paths = match river {
+                            Some(river) => vec![lines_path(&river.banks())],
+                            None => coast_paths(&outline),
                         };
-                        groups.push(stroke(
-                            path,
+                        groups.push(strokes(
+                            paths,
                             shore.outline.color,
                             shore.outline.width as f32,
                             opacity,
@@ -1196,13 +1196,21 @@ fn opacity_above(map: &Map, id: Id) -> f32 {
 }
 
 fn stroke(path: Path, color: Color, width: f32, opacity: f32) -> VectorGroup {
+    strokes(vec![path], color, width, opacity)
+}
+
+/// One group stroking every path alike, drawn once per sample as one stroke would be.
+fn strokes(paths: Vec<Path>, color: Color, width: f32, opacity: f32) -> VectorGroup {
     VectorGroup {
-        shapes: vec![VectorShape {
-            path: Arc::new(path),
-            color: color.faded(opacity),
-            paint: Paint::Stroke { width },
-            style: ssmap_core::FillStyle::FLAT,
-        }],
+        shapes: paths
+            .into_iter()
+            .map(|path| VectorShape {
+                path: Arc::new(path),
+                color: color.faded(opacity),
+                paint: Paint::Stroke { width },
+                style: ssmap_core::FillStyle::FLAT,
+            })
+            .collect(),
         effect: false,
         object: None,
         placement: Placement::Canvas,
@@ -1452,8 +1460,28 @@ fn shading_groups(
 
 /// Every ring of a region as closed subpaths of one path.
 fn region_path(region: &MultiPolygon) -> Path {
+    rings_path(region.0.iter().flat_map(Polygon::rings))
+}
+
+/// A coast as paths to stroke: the exteriors, then the holes if it has any. An eraser stroke
+/// inside land changes only the holes, so the coast's stroke keeps its mesh (#696).
+fn coast_paths(region: &MultiPolygon) -> Vec<Path> {
+    let exteriors = rings_path(region.0.iter().map(|polygon| polygon.exterior.as_slice()));
+    let mut holes = region
+        .0
+        .iter()
+        .flat_map(|polygon| polygon.holes.iter().map(Vec::as_slice))
+        .peekable();
+    if holes.peek().is_none() {
+        return vec![exteriors];
+    }
+    vec![exteriors, rings_path(holes)]
+}
+
+/// The rings as closed subpaths of one path.
+fn rings_path<'a>(rings: impl IntoIterator<Item = &'a [[f64; 2]]>) -> Path {
     let mut builder = Path::builder();
-    for ring in region.0.iter().flat_map(Polygon::rings) {
+    for ring in rings {
         let mut points = ring.iter().map(|&[x, y]| point(x as f32, y as f32));
         let Some(first) = points.next() else {
             continue;
@@ -2670,6 +2698,45 @@ mod tests {
             &first_path(&meanwhile, lands[1]),
             &first_path(&after, lands[1])
         ));
+    }
+
+    #[test]
+    fn an_erase_inside_land_strokes_the_new_hole_apart_from_the_coast() {
+        let (mut map, lands) = map_with_land();
+        let mut scene = MapScene::new(Fonts::bundled());
+        let mut roughness = RoughnessCache::new();
+        let outline = |content: &Content| -> Vec<Arc<Path>> {
+            content
+                .groups()
+                .iter()
+                .find(|g| {
+                    g.object.is_some_and(|o| o.id == lands[0])
+                        && !g.effect
+                        && g.shapes
+                            .iter()
+                            .all(|s| matches!(s.paint, Paint::Stroke { .. }))
+                })
+                .map(|g| g.shapes.iter().map(|s| s.path.clone()).collect())
+                .unwrap()
+        };
+        let before = outline(&scene.content(&map, &mut roughness));
+        assert_eq!(before.len(), 1, "no holes, one path");
+        map.execute(&Command::SubtractRegion {
+            ids: vec![lands[0]],
+            region: MultiPolygon(vec![Polygon {
+                exterior: vec![[40.0, 140.0], [60.0, 140.0], [60.0, 160.0], [40.0, 160.0]],
+                holes: Vec::new(),
+            }]),
+        })
+        .unwrap();
+        let after = outline(&scene.content(&map, &mut roughness));
+        assert_eq!(after.len(), 2, "the coast, then the hole");
+        assert!(
+            before[0].iter().eq(after[0].iter()),
+            "the coast's path is as it was, so its mesh is kept"
+        );
+        // Begin, three lines and the close: the hole's four corners.
+        assert_eq!(after[1].iter().count(), 5);
     }
 
     fn add_stroke(map: &mut Map, erase: bool) {

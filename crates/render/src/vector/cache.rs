@@ -6,7 +6,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use ssmap_core::Id;
 
-use super::chunk::{GroupMesh, Tessellators, mesh_group};
+use super::chunk::{GroupMesh, Tessellators, mesh_group_keeping};
 use super::{ObjectRef, VectorGroup};
 
 /// Tessellated Objects, kept so only an edited Object is tessellated again.
@@ -248,6 +248,27 @@ impl Previous {
         let found = self.source.iter().position(same)?;
         self.meshes.get(found).cloned()
     }
+
+    /// The earlier group most like `group`, at `position` or elsewhere, with its mesh: one
+    /// with as many shapes, its first meshing alike, so the shapes that did not change can
+    /// keep their triangles (#696).
+    fn like(&self, position: usize, group: &VectorGroup) -> Option<(&VectorGroup, &GroupMesh)> {
+        let alike = |old: &VectorGroup| {
+            old.effect == group.effect
+                && old.shapes.len() == group.shapes.len()
+                && old
+                    .shapes
+                    .first()
+                    .zip(group.shapes.first())
+                    .is_some_and(|(a, b)| a.meshes_like(b))
+        };
+        let found = if self.source.get(position).is_some_and(alike) {
+            position
+        } else {
+            self.source.iter().position(alike)?
+        };
+        Some((self.source.get(found)?, self.meshes.get(found)?))
+    }
 }
 
 /// Meshes an Object's groups, keeping from `previous` the mesh of every group that is
@@ -263,7 +284,10 @@ pub(super) fn mesh_object(
         .map(|(position, &group)| {
             previous
                 .and_then(|previous| previous.mesh(position, group))
-                .unwrap_or_else(|| Arc::new(mesh_group(group, tessellators)))
+                .unwrap_or_else(|| {
+                    let kept = previous.and_then(|previous| previous.like(position, group));
+                    Arc::new(mesh_group_keeping(group, kept, tessellators))
+                })
         })
         .collect()
 }
