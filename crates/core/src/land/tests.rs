@@ -478,3 +478,25 @@ fn random_eraser_strokes_cut_as_the_whole_outline_boolean_does() {
     }
     assert!(land.0.iter().map(|p| p.holes.len()).sum::<usize>() > 5);
 }
+
+#[test]
+fn a_curved_stroke_whose_box_reaches_the_coast_still_leaves_the_coast_alone() {
+    let coast = rough_coast(5_000);
+    let arc: Vec<Point> = (0..=45)
+        .map(|k| {
+            let angle = f64::from(k) / 45.0 * std::f64::consts::PI;
+            [600.0 * angle.cos(), 600.0 * angle.sin()]
+        })
+        .collect();
+    let region = brush_region(&arc, 120.0, simplify_tolerance(120.0, 1.0));
+    // The arc's bounds reach past the coast at their corners, but the arc itself stays inside.
+    let bounds = region.bounds().unwrap();
+    assert!(!coast.contains(bounds.max) && !coast.contains([bounds.min[0], bounds.max[1]]));
+    let cut = difference(&coast, &region);
+    assert_same_land(&cut, &full_difference(&coast, &region));
+    assert_eq!(
+        cut.0[0].exterior, coast.0[0].exterior,
+        "the coast is untouched"
+    );
+    assert_eq!(cut.0[0].holes.len(), 1);
+}

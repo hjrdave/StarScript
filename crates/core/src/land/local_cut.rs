@@ -26,20 +26,37 @@ pub(super) fn cut_inside(
     bounds: Rect,
 ) -> Option<Vec<Polygon>> {
     let window = grown(bounds);
-    if comes_near(&polygon.exterior, window) || !stored_orientation(polygon) {
+    let margin = window.max[0] - bounds.max[0];
+    if near_region(&polygon.exterior, region, bounds, margin) || !stored_orientation(polygon) {
         return None;
     }
-    // Nothing of the exterior crosses the window, so the window is wholly inside it or out.
-    if !ring_contains(&polygon.exterior, window.min) {
+    // The exterior stays clear of every part of the region, so each part is wholly inside it
+    // or wholly out, as a point of the part shows.
+    let starts: Vec<Point> = region
+        .0
+        .iter()
+        .filter_map(|p| p.exterior.first().copied())
+        .collect();
+    let inside = starts
+        .iter()
+        .filter(|&&p| ring_contains(&polygon.exterior, p))
+        .count();
+    if inside == 0 {
         return Some(vec![polygon.clone()]);
+    }
+    if inside < starts.len() {
+        return None;
     }
     let (near, far): (Vec<&Vec<Point>>, Vec<&Vec<Point>>) = polygon
         .holes
         .iter()
         .partition(|hole| comes_near(hole, window));
-    // Likewise a far hole holds the whole window or none of it.
-    if far.iter().any(|hole| ring_contains(hole, window.min)) {
-        return Some(vec![polygon.clone()]);
+    // A far hole crosses no part of the region either: it holds a whole part or none of it.
+    let in_far = |p: &Point| far.iter().any(|hole| ring_contains(hole, *p));
+    match starts.iter().filter(|p| in_far(p)).count() {
+        0 => {}
+        n if n == starts.len() => return Some(vec![polygon.clone()]),
+        _ => return None,
     }
 
     // What is water afterwards, near the stroke: the stroke and the holes it comes near.
@@ -81,6 +98,94 @@ pub(super) fn cut_inside(
     }];
     parts.extend(islands);
     Some(parts)
+}
+
+/// Whether no edge of `ring` comes within `distance` of `region` (whose bounds are `bounds`),
+/// with the usual margin to spare.
+pub(super) fn stays_clear(
+    ring: &[Point],
+    region: &MultiPolygon,
+    bounds: Rect,
+    distance: f64,
+) -> bool {
+    let margin = grown(bounds).max[0] - bounds.max[0];
+    !near_region(ring, region, bounds, distance + margin)
+}
+
+/// Whether some edge of `ring` comes within `distance` of `region`'s boundary or lies inside
+/// it. Only the edges inside `region`'s `bounds`, grown by `distance`, are measured, so a long
+/// coast costs one pass over its points and a few distance tests.
+fn near_region(ring: &[Point], region: &MultiPolygon, bounds: Rect, distance: f64) -> bool {
+    let window = Rect {
+        min: [bounds.min[0] - distance, bounds.min[1] - distance],
+        max: [bounds.max[0] + distance, bounds.max[1] + distance],
+    };
+    let Some(&last) = ring.last() else {
+        return false;
+    };
+    let edges: Vec<(Point, Point)> = region
+        .0
+        .iter()
+        .flat_map(Polygon::rings)
+        .flat_map(|r| r.iter().copied().zip(r.iter().copied().cycle().skip(1)))
+        .collect();
+    let mut previous = last;
+    ring.iter().any(|&point| {
+        let (a, b) = (previous, point);
+        previous = point;
+        if !overlaps(a, b, window) {
+            return false;
+        }
+        region.contains(a)
+            || edges.iter().any(|&(c, d)| {
+                overlaps(c, d, grown_by(a, b, distance)) && segment_distance(a, b, c, d) <= distance
+            })
+    })
+}
+
+/// Whether the bounds of segment `a`–`b` overlap `window`.
+fn overlaps(a: Point, b: Point, window: Rect) -> bool {
+    a[0].min(b[0]) <= window.max[0]
+        && a[0].max(b[0]) >= window.min[0]
+        && a[1].min(b[1]) <= window.max[1]
+        && a[1].max(b[1]) >= window.min[1]
+}
+
+/// The bounds of segment `a`–`b`, grown by `distance`.
+fn grown_by(a: Point, b: Point, distance: f64) -> Rect {
+    Rect {
+        min: [a[0].min(b[0]) - distance, a[1].min(b[1]) - distance],
+        max: [a[0].max(b[0]) + distance, a[1].max(b[1]) + distance],
+    }
+}
+
+/// The least distance between segments `a`–`b` and `c`–`d`.
+fn segment_distance(a: Point, b: Point, c: Point, d: Point) -> f64 {
+    let cross = |o: Point, p: Point, q: Point| {
+        (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0])
+    };
+    let (d1, d2) = (cross(a, b, c), cross(a, b, d));
+    let (d3, d4) = (cross(c, d, a), cross(c, d, b));
+    if (d1 > 0.0) != (d2 > 0.0) && (d3 > 0.0) != (d4 > 0.0) {
+        return 0.0;
+    }
+    point_segment(a, c, d)
+        .min(point_segment(b, c, d))
+        .min(point_segment(c, a, b))
+        .min(point_segment(d, a, b))
+}
+
+/// The distance from `p` to segment `a`–`b`.
+fn point_segment(p: Point, a: Point, b: Point) -> f64 {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let length = dx * dx + dy * dy;
+    let t = if length > 0.0 {
+        (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let (x, y) = (a[0] + t * dx - p[0], a[1] + t * dy - p[1]);
+    (x * x + y * y).sqrt()
 }
 
 /// Whether the exterior is counter-clockwise and every hole clockwise.

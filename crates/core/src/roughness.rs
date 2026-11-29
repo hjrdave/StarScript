@@ -94,6 +94,19 @@ pub fn roughen(outline: &MultiPolygon, roughness: &Roughness) -> MultiPolygon {
     )
 }
 
+/// One ring of `outline` roughened as [`roughen`] roughens it there: an edge's detail depends
+/// on its end points relative to the outline's first vertex, so it is the same ring either way.
+pub(crate) fn roughen_ring_of(
+    outline: &MultiPolygon,
+    ring: &[Point],
+    roughness: &Roughness,
+) -> Vec<Point> {
+    if roughness.is_smooth() {
+        return ring.to_vec();
+    }
+    roughen_ring(ring, roughness, origin_of(outline))
+}
+
 fn roughen_ring(ring: &[Point], roughness: &Roughness, origin: Point) -> Vec<Point> {
     if ring.len() < 3 {
         return ring.to_vec();
