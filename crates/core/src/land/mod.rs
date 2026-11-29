@@ -9,8 +9,8 @@ use geo::{BooleanOps, Buffer, Intersects, LineString, Orient, Simplify, buffer::
 
 use crate::geometry::{MultiPolygon, Point, Polygon};
 
-mod anchor;
 mod brush;
+mod keep_coast;
 mod local_cut;
 mod nodes;
 mod shore_lines;
@@ -26,9 +26,29 @@ pub use nodes::{NodeEditError, delete_nodes, insert_node, move_nodes, signed_are
 pub use shore_lines::{DrawnLine, MAX_LINE_ROWS, ShoreLine, hand_drawn, shore_lines};
 pub use wave_marks::{MAX_WAVE_MARKS, WaveMark, wave_marks};
 
-/// `outline` with `region` added.
+/// `outline` with `region` added. The coast away from `region` keeps its vertices exactly, so
+/// its rough detail stays as it was (#729).
 pub fn union(outline: &MultiPolygon, region: &MultiPolygon) -> MultiPolygon {
-    anchor::anchor(normalised(to_geo(outline).union(&to_geo(region))), outline)
+    let joined = normalised(to_geo(outline).union(&to_geo(region)));
+    keep_coast::kept(outline, region, joined)
+}
+
+/// [`union`], and which vertex of `outline` each vertex of the result is.
+pub(crate) fn union_with_origins(
+    outline: &MultiPolygon,
+    region: &MultiPolygon,
+) -> (MultiPolygon, keep_coast::Origins) {
+    let joined = normalised(to_geo(outline).union(&to_geo(region)));
+    keep_coast::kept_with_origins(outline, region, joined)
+}
+
+/// [`difference`], and which vertex of `outline` each vertex of the result is.
+pub(crate) fn difference_with_origins(
+    outline: &MultiPolygon,
+    region: &MultiPolygon,
+) -> (MultiPolygon, keep_coast::Origins) {
+    let cut = difference(outline, region);
+    keep_coast::kept_with_origins(outline, region, cut)
 }
 
 /// `outline` with `region` cut out. Parts it splits stay parts of one outline.
@@ -38,7 +58,7 @@ pub fn union(outline: &MultiPolygon, region: &MultiPolygon) -> MultiPolygon {
 pub fn difference(outline: &MultiPolygon, region: &MultiPolygon) -> MultiPolygon {
     let Some(bounds) = region.bounds() else {
         let cut = normalised(to_geo(outline).difference(&to_geo(region)));
-        return anchor::anchor(cut, outline);
+        return keep_coast::kept(outline, region, cut);
     };
     // Parts never overlap, so each is cut on its own and they stay in order.
     let mut parts = Vec::new();
@@ -46,12 +66,13 @@ pub fn difference(outline: &MultiPolygon, region: &MultiPolygon) -> MultiPolygon
         match local_cut::cut_inside(polygon, region, bounds) {
             Some(left) => parts.extend(left),
             None => {
-                let whole = to_geo(&MultiPolygon(vec![polygon.clone()]));
-                parts.extend(normalised(whole.difference(&to_geo(region))).0);
+                let whole = MultiPolygon(vec![polygon.clone()]);
+                let cut = normalised(to_geo(&whole).difference(&to_geo(region)));
+                parts.extend(keep_coast::kept(&whole, region, cut).0);
             }
         }
     }
-    anchor::anchor(MultiPolygon(parts), outline)
+    MultiPolygon(parts)
 }
 
 /// How far [`offset`] may move a ring, as a share of the offset distance.
