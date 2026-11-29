@@ -191,7 +191,7 @@ pub enum Property {
     /// Groups only. Ops don't check the target, so that inverses always apply; Commands
     /// keep it pointing at a Landmass.
     Clip(Option<Id>),
-    /// Groups only: whether it is attached to the Layer below.
+    /// Groups and Objects: whether it is attached to the Layer below.
     Attached(bool),
     /// Groups only.
     DepthSort(bool),
@@ -689,12 +689,12 @@ fn check_property(node: &Node, property: &Property) -> Result<(), &'static str> 
             | Property::MoveLocked(_)
             | Property::Link(_)
             | Property::Membership(_)
+            | Property::Attached(_)
             | Property::FillStyle(_)
             | Property::Roughness(_)
             | Property::Shore(_),
         ) => Ok(()),
         (Node::Object(_), Property::Clip(_)) => Err("clip"),
-        (Node::Object(_), Property::Attached(_)) => Err("attached"),
         (Node::Object(_), Property::DepthSort(_)) => Err("depth_sort"),
         (Node::Object(object), Property::Fill(_)) => object.kind.fill().map(|_| ()).ok_or("fill"),
     }
@@ -706,6 +706,11 @@ fn change_of(op: &Op) -> Change {
         // Showing or hiding a node changes what draws, not how one node draws.
         Op::SetProperty {
             property: Property::Visible(_),
+            ..
+        } => Change::Other,
+        // Attaching changes which Objects a clip covers, not how one node draws.
+        Op::SetProperty {
+            property: Property::Attached(_),
             ..
         } => Change::Other,
         Op::SetProperty { id, .. } | Op::ReplaceGeometry { id, .. } => Change::Edited(*id),
@@ -745,6 +750,9 @@ fn set_property(node: &mut Node, property: Property) -> Property {
         }
         (Node::Group(group), Property::Link(link)) => {
             Property::Link(std::mem::replace(&mut group.link, link))
+        }
+        (Node::Object(object), Property::Attached(on)) => {
+            Property::Attached(std::mem::replace(&mut object.attached, on))
         }
         (Node::Object(object), Property::Link(link)) => {
             Property::Link(std::mem::replace(&mut object.link, link))

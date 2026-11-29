@@ -120,21 +120,22 @@ pub(crate) fn node_name(map: &Map, id: Id) -> String {
     }
 }
 
-/// Whether the Group just above `id` in its parent is attached to it.
-fn is_attached_to(map: &Map, id: Id) -> bool {
-    if !map.node(id).is_some_and(Node::is_group) {
-        return false;
+/// Whether `node` is attached to the Layer below it.
+pub(super) fn attached(node: &Node) -> bool {
+    match node {
+        Node::Group(group) => group.attached,
+        Node::Object(object) => object.attached,
     }
+}
+
+/// Whether the Layer just above `id` in its parent is attached to it.
+fn is_attached_to(map: &Map, id: Id) -> bool {
     let siblings = map.children(map.parent(id));
     siblings
         .iter()
         .position(|&sibling| sibling == id)
-        .and_then(|at| {
-            siblings[at + 1..]
-                .iter()
-                .find(|&&s| map.node(s).is_some_and(Node::is_group))
-        })
-        .is_some_and(|&above| matches!(map.node(above), Some(Node::Group(group)) if group.attached))
+        .and_then(|at| siblings.get(at + 1))
+        .is_some_and(|&above| map.node(above).is_some_and(attached))
 }
 
 /// How a row looks, apart from selection and hover.
@@ -150,7 +151,7 @@ pub(crate) struct RowState {
     pub pinned: bool,
     /// Pinned only through a Group above: dashed pin, not toggleable here.
     pub pinned_by_parent: bool,
-    /// An attached Group: indented, with a clip arrow before its icon.
+    /// An attached Layer: indented, with a clip arrow before its icon.
     pub attached: bool,
     /// The Layer below one that is attached to it: its name is underlined.
     pub attached_to: bool,
@@ -180,7 +181,7 @@ impl RowState {
             locked_by_parent: !locked && map.is_locked(id),
             pinned,
             pinned_by_parent: !pinned && map.pinned_ancestor(id).is_some(),
-            attached: matches!(node, Node::Group(group) if group.attached),
+            attached: attached(node),
             attached_to: is_attached_to(map, id),
         }
     }

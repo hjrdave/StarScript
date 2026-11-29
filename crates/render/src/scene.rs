@@ -377,10 +377,14 @@ impl MapScene {
             let Some(Node::Object(object)) = map.node(id) else {
                 continue;
             };
-            let (target, layers) = above
+            let (mut target, layers) = above
                 .entry(map.parent(id))
-                .or_insert_with(|| (map.clip_targets(id), opacity_above(map, id)))
+                .or_insert_with(|| (group_clip_targets(map, id), opacity_above(map, id)))
                 .clone();
+            // An Object attached itself clips by its own Layer below, not by its Groups.
+            if object.attached {
+                target = map.clip_targets(id);
+            }
             let opacity = layers * object.opacity;
             let placement = match placements.iter().find(|(m, _)| *m == object.membership) {
                 Some(&(_, placement)) => placement,
@@ -1183,6 +1187,13 @@ fn group_opacity(map: &Map, id: Id) -> f32 {
         _ => 1.0,
     };
     own * opacity_above(map, id)
+}
+
+/// The Landmasses the Groups above `id` clip it to, leaving out the Object's own Attach.
+fn group_clip_targets(map: &Map, id: Id) -> Vec<Id> {
+    map.parent(id)
+        .map(|group| map.clip_targets(group))
+        .unwrap_or_default()
 }
 
 /// The product of the opacities of every Group above `id`.
@@ -2342,6 +2353,52 @@ mod tests {
         let rebuilt = scene.content(&map, &mut RoughnessCache::new());
         let fresh = MapScene::new(Fonts::bundled()).content(&map, &mut RoughnessCache::new());
         assert_same_content(&rebuilt, &fresh);
+    }
+
+    #[test]
+    fn an_object_attached_to_the_landmass_below_clips_only_itself() {
+        let mut map = Map::new(Canvas::new(400, 400, Scale::new(1.0, DistanceUnit::Miles)));
+        let coast = Id::new();
+        map.execute(&Command::CreateLandmass {
+            id: coast,
+            parent: None,
+            index: None,
+            geometry: MultiPolygon(vec![Polygon {
+                exterior: vec![[0.0, 0.0], [100.0, 0.0], [100.0, 100.0], [0.0, 100.0]],
+                holes: Vec::new(),
+            }]),
+            fill: None,
+        })
+        .unwrap();
+        let stamps: Vec<Id> = (0..2)
+            .map(|_| {
+                let id = Id::new();
+                map.execute(&Command::CreateStamp {
+                    id,
+                    parent: None,
+                    index: None,
+                    stamp: Box::new(Stamp::default()),
+                })
+                .unwrap();
+                id
+            })
+            .collect();
+        let mut scene = MapScene::new(Fonts::bundled());
+        let mut roughness = RoughnessCache::new();
+        assert!(scene.content(&map, &mut roughness).clips().is_empty());
+        // The lower Stamp attaches to the Landmass; the upper one stays unclipped.
+        map.execute(&Command::SetAttached {
+            id: stamps[0],
+            attached: true,
+        })
+        .unwrap();
+        let content = scene.content(&map, &mut roughness);
+        assert_eq!(content.clips().len(), 1);
+        assert_eq!(content.clips()[0].land.len(), 1);
+        let clipped = content.stamps().iter().filter(|s| s.clip.is_some()).count();
+        assert_eq!(clipped, 1);
+        let fresh = MapScene::new(Fonts::bundled()).content(&map, &mut RoughnessCache::new());
+        assert_same_content(&content, &fresh);
     }
 
     #[test]

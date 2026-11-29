@@ -79,7 +79,7 @@ pub struct Group {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clip: Option<Id>,
     /// Whether the Group is attached to the Layer below it: it clips to the Landmasses in that
-    /// Group, at any depth. Takes the place of `clip` while on.
+    /// Layer, at any depth. Takes the place of `clip` while on.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub attached: bool,
     /// Draws the Stamps directly inside by Anchor height, lower in front (ADR 0003).
@@ -134,6 +134,10 @@ pub struct Object {
     /// Changed only by dragging, never by resizing the Canvas.
     #[serde(default, skip_serializing_if = "Membership::is_default")]
     pub membership: Membership,
+    /// Whether the Object is attached to the Layer below it: it clips to the Landmasses in
+    /// that Layer, as an attached [`Group`] does.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub attached: bool,
     /// What the Object is, with that kind's own settings.
     pub kind: ObjectKind,
     /// The Link set this Object belongs to, as on a [`Group`].
@@ -155,6 +159,7 @@ impl Object {
             opacity: 1.0,
             move_locked: false,
             membership: Membership::default(),
+            attached: false,
             kind,
             link: None,
             extra: Extra::new(),
