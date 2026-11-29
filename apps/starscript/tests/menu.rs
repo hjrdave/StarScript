@@ -92,7 +92,7 @@ fn edit_menu_titles_carry_the_undo_name_and_enable_with_the_state() {
     let label = harness.state().tabs()[0]
         .editor()
         .undo_label()
-        .expect("New Layer is an Undo step")
+        .expect("New Group is an Undo step")
         .to_owned();
     let title = common::item_label(&format!("Undo {label}"), Command::Undo);
     assert!(!harness.get_by_label(&title).accesskit_node().is_disabled());

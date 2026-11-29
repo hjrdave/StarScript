@@ -623,9 +623,9 @@ mod tests {
         use egui_kittest::kittest::Queryable;
 
         let mut harness = Harness::new_ui(|ui| {
-            icon_button(ui, Icon::Add, "New Layer");
+            icon_button(ui, Icon::Add, "New Group");
         });
         harness.run();
-        harness.get_by_label("New Layer");
+        harness.get_by_label("New Group");
     }
 }
