@@ -104,18 +104,18 @@ pub fn shore_sample_map(
     let mut canvas = Canvas::new(width, height, Scale::new(1.0, DistanceUnit::Miles));
     canvas.background = sample.background.clone();
     let mut map = Map::new(canvas);
-    let layer = Id::new();
+    let group = Id::new();
     let land = Id::new();
     let mut commands = vec![
-        Command::CreateLayer {
-            id: layer,
+        Command::CreateEmptyGroup {
+            id: group,
             parent: None,
             index: None,
             name: "Sample".into(),
         },
         Command::CreateLandmass {
             id: land,
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             geometry: MultiPolygon(vec![coast()]),
             fill: Some(sample.land),
@@ -129,7 +129,7 @@ pub fn shore_sample_map(
             // All land under the Lake, so only its own shore shows.
             commands[1] = Command::CreateLandmass {
                 id: land,
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 geometry: MultiPolygon(vec![Polygon {
                     exterior: vec![
@@ -144,7 +144,7 @@ pub fn shore_sample_map(
             };
             commands.push(Command::CreateLake {
                 id: lake_id,
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 geometry: MultiPolygon(vec![lake()]),
                 fill: None,
