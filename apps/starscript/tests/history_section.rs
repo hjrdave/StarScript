@@ -58,7 +58,7 @@ fn the_shortcut_shows_the_history_section() {
     );
     assert!(harness.query_by_label("Original").is_some());
     // Only one section shows at a time.
-    assert!(harness.query_by_label("New Layer (⇧⌘N)").is_none());
+    assert!(harness.query_by_label("New Group (⇧⌘N)").is_none());
 }
 
 #[test]
