@@ -57,7 +57,8 @@ pub(crate) fn difference_with_origins(
 /// stroke inside a big Landmass costs about as much as the holes near it.
 pub fn difference(outline: &MultiPolygon, region: &MultiPolygon) -> MultiPolygon {
     let Some(bounds) = region.bounds() else {
-        return normalised(to_geo(outline).difference(&to_geo(region)));
+        let cut = normalised(to_geo(outline).difference(&to_geo(region)));
+        return keep_coast::kept(outline, region, cut);
     };
     // Parts never overlap, so each is cut on its own and they stay in order.
     let mut parts = Vec::new();

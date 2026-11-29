@@ -623,3 +623,39 @@ fn random_strokes_on_the_coast_cut_and_join_as_the_plain_boolean_does() {
         land = edited;
     }
 }
+
+/// A many-sided island, as a user draws one: 200 vertices on a circle of radius 100.
+fn round_island() -> MultiPolygon {
+    let exterior = (0..200)
+        .map(|i| {
+            let a = f64::from(i) * std::f64::consts::TAU / 200.0;
+            [100.0 * a.cos() + 0.1234567, 100.0 * a.sin() + 0.7654321]
+        })
+        .collect();
+    MultiPolygon(vec![Polygon {
+        exterior,
+        holes: Vec::new(),
+    }])
+}
+
+#[test]
+fn an_edit_on_one_coast_leaves_the_far_coast_roughening_alone() {
+    use crate::roughness::{Roughness, roughen};
+
+    let island = round_island();
+    let roughness = Roughness::new(8.0, 25.0, 3);
+    let before = roughen(&island, &roughness);
+
+    let bump = square(95.0, 120.0);
+    let added = union(&island, &bump);
+    let cut = difference(&island, &square(98.0, 110.0));
+    for edited in [added, cut] {
+        // The first vertex survives, so it is still where positions are measured from.
+        assert_eq!(edited.0[0].exterior[0], island.0[0].exterior[0]);
+        let after = roughen(&edited, &roughness);
+        let far_before: Vec<_> = before.0[0].exterior.iter().filter(|p| p[0] < 0.0).collect();
+        let far_after: Vec<_> = after.0[0].exterior.iter().filter(|p| p[0] < 0.0).collect();
+        assert!(!far_before.is_empty());
+        assert_eq!(far_before, far_after);
+    }
+}

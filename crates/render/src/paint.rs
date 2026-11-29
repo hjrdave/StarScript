@@ -73,8 +73,11 @@ impl PaintLayer {
     ) -> Self {
         let ids: Vec<Id> = strokes.iter().map(|stroke| stroke.id).collect();
         let (steps, erasers) = match previous {
-            Some(previous) if previous.ids == ids => {
-                (previous.steps.clone(), previous.erasers.clone())
+            // Strokes never change once added, so a longer list only adds to the steps.
+            Some(previous) if ids.starts_with(&previous.ids) => {
+                let mut built = (previous.steps.clone(), previous.erasers.clone());
+                extend_steps(&mut built, &strokes[previous.ids.len()..]);
+                built
             }
             _ => steps_of(strokes),
         };
@@ -115,6 +118,26 @@ fn steps_of(strokes: &[PaintStroke]) -> (Vec<PaintStep>, Vec<VectorGroup>) {
         })
         .collect();
     (steps, erasers)
+}
+
+/// Adds `strokes`, which come after the ones `built` holds, to the steps and erasers in `built`.
+fn extend_steps(built: &mut (Vec<PaintStep>, Vec<VectorGroup>), strokes: &[PaintStroke]) {
+    let (steps, erasers) = built;
+    for stroke in strokes {
+        if stroke.erase {
+            erasers.push(eraser_group(stroke));
+        } else if let Some(open) = steps
+            .last_mut()
+            .filter(|step| step.first_eraser == erasers.len())
+        {
+            open.strokes.push(paint_group(stroke));
+        } else {
+            steps.push(PaintStep {
+                strokes: vec![paint_group(stroke)],
+                first_eraser: erasers.len(),
+            });
+        }
+    }
 }
 
 /// Where a stroke's brush went.
@@ -342,5 +365,25 @@ mod tests {
         let again = PaintLayer::new(4, Vec::new(), Vec::new(), &list, Some(&first));
         assert_eq!(again.steps, first.steps);
         assert_eq!(again.after, 4);
+    }
+
+    #[test]
+    fn added_strokes_extend_the_steps_as_a_rebuild_would() {
+        let list = [
+            stroke(false),
+            stroke(true),
+            stroke(false),
+            stroke(false),
+            stroke(true),
+            stroke(true),
+            stroke(false),
+        ];
+        for cut in 0..list.len() {
+            let before = PaintLayer::new(0, Vec::new(), Vec::new(), &list[..cut], None);
+            let grown = PaintLayer::new(0, Vec::new(), Vec::new(), &list, Some(&before));
+            let fresh = PaintLayer::new(0, Vec::new(), Vec::new(), &list, None);
+            assert_eq!(grown.steps, fresh.steps, "cut {cut}");
+            assert_eq!(grown.erasers, fresh.erasers, "cut {cut}");
+        }
     }
 }
