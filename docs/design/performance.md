@@ -50,8 +50,8 @@ Map-wide Roughness (amount 60, scale 200) and frame one landmass at about 4x zoo
 | Script | One frame is |
 | --- | --- |
 | `pan-zoom` | A step of the zoom in, pan and zoom out path (issue #94). No roughness. 180 frames. |
-| `paint` | A land brush segment merged into a rough landmass, along its coast. |
-| `erase` | An erase brush segment cut out of the landmasses beneath it. |
+| `paint` | A land brush stroke along a rough landmass's coast: each frame previews the whole stroke so far, as the brush tool does, and the last frame commits it. |
+| `erase` | An erase brush stroke inside a rough landmass: each frame previews what the whole stroke so far would cut, and the last frame commits it. |
 | `drag-landmass` | A drag step of one rough landmass (`Translate`). |
 | `drag-stamps` | A drag step of 2000 Stamps (`SetStamp` each). |
 | `scatter` | A scatter stroke of the Stamp tool at density 40. |

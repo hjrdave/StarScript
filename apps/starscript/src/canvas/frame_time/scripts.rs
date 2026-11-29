@@ -221,8 +221,8 @@ pub(super) fn edit(script: Script, frame: usize, world: &mut World) {
         Script::PanZoom => {}
         Script::Paint | Script::Erase => {
             let erase = script == Script::Erase;
-            // Paint along the coast, so every segment extends the shore; erase along a
-            // circle inside the land.
+            // Paint along the coast, so the stroke extends the shore; erase along a circle
+            // inside the land.
             let radius = if erase { 600.0 } else { 1_000.0 };
             let at = |t: f64| {
                 [
@@ -230,11 +230,15 @@ pub(super) fn edit(script: Script, frame: usize, world: &mut World) {
                     centre[1] + radius * (t * TAU * 0.5).sin(),
                 ]
             };
-            let (from, to) = (at(t), at(t + 1.0 / EDIT_FRAMES as f64));
+            // As the brush tool does: each frame previews the whole stroke so far, and only
+            // the release, on the last frame, changes the Map (#696).
+            let points: Vec<Point> = (0..=frame + 1)
+                .map(|k| at(k as f64 / EDIT_FRAMES as f64))
+                .collect();
             let tolerance = land::simplify_tolerance(120.0, 1.0);
             let stroke = BrushStroke {
-                region: land::brush_region(&[from, to], 120.0, tolerance),
-                start: from,
+                region: land::brush_region(&points, 120.0, tolerance),
+                start: points[0],
                 erase,
             };
             let selection: &[Id] = if erase { &[] } else { &[target] };
@@ -247,7 +251,11 @@ pub(super) fn edit(script: Script, frame: usize, world: &mut World) {
                 Id::new(),
             );
             if let Some(command) = command {
-                run(&mut world.map, &command, "the stroke applies");
+                let preview = land::preview_area(&world.map, &mut world.cache, &command);
+                assert!(preview.is_some(), "the stroke changes land");
+                if frame + 1 == EDIT_FRAMES {
+                    run(&mut world.map, &command, "the stroke applies");
+                }
             }
         }
         Script::DragLandmass => {

@@ -8,9 +8,9 @@ use crate::geometry::{MultiPolygon, Point, Polygon};
 use crate::id::Id;
 use crate::map::Map;
 use crate::node::{Node, ObjectKind};
-use crate::roughness::{RoughnessCache, roughen};
+use crate::roughness::{Roughness, RoughnessCache, roughen, roughen_ring_of};
 
-use super::{difference, from_geo, intersects, normalised, signed_area, to_geo, union};
+use super::{difference, from_geo, intersects, local_cut, normalised, signed_area, to_geo, union};
 
 /// Chaikin passes over a stroke's centreline before it becomes a region. Each pass doubles
 /// the points and rounds every corner.
@@ -413,15 +413,90 @@ pub fn preview_area(
                 if !intersects(geometry, region) {
                     continue;
                 }
-                let before = roughness.outline(map, id)?;
-                let after = roughen(&difference(geometry, region), map.roughness(id)?);
-                removed = union(&removed, &difference(&before, &after));
+                let rough = map.roughness(id)?;
+                let cut = difference(geometry, region);
+                let gone = match removed_inside(geometry, &cut, region, rough) {
+                    Some(gone) => gone,
+                    None => {
+                        let before = roughness.outline(map, id)?;
+                        difference(&before, &roughen(&cut, rough))
+                    }
+                };
+                removed = union(&removed, &gone);
             }
             removed
         }
         _ => return None,
     };
     (!area.is_empty()).then_some(area)
+}
+
+/// What cutting `geometry` down to `cut` takes away, roughened, worked out from the holes alone
+/// (#696): the new water, less the water and the land that were already there. Only when the
+/// cut kept every part's exterior as it was and each exterior stays clear of `region` by twice
+/// the Roughness, as both rings move by up to its amount; `None` otherwise. The roughened coast
+/// is then the same before and after, so it needn't be roughened or cut at all.
+fn removed_inside(
+    geometry: &MultiPolygon,
+    cut: &MultiPolygon,
+    region: &MultiPolygon,
+    rough: &Roughness,
+) -> Option<MultiPolygon> {
+    let bounds = region.bounds()?;
+    let reach = 2.0 * rough.amount.max(0.0);
+    if !geometry
+        .0
+        .iter()
+        .all(|part| local_cut::stays_clear(&part.exterior, region, bounds, reach))
+    {
+        return None;
+    }
+    // Each part's exterior, in order; a part between two is land the cut left inside water.
+    let mut islands: Vec<&Polygon> = Vec::new();
+    let mut holes_after: Vec<&Vec<Point>> = Vec::new();
+    let mut next = 0;
+    for (i, part) in geometry.0.iter().enumerate() {
+        let found = next
+            + cut
+                .0
+                .get(next..)?
+                .iter()
+                .position(|p| p.exterior == part.exterior)?;
+        // The first exterior fixes where roughening measures from, so it must stay first.
+        if i == 0 && found != 0 {
+            return None;
+        }
+        islands.extend(&cut.0[next..found]);
+        holes_after.extend(&cut.0[found].holes);
+        next = found + 1;
+    }
+    islands.extend(&cut.0[next..]);
+    let holes_before: Vec<&Vec<Point>> = geometry.0.iter().flat_map(|p| &p.holes).collect();
+    // A hole both before and after is water either way, and leaves the result alone.
+    let new = holes_after.iter().filter(|h| !holes_before.contains(h));
+    let old = holes_before.iter().filter(|h| !holes_after.contains(h));
+
+    let rough_ring = |ring: &[Point]| roughen_ring_of(cut, ring, rough);
+    let water = |ring: &[Point]| {
+        MultiPolygon(vec![Polygon {
+            exterior: rough_ring(ring).into_iter().rev().collect(),
+            holes: Vec::new(),
+        }])
+    };
+    let gained = new.fold(MultiPolygon::default(), |all, hole| {
+        union(&all, &water(hole))
+    });
+    let kept = old.fold(MultiPolygon::default(), |all, hole| {
+        union(&all, &water(hole))
+    });
+    let kept = islands.into_iter().fold(kept, |all, island| {
+        let land = Polygon {
+            exterior: rough_ring(&island.exterior),
+            holes: island.holes.iter().map(|hole| rough_ring(hole)).collect(),
+        };
+        union(&all, &MultiPolygon(vec![land]))
+    });
+    Some(difference(&gained, &kept))
 }
 
 fn outline_of(map: &Map, id: Id) -> Option<&MultiPolygon> {

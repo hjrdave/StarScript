@@ -104,3 +104,85 @@ fn the_live_preview_is_the_committed_shore() {
         assert!(area(&difference(&preview, &changed)) < 1e-6 * area(&before));
     }
 }
+
+/// A big rough island, 600 across, with a lake, alone in its Group.
+fn big_island_with_lake() -> (Map, Id, Id) {
+    let (mut map, land, island) = rough_island();
+    for command in [
+        Command::AddRegion {
+            id: island,
+            region: square([100.0, 100.0], 600.0),
+        },
+        Command::SubtractRegion {
+            ids: vec![island],
+            region: square([560.0, 560.0], 60.0),
+        },
+    ] {
+        map.execute(&command).unwrap();
+    }
+    (map, land, island)
+}
+
+/// Asserts the erase preview of `region` is what committing it cuts from the rough shore, then
+/// commits it.
+fn assert_preview_is_the_cut(map: &mut Map, land: Id, island: Id, region: MultiPolygon) {
+    let mut cache = RoughnessCache::new();
+    let before = cache.outline(map, island).unwrap();
+    let stroke = BrushStroke {
+        start: region.0[0].exterior[0],
+        region,
+        erase: true,
+    };
+    let command = brush_command(map, &mut cache, &[], Some(land), stroke, Id::new()).unwrap();
+    let preview = preview_area(map, &mut cache, &command).expect("the stroke cuts land");
+    map.execute(&command).unwrap();
+    let after = cache.outline(map, island).unwrap();
+    let cut = difference(&before, &after);
+    let apart = area(&difference(&preview, &cut)) + area(&difference(&cut, &preview));
+    assert!(area(&cut) > 0.0);
+    assert!(
+        apart < 1e-6 * area(&before),
+        "preview {} vs committed {}, apart {apart}",
+        area(&preview),
+        area(&cut)
+    );
+}
+
+fn disc(centre: [f64; 2], radius: f64) -> MultiPolygon {
+    ssmap_core::land::stroke_region(&[centre], radius)
+}
+
+#[test]
+fn an_erase_inside_land_previews_exactly_what_it_cuts() {
+    let (mut map, land, island) = big_island_with_lake();
+    // A hole well inside, then a stroke growing it, then one joining it to the lake.
+    for region in [
+        disc([300.0, 300.0], 30.0),
+        ssmap_core::land::stroke_region(&[[300.0, 300.0], [420.0, 360.0]], 30.0),
+        ssmap_core::land::stroke_region(&[[420.0, 360.0], [570.0, 570.0]], 25.0),
+    ] {
+        assert_preview_is_the_cut(&mut map, land, island, region);
+    }
+}
+
+#[test]
+fn a_ring_erase_previews_the_moat_and_not_the_island_it_leaves() {
+    let (mut map, land, island) = big_island_with_lake();
+    let outer = square([200.0, 200.0], 200.0).0.remove(0).exterior;
+    let mut inner = square([240.0, 240.0], 120.0).0.remove(0).exterior;
+    inner.reverse();
+    let moat = MultiPolygon(vec![Polygon {
+        exterior: outer,
+        holes: vec![inner],
+    }]);
+    assert_preview_is_the_cut(&mut map, land, island, moat);
+}
+
+#[test]
+fn an_erase_near_the_coast_still_previews_what_it_cuts() {
+    // Within twice the Roughness of the coast, but not touching it.
+    let (mut map, land, island) = big_island_with_lake();
+    assert_preview_is_the_cut(&mut map, land, island, disc([400.0, 125.0], 10.0));
+    // And across it.
+    assert_preview_is_the_cut(&mut map, land, island, disc([400.0, 100.0], 30.0));
+}
