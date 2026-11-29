@@ -434,7 +434,7 @@ pub fn menus(state: &State) -> Vec<Menu> {
                 item(Group, "Group", map && state.has_selection),
                 item(Ungroup, "Ungroup", map && state.has_selection),
                 Separator,
-                item(DeleteGroup, "Delete", map && state.has_active_group),
+                item(DeleteGroup, "Delete Group", map && state.has_active_group),
             ],
         },
         Menu {
@@ -516,6 +516,20 @@ mod tests {
         ] {
             assert!(!find(&menus, title, command).enabled, "{command:?}");
         }
+    }
+
+    /// Every Object is a Layer now (ADR 0018), so the Layer menu's Delete names what it
+    /// deletes: the active Group.
+    #[test]
+    fn the_layer_menu_says_it_deletes_the_group() {
+        let m = menus(&State {
+            has_active_group: true,
+            ..open()
+        });
+        assert_eq!(
+            find(&m, "Layer", Command::DeleteGroup).title,
+            "Delete Group"
+        );
     }
 
     #[test]
