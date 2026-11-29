@@ -269,17 +269,18 @@ pub fn brush_command(
     if erase {
         let selected_land = selected(is_landmass);
         let ids = if selected_land.is_empty() {
-            map.children(group)
-                .iter()
-                .copied()
+            let touched = map
+                .landmasses_in(group)
+                .into_iter()
                 .filter(|&id| match map.node(id) {
-                    Some(Node::Object(o)) if is_landmass(&o.kind) => o
+                    Some(Node::Object(o)) => o
                         .kind
                         .geometry()
                         .is_some_and(|geometry| intersects(geometry, &region)),
                     _ => false,
                 })
-                .collect()
+                .collect();
+            map.stacked(group, touched)
         } else {
             selected_land
         };

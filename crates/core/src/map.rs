@@ -277,6 +277,9 @@ pub struct Map {
     /// For each prefix, how many nodes are named `<prefix> <number>` with each number, kept in
     /// step with the names so [`Map::next_number`] needn't read every node.
     numbers: HashMap<String, BTreeMap<u32, usize>>,
+    /// Every Landmass, kept in step with the nodes so [`Map::landmasses_in`] needn't read a
+    /// Group's other children, which can be tens of thousands of Stamps (#696).
+    landmasses: HashSet<Id>,
     /// Increases with every applied Op; touched nodes take its new value as their version.
     pub(crate) revision: u64,
     /// The last Ops applied, for [`Map::changes_since`].
@@ -302,6 +305,7 @@ impl Map {
             entries: HashMap::new(),
             links: HashMap::new(),
             numbers: HashMap::new(),
+            landmasses: HashSet::new(),
             revision: 0,
             changes: ChangeLog::default(),
         }
@@ -776,6 +780,33 @@ impl Map {
             .map_or(1, |(&highest, _)| highest + 1)
     }
 
+    /// The Landmasses directly in `parent` (`None` for the top level), oldest first. Put the
+    /// ones you keep in Stacking order with [`Map::stacked`].
+    pub fn landmasses_in(&self, parent: Option<Id>) -> Vec<Id> {
+        let mut found: Vec<Id> = self
+            .landmasses
+            .iter()
+            .copied()
+            .filter(|id| self.entries.get(id).is_some_and(|e| e.parent == parent))
+            .collect();
+        found.sort_unstable();
+        found
+    }
+
+    /// `ids`, all children of `parent`, in Stacking order from the bottom as
+    /// [`Map::children`] lists them. Reads every child of `parent` unless there are fewer than
+    /// two, so keep `ids` short.
+    pub fn stacked(&self, parent: Option<Id>, ids: Vec<Id>) -> Vec<Id> {
+        if ids.len() < 2 {
+            return ids;
+        }
+        self.children(parent)
+            .iter()
+            .copied()
+            .filter(|id| ids.contains(id))
+            .collect()
+    }
+
     /// `<prefix> NNN` with the next free number, such as "Stamp 004".
     pub fn next_name(&self, prefix: &str) -> String {
         numbered_name(prefix, self.next_number(prefix))
@@ -937,6 +968,9 @@ impl Map {
             self.links.entry(set).or_default().insert(id);
         }
         self.renumber(None, node_name(&node));
+        if is_landmass(&node) {
+            self.landmasses.insert(id);
+        }
         self.entries.insert(
             id,
             Entry {
@@ -957,6 +991,7 @@ impl Map {
         let entry = self.entries.remove(&id).expect("a known id");
         self.relink(id, entry.node.link(), None);
         self.renumber(node_name(&entry.node), None);
+        self.landmasses.remove(&id);
         Subtree {
             id,
             node: entry.node,
@@ -1020,6 +1055,10 @@ impl Map {
             entry.version = self.revision;
         }
     }
+}
+
+fn is_landmass(node: &Node) -> bool {
+    matches!(node, Node::Object(object) if matches!(object.kind, ObjectKind::Landmass(_)))
 }
 
 /// Checks the paint strokes of a Map being built: their count, their ids and each stroke.
