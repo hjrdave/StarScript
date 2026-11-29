@@ -9,6 +9,7 @@ use geo::{BooleanOps, Buffer, Intersects, LineString, Orient, Simplify, buffer::
 
 use crate::geometry::{MultiPolygon, Point, Polygon};
 
+mod anchor;
 mod brush;
 mod local_cut;
 mod nodes;
@@ -27,7 +28,7 @@ pub use wave_marks::{MAX_WAVE_MARKS, WaveMark, wave_marks};
 
 /// `outline` with `region` added.
 pub fn union(outline: &MultiPolygon, region: &MultiPolygon) -> MultiPolygon {
-    normalised(to_geo(outline).union(&to_geo(region)))
+    anchor::anchor(normalised(to_geo(outline).union(&to_geo(region))), outline)
 }
 
 /// `outline` with `region` cut out. Parts it splits stay parts of one outline.
@@ -36,7 +37,8 @@ pub fn union(outline: &MultiPolygon, region: &MultiPolygon) -> MultiPolygon {
 /// stroke inside a big Landmass costs about as much as the holes near it.
 pub fn difference(outline: &MultiPolygon, region: &MultiPolygon) -> MultiPolygon {
     let Some(bounds) = region.bounds() else {
-        return normalised(to_geo(outline).difference(&to_geo(region)));
+        let cut = normalised(to_geo(outline).difference(&to_geo(region)));
+        return anchor::anchor(cut, outline);
     };
     // Parts never overlap, so each is cut on its own and they stay in order.
     let mut parts = Vec::new();
@@ -49,7 +51,7 @@ pub fn difference(outline: &MultiPolygon, region: &MultiPolygon) -> MultiPolygon
             }
         }
     }
-    MultiPolygon(parts)
+    anchor::anchor(MultiPolygon(parts), outline)
 }
 
 /// How far [`offset`] may move a ring, as a share of the offset distance.
