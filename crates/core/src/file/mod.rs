@@ -48,6 +48,8 @@
 //!   (ADR 0020).
 //!   Format 1.22 adds the optional `preset` to a Shore style (in a Landmass or Lake's props or
 //!   the Map defaults): the name of the Shore preset last picked. Older files have none.
+//!   Format 1.23 adds the optional `attached` to an Object's props: the Object is attached to
+//!   the Layer below it, as a Group can be (ADR 0018). Older files have none attached.
 //!   Format 1.6 stores Groups: Groups nested inside Groups, with `parent` pointing at the
 //!   enclosing Group. There is no compatibility with older files.
 //!
@@ -90,7 +92,7 @@ use crate::paint::PaintStroke;
 /// anything else, and needs a migration.
 pub const FORMAT_VERSION: FormatVersion = FormatVersion {
     major: 1,
-    minor: 22,
+    minor: 23,
 };
 
 /// What the `boards` meta key holds.
@@ -756,6 +758,7 @@ fn encode_node(node: &Node) -> (&'static str, String, Option<Vec<u8>>) {
                     opacity: object.opacity,
                     move_locked: object.move_locked,
                     membership: object.membership,
+                    attached: object.attached,
                     kind: object.kind.without_geometry(),
                     link: object.link,
                     extra: object.extra.clone(),

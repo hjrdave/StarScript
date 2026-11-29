@@ -36,7 +36,7 @@ impl LayerTree {
         );
         child.spacing_mut().item_spacing.x = 4.0;
         child.add_space(4.0 + INDENT * row.depth as f32);
-        // An attached Group is indented, with a clip arrow before its icon: the only sign it is.
+        // An attached Layer is indented, with a clip arrow before its icon: the only sign it is.
         if state.attached {
             child.add_space(INDENT);
             let (arrow, _) =
@@ -476,25 +476,26 @@ fn row_context_menu(
             actions.push(Action::Delete(row.id));
             ui.close();
         }
+        let is_attached = super::model::attached(paint.node);
+        let below = map.layer_below(row.id).is_some();
+        let (label, attached) = if is_attached {
+            ("Release from Layer Below", false)
+        } else {
+            ("Attach to Layer Below", true)
+        };
+        // Releasing is always possible; attaching needs a Layer below.
+        if ui
+            .add_enabled(is_attached || below, egui::Button::new(label))
+            .on_disabled_hover_text("There is no Layer below this one")
+            .clicked()
+        {
+            actions.push(Action::Run(Box::new(Command::SetAttached {
+                id: row.id,
+                attached,
+            })));
+            ui.close();
+        }
         if let Some(group) = group {
-            let below = map.layer_below(row.id).is_some();
-            let (label, attached) = if group.attached {
-                ("Release from Layer Below", false)
-            } else {
-                ("Attach to Layer Below", true)
-            };
-            // Releasing is always possible; attaching needs a Layer below.
-            if ui
-                .add_enabled(group.attached || below, egui::Button::new(label))
-                .on_disabled_hover_text("There is no Layer below this one")
-                .clicked()
-            {
-                actions.push(Action::Run(Box::new(Command::SetAttached {
-                    id: row.id,
-                    attached,
-                })));
-                ui.close();
-            }
             // A Clip to one Landmass from an older Map can still be cleared.
             if group.clip.is_some() && ui.button("Clear Clip").clicked() {
                 actions.push(Action::Run(Box::new(Command::SetClip {

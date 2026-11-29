@@ -117,10 +117,11 @@ pub enum Command {
         /// The opacity, from 0 to 1.
         opacity: f32,
     },
-    /// Attaches a Group to the Layer below it in its parent, or releases it. An attached Group
-    /// clips to the Landmasses in the Layer below; attaching replaces a Clip to one Landmass.
+    /// Attaches a Layer, a Group or an Object, to the Layer below it in its parent, or releases
+    /// it. An attached Layer clips to the Landmasses in the Layer below; attaching a Group
+    /// replaces its Clip to one Landmass.
     SetAttached {
-        /// The Group.
+        /// The Group or Object.
         id: Id,
         /// Whether it is attached.
         attached: bool,

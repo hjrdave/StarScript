@@ -812,49 +812,50 @@ impl Map {
         numbered_name(prefix, self.next_number(prefix))
     }
 
-    /// The Group just below `id` in its parent's Stacking order: the one `id` attaches to.
+    /// The Layer just below `id` in its parent's Stacking order, a Group or an Object: the one
+    /// `id` attaches to (ADR 0018).
     pub fn layer_below(&self, id: Id) -> Option<Id> {
         let siblings = self.children(self.parent(id));
         let at = siblings.iter().position(|&sibling| sibling == id)?;
-        siblings[..at]
-            .iter()
-            .rev()
-            .copied()
-            .find(|&sibling| matches!(self.node(sibling), Some(Node::Group(_))))
+        at.checked_sub(1).map(|below| siblings[below])
     }
 
-    /// The Landmasses `id` is clipped to: from the nearest Group above it that is attached
-    /// (every Landmass in the Layer below it, at any depth) or has a Clip (that one Landmass).
-    /// A Group's own setting replaces the settings of the Groups around it. Empty when none.
+    /// The Landmasses `id` is clipped to: from `id` itself or the nearest Group above it that
+    /// is attached (every Landmass in the Layer below it, at any depth) or, for a Group, has a
+    /// Clip (that one Landmass). A nearer setting replaces those of the Groups around it.
+    /// Empty when none.
     pub fn clip_targets(&self, id: Id) -> Vec<Id> {
-        for group in std::iter::successors(self.parent(id), |&group| self.parent(group)) {
-            let Some(Node::Group(node)) = self.node(group) else {
-                continue;
-            };
-            if node.attached {
-                return self.landmasses_under(self.layer_below(group));
-            }
-            if let Some(clip) = node.clip {
-                return vec![clip];
+        for at in std::iter::successors(Some(id), |&at| self.parent(at)) {
+            match self.node(at) {
+                Some(Node::Object(object)) if object.attached => {
+                    return self.landmasses_of(self.layer_below(at));
+                }
+                Some(Node::Group(group)) if group.attached => {
+                    return self.landmasses_of(self.layer_below(at));
+                }
+                Some(Node::Group(group)) => {
+                    if let Some(clip) = group.clip {
+                        return vec![clip];
+                    }
+                }
+                _ => {}
             }
         }
         Vec::new()
     }
 
-    /// Every Landmass inside `group`, at any depth.
-    fn landmasses_under(&self, group: Option<Id>) -> Vec<Id> {
+    /// The Landmasses in the Layer `layer`: itself if it is a Landmass, or every Landmass inside
+    /// it, at any depth, if it is a Group.
+    fn landmasses_of(&self, layer: Option<Id>) -> Vec<Id> {
         let mut found = Vec::new();
-        let mut pending: Vec<Id> = group.into_iter().collect();
+        let mut pending: Vec<Id> = layer.into_iter().collect();
         while let Some(at) = pending.pop() {
-            let children = self.children(Some(at));
-            for &child in children {
-                match self.node(child) {
-                    Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_)) => {
-                        found.push(child);
-                    }
-                    Some(Node::Group(_)) => pending.push(child),
-                    _ => {}
+            match self.node(at) {
+                Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_)) => {
+                    found.push(at);
                 }
+                Some(Node::Group(_)) => pending.extend(self.children(Some(at)).iter().rev()),
+                _ => {}
             }
         }
         found

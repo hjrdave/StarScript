@@ -1041,6 +1041,68 @@ fn attach_to_layer_below_is_in_the_menu_and_the_rows_show_the_pair() {
 }
 
 #[test]
+fn an_object_row_attaches_to_the_row_just_below_it() {
+    use ssmap_core::{MultiPolygon, Polygon, Stamp};
+    let mut editor = Editor::new(Map::new(Canvas::new(
+        100,
+        100,
+        Scale::new(1.0, DistanceUnit::Miles),
+    )));
+    let coast = Id::new();
+    let geometry = MultiPolygon(vec![Polygon {
+        exterior: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]],
+        holes: Vec::new(),
+    }]);
+    let created = editor.run(Command::CreateLandmass {
+        id: coast,
+        parent: None,
+        index: None,
+        geometry,
+        fill: None,
+    });
+    assert!(created.is_ok());
+    let tree = Id::new();
+    let created = editor.run(Command::CreateStamp {
+        id: tree,
+        parent: None,
+        index: None,
+        stamp: Box::new(Stamp::default()),
+    });
+    assert!(created.is_ok());
+    let mut harness = harness(editor);
+
+    // The Landmass is the lowest row, so it has nothing to attach to.
+    open_menu(&mut harness, coast);
+    assert!(
+        harness
+            .get_by_label("Attach to Layer Below")
+            .accesskit_node()
+            .is_disabled()
+    );
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+
+    open_menu(&mut harness, tree);
+    harness.get_by_label("Attach to Layer Below").click();
+    harness.run();
+    let editor = &harness.state().editor;
+    assert!(matches!(editor.map().node(tree), Some(Node::Object(o)) if o.attached));
+    assert_eq!(editor.map().clip_targets(tree), vec![coast]);
+    assert_eq!(editor.undo_label(), Some("Attach to Layer Below"));
+    let attached = RowState::of(editor.map(), tree);
+    let below = RowState::of(editor.map(), coast);
+    assert!(attached.attached && !attached.attached_to);
+    assert!(below.attached_to && !below.attached);
+
+    open_menu(&mut harness, tree);
+    harness.get_by_label("Release from Layer Below").click();
+    harness.run();
+    let editor = &harness.state().editor;
+    assert!(matches!(editor.map().node(tree), Some(Node::Object(o)) if !o.attached));
+    assert!(!RowState::of(editor.map(), coast).attached_to);
+}
+
+#[test]
 fn hide_lock_and_pin_show_off_on_and_mixed_and_one_click_turns_mixed_on_for_all() {
     type Set = fn(Id) -> Command;
     type Read = fn(&Editor, Id) -> bool;

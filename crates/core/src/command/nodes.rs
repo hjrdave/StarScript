@@ -127,17 +127,17 @@ pub(super) fn set_clip(map: &Map, id: Id, target: Option<Id>) -> Result<Vec<Op>,
     Ok(vec![set(id, Property::Clip(target))])
 }
 
-/// Attaches a Group to the Layer below it, or releases it. Attaching needs a Layer below, and
-/// replaces a Clip to one Landmass in the same step.
+/// Attaches a Group or an Object to the Layer below it, or releases it. Attaching needs a Layer
+/// below, and on a Group replaces a Clip to one Landmass in the same step.
 pub(super) fn set_attached(map: &Map, id: Id, attached: bool) -> Result<Vec<Op>, CommandError> {
-    let current = group(map, id)?;
+    let current = existing(map, id)?;
     unlocked(map, id)?;
     let mut ops = vec![set(id, Property::Attached(attached))];
     if attached {
         if map.layer_below(id).is_none() {
             return Err(CommandError::NothingBelow(id));
         }
-        if current.clip.is_some() {
+        if matches!(current, Node::Group(group) if group.clip.is_some()) {
             ops.push(set(id, Property::Clip(None)));
         }
     }
