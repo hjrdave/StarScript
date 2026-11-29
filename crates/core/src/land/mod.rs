@@ -10,6 +10,7 @@ use geo::{BooleanOps, Buffer, Intersects, LineString, Orient, Simplify, buffer::
 use crate::geometry::{MultiPolygon, Point, Polygon};
 
 mod brush;
+mod local_cut;
 mod nodes;
 mod shore_lines;
 #[cfg(test)]
@@ -30,8 +31,25 @@ pub fn union(outline: &MultiPolygon, region: &MultiPolygon) -> MultiPolygon {
 }
 
 /// `outline` with `region` cut out. Parts it splits stay parts of one outline.
+///
+/// A part whose coast stays clear of `region` is cut without its coast (#696), so an eraser
+/// stroke inside a big Landmass costs about as much as the holes near it.
 pub fn difference(outline: &MultiPolygon, region: &MultiPolygon) -> MultiPolygon {
-    normalised(to_geo(outline).difference(&to_geo(region)))
+    let Some(bounds) = region.bounds() else {
+        return normalised(to_geo(outline).difference(&to_geo(region)));
+    };
+    // Parts never overlap, so each is cut on its own and they stay in order.
+    let mut parts = Vec::new();
+    for polygon in &outline.0 {
+        match local_cut::cut_inside(polygon, region, bounds) {
+            Some(left) => parts.extend(left),
+            None => {
+                let whole = to_geo(&MultiPolygon(vec![polygon.clone()]));
+                parts.extend(normalised(whole.difference(&to_geo(region))).0);
+            }
+        }
+    }
+    MultiPolygon(parts)
 }
 
 /// How far [`offset`] may move a ring, as a share of the offset distance.

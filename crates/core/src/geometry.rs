@@ -66,7 +66,7 @@ impl Rect {
         }
     }
 
-    fn around(points: impl IntoIterator<Item = Point>) -> Option<Rect> {
+    pub(crate) fn around(points: impl IntoIterator<Item = Point>) -> Option<Rect> {
         points.into_iter().fold(None, |rect: Option<Rect>, p| {
             let point = Rect { min: p, max: p };
             Some(rect.map_or(point, |r| r.union(&point)))
@@ -243,7 +243,7 @@ impl MultiPolygon {
 }
 
 /// Even-odd ray casting against one implicitly closed ring.
-fn ring_contains(ring: &[Point], [x, y]: Point) -> bool {
+pub(crate) fn ring_contains(ring: &[Point], [x, y]: Point) -> bool {
     let mut inside = false;
     let mut previous = match ring.last() {
         Some(&last) => last,
