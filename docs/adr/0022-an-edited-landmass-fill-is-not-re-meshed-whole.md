@@ -1,6 +1,6 @@
 # An edited Landmass's fill is not re-meshed whole
 
-Status: proposed (builds on ADR 0009, ADR 0019 and ADR 0021). Issue #696. Waiting for the owner's decision.
+Status: accepted (builds on ADR 0009, ADR 0019 and ADR 0021). Issue #696. Accepted by the owner on 2026-11-28: option C.
 
 ## Context
 
@@ -69,4 +69,4 @@ Neither C nor A alone brings erase within budget. The Shore rings (about 3 ms) a
 
 ## Decision
 
-Not yet made.
+**C.** During a gesture, an edited Landmass that already has meshes keeps drawing its previous fill while the new one is tessellated in the background. The new fill appears in the first frame after it is ready. Export, and any frame not drawn mid-gesture, still waits for the exact meshes. A stays open as the next step if the late fill shows, and it should be prototyped and measured first.
