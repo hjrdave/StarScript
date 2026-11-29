@@ -60,6 +60,7 @@ Map-wide Roughness (amount 60, scale 200) and frame one landmass at about 4x zoo
 | `slider-shore` | A new Shore width, ripple spacing and shading width. |
 | `slider-outline` | A new Shore outline width only, as one Shore slider gives (ADR 0021). |
 | `marquee` | A marquee rectangle growing from the middle to the whole Canvas, on the whole-Canvas view. |
+| `colour-paint` | One committed Colour paint stroke, as a quick dab of the Paint tool gives, on a landmass already painted with 1000 strokes (every 8th an eraser). |
 
 The editing scripts run 90 frames. A first frame is rendered before measuring, to upload the Map
 and roughen every outline once, and then more frames until the Shore rings computed in the
