@@ -15,6 +15,7 @@ mod shore_lines;
 #[cfg(test)]
 mod tests;
 mod wave_marks;
+mod window;
 
 pub use brush::{
     BrushStroke, MAX_IRREGULARITY, brush_command, brush_region, irregular_region, lasso_region,
@@ -29,8 +30,30 @@ pub fn union(outline: &MultiPolygon, region: &MultiPolygon) -> MultiPolygon {
     normalised(to_geo(outline).union(&to_geo(region)))
 }
 
+/// How many points an outline needs before [`difference`] cuts only near the region: below it
+/// the full boolean takes well under a millisecond.
+const NEAR_CUT_MIN_POINTS: usize = 1_000;
+
+/// The most of an outline's points that may lie near the region for [`difference`] to cut only
+/// there. With more, the shortcut saves too little to be worth it.
+const NEAR_CUT_MAX_SHARE: f64 = 0.25;
+
 /// `outline` with `region` cut out. Parts it splits stay parts of one outline.
+///
+/// On a large outline only the coast near `region` goes through the boolean (#696): a brush
+/// stroke on a long coastline would otherwise re-cut every point of it.
 pub fn difference(outline: &MultiPolygon, region: &MultiPolygon) -> MultiPolygon {
+    let points: usize = outline
+        .0
+        .iter()
+        .flat_map(Polygon::rings)
+        .map(<[Point]>::len)
+        .sum();
+    if points >= NEAR_CUT_MIN_POINTS
+        && let Some(cut) = window::difference(outline, region, NEAR_CUT_MAX_SHARE)
+    {
+        return cut;
+    }
     normalised(to_geo(outline).difference(&to_geo(region)))
 }
 

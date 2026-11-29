@@ -423,3 +423,58 @@ fn the_land_brush_ignores_a_selected_lake() {
     );
     assert_eq!(erased, None);
 }
+
+/// A round coast of `vertices` points: long enough that an erase cuts only near the stroke.
+fn long_coast(vertices: usize) -> Vec<Point> {
+    (0..vertices)
+        .map(|i| {
+            let t = i as f64 / vertices as f64 * std::f64::consts::TAU;
+            let r = 400.0 + 10.0 * (t * 37.0).sin();
+            [500.0 + r * t.cos(), 500.0 + r * t.sin()]
+        })
+        .collect()
+}
+
+fn outline(map: &Map, id: Id) -> MultiPolygon {
+    match map.node(id).and_then(|node| match node {
+        Node::Object(object) => object.kind.geometry().cloned(),
+        _ => None,
+    }) {
+        Some(geometry) => geometry,
+        None => panic!("{id:?} is not an outlined Object"),
+    }
+}
+
+#[test]
+fn erasing_a_bay_in_a_long_coast_keeps_the_rest_of_it_exactly() {
+    let mut map = empty_map();
+    let group = empty_group(&mut map, "Land");
+    let coast = long_coast(4_000);
+    let island = landmass(&mut map, group, region(coast.clone(), vec![]));
+    let stroke = ssmap_core::land::brush_region(&[[900.0, 480.0], [900.0, 520.0]], 30.0, 0.5);
+    let mut history = History::default();
+    history
+        .execute_step(
+            &mut map,
+            &Command::SubtractRegion {
+                ids: vec![island],
+                region: stroke.clone(),
+            },
+            vec![island],
+        )
+        .unwrap();
+
+    let after = outline(&map, island);
+    assert_eq!(after.0.len(), 1);
+    assert!(!after.contains([900.0, 500.0]), "the bay is cut");
+    assert!(after.contains([500.0, 500.0]));
+    // Every point well away from the stroke is the stored point, not a rounded copy.
+    let kept: Vec<&Point> = coast
+        .iter()
+        .filter(|p| (p[0] - 900.0).abs() > 100.0)
+        .collect();
+    assert!(kept.iter().all(|p| after.0[0].exterior.contains(p)));
+
+    history.undo(&mut map).unwrap();
+    assert_eq!(outline(&map, island), region(coast, vec![]));
+}
