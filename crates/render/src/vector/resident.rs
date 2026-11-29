@@ -7,13 +7,17 @@
 //! other in a page still merge into one draw, as `chunk::merge` merges them. Stacking
 //! order lives in the draw list, which is rebuilt on every update; the buffer layout follows it
 //! only until an edit moves something.
+//!
+//! Stroke widths live apart from the pages, in one width buffer that every page's stroke
+//! vertices index (ADR 0021; on the GPU it is a texture, see `WidthTable` in `renderer.rs`). Each mesh gets a range of width slots there, and its stroke
+//! vertices' slots are counted from the start of that range when it is written.
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::chunk::{Draw, GroupMesh, MERGE_LIMIT, Vertex, union};
+use super::chunk::{Draw, DrawnWidths, GroupMesh, MERGE_LIMIT, Vertex, union};
 
 /// Space left over when the pages are laid out again, as a fraction of what is in them, so the
 /// next edits fit without another layout.
@@ -22,6 +26,9 @@ const SPARE: (u64, u64) = (1, 2);
 /// The smallest page, in vertices and indices, so a small Map does not lay out again on every
 /// edit that grows it a little.
 const MIN_PAGE: (u32, u32) = (4096, 16_384);
+
+/// The smallest width buffer, in widths.
+const MIN_WIDTHS: u32 = 64;
 
 /// What a frame may spend writing finished background results to the pages. Anything over
 /// carries to the next frame, so input is never held up for more than about one frame.
@@ -81,6 +88,15 @@ impl Allocator {
     pub(super) fn capacity(&self) -> u32 {
         self.capacity
     }
+
+    /// Makes room for `capacity`, keeping what is allocated where it is.
+    fn grow(&mut self, capacity: u32) {
+        let old = self.capacity;
+        if capacity > old {
+            self.capacity = capacity;
+            self.release(old..capacity);
+        }
+    }
 }
 
 /// Where a page's buffers live: the GPU in the renderer, plain arrays in tests.
@@ -89,15 +105,21 @@ pub(super) trait Pages {
     fn reset(&mut self, sizes: &[(u32, u32)]);
     /// Adds an empty page of this size (vertices, indices) after the others, which are kept.
     fn add(&mut self, size: (u32, u32));
-    /// Writes `vertices` from vertex `vertex_at` and `indices` from index `index_at` of `page`.
+    /// Writes `vertices` from vertex `vertex_at`, with their width slots moved on by
+    /// `width_base` (see `Vertex::rebased`), and `indices` from index `index_at` of `page`.
     fn write(
         &mut self,
         page: usize,
         vertex_at: u32,
         vertices: &[Vertex],
+        width_base: u32,
         index_at: u32,
         indices: &[u32],
     );
+    /// Drops the width buffer and makes a new, empty one of `capacity` widths.
+    fn reset_widths(&mut self, capacity: u32);
+    /// Writes `widths` to the width buffer from slot `at`.
+    fn write_widths(&mut self, at: u32, widths: &[f32]);
 }
 
 /// One mesh's place in a page. It holds the mesh, so the address it is found by is never
@@ -107,6 +129,8 @@ struct Slot {
     page: usize,
     vertices: Range<u32>,
     indices: Range<u32>,
+    /// Its range of the width buffer.
+    widths: Range<u32>,
 }
 
 struct Page {
@@ -142,6 +166,13 @@ pub(super) struct Resident {
     /// The most vertices and indices one page may hold (the device's `max_buffer_size`).
     max: (u32, u32),
     pages: Vec<Page>,
+    /// Free slots of the width buffer.
+    widths: Allocator,
+    /// What the width buffer holds, so it can be written again when it grows.
+    width_values: Vec<f32>,
+    /// The slots of `width_values` changed since they were last written to the pages. They
+    /// are written in one go at the end of an update, not one mesh at a time.
+    dirty_widths: Option<Range<u32>>,
     /// Found by the mesh's address (see [`key`]).
     slots: HashMap<usize, Slot>,
     pub(super) draws: Vec<Draw>,
@@ -169,6 +200,9 @@ impl Resident {
                 elements(max_buffer_size, std::mem::size_of::<u32>()),
             ),
             pages: Vec::new(),
+            widths: Allocator::new(0),
+            width_values: Vec::new(),
+            dirty_widths: None,
             slots: HashMap::new(),
             draws: Vec::new(),
             segments: Vec::new(),
@@ -189,9 +223,12 @@ impl Resident {
     /// write so far (at least one mesh is always written), and the meshes not written are left
     /// out of the draws until a later update writes them. A budgeted update that runs out of
     /// room adds a page instead of laying every page out again, which would write everything.
+    /// Strokes are drawn at `widths`: a mesh already in the pages whose widths changed has only
+    /// its widths written (ADR 0021).
     pub(super) fn update(
         &mut self,
         meshes: &[Option<Arc<GroupMesh>>],
+        widths: &DrawnWidths,
         cuts: &[usize],
         budget: Option<Budget<'_>>,
         pages: &mut impl Pages,
@@ -213,6 +250,7 @@ impl Resident {
                 let page = &mut self.pages[slot.page];
                 page.vertices.release(slot.vertices);
                 page.indices.release(slot.indices);
+                self.widths.release(slot.widths);
             }
         }
         let mut written = 0;
@@ -253,6 +291,13 @@ impl Resident {
             written = self.lay_out(&drawn, pages);
             done = true;
         }
+        self.set_widths(meshes, widths);
+        if let Some(dirty) = self.dirty_widths.take() {
+            pages.write_widths(
+                dirty.start,
+                &self.width_values[dirty.start as usize..dirty.end as usize],
+            );
+        }
         self.list_draws(meshes, cuts);
         Update { written, done }
     }
@@ -268,7 +313,15 @@ impl Resident {
                 page.vertices.release(vertex_range);
                 continue;
             };
-            write(pages, index, mesh, &vertex_range, &index_range);
+            let width_range = self.place_widths(mesh, pages);
+            write(
+                pages,
+                index,
+                mesh,
+                &vertex_range,
+                &index_range,
+                &width_range,
+            );
             self.slots.insert(
                 key(mesh),
                 Slot {
@@ -276,11 +329,64 @@ impl Resident {
                     page: index,
                     vertices: vertex_range,
                     indices: index_range,
+                    widths: width_range,
                 },
             );
             return Some(vertices as usize);
         }
         None
+    }
+
+    /// Puts the widths each mesh is drawn at in its width slots, marking the slots that change.
+    fn set_widths(&mut self, meshes: &[Option<Arc<GroupMesh>>], drawn: &DrawnWidths) {
+        for (position, mesh) in meshes.iter().enumerate() {
+            let Some(mesh) = mesh else { continue };
+            let Some(slot) = self.slots.get(&key(mesh)) else {
+                continue;
+            };
+            let range = slot.widths.start as usize..slot.widths.end as usize;
+            let want = drawn.for_mesh(position, mesh);
+            let Some(have) = self.width_values.get_mut(range.clone()) else {
+                continue;
+            };
+            if have != want && have.len() == want.len() {
+                have.copy_from_slice(want);
+                let range = slot.widths.clone();
+                self.dirty_widths = Some(match self.dirty_widths.take() {
+                    Some(dirty) => dirty.start.min(range.start)..dirty.end.max(range.end),
+                    None => range,
+                });
+            }
+        }
+    }
+
+    /// Finds width slots for `mesh`'s strokes and writes their widths there, growing the width
+    /// buffer if it is full.
+    fn place_widths(&mut self, mesh: &GroupMesh, pages: &mut impl Pages) -> Range<u32> {
+        let len = mesh.widths.len() as u32;
+        if len == 0 {
+            return 0..0;
+        }
+        let range = match self.widths.allocate(len) {
+            Some(range) => range,
+            None => {
+                let old = self.widths.capacity();
+                let capacity = old.saturating_mul(2).max(old + len).max(MIN_WIDTHS);
+                self.widths.grow(capacity);
+                self.width_values.resize(capacity as usize, 0.0);
+                pages.reset_widths(capacity);
+                // The new buffer is empty, so everything in it is written.
+                self.dirty_widths = Some(0..old);
+                // Grown by at least `len` past everything allocated, so this always fits.
+                self.widths.allocate(len).unwrap_or(old..old + len)
+            }
+        };
+        self.width_values[range.start as usize..range.end as usize].copy_from_slice(&mesh.widths);
+        self.dirty_widths = Some(match self.dirty_widths.take() {
+            Some(dirty) => dirty.start.min(range.start)..dirty.end.max(range.end),
+            None => range.clone(),
+        });
+        range
     }
 
     /// Adds a page with room for the meshes of `rest` that are not written yet, with spare room,
@@ -389,6 +495,11 @@ impl Resident {
         }
         let sizes = vec![page_size; count];
         pages.reset(&sizes);
+        let width_capacity = (with_spare(total(|m| m.widths.len())))
+            .max(u64::from(MIN_WIDTHS))
+            .min(u64::from(u32::MAX)) as u32;
+        self.widths = Allocator::new(width_capacity);
+        self.width_values = vec![0.0; width_capacity as usize];
         self.pages = sizes
             .iter()
             .map(|&(vertices, indices)| Page {
@@ -405,7 +516,14 @@ impl Resident {
             ) else {
                 continue;
             };
-            write(pages, page, mesh, &vertex_range, &index_range);
+            let width_range = self
+                .widths
+                .allocate(mesh.widths.len() as u32)
+                .filter(|_| !mesh.widths.is_empty())
+                .unwrap_or(0..0);
+            self.width_values[width_range.start as usize..width_range.end as usize]
+                .copy_from_slice(&mesh.widths[..width_range.len()]);
+            write(pages, page, mesh, &vertex_range, &index_range, &width_range);
             written += mesh.vertices.len();
             self.slots.insert(
                 key(mesh),
@@ -414,9 +532,13 @@ impl Resident {
                     page,
                     vertices: vertex_range,
                     indices: index_range,
+                    widths: width_range,
                 },
             );
         }
+        // Written in one go, once every mesh has its slots.
+        pages.reset_widths(width_capacity);
+        self.dirty_widths = Some(0..width_capacity);
         written
     }
 
@@ -489,17 +611,26 @@ impl Resident {
     }
 }
 
-/// Writes `mesh` at its ranges, its indices counted from the page's first vertex.
+/// Writes `mesh` at its ranges, its indices counted from the page's first vertex and its
+/// stroke vertices' width slots from the start of `widths`.
 fn write(
     pages: &mut impl Pages,
     page: usize,
     mesh: &GroupMesh,
     vertices: &Range<u32>,
     indices: &Range<u32>,
+    widths: &Range<u32>,
 ) {
     let base = vertices.start;
     let rebased: Vec<u32> = mesh.indices.iter().map(|&index| index + base).collect();
-    pages.write(page, base, &mesh.vertices, indices.start, &rebased);
+    pages.write(
+        page,
+        base,
+        &mesh.vertices,
+        widths.start,
+        indices.start,
+        &rebased,
+    );
 }
 
 #[cfg(test)]
@@ -518,6 +649,8 @@ mod tests {
     #[derive(Default)]
     struct Arrays {
         pages: Vec<(Vec<Vertex>, Vec<u32>)>,
+        widths: Vec<f32>,
+        width_resets: usize,
         resets: usize,
         adds: usize,
         writes: usize,
@@ -542,12 +675,15 @@ mod tests {
             page: usize,
             vertex_at: u32,
             vertices: &[Vertex],
+            width_base: u32,
             index_at: u32,
             indices: &[u32],
         ) {
             self.writes += 1;
             let (v, i) = &mut self.pages[page];
-            v[vertex_at as usize..vertex_at as usize + vertices.len()].copy_from_slice(vertices);
+            for (to, from) in v[vertex_at as usize..].iter_mut().zip(vertices) {
+                *to = from.rebased(width_base);
+            }
             i[index_at as usize..index_at as usize + indices.len()].copy_from_slice(indices);
         }
 
@@ -557,6 +693,15 @@ mod tests {
                 vec![bytemuck::Zeroable::zeroed(); v as usize],
                 vec![u32::MAX; i as usize],
             ));
+        }
+
+        fn reset_widths(&mut self, capacity: u32) {
+            self.width_resets += 1;
+            self.widths = vec![f32::NAN; capacity as usize];
+        }
+
+        fn write_widths(&mut self, at: u32, widths: &[f32]) {
+            self.widths[at as usize..at as usize + widths.len()].copy_from_slice(widths);
         }
     }
 
@@ -569,7 +714,7 @@ mod tests {
                 resident.draws[segment.draws.clone()]
                     .iter()
                     .flat_map(|draw| draw.indices.clone())
-                    .map(|i| vertices[indices[i as usize] as usize].position)
+                    .map(|i| vertices[indices[i as usize] as usize].drawn_position(&arrays.widths))
                     .collect::<Vec<_>>()
             })
             .collect()
@@ -577,11 +722,14 @@ mod tests {
 
     /// The corners `merge` gives for run `run` of the same meshes.
     fn merged(meshes: &[Option<Arc<GroupMesh>>], cuts: &[usize], run: usize) -> Vec<[f32; 2]> {
-        let built = merge(meshes, cuts);
+        let built = merge(meshes, &DrawnWidths::default(), cuts);
         built.draws[built.runs[run].clone()]
             .iter()
             .flat_map(|draw| draw.indices.clone())
-            .map(|i| built.geometry.vertices[built.geometry.indices[i as usize] as usize].position)
+            .map(|i| {
+                built.geometry.vertices[built.geometry.indices[i as usize] as usize]
+                    .drawn_position(&built.widths)
+            })
             .collect()
     }
 
@@ -667,10 +815,13 @@ mod tests {
         let cuts = [3, 3, 8];
         let mut resident = Resident::new(u64::MAX);
         let mut arrays = Arrays::default();
-        resident.update(&meshes, &cuts, None, &mut arrays);
+        resident.update(&meshes, &DrawnWidths::default(), &cuts, None, &mut arrays);
         check_every_run(&resident, &arrays, &meshes, &cuts);
         // Laid out in order on one page, so neighbours merge into as few draws as `merge`.
-        assert_eq!(resident.draws.len(), merge(&meshes, &cuts).draws.len());
+        assert_eq!(
+            resident.draws.len(),
+            merge(&meshes, &DrawnWidths::default(), &cuts).draws.len()
+        );
     }
 
     #[test]
@@ -680,20 +831,24 @@ mod tests {
         let cuts = [10];
         let mut resident = Resident::new(u64::MAX);
         let mut arrays = Arrays::default();
-        resident.update(&meshes, &cuts, None, &mut arrays);
+        resident.update(&meshes, &DrawnWidths::default(), &cuts, None, &mut arrays);
         // Group 4 is edited into a bigger shape, which no longer fits its old place.
         let edited = meshes_of(&[blob(80.0, 40)]).remove(0);
         let size = edited.as_ref().unwrap().vertices.len();
         meshes[4] = edited;
-        let written = resident.update(&meshes, &cuts, None, &mut arrays).written;
+        let written = resident
+            .update(&meshes, &DrawnWidths::default(), &cuts, None, &mut arrays)
+            .written;
         assert_eq!(written, size, "only the edited mesh is written");
         assert_eq!(arrays.resets, 1, "the spare room took it");
         check_every_run(&resident, &arrays, &meshes, &cuts);
         // The edited group now sits apart from its neighbours, so its draw splits from theirs.
-        assert!(resident.draws.len() > merge(&meshes, &cuts).draws.len());
+        assert!(resident.draws.len() > merge(&meshes, &DrawnWidths::default(), &cuts).draws.len());
         // Nothing changed: nothing is written.
         assert_eq!(
-            resident.update(&meshes, &cuts, None, &mut arrays).written,
+            resident
+                .update(&meshes, &DrawnWidths::default(), &cuts, None, &mut arrays)
+                .written,
             0
         );
         check_every_run(&resident, &arrays, &meshes, &cuts);
@@ -705,10 +860,15 @@ mod tests {
         let mut meshes = meshes_of(&groups);
         let mut resident = Resident::new(u64::MAX);
         let mut arrays = Arrays::default();
-        resident.update(&meshes, &[], None, &mut arrays);
-        // A Layer moved up: the same meshes in another stacking order.
+        resident.update(&meshes, &DrawnWidths::default(), &[], None, &mut arrays);
+        // A Group moved up: the same meshes in another stacking order.
         meshes.swap(1, 4);
-        assert_eq!(resident.update(&meshes, &[], None, &mut arrays).written, 0);
+        assert_eq!(
+            resident
+                .update(&meshes, &DrawnWidths::default(), &[], None, &mut arrays)
+                .written,
+            0
+        );
         check_every_run(&resident, &arrays, &meshes, &[]);
     }
 
@@ -718,18 +878,20 @@ mod tests {
         let mut meshes = meshes_of(&groups);
         let mut resident = Resident::new(u64::MAX);
         let mut arrays = Arrays::default();
-        resident.update(&meshes, &[], None, &mut arrays);
+        resident.update(&meshes, &DrawnWidths::default(), &[], None, &mut arrays);
         // Far more than the spare room: every group becomes a big blob.
         let blobs: Vec<VectorGroup> = (0..4).map(|i| blob(i as f32 * 30.0, 4000)).collect();
         meshes = meshes_of(&blobs);
         let total: usize = meshes.iter().flatten().map(|m| m.vertices.len()).sum();
-        let written = resident.update(&meshes, &[], None, &mut arrays).written;
+        let written = resident
+            .update(&meshes, &DrawnWidths::default(), &[], None, &mut arrays)
+            .written;
         assert_eq!(arrays.resets, 2);
         assert_eq!(written, total);
         check_every_run(&resident, &arrays, &meshes, &[]);
         assert_eq!(
             resident.draws.len(),
-            merge(&meshes, &[]).draws.len(),
+            merge(&meshes, &DrawnWidths::default(), &[]).draws.len(),
             "laid out in order again, so it merges as before"
         );
     }
@@ -748,7 +910,7 @@ mod tests {
         let limit = (biggest * 8).max(MIN_PAGE.1 as usize * 4) as u64;
         let mut resident = Resident::new(limit);
         let mut arrays = Arrays::default();
-        resident.update(&meshes, &[7], None, &mut arrays);
+        resident.update(&meshes, &DrawnWidths::default(), &[7], None, &mut arrays);
         assert!(resident.page_count() > 1);
         for (vertices, indices) in &arrays.pages {
             assert!(vertices.len() as u64 * 36 <= limit);
@@ -762,7 +924,7 @@ mod tests {
         let meshes = meshes_of(&[square(0.0, 10.0), blob(30.0, 4000), square(60.0, 10.0)]);
         let mut resident = Resident::new(1024 * 36);
         let mut arrays = Arrays::default();
-        resident.update(&meshes, &[], None, &mut arrays);
+        resident.update(&meshes, &DrawnWidths::default(), &[], None, &mut arrays);
         let small: Vec<_> = vec![meshes[0].clone(), None, meshes[2].clone()];
         assert_eq!(drawn(&resident, &arrays, 0), merged(&small, &[], 0));
     }
@@ -773,10 +935,10 @@ mod tests {
         let meshes = meshes_of(&groups);
         let mut resident = Resident::new(u64::MAX);
         let mut arrays = Arrays::default();
-        resident.update(&meshes, &[], None, &mut arrays);
+        resident.update(&meshes, &DrawnWidths::default(), &[], None, &mut arrays);
         let before = arrays.pages[0].0.len();
         let few = meshes[..2].to_vec();
-        resident.update(&few, &[], None, &mut arrays);
+        resident.update(&few, &DrawnWidths::default(), &[], None, &mut arrays);
         assert_eq!(arrays.resets, 2);
         assert!(arrays.pages[0].0.len() < before / 4);
         check_every_run(&resident, &arrays, &few, &[]);
@@ -830,7 +992,7 @@ mod tests {
         let meshes = resolved(&groups, &cache);
         let mut resident = Resident::new(u64::MAX);
         let mut arrays = Arrays::default();
-        resident.update(&meshes, &cuts, None, &mut arrays);
+        resident.update(&meshes, &DrawnWidths::default(), &cuts, None, &mut arrays);
         check_every_run(&resident, &arrays, &meshes, &cuts);
     }
 
@@ -843,7 +1005,7 @@ mod tests {
         let mut arrays = Arrays::default();
         // Nothing is ready: only the groups of no Object are drawn.
         let before = resolved(&groups, &cache);
-        resident.update(&before, &[], None, &mut arrays);
+        resident.update(&before, &DrawnWidths::default(), &[], None, &mut arrays);
         let plain: usize = before.iter().flatten().map(|m| m.vertices.len()).sum();
         let mut landed = 0;
         let mut first = None;
@@ -863,7 +1025,8 @@ mod tests {
                     limit: APPLY_BUDGET,
                     elapsed: &|| Duration::ZERO,
                 });
-                let update = resident.update(&meshes, &[], budget, &mut arrays);
+                let update =
+                    resident.update(&meshes, &DrawnWidths::default(), &[], budget, &mut arrays);
                 check_every_run(&resident, &arrays, &meshes, &[]);
                 first = Some((new.len(), update, size));
             }
@@ -897,7 +1060,8 @@ mod tests {
                 limit: Duration::ZERO,
                 elapsed: &over,
             });
-            let update = resident.update(&meshes, &[], budget, &mut arrays);
+            let update =
+                resident.update(&meshes, &DrawnWidths::default(), &[], budget, &mut arrays);
             assert!(update.written > 0, "an update always writes a mesh");
             updates += 1;
             if update.done {
@@ -937,6 +1101,7 @@ mod tests {
             let before = arrays.writes;
             let update = resident.update(
                 &meshes,
+                &DrawnWidths::default(),
                 &[],
                 Some(Budget {
                     limit: APPLY_BUDGET,
@@ -978,6 +1143,89 @@ mod tests {
         check_every_run(&resident, &arrays, &meshes, &[]);
     }
 
+    #[test]
+    fn strokes_draw_at_their_widths_after_edits_free_and_reuse_slots() {
+        let a = object();
+        let mut wide = outline(0.0, a);
+        wide.shapes[0].paint = Paint::Stroke { width: 7.0 };
+        let groups = vec![square(40.0, 10.0), outline(20.0, object()), wide];
+        let mut meshes = meshes_of(&groups);
+        let mut resident = Resident::new(u64::MAX);
+        let mut arrays = Arrays::default();
+        resident.update(&meshes, &DrawnWidths::default(), &[], None, &mut arrays);
+        check_every_run(&resident, &arrays, &meshes, &[]);
+        // The middle stroke is edited: its old slot is freed and a new one written.
+        let mut edited = outline(25.0, object());
+        edited.shapes[0].paint = Paint::Stroke { width: 3.0 };
+        meshes[1] = meshes_of(&[edited]).remove(0);
+        resident.update(&meshes, &DrawnWidths::default(), &[], None, &mut arrays);
+        assert_eq!(arrays.resets, 1, "the spare room took it");
+        check_every_run(&resident, &arrays, &meshes, &[]);
+    }
+
+    #[test]
+    fn a_full_width_buffer_grows_and_keeps_the_widths_it_had() {
+        // A big fill leaves the page plenty of spare room, but the width buffer has little.
+        let mut meshes = meshes_of(&[blob(0.0, 20_000), outline(0.0, object())]);
+        let mut resident = Resident::new(u64::MAX);
+        let mut arrays = Arrays::default();
+        resident.update(&meshes, &DrawnWidths::default(), &[], None, &mut arrays);
+        let strokes: Vec<VectorGroup> = (0..MIN_WIDTHS * 2)
+            .map(|i| {
+                let mut group = outline(i as f32 * 3.0, object());
+                group.shapes[0].paint = Paint::Stroke {
+                    width: 1.0 + i as f32 / 10.0,
+                };
+                group
+            })
+            .collect();
+        meshes.extend(meshes_of(&strokes));
+        resident.update(&meshes, &DrawnWidths::default(), &[], None, &mut arrays);
+        assert_eq!(
+            arrays.resets, 1,
+            "the pages had room, so nothing was laid out"
+        );
+        assert!(arrays.width_resets > 1, "the width buffer grew");
+        check_every_run(&resident, &arrays, &meshes, &[]);
+    }
+
+    #[test]
+    fn a_width_change_within_its_range_writes_only_the_widths() {
+        let a = object();
+        let shore = |width: f32| -> Vec<VectorGroup> {
+            let mut outline = outline(0.0, a);
+            outline.shapes[0].paint = Paint::Stroke { width };
+            vec![square(0.0, 10.0).of_object(a), outline]
+        };
+        let cache = TessellationCache::new();
+        let mut resident = Resident::new(u64::MAX);
+        let mut arrays = Arrays::default();
+        let before = shore(2.5);
+        let meshes = resolved(&before, &cache);
+        resident.update(&meshes, &DrawnWidths::of(&before), &[], None, &mut arrays);
+        let writes = arrays.writes;
+        let after = shore(3.75);
+        let same = resolved(&after, &cache);
+        assert!(
+            meshes.iter().zip(&same).all(|(a, b)| match (a, b) {
+                (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+                _ => false,
+            }),
+            "the cache keeps the meshes"
+        );
+        let update = resident.update(&same, &DrawnWidths::of(&after), &[], None, &mut arrays);
+        assert_eq!(update.written, 0, "no vertices");
+        assert_eq!(arrays.writes, writes, "no mesh written");
+        let expected = merge(&same, &DrawnWidths::of(&after), &[]);
+        let corners: Vec<[f32; 2]> = expected
+            .geometry
+            .indices
+            .iter()
+            .map(|&i| expected.geometry.vertices[i as usize].drawn_position(&expected.widths))
+            .collect();
+        assert_eq!(drawn(&resident, &arrays, 0), corners, "drawn at 3.75");
+    }
+
     /// Pages whose writes move a fake clock on.
     struct Ticking<'a> {
         arrays: &'a mut Arrays,
@@ -999,12 +1247,21 @@ mod tests {
             page: usize,
             vertex_at: u32,
             vertices: &[Vertex],
+            width_base: u32,
             index_at: u32,
             indices: &[u32],
         ) {
             self.clock.set(self.clock.get() + self.tick);
             self.arrays
-                .write(page, vertex_at, vertices, index_at, indices);
+                .write(page, vertex_at, vertices, width_base, index_at, indices);
+        }
+
+        fn reset_widths(&mut self, capacity: u32) {
+            self.arrays.reset_widths(capacity);
+        }
+
+        fn write_widths(&mut self, at: u32, widths: &[f32]) {
+            self.arrays.write_widths(at, widths);
         }
     }
 }

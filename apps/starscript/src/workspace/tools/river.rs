@@ -311,12 +311,12 @@ mod tests {
             }])
         };
         let mut editor = editor();
-        let layer = Id::new();
+        let group = Id::new();
         let run = |editor: &mut Editor, command| editor.run(command).unwrap();
         run(
             &mut editor,
-            Command::CreateLayer {
-                id: layer,
+            Command::CreateEmptyGroup {
+                id: group,
                 parent: None,
                 index: None,
                 name: "Land".into(),
@@ -326,7 +326,7 @@ mod tests {
             &mut editor,
             Command::CreateLandmass {
                 id: Id::new(),
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 geometry: square(50.0, 450.0),
                 fill: None,
@@ -336,7 +336,7 @@ mod tests {
             &mut editor,
             Command::CreateLake {
                 id: Id::new(),
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 geometry: square(200.0, 300.0),
                 fill: None,

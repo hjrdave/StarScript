@@ -13,9 +13,9 @@ use ssmap_core::{
 
 fn map_with_land() -> (Map, Id) {
     let mut map = Map::new(Canvas::new(400, 400, Scale::new(1.0, DistanceUnit::Miles)));
-    let layer = Id::new();
-    map.execute(&Command::CreateLayer {
-        id: layer,
+    let group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: group,
         parent: None,
         index: None,
         name: "Land".into(),
@@ -24,7 +24,7 @@ fn map_with_land() -> (Map, Id) {
     let land = Id::new();
     map.execute(&Command::CreateLandmass {
         id: land,
-        parent: Some(layer),
+        parent: Some(group),
         index: None,
         geometry: MultiPolygon(vec![Polygon {
             exterior: vec![[0.0, 0.0], [100.0, 0.0], [100.0, 100.0], [0.0, 100.0]],

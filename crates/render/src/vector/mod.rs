@@ -32,6 +32,25 @@ pub enum Placement {
     OffCanvas,
 }
 
+/// How far a stroke's mesh may be narrowed (ADR 0021): a stroke is tessellated at the top `W`
+/// of its width range, and that mesh draws any width from `W / WIDTH_RANGE` to `W`. Narrowing a
+/// lyon mesh draws what a fresh tessellation draws, and widening it does not. Measured in
+/// #692: up to 2 a narrowed mesh leaves no more gaps than a fresh one, and at 3 and 4 it
+/// starts to leave more.
+pub(crate) const WIDTH_RANGE: f32 = 2.0;
+
+/// The width a stroke drawn at `width` is tessellated at: the top of its range, the smallest
+/// power of [`WIDTH_RANGE`] that is at least `width`. A width that is not positive and finite
+/// is tessellated as it is.
+pub(crate) fn tessellated_width(width: f32) -> f32 {
+    if !(width > 0.0 && width.is_finite()) {
+        return width;
+    }
+    let top = WIDTH_RANGE.powf((width.log2() / WIDTH_RANGE.log2()).ceil());
+    // Rounding in the logarithm never leaves the top below the width.
+    if top < width { top * WIDTH_RANGE } else { top }
+}
+
 /// How a path is painted.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Paint {
@@ -51,6 +70,38 @@ pub struct VectorShape {
     pub paint: Paint,
     /// Grain and mottle over a fill; strokes have none.
     pub style: FillStyle,
+}
+
+impl Paint {
+    /// Whether the two paints give the same mesh: the same fill, or strokes whose widths are
+    /// tessellated at the same width. The width a stroke is drawn at is not part of its mesh.
+    fn meshes_like(self, other: Self) -> bool {
+        match (self, other) {
+            (Paint::Stroke { width: a }, Paint::Stroke { width: b }) => {
+                tessellated_width(a).to_bits() == tessellated_width(b).to_bits()
+            }
+            _ => self == other,
+        }
+    }
+}
+
+impl VectorShape {
+    /// Whether the two shapes give the same mesh, though their strokes may be drawn at
+    /// different widths.
+    fn meshes_like(&self, other: &Self) -> bool {
+        self.color == other.color
+            && self.paint.meshes_like(other.paint)
+            && self.style == other.style
+            && (Arc::ptr_eq(&self.path, &other.path) || self.path.iter().eq(other.path.iter()))
+    }
+
+    /// The width it is drawn at, if it is a stroke.
+    fn stroke_width(&self) -> Option<f32> {
+        match self.paint {
+            Paint::Stroke { width } => Some(width),
+            Paint::Fill(_) => None,
+        }
+    }
 }
 
 impl PartialEq for VectorShape {
@@ -124,6 +175,23 @@ impl VectorGroup {
         self
     }
 
+    /// Whether the two groups give the same mesh: the same shapes, painted alike, though their
+    /// strokes may be drawn at different widths within one range (ADR 0021).
+    pub(crate) fn meshes_like(&self, other: &Self) -> bool {
+        self.effect == other.effect
+            && self.shapes.len() == other.shapes.len()
+            && self
+                .shapes
+                .iter()
+                .zip(&other.shapes)
+                .all(|(a, b)| a.meshes_like(b))
+    }
+
+    /// The width each of the group's strokes is drawn at, in order.
+    pub(crate) fn stroke_widths(&self) -> impl Iterator<Item = f32> + '_ {
+        self.shapes.iter().filter_map(VectorShape::stroke_width)
+    }
+
     /// Whether drawing the group's triangles plainly could cover a sample twice. Fill
     /// tessellation never overlaps itself; strokes and stacked shapes do.
     fn may_overlap(&self) -> bool {
@@ -182,6 +250,44 @@ mod tests {
         assert_eq!(a, b);
         b.color = Color::rgb(9, 9, 9);
         assert_ne!(a, b, "the colour still counts when the path is shared");
+    }
+
+    #[test]
+    fn a_stroke_is_tessellated_at_the_top_of_its_width_range() {
+        for (width, top) in [
+            (1.0, 1.0),
+            (1.5, 2.0),
+            (2.0, 2.0),
+            (2.01, 4.0),
+            (3.0, 4.0),
+            (21.0, 32.0),
+            (0.3, 0.5),
+        ] {
+            assert_eq!(tessellated_width(width), top, "{width}");
+        }
+        for width in (1..2000).map(|i| i as f32 * 0.037) {
+            let top = tessellated_width(width);
+            assert!(top >= width && top / WIDTH_RANGE < width, "{width} → {top}");
+        }
+        assert_eq!(tessellated_width(0.0), 0.0);
+        assert!(tessellated_width(f32::NAN).is_nan());
+    }
+
+    #[test]
+    fn strokes_in_one_width_range_mesh_alike() {
+        let stroke = |width| VectorShape {
+            paint: Paint::Stroke { width },
+            ..shape(0.0)
+        };
+        let group = |width| VectorGroup {
+            shapes: vec![shape(0.0), stroke(width)],
+            ..VectorGroup::default()
+        };
+        assert!(group(2.5).meshes_like(&group(4.0)));
+        assert_ne!(group(2.5), group(4.0), "they still differ as groups");
+        assert!(!group(2.0).meshes_like(&group(2.5)), "another range");
+        assert!(!group(3.0).meshes_like(&group(3.0).with_effect()));
+        assert_eq!(group(3.0).stroke_widths().collect::<Vec<_>>(), [3.0]);
     }
 
     #[test]

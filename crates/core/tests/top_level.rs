@@ -1,4 +1,4 @@
-//! The Commands that create Objects, with no Layer to put them in: they go to the top level
+//! The Commands that create Objects, with no Group to put them in: they go to the top level
 //! (ADR 0018).
 #![allow(
     clippy::unwrap_used,
@@ -127,26 +127,26 @@ fn an_index_places_a_top_level_object_among_its_siblings() {
 }
 
 #[test]
-fn a_locked_or_missing_layer_still_refuses_new_objects() {
+fn a_locked_or_missing_group_still_refuses_new_objects() {
     let mut map = empty_map();
-    let layer = Id::new();
-    map.execute(&Command::CreateLayer {
-        id: layer,
+    let group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: group,
         parent: None,
         index: None,
         name: "Land".into(),
     })
     .unwrap();
     map.execute(&Command::SetLocked {
-        id: layer,
+        id: group,
         locked: true,
     })
     .unwrap();
     let missing = Id::new();
-    for command in creations(Id::new(), Some(layer)) {
+    for command in creations(Id::new(), Some(group)) {
         assert_eq!(
             map.clone().execute(&command),
-            Err(CommandError::Locked(layer))
+            Err(CommandError::Locked(group))
         );
     }
     for command in creations(Id::new(), Some(missing)) {
@@ -158,9 +158,9 @@ fn a_locked_or_missing_layer_still_refuses_new_objects() {
 }
 
 #[test]
-fn a_script_may_leave_out_the_parent_or_give_a_layer() {
+fn a_script_may_leave_out_the_parent_or_give_a_group() {
     let id = Id::new();
-    let layer = Id::new();
+    let group = Id::new();
     let top: Command = serde_json::from_value(serde_json::json!({
         "command": "create_stamp",
         "id": id,
@@ -171,11 +171,11 @@ fn a_script_may_leave_out_the_parent_or_give_a_layer() {
     let inside: Command = serde_json::from_value(serde_json::json!({
         "command": "create_stamp",
         "id": id,
-        "parent": layer,
+        "parent": group,
         "stamp": *stamp(1.0),
     }))
     .unwrap();
-    assert!(matches!(inside, Command::CreateStamp { parent: Some(p), .. } if p == layer));
+    assert!(matches!(inside, Command::CreateStamp { parent: Some(p), .. } if p == group));
     // Written back, a top-level Command has no parent at all.
     let written = serde_json::to_value(&top).unwrap();
     assert!(written.get("parent").is_none(), "{written}");

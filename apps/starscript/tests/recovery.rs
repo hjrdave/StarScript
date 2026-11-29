@@ -18,7 +18,7 @@ mod common;
 
 use ssmap_app::MapMakerApp;
 use ssmap_core::file::{MapFile, recovery_path};
-use ssmap_core::{Canvas, DistanceUnit, Id, Layer, Map, Node, Op, Scale, Subtree};
+use ssmap_core::{Canvas, DistanceUnit, Group, Id, Map, Node, Op, Scale, Subtree};
 
 /// Environment variables telling `edit_child` which Map file to edit and where journals of
 /// Maps never saved go.
@@ -60,21 +60,21 @@ fn wait_until_journaled(harness: &mut Harness<'_, MapMakerApp>) {
     }
 }
 
-fn new_layer(harness: &mut Harness<'_, MapMakerApp>) {
-    common::new_layer(harness);
+fn new_empty_group(harness: &mut Harness<'_, MapMakerApp>) {
+    common::new_empty_group(harness);
 }
 
-fn layer_names(map: &Map) -> Vec<String> {
+fn group_names(map: &Map) -> Vec<String> {
     map.children(None)
         .iter()
         .map(|&id| match map.node(id) {
-            Some(Node::Layer(layer)) => layer.name.clone(),
+            Some(Node::Group(group)) => group.name.clone(),
             other => panic!("{other:?}"),
         })
         .collect()
 }
 
-/// A saved Map with one Layer named `name`.
+/// A saved Map with one Group named `name`.
 fn saved_map(path: &Path, name: &str) {
     let mut map = Map::new(Canvas::new(100, 100, Scale::new(1.0, DistanceUnit::Miles)));
     map.apply(Op::Insert {
@@ -82,7 +82,7 @@ fn saved_map(path: &Path, name: &str) {
         index: 0,
         subtree: Subtree {
             id: Id::new(),
-            node: Node::Layer(Layer::new(name)),
+            node: Node::Group(Group::new(name)),
             children: Vec::new(),
         },
     })
@@ -101,9 +101,9 @@ fn edit_child() {
     let mut harness = app(Path::new(&dir));
     assert!(harness.state_mut().open_path(Path::new(&file)));
     harness.run();
-    // Three new Layers, one undone and redone, one undone: two survive.
+    // Three new Groups, one undone and redone, one undone: two survive.
     for _ in 0..3 {
-        new_layer(&mut harness);
+        new_empty_group(&mut harness);
     }
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
     harness.run();
@@ -117,7 +117,7 @@ fn edit_child() {
     wait_until_journaled(&mut harness);
     println!(
         "journaled {:?}",
-        layer_names(harness.state().editor().map())
+        group_names(harness.state().editor().map())
     );
     loop {
         std::thread::sleep(Duration::from_secs(60));
@@ -125,7 +125,7 @@ fn edit_child() {
 }
 
 /// Edits `file` in a child process and kills it once the edits are journaled. Returns the
-/// Layer names the child had.
+/// Group names the child had.
 fn edit_and_kill(file: &Path, dir: &Path) -> String {
     let mut child = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "edit_child", "--ignored", "--nocapture"])
@@ -163,12 +163,12 @@ fn killing_the_app_after_edits_then_reopening_replays_them() {
     let mut harness = app(dir.path());
     assert!(harness.state_mut().open_path(&file));
     harness.run();
-    assert_eq!(layer_names(harness.state().editor().map()), ["Base"]);
+    assert_eq!(group_names(harness.state().editor().map()), ["Base"]);
     harness.get_by_label("Recover Changes").click();
     harness.run();
     let state = harness.state();
     assert_eq!(
-        layer_names(state.editor().map()),
+        group_names(state.editor().map()),
         ["Base", "Group 001", "Group 002"]
     );
     assert!(state.document().has_unsaved_changes(state.editor().map()));
@@ -186,7 +186,7 @@ fn killing_the_app_after_edits_then_reopening_replays_them() {
     harness.run();
     harness.get_by_label("Recover Changes").click();
     harness.run();
-    new_layer(&mut harness);
+    new_empty_group(&mut harness);
     wait_until_journaled(&mut harness);
     drop(harness);
     let mut harness = app(dir.path());
@@ -195,7 +195,7 @@ fn killing_the_app_after_edits_then_reopening_replays_them() {
     harness.get_by_label("Recover Changes").click();
     harness.run();
     assert_eq!(
-        layer_names(harness.state().editor().map()),
+        group_names(harness.state().editor().map()),
         ["Base", "Group 001", "Group 002", "Group 003"]
     );
 
@@ -203,7 +203,7 @@ fn killing_the_app_after_edits_then_reopening_replays_them() {
     harness.run();
     assert!(!journal.exists(), "Save deletes the journal");
     let (_, saved) = MapFile::open(&file).unwrap();
-    assert_eq!(layer_names(&saved).len(), 4);
+    assert_eq!(group_names(&saved).len(), 4);
 }
 
 #[test]
@@ -229,7 +229,7 @@ fn a_replaced_map_file_gets_a_separate_recovered_copy_and_is_left_untouched() {
         state.editor().notice().map(|n| n.text.as_str()),
         Some("Saved the recovered changes as “coast (recovered).ssmap”")
     );
-    assert_eq!(layer_names(state.editor().map()), ["Elsewhere"]);
+    assert_eq!(group_names(state.editor().map()), ["Elsewhere"]);
     assert!(!state.document().has_unsaved_changes(state.editor().map()));
     assert_eq!(
         std::fs::read(&file).unwrap(),
@@ -239,7 +239,7 @@ fn a_replaced_map_file_gets_a_separate_recovered_copy_and_is_left_untouched() {
     assert!(!recovery_path(&file).exists());
     let (_, recovered) = MapFile::open(&copy).unwrap();
     assert_eq!(
-        layer_names(&recovered),
+        group_names(&recovered),
         ["Elsewhere", "Group 001", "Group 002"]
     );
 }
@@ -251,7 +251,7 @@ fn discarding_recovered_changes_deletes_the_journal() {
     saved_map(&file, "Base");
     let mut harness = app(dir.path());
     assert!(harness.state_mut().open_path(&file));
-    new_layer(&mut harness);
+    new_empty_group(&mut harness);
     wait_until_journaled(&mut harness);
     drop(harness);
 
@@ -261,7 +261,7 @@ fn discarding_recovered_changes_deletes_the_journal() {
     harness.get_by_label("Discard").click();
     harness.run();
     assert!(!recovery_path(&file).exists());
-    assert_eq!(layer_names(harness.state().editor().map()), ["Base"]);
+    assert_eq!(group_names(harness.state().editor().map()), ["Base"]);
 }
 
 fn journals_in(dir: &Path) -> Vec<PathBuf> {
@@ -274,8 +274,8 @@ fn journals_in(dir: &Path) -> Vec<PathBuf> {
 fn a_map_never_saved_journals_under_the_data_dir_and_is_offered_at_startup() {
     let dir = tempfile::tempdir().unwrap();
     let mut harness = app(dir.path());
-    new_layer(&mut harness);
-    new_layer(&mut harness);
+    new_empty_group(&mut harness);
+    new_empty_group(&mut harness);
     wait_until_journaled(&mut harness);
     let journal = harness.state().recovery_journal().unwrap().to_path_buf();
     assert_eq!(journals_in(dir.path()), std::slice::from_ref(&journal));
@@ -289,9 +289,9 @@ fn a_map_never_saved_journals_under_the_data_dir_and_is_offered_at_startup() {
     harness.get_by_label("Recover").click();
     harness.run();
     let state = harness.state();
-    // The two Layers made above.
+    // The two Groups made above.
     assert_eq!(
-        layer_names(state.editor().map()),
+        group_names(state.editor().map()),
         ["Group 001", "Group 002"]
     );
     assert!(state.document().path().is_none());
@@ -323,7 +323,7 @@ fn closing_with_unsaved_changes_asks_and_a_clean_close_deletes_the_journal() {
     saved_map(&file, "Base");
     let mut harness = app(dir.path());
     assert!(harness.state_mut().open_path(&file));
-    new_layer(&mut harness);
+    new_empty_group(&mut harness);
     wait_until_journaled(&mut harness);
 
     request_close(&mut harness);
@@ -340,7 +340,7 @@ fn closing_with_unsaved_changes_asks_and_a_clean_close_deletes_the_journal() {
     assert!(harness.state().is_closing());
     assert!(!recovery_path(&file).exists());
     let (_, saved) = MapFile::open(&file).unwrap();
-    assert_eq!(layer_names(&saved), ["Base"]);
+    assert_eq!(group_names(&saved), ["Base"]);
 }
 
 #[test]
@@ -350,21 +350,21 @@ fn saving_from_the_close_prompt_saves_then_closes() {
     saved_map(&file, "Base");
     let mut harness = app(dir.path());
     assert!(harness.state_mut().open_path(&file));
-    new_layer(&mut harness);
+    new_empty_group(&mut harness);
     request_close(&mut harness);
     harness.get_by_label("Save").click();
     harness.run();
     assert!(harness.state().is_closing());
     assert!(!recovery_path(&file).exists());
     let (_, saved) = MapFile::open(&file).unwrap();
-    assert_eq!(layer_names(&saved), ["Base", "Group 001"]);
+    assert_eq!(group_names(&saved), ["Base", "Group 001"]);
 }
 
 #[test]
 fn a_journal_that_cannot_be_deleted_is_reported_on_home_until_dismissed() {
     let dir = tempfile::tempdir().unwrap();
     let mut harness = app(dir.path());
-    new_layer(&mut harness);
+    new_empty_group(&mut harness);
     wait_until_journaled(&mut harness);
     let journal = harness.state().recovery_journal().unwrap().to_path_buf();
     // A directory where the journal was can't be removed as a file.

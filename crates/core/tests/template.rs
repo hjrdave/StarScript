@@ -14,7 +14,7 @@ fn canvas() -> Canvas {
 }
 
 #[test]
-fn the_starter_template_is_a_ready_layer_stack() {
+fn the_starter_template_is_a_ready_group_stack() {
     let map = MapTemplate::starter().unwrap().new_map(canvas());
     let expected = Canvas {
         template: Some("Ocean".to_owned()),
@@ -23,15 +23,15 @@ fn the_starter_template_is_a_ready_layer_stack() {
     assert_eq!(map.canvas(), &expected);
     map.validate().unwrap();
 
-    let layers: Vec<(String, bool)> = map
+    let groups: Vec<(String, bool)> = map
         .children(None)
         .iter()
         .map(|&id| match map.node(id) {
-            Some(Node::Layer(layer)) => (layer.name.clone(), layer.depth_sort),
+            Some(Node::Group(group)) => (group.name.clone(), group.depth_sort),
             _ => panic!("an Object at the top level"),
         })
         .collect();
-    assert!(layers.is_empty());
+    assert!(groups.is_empty());
 }
 
 #[test]
@@ -51,7 +51,7 @@ fn the_starter_template_sets_the_map_wide_defaults() {
 fn land_painted_into_a_new_map_follows_the_default_land_colour() {
     let mut map = MapTemplate::starter().unwrap().new_map(canvas());
     let land = Id::new();
-    map.execute(&Command::CreateLayer {
+    map.execute(&Command::CreateEmptyGroup {
         id: land,
         parent: None,
         index: None,
@@ -283,7 +283,7 @@ fn a_saved_map_reads_back_as_a_template_with_the_same_look() {
     let parchment = templates.iter().find(|t| t.id() == "parchment").unwrap();
     let mut map = parchment.new_map(canvas());
     let land = Id::new();
-    map.execute(&Command::CreateLayer {
+    map.execute(&Command::CreateEmptyGroup {
         id: land,
         parent: None,
         index: None,
@@ -304,8 +304,8 @@ fn a_saved_map_reads_back_as_a_template_with_the_same_look() {
     })
     .unwrap();
 
-    let layers = parchment.default_layers();
-    let saved = MapTemplate::from_map("  My Parchment ", &map, layers);
+    let groups = parchment.default_groups();
+    let saved = MapTemplate::from_map("  My Parchment ", &map, groups);
     let dir = tempfile::tempdir().unwrap();
     let written = saved.save_to(dir.path()).unwrap();
     assert_eq!(written.id(), "my-parchment");
@@ -315,7 +315,13 @@ fn a_saved_map_reads_back_as_a_template_with_the_same_look() {
     assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(loaded.len(), 1);
     assert_eq!(loaded[0].name(), "My Parchment");
-    assert_eq!(loaded[0].default_layers(), layers);
+    assert_eq!(loaded[0].default_groups(), groups);
+    // Stored under its name from before ADR 0018, so older templates read the same.
+    let json = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|entry| std::fs::read_to_string(entry.unwrap().path()).unwrap())
+        .collect::<String>();
+    assert!(json.contains("\"default_layers\""), "{json}");
 
     let fresh = loaded[0].new_map(canvas());
     fresh.validate().unwrap();

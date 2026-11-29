@@ -61,12 +61,12 @@ pub use map::{
     Board, Canvas, DistanceUnit, InvariantError, Map, MapDefaults, MapView, Scale, Subtree,
 };
 pub use node::{
-    Align, FontFace, Halo, Lake, Landmass, Layer, Membership, Node, Object, ObjectKind, Stamp,
+    Align, FontFace, Group, Halo, Lake, Landmass, Membership, Node, Object, ObjectKind, Stamp,
 };
 pub use op::{Op, OpError, Property};
 pub use paint::{
     MAX_PAINT_STROKES, MAX_RAW_STROKE_POINTS, MAX_STROKE_POINTS, MAX_STROKE_SIZE, PaintStroke,
-    STROKE_TOLERANCE, StrokeError, simplify_path,
+    STROKE_TOLERANCE, StrokeError, erases_any, simplify_path,
 };
 pub use paste_gaps::PasteGaps;
 pub use pick::PickIndex;
@@ -80,4 +80,4 @@ pub use shore::{
     ShoreKind, ShoreLines, ShoreOutline, ShoreRipples, ShoreShading, ShoreStyle, ShoreWaves,
 };
 pub use stamp_pick::{SpriteShape, StampIndex};
-pub use template::{DefaultLayers, MapTemplate, TemplateError};
+pub use template::{DefaultGroups, MapTemplate, TemplateError};

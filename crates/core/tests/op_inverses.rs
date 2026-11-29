@@ -7,7 +7,7 @@
 
 use proptest::prelude::*;
 use ssmap_core::{
-    Canvas, Color, DistanceUnit, Halo, Id, Label, Lake, Landmass, Layer, Map, MapDefaults, MapView,
+    Canvas, Color, DistanceUnit, Group, Halo, Id, Label, Lake, Landmass, Map, MapDefaults, MapView,
     MultiPolygon, Node, Object, ObjectKind, Op, Point, Polygon, Property, River, RiverPoint,
     Roughness, Scale, Stamp, Subtree,
 };
@@ -102,34 +102,34 @@ fn river() -> impl Strategy<Value = River> {
         })
 }
 
-fn layer() -> impl Strategy<Value = Layer> {
+fn group() -> impl Strategy<Value = Group> {
     ("[a-z ]{0,8}", any::<bool>(), any::<bool>(), 0.0..=1.0f32).prop_map(
-        |(name, visible, locked, opacity)| Layer {
+        |(name, visible, locked, opacity)| Group {
             name,
             visible,
             locked,
             opacity,
-            ..Layer::new(String::new())
+            ..Group::new(String::new())
         },
     )
 }
 
-/// A Layer with a random branch of Layers and Objects beneath it. Ids are fresh UUIDv7s.
-fn layer_subtree() -> impl Strategy<Value = Subtree> {
+/// A Group with a random branch of Groups and Objects beneath it. Ids are fresh UUIDv7s.
+fn group_subtree() -> impl Strategy<Value = Subtree> {
     let leaf = prop_oneof![
         object().prop_map(|object| leaf(Node::Object(object))),
-        layer().prop_map(|layer| leaf(Node::Layer(layer))),
+        group().prop_map(|group| leaf(Node::Group(group))),
     ];
     let branch = leaf.prop_recursive(3, 24, 4, |inner| {
-        (layer(), prop::collection::vec(inner, 0..4)).prop_map(|(layer, children)| Subtree {
+        (group(), prop::collection::vec(inner, 0..4)).prop_map(|(group, children)| Subtree {
             id: Id::new(),
-            node: Node::Layer(layer),
+            node: Node::Group(group),
             children,
         })
     });
-    (layer(), prop::collection::vec(branch, 0..4)).prop_map(|(layer, children)| Subtree {
+    (group(), prop::collection::vec(branch, 0..4)).prop_map(|(group, children)| Subtree {
         id: Id::new(),
-        node: Node::Layer(layer),
+        node: Node::Group(group),
         children,
     })
 }
@@ -142,10 +142,10 @@ fn leaf(node: Node) -> Subtree {
     }
 }
 
-/// A top-level node: a Layer with a branch beneath it, or an Object.
+/// A top-level node: a Group with a branch beneath it, or an Object.
 fn root_subtree() -> impl Strategy<Value = Subtree> {
     prop_oneof![
-        3 => layer_subtree(),
+        3 => group_subtree(),
         1 => object().prop_map(|object| leaf(Node::Object(object))),
     ]
 }
@@ -201,7 +201,7 @@ enum OpSpec {
         index: usize,
     },
     Clip {
-        layer: usize,
+        group: usize,
         target: usize,
     },
     SetDefaults {
@@ -227,7 +227,7 @@ fn property() -> impl Strategy<Value = Property> {
 fn op_spec() -> impl Strategy<Value = OpSpec> {
     let sel = || any::<usize>();
     prop_oneof![
-        (sel(), sel(), layer_subtree()).prop_map(|(parent, index, subtree)| OpSpec::Insert {
+        (sel(), sel(), group_subtree()).prop_map(|(parent, index, subtree)| OpSpec::Insert {
             parent,
             index,
             subtree
@@ -245,7 +245,7 @@ fn op_spec() -> impl Strategy<Value = OpSpec> {
             parent,
             index
         }),
-        (sel(), sel()).prop_map(|(layer, target)| OpSpec::Clip { layer, target }),
+        (sel(), sel()).prop_map(|(group, target)| OpSpec::Clip { group, target }),
         roughness().prop_map(|roughness| OpSpec::SetDefaults { roughness }),
         Just(OpSpec::Unknown),
     ]
@@ -338,7 +338,7 @@ impl OpSpec {
                     ..Default::default()
                 },
             },
-            OpSpec::Clip { layer, target } => {
+            OpSpec::Clip { group, target } => {
                 let pick = |kind: fn(&Node) -> bool, sel: usize| {
                     let matching: Vec<Id> = ids
                         .iter()
@@ -349,7 +349,7 @@ impl OpSpec {
                 };
                 let is_landmass = |node: &Node| matches!(node, Node::Object(o) if matches!(o.kind, ObjectKind::Landmass(_)));
                 Op::SetProperty {
-                    id: pick(Node::is_layer, layer).unwrap_or_default(),
+                    id: pick(Node::is_group, group).unwrap_or_default(),
                     property: Property::Clip(pick(is_landmass, target)),
                 }
             }

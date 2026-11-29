@@ -1,7 +1,7 @@
 //! Colour painting (ADR 0017): the Map's paint strokes as vector groups the Canvas draws above
 //! the Landmass fills and below what comes after them (Stamps, Labels).
 //!
-//! Paint is clipped to land with the stencil, as a Layer clipped to a Landmass is, using the
+//! Paint is clipped to land with the stencil, as a Group clipped to a Landmass is, using the
 //! roughened outlines the fills use, so it stops at the same coast and never covers a Lake. A
 //! stroke is a path stroked with round caps. Its soft edge is a few bands of decreasing
 //! opacity, drawn as one group so the bands never blend with each other.

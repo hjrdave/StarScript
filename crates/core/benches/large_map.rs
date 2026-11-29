@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 use criterion::{BatchSize, Criterion};
 use ssmap_core::file::MapFile;
 use ssmap_core::{
-    AssetRef, Canvas, Command, DistanceUnit, Id, Landmass, Layer, Map, MultiPolygon, Node, Object,
+    AssetRef, Canvas, Command, DistanceUnit, Group, Id, Landmass, Map, MultiPolygon, Node, Object,
     ObjectKind, Op, PlacedStamp, Polygon, Scale, Stamp, Subtree,
 };
 
@@ -33,7 +33,7 @@ const OPEN_TARGET: Duration = Duration::from_secs(3);
 
 struct Fixture {
     map: Map,
-    layer: Id,
+    bench_group: Id,
     coast: Id,
 }
 
@@ -93,8 +93,8 @@ fn fixture(scale: f64) -> Fixture {
         16_384,
         Scale::new(1.0, DistanceUnit::Miles),
     ));
-    let layer = insert(&mut map, None, Node::Layer(Layer::new("Bench")));
-    let mut coast = layer;
+    let bench_group = insert(&mut map, None, Node::Group(Group::new("Bench")));
+    let mut coast = bench_group;
     for i in 0..LANDMASSES {
         let geometry = coastline(
             [(i % 5) as f64 * 3_000.0, (i / 5) as f64 * 3_000.0],
@@ -104,14 +104,18 @@ fn fixture(scale: f64) -> Fixture {
             geometry,
             ..Default::default()
         }));
-        coast = insert(&mut map, Some(layer), Node::Object(object));
+        coast = insert(&mut map, Some(bench_group), Node::Object(object));
     }
     map.execute(&Command::PlaceStamps {
-        parent: Some(layer),
+        parent: Some(bench_group),
         stamps: placed((STAMPS as f64 * scale) as usize),
     })
     .unwrap();
-    Fixture { map, layer, coast }
+    Fixture {
+        map,
+        bench_group,
+        coast,
+    }
 }
 
 fn saved(dir: &Path, map: &Map) -> PathBuf {
@@ -127,8 +131,16 @@ fn nudge(coast: Id) -> Command {
     }
 }
 
-fn benches(c: &mut Criterion, Fixture { map, layer, coast }: &Fixture, path: &Path) {
-    let (layer, coast) = (*layer, *coast);
+fn benches(
+    c: &mut Criterion,
+    Fixture {
+        map,
+        bench_group,
+        coast,
+    }: &Fixture,
+    path: &Path,
+) {
+    let (bench_group, coast) = (*bench_group, *coast);
     let mut group = c.benchmark_group("large_map");
     group.sample_size(10);
 
@@ -157,7 +169,7 @@ fn benches(c: &mut Criterion, Fixture { map, layer, coast }: &Fixture, path: &Pa
             |stamps| {
                 edited
                     .execute(&Command::PlaceStamps {
-                        parent: Some(layer),
+                        parent: Some(bench_group),
                         stamps,
                     })
                     .unwrap()

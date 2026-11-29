@@ -106,7 +106,7 @@ pub(super) fn union_landmasses(map: &Map, ids: &[Id]) -> Result<Vec<Op>, Command
     }];
     let mut clipped: Vec<Id> = map
         .ids()
-        .filter(|&id| matches!(map.node(id), Some(Node::Layer(l)) if l.clip.is_some_and(|c| others.contains(&c))))
+        .filter(|&id| matches!(map.node(id), Some(Node::Group(l)) if l.clip.is_some_and(|c| others.contains(&c))))
         .collect();
     clipped.sort();
     for id in clipped {

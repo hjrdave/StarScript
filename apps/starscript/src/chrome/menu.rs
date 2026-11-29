@@ -61,7 +61,7 @@ pub enum Command {
     NewGroup,
     Group,
     Ungroup,
-    DeleteLayer,
+    DeleteGroup,
     Union,
     Subtract,
     SplitApart,
@@ -239,9 +239,9 @@ pub struct State {
     pub multiple_boards: bool,
     /// Copy or Cut has taken something Paste can put back.
     pub can_paste: bool,
-    /// The active Layer has Objects to select.
+    /// The active Group has Objects to select.
     pub can_select_all: bool,
-    pub has_active_layer: bool,
+    pub has_active_group: bool,
     pub can_combine: bool,
     pub can_split: bool,
     pub can_shuffle: bool,
@@ -312,7 +312,7 @@ fn checked(command: Command, title: impl Into<String>, enabled: bool, on: bool) 
     })
 }
 
-/// "Undo" or "Undo Add Layer".
+/// "Undo" or "Undo Add Group".
 fn with_label(verb: &str, label: Option<&str>) -> String {
     match label {
         Some(label) if !label.is_empty() => format!("{verb} {label}"),
@@ -434,7 +434,7 @@ pub fn menus(state: &State) -> Vec<Menu> {
                 item(Group, "Group", map && state.has_selection),
                 item(Ungroup, "Ungroup", map && state.has_selection),
                 Separator,
-                item(DeleteLayer, "Delete", map && state.has_active_layer),
+                item(DeleteGroup, "Delete Group", map && state.has_active_group),
             ],
         },
         Menu {
@@ -518,6 +518,20 @@ mod tests {
         }
     }
 
+    /// Every Object is a Layer now (ADR 0018), so the Layer menu's Delete names what it
+    /// deletes: the active Group.
+    #[test]
+    fn the_layer_menu_says_it_deletes_the_group() {
+        let m = menus(&State {
+            has_active_group: true,
+            ..open()
+        });
+        assert_eq!(
+            find(&m, "Layer", Command::DeleteGroup).title,
+            "Delete Group"
+        );
+    }
+
     #[test]
     fn edit_and_object_items_follow_the_state() {
         let menus_for = |state: &State| menus(state);
@@ -529,7 +543,7 @@ mod tests {
             ("Edit", Command::SelectAll),
             ("Edit", Command::Deselect),
             ("View", Command::ZoomSelection),
-            ("Layer", Command::DeleteLayer),
+            ("Layer", Command::DeleteGroup),
             ("Layer", Command::Group),
             ("Layer", Command::Ungroup),
             ("File", Command::ReExport),
@@ -544,7 +558,7 @@ mod tests {
             has_selection: true,
             can_paste: true,
             can_select_all: true,
-            has_active_layer: true,
+            has_active_group: true,
             can_combine: true,
             can_split: true,
             can_shuffle: true,
@@ -556,7 +570,7 @@ mod tests {
             ("Edit", Command::SelectAll),
             ("Edit", Command::Deselect),
             ("View", Command::ZoomSelection),
-            ("Layer", Command::DeleteLayer),
+            ("Layer", Command::DeleteGroup),
             ("Layer", Command::Group),
             ("Layer", Command::Ungroup),
             ("File", Command::ReExport),

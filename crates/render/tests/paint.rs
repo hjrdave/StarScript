@@ -62,11 +62,11 @@ fn map_of(rough: bool) -> Map {
             },
         );
     }
-    let layer = Id::new();
+    let group = Id::new();
     execute(
         &mut map,
-        Command::CreateLayer {
-            id: layer,
+        Command::CreateEmptyGroup {
+            id: group,
             parent: None,
             index: None,
             name: "Land".into(),
@@ -76,7 +76,7 @@ fn map_of(rough: bool) -> Map {
         (false, square(100.0, 900.0), Color::rgb(0xa0, 0x90, 0x60)),
         (true, square(400.0, 600.0), Color::rgb(0x40, 0x70, 0xb0)),
     ] {
-        let (id, parent, index) = (Id::new(), layer, None);
+        let (id, parent, index) = (Id::new(), group, None);
         let fill = Some(fill);
         execute(
             &mut map,

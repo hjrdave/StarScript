@@ -11,20 +11,20 @@ struct Fixture {
     panel: PropertiesPanel,
 }
 
-/// A Map with one Layer holding one Landmass; nothing is selected.
+/// A Map with one Group holding one Landmass; nothing is selected.
 fn fixture() -> (Fixture, Id, Id) {
     let mut editor = Editor::new(Map::new(Canvas::new(
         100,
         100,
         Scale::new(1.0, DistanceUnit::Miles),
     )));
-    let layer = editor.new_layer().expect("a Layer");
+    let group = editor.new_empty_group().expect("a Layer");
     let island = Id::new();
     assert!(
         editor
             .run(Command::CreateLandmass {
                 id: island,
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 geometry: square(0.0, 40.0),
                 fill: None,
@@ -33,7 +33,7 @@ fn fixture() -> (Fixture, Id, Id) {
     );
     editor.select(Vec::new());
     let panel = PropertiesPanel::default();
-    (Fixture { editor, panel }, layer, island)
+    (Fixture { editor, panel }, group, island)
 }
 
 fn square(min: f64, size: f64) -> MultiPolygon {
@@ -108,7 +108,7 @@ fn layer_name_visibility_and_lock_are_managed_in_the_layers_panel() {
 fn nothing_selected_shows_no_map_settings() {
     let (fixture, _, _) = fixture();
     let harness = harness(fixture);
-    // The Layer's fields are in the Layers panel.
+    // The Group's fields are in the Layers panel.
     for label in ["Depth sort", "Opacity", "Clip to"] {
         assert!(harness.query_by_label(label).is_none(), "{label}");
     }
@@ -119,9 +119,9 @@ fn nothing_selected_shows_no_map_settings() {
 }
 
 #[test]
-fn a_selected_layer_shows_no_map_section_and_no_layer_section() {
-    let (mut fixture, layer, _) = fixture();
-    fixture.editor.select(vec![layer]);
+fn a_selected_group_shows_no_map_section_and_no_group_section() {
+    let (mut fixture, group, _) = fixture();
+    fixture.editor.select(vec![group]);
     let harness = harness(fixture);
     for label in ["Depth sort", "Opacity", "Clip to", "Group"] {
         assert!(harness.query_by_label(label).is_none(), "{label}");
@@ -367,8 +367,7 @@ fn the_shore_style_has_glow_and_water_lines_and_a_soft_glow_preset() {
         );
     }
 
-    open_shore_presets(&mut harness);
-    click(&mut harness, "Soft glow");
+    pick_preset(&mut harness, "Soft glow");
     let editor = &harness.state().editor;
     assert_eq!(
         editor.map().shore(island),
@@ -391,8 +390,7 @@ fn the_shore_style_has_glow_and_water_lines_and_a_soft_glow_preset() {
         harness.get_by_label(label);
     }
 
-    open_shore_presets(&mut harness);
-    click(&mut harness, "Hand drawn");
+    pick_preset(&mut harness, "Hand drawn");
     assert_eq!(
         harness.state().editor.map().shore(island),
         ShoreStyle::picked(ShoreKind::Landmass, "Hand drawn").as_ref()
@@ -497,8 +495,7 @@ fn reset_to_preset_shows_after_an_edit_and_goes_back_to_the_preset_last_picked()
     let mut harness = harness(fixture);
     assert!(harness.query_by_label("Reset to preset").is_none());
 
-    open_shore_presets(&mut harness);
-    click(&mut harness, "Soft glow");
+    pick_preset(&mut harness, "Soft glow");
     // Just picked: nothing to go back to.
     assert!(harness.query_by_label("Reset to preset").is_none());
 
@@ -506,10 +503,9 @@ fn reset_to_preset_shows_after_an_edit_and_goes_back_to_the_preset_last_picked()
     edited.outline.width += 3.0;
     set_shore(harness.state_mut(), island, Some(edited));
     harness.run();
-    assert!(
-        harness.query_by_value("Custom").is_some(),
-        "the picker says Custom after the edit"
-    );
+    // Custom now, naming the preset it came from, with none of them ringed.
+    harness.get_by_label("Custom, from Soft glow");
+    assert!(!preset_picked(&harness, "Soft glow"));
 
     click(&mut harness, "Reset to preset");
     let editor = &harness.state().editor;
@@ -542,19 +538,20 @@ fn the_shore_preset_picker_shows_custom_when_no_preset_matches() {
     );
     fixture.editor.select(vec![island]);
     let mut harness = harness(fixture);
-    open_shore_presets(&mut harness);
-    harness.get_by_label("Default");
-    click(&mut harness, "Soft glow");
+    // No preset is ringed, and with none picked before, nothing names one.
+    for name in ["Default", "Soft glow", "Hand drawn"] {
+        assert!(!preset_picked(&harness, name), "{name}");
+    }
+    harness.get_by_label("Custom");
+    pick_preset(&mut harness, "Soft glow");
     assert_eq!(
         harness.state().editor.map().shore(island),
         ssmap_core::ShoreStyle::picked(ssmap_core::ShoreKind::Landmass, "Soft glow").as_ref()
     );
-    // The picker now names the preset instead of "Custom".
-    assert!(
-        harness
-            .query_all_by_role(egui::accesskit::Role::ComboBox)
-            .any(|n| n.accesskit_node().value().as_deref() == Some("Soft glow"))
-    );
+    // The row now rings the preset, and no longer says "Custom".
+    assert!(preset_picked(&harness, "Soft glow"));
+    assert!(!preset_picked(&harness, "Default"));
+    assert!(harness.query_by_label("Custom").is_none());
 }
 
 /// The Shore groups only Landmasses draw (ADR 0016).
@@ -562,8 +559,8 @@ const LANDMASS_ONLY_GROUPS: [&str; 3] = ["Outer glow", "Water lines", "Wave mark
 
 #[test]
 fn a_lake_s_shore_tab_offers_only_what_lakes_draw() {
-    let (mut fixture, layer, island) = fixture();
-    let lake = add_lake(&mut fixture, layer);
+    let (mut fixture, group, island) = fixture();
+    let lake = add_lake(&mut fixture, group);
     fixture.editor.select(vec![lake]);
     let mut harness = harness(fixture);
     for group in ["Outline", "Ripples", "Inner shade"] {
@@ -598,14 +595,14 @@ fn the_default_lake_shore_offers_only_what_lakes_draw() {
 
 #[test]
 fn a_lake_has_no_fill_style() {
-    let (mut fixture, layer, _) = fixture();
+    let (mut fixture, group, _) = fixture();
     let lake = Id::new();
     assert!(
         fixture
             .editor
             .run(Command::CreateLake {
                 id: lake,
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 geometry: square(50.0, 20.0),
                 fill: None,
@@ -643,14 +640,14 @@ fn combine_is_disabled_with_one_landmass() {
 
 #[test]
 fn a_multi_selection_is_summarised_and_can_be_combined() {
-    let (mut fixture, layer, island) = fixture();
+    let (mut fixture, group, island) = fixture();
     let other = Id::new();
     assert!(
         fixture
             .editor
             .run(Command::CreateLandmass {
                 id: other,
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 geometry: square(10.0, 50.0),
                 fill: None,
@@ -670,7 +667,7 @@ fn a_multi_selection_is_summarised_and_can_be_combined() {
 
 #[test]
 fn an_overridden_label_size_resets_to_the_styles_size() {
-    let (mut fixture, layer, _) = fixture();
+    let (mut fixture, group, _) = fixture();
     let style_size = Label::default()
         .resolve(fixture.editor.map().label_styles())
         .size;
@@ -680,7 +677,7 @@ fn an_overridden_label_size_resets_to_the_styles_size() {
             .editor
             .run(Command::CreateLabel {
                 id: label,
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 label: Box::new(Label {
                     text: "Hello".to_owned(),
@@ -709,14 +706,14 @@ fn an_overridden_label_size_resets_to_the_styles_size() {
 
 #[test]
 fn manage_label_styles_asks_for_the_window() {
-    let (mut fixture, layer, _) = fixture();
+    let (mut fixture, group, _) = fixture();
     let label = Id::new();
     assert!(
         fixture
             .editor
             .run(Command::CreateLabel {
                 id: label,
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 label: Box::new(Label {
                     text: "Hello".to_owned(),
@@ -734,14 +731,14 @@ fn manage_label_styles_asks_for_the_window() {
 
 /// A Label that overrides every field the panel marks, selected, with the Select tool.
 fn fixture_with_overridden_label() -> (Fixture, Id) {
-    let (mut fixture, layer, _) = fixture();
+    let (mut fixture, group, _) = fixture();
     let label = Id::new();
     assert!(
         fixture
             .editor
             .run(Command::CreateLabel {
                 id: label,
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 label: Box::new(Label {
                     text: "Hello".to_owned(),
@@ -811,7 +808,7 @@ fn a_selected_label_is_titled_label_not_properties() {
     assert!(harness.query_by_label("Properties").is_none());
     // The title, and the lock button's "Lock Label" are the only things named Label.
     assert!(harness.query_all_by_label("Label").next().is_some());
-    // The breadcrumb keeps the Layer and the Pin and Lock buttons under the title.
+    // The breadcrumb keeps the Group and the Pin and Lock buttons under the title.
     harness.get_by_label("Pin to Canvas");
     harness.get_by_label("Lock Label");
 }
@@ -966,10 +963,10 @@ fn a_tool_with_settings_hides_the_selection_s_properties() {
 
 #[test]
 fn the_stamp_tool_shows_its_settings_and_asset_whatever_is_selected() {
-    let (mut fixture, layer, _) = fixture();
+    let (mut fixture, group, _) = fixture();
     install_test_pack(&mut fixture.editor, false);
     fixture.editor.active_tool = ToolId::Stamp;
-    let stamp = add_stamp(&mut fixture, layer, 10.0);
+    let stamp = add_stamp(&mut fixture, group, 10.0);
     fixture.editor.select(vec![stamp]);
     let harness = harness(fixture);
     for label in ["Choose Asset", "Density", "Tilt jitter"] {
@@ -1033,14 +1030,14 @@ fn the_board_row_moves_selected_objects_between_boards_in_one_undo_step() {
 #[test]
 fn the_board_row_says_mixed_for_objects_on_different_boards() {
     use ssmap_core::Membership;
-    let (mut fixture, layer, island) = fixture();
+    let (mut fixture, group, island) = fixture();
     let board = fixture.editor.new_art_board().unwrap();
     let lake = Id::new();
     fixture
         .editor
         .run(Command::CreateLake {
             id: lake,
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             geometry: square(50.0, 10.0),
             fill: None,
@@ -1218,11 +1215,11 @@ fn sections_do_not_collapse() {
 
 #[test]
 fn the_summary_counts_each_kind() {
-    let (fixture, layer, island) = fixture();
+    let (fixture, group, island) = fixture();
     let map = &fixture.editor.map();
     assert_eq!(selection_summary(map, &[island]), "1 Landmass");
     assert_eq!(
-        selection_summary(map, &[island, layer]),
+        selection_summary(map, &[island, group]),
         "1 Group + 1 Landmass"
     );
     assert_eq!(selection_summary(map, &[]), "");
@@ -1244,21 +1241,21 @@ fn board_combo<'a>(harness: &'a Harness<'static, Fixture>) -> egui_kittest::Node
     combo
 }
 
-fn open_shore_presets(harness: &mut Harness<'static, Fixture>) {
-    let presets: Vec<_> = harness
-        .query_all_by_role(egui::accesskit::Role::ComboBox)
-        .filter(|node| {
-            matches!(
-                node.accesskit_node().value().as_deref(),
-                Some("Default" | "Soft glow" | "Hand drawn" | "Custom")
-            )
-        })
-        .collect();
-    let [combo] = presets.as_slice() else {
-        panic!("one Preset picker, found {}", presets.len())
-    };
-    combo.click();
+/// Clicks the Shore preset `name` in the preset row.
+fn pick_preset(harness: &mut Harness<'static, Fixture>, name: &str) {
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::RadioButton, name)
+        .click();
     harness.run();
+}
+
+/// Whether the preset row rings `name` as the preset every selected style matches.
+fn preset_picked(harness: &Harness<'static, Fixture>, name: &str) -> bool {
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::RadioButton, name)
+        .accesskit_node()
+        .toggled()
+        == Some(egui::accesskit::Toggled::True)
 }
 
 /// Opens the tab of a Landmass or Lake named `name`.
@@ -1269,14 +1266,14 @@ fn open_tab(harness: &mut Harness<'static, Fixture>, name: &str) {
     harness.run();
 }
 
-fn add_lake(fixture: &mut Fixture, layer: Id) -> Id {
+fn add_lake(fixture: &mut Fixture, group: Id) -> Id {
     let lake = Id::new();
     assert!(
         fixture
             .editor
             .run(Command::CreateLake {
                 id: lake,
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 geometry: square(50.0, 20.0),
                 fill: None,
@@ -1316,8 +1313,8 @@ fn a_landmass_opens_on_the_shore_tab_and_each_tab_holds_its_settings() {
 
 #[test]
 fn the_chosen_tab_is_kept_when_another_landmass_or_lake_is_selected() {
-    let (mut fixture, layer, island) = fixture();
-    let lake = add_lake(&mut fixture, layer);
+    let (mut fixture, group, island) = fixture();
+    let lake = add_lake(&mut fixture, group);
     fixture.editor.select(vec![island]);
     let mut harness = harness(fixture);
     open_tab(&mut harness, "Shape");
@@ -1334,8 +1331,8 @@ fn the_chosen_tab_is_kept_when_another_landmass_or_lake_is_selected() {
 
 #[test]
 fn a_lake_has_the_same_tabs_and_its_shape_tab_has_no_combine() {
-    let (mut fixture, layer, _) = fixture();
-    let lake = add_lake(&mut fixture, layer);
+    let (mut fixture, group, _) = fixture();
+    let lake = add_lake(&mut fixture, group);
     fixture.editor.select(vec![lake]);
     let mut harness = harness(fixture);
     assert!(harness.query_by_label("Lock Lake").is_some());
@@ -1351,8 +1348,8 @@ fn a_lake_has_the_same_tabs_and_its_shape_tab_has_no_combine() {
 
 #[test]
 fn a_multi_selection_and_a_river_have_no_tabs() {
-    let (mut fixture, layer, island) = fixture();
-    let lake = add_lake(&mut fixture, layer);
+    let (mut fixture, group, island) = fixture();
+    let lake = add_lake(&mut fixture, group);
     fixture.editor.select(vec![island, lake]);
     let mut harness = harness(fixture);
     for label in ["Roughness", "Shore style", "Combine", "Board"] {
@@ -1371,7 +1368,7 @@ fn a_multi_selection_and_a_river_have_no_tabs() {
             .editor
             .run(Command::CreateRiver {
                 id: river,
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 river: Box::new(ssmap_core::River::new(points)),
             })
@@ -1689,15 +1686,15 @@ fn a_changed_background_and_the_template_name_survive_save_and_reopen() {
     assert_eq!(reopened.canvas().template.as_deref(), Some("Ocean"));
 }
 
-/// A Stamp of the test pack's tree on the fixture's Layer, at `x`.
-fn add_stamp(fixture: &mut Fixture, layer: Id, x: f64) -> Id {
+/// A Stamp of the test pack's tree on the fixture's Group, at `x`.
+fn add_stamp(fixture: &mut Fixture, group: Id, x: f64) -> Id {
     let id = Id::new();
     let stamp = ssmap_core::Stamp::new("test-pack/tree".parse().expect("an Asset ref"), [x, 10.0]);
     fixture
         .editor
         .run(Command::CreateStamp {
             id,
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             stamp: Box::new(stamp),
         })
@@ -1711,9 +1708,9 @@ fn stamp_of(harness: &Harness<'_, Fixture>, id: Id) -> ssmap_core::Stamp {
 
 #[test]
 fn a_selected_stamp_shows_the_header_transform_and_appearance_only() {
-    let (mut fixture, layer, _) = fixture();
+    let (mut fixture, group, _) = fixture();
     install_test_pack(&mut fixture.editor, false);
-    let stamp = add_stamp(&mut fixture, layer, 10.0);
+    let stamp = add_stamp(&mut fixture, group, 10.0);
     fixture.editor.select(vec![stamp]);
     let mut harness = harness(fixture);
     for label in [
@@ -1761,8 +1758,8 @@ fn a_selected_stamp_shows_the_header_transform_and_appearance_only() {
 
 #[test]
 fn the_colour_control_reveals_the_colour_of_the_option_chosen() {
-    let (mut fixture, layer, _) = fixture();
-    let stamp = add_stamp(&mut fixture, layer, 10.0);
+    let (mut fixture, group, _) = fixture();
+    let stamp = add_stamp(&mut fixture, group, 10.0);
     fixture.editor.select(vec![stamp]);
     let mut harness = harness(fixture);
 
@@ -1789,8 +1786,8 @@ fn the_colour_control_reveals_the_colour_of_the_option_chosen() {
 
 #[test]
 fn the_flip_buttons_mirror_the_stamp_each_in_one_undo_step() {
-    let (mut fixture, layer, _) = fixture();
-    let stamp = add_stamp(&mut fixture, layer, 10.0);
+    let (mut fixture, group, _) = fixture();
+    let stamp = add_stamp(&mut fixture, group, 10.0);
     fixture.editor.select(vec![stamp]);
     let mut harness = harness(fixture);
 
@@ -1814,9 +1811,9 @@ fn the_flip_buttons_mirror_the_stamp_each_in_one_undo_step() {
 
 #[test]
 fn several_stamps_share_one_section_with_mixed_fields_and_one_undo_step() {
-    let (mut fixture, layer, _) = fixture();
-    let a = add_stamp(&mut fixture, layer, 10.0);
-    let b = add_stamp(&mut fixture, layer, 30.0);
+    let (mut fixture, group, _) = fixture();
+    let a = add_stamp(&mut fixture, group, 10.0);
+    let b = add_stamp(&mut fixture, group, 30.0);
     fixture.editor.select(vec![a, b]);
     let mut harness = harness(fixture);
     assert!(harness.query_all_by_label("2 Stamps").next().is_some());
@@ -1865,13 +1862,13 @@ fn a_selected_landmass_has_a_lock_in_its_header_and_no_locked_checkbox() {
 
 #[test]
 fn a_labels_halo_colour_always_shows_and_overrides_can_be_reset_from_the_header() {
-    let (mut fixture, layer, _) = fixture();
+    let (mut fixture, group, _) = fixture();
     let id = Id::new();
     fixture
         .editor
         .run(Command::CreateLabel {
             id,
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             label: Box::new(Label {
                 text: "Hello".to_owned(),
@@ -1911,14 +1908,14 @@ fn a_labels_halo_colour_always_shows_and_overrides_can_be_reset_from_the_header(
 #[test]
 fn a_labels_board_is_a_full_width_field_in_its_appearance_section() {
     use ssmap_core::Membership;
-    let (mut fixture, layer, _) = fixture();
+    let (mut fixture, group, _) = fixture();
     let board = fixture.editor.new_art_board().unwrap();
     let id = Id::new();
     fixture
         .editor
         .run(Command::CreateLabel {
             id,
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             label: Box::new(Label {
                 text: "Hello".to_owned(),
@@ -1960,9 +1957,9 @@ fn pinned(harness: &Harness<'_, Fixture>, id: Id) -> bool {
 
 #[test]
 fn the_header_pin_button_pins_and_unpins_and_a_lock_disables_it() {
-    let (mut fixture, layer, _) = fixture();
+    let (mut fixture, group, _) = fixture();
     install_test_pack(&mut fixture.editor, false);
-    let stamp = add_stamp(&mut fixture, layer, 10.0);
+    let stamp = add_stamp(&mut fixture, group, 10.0);
     fixture.editor.select(vec![stamp]);
     let mut harness = harness(fixture);
     // The checkbox is gone; the pin button sits beside the padlock.
@@ -2079,6 +2076,39 @@ const SHORE_FIELDS: [&str; 9] = [
     "Shade width",
     "Shade colour",
 ];
+
+#[test]
+fn the_shores_tab_has_the_preset_row_and_a_pick_sets_the_default_without_a_name() {
+    use ssmap_core::{ShoreKind, ShoreStyle};
+    let mut harness = map_harness(ocean_fixture());
+    click(&mut harness, "Shores");
+    assert!(preset_picked(&harness, "Default"));
+    pick_preset(&mut harness, "Hand drawn");
+    let defaults = harness.state().editor.map().defaults().clone();
+    assert_eq!(defaults.shore, ShoreStyle::hand_drawn());
+    // The Map defaults don't remember a pick, so they never offer Reset to preset.
+    assert_eq!(defaults.shore.preset, None);
+    assert!(preset_picked(&harness, "Hand drawn"));
+    assert!(harness.query_by_label("Reset to preset").is_none());
+
+    // A Lake has its own presets: only Default for now.
+    click(&mut harness, "Lake");
+    assert!(preset_picked(&harness, "Default"));
+    assert!(
+        harness
+            .query_by_role_and_label(egui::accesskit::Role::RadioButton, "Hand drawn")
+            .is_none()
+    );
+    assert_eq!(
+        harness
+            .state()
+            .editor
+            .map()
+            .defaults()
+            .shore_for(ShoreKind::Lake),
+        &ShoreStyle::lake_default()
+    );
+}
 
 #[test]
 fn the_shores_tab_edits_one_shore_and_the_mode_buttons_pick_which() {
@@ -2301,9 +2331,9 @@ fn an_object_at_the_top_level_shows_only_its_own_name() {
 
 #[test]
 fn every_object_breadcrumb_has_a_group_icon_while_the_selection_shares_a_group() {
-    let (mut fixture, layer, island) = fixture();
+    let (mut fixture, group, island) = fixture();
     install_test_pack(&mut fixture.editor, false);
-    let stamp = add_stamp(&mut fixture, layer, 10.0);
+    let stamp = add_stamp(&mut fixture, group, 10.0);
     // One Object: the breadcrumb shows its Group, so it has the icon.
     fixture.editor.select(vec![stamp]);
     let harness = harness(fixture);
@@ -2315,7 +2345,7 @@ fn every_object_breadcrumb_has_a_group_icon_while_the_selection_shares_a_group()
     harness.get_by_label("Group");
     // Objects in different Groups have no Group to show, and no icon.
     let mut fixture = harness.into_state();
-    let other = fixture.editor.new_layer().expect("a Group");
+    let other = fixture.editor.new_empty_group().expect("a Group");
     let apart = add_stamp(&mut fixture, other, 30.0);
     fixture.editor.select(vec![stamp, apart]);
     let harness = self::harness(fixture);
@@ -2324,13 +2354,13 @@ fn every_object_breadcrumb_has_a_group_icon_while_the_selection_shares_a_group()
 
 #[test]
 fn the_label_panel_groups_its_fields_into_divider_sections() {
-    let (mut fixture, layer, _) = fixture();
+    let (mut fixture, group, _) = fixture();
     let id = Id::new();
     fixture
         .editor
         .run(Command::CreateLabel {
             id,
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             label: Box::new(Label {
                 text: "Hello".to_owned(),
@@ -2371,19 +2401,19 @@ fn the_label_panel_groups_its_fields_into_divider_sections() {
 
 #[test]
 fn properties_follow_the_select_tool_and_its_selection() {
-    let (mut fixture, layer, island) = fixture();
+    let (mut fixture, group, island) = fixture();
     fixture.editor.active_tool = ToolId::Select;
     fixture.editor.select(vec![island]);
     let name = crate::layer_tree::node_name(fixture.editor.map(), island);
-    let layer_name = crate::layer_tree::node_name(fixture.editor.map(), layer);
+    let group_name = crate::layer_tree::node_name(fixture.editor.map(), group);
     let mut harness = harness(fixture);
     assert!(harness.query_all_by_label(&name).next().is_some());
     harness.get_by_label("Outline width");
 
-    // Picking the Layer in the Layers panel changes the title.
-    harness.state_mut().editor.select(vec![layer]);
+    // Picking the Group in the Layers panel changes the title.
+    harness.state_mut().editor.select(vec![group]);
     harness.run();
-    assert!(harness.query_all_by_label(&layer_name).next().is_some());
+    assert!(harness.query_all_by_label(&group_name).next().is_some());
     harness.state_mut().editor.select(vec![island]);
     harness.run();
 
@@ -2445,7 +2475,7 @@ fn properties_states() -> Vec<(&'static str, fn(&mut Fixture, Id, Id, Id))> {
         ("the Stamp eraser", |f, _, _, _| {
             f.editor.active_tool = ToolId::StampEraser;
         }),
-        ("a River", |f, layer, _, _| {
+        ("a River", |f, group, _, _| {
             let id = Id::new();
             let river = ssmap_core::River::new(vec![
                 ssmap_core::RiverPoint::new([0.0, 0.0], 6.0),
@@ -2455,34 +2485,34 @@ fn properties_states() -> Vec<(&'static str, fn(&mut Fixture, Id, Id, Id))> {
             f.editor
                 .run(Command::CreateRiver {
                     id,
-                    parent: Some(layer),
+                    parent: Some(group),
                     index: None,
                     river: Box::new(river),
                 })
                 .unwrap();
             f.editor.select(vec![id]);
         }),
-        ("a Stamp", |f, layer, _, _| {
+        ("a Stamp", |f, group, _, _| {
             install_test_pack(&mut f.editor, false);
             let id = Id::new();
             f.editor
                 .run(Command::CreateStamp {
                     id,
-                    parent: Some(layer),
+                    parent: Some(group),
                     index: None,
                     stamp: Box::new(ssmap_core::Stamp::default()),
                 })
                 .unwrap();
             f.editor.select(vec![id]);
         }),
-        ("two Stamps", |f, layer, _, _| {
+        ("two Stamps", |f, group, _, _| {
             install_test_pack(&mut f.editor, false);
             let ids = [Id::new(), Id::new()];
             for id in ids {
                 f.editor
                     .run(Command::CreateStamp {
                         id,
-                        parent: Some(layer),
+                        parent: Some(group),
                         index: None,
                         stamp: Box::new(ssmap_core::Stamp::default()),
                     })
@@ -2520,19 +2550,19 @@ fn no_properties_state_reaches_outside_a_narrow_panel() {
         .flat_map(|width| (0..3_usize).map(move |tab| (width, tab)));
     for (width, tab) in sizes {
         for (name, setup) in properties_states() {
-            let (mut fixture, layer, island) = fixture();
+            let (mut fixture, group, island) = fixture();
             let lake = Id::new();
             fixture
                 .editor
                 .run(Command::CreateLake {
                     id: lake,
-                    parent: Some(layer),
+                    parent: Some(group),
                     index: None,
                     geometry: square(50.0, 10.0),
                     fill: None,
                 })
                 .unwrap();
-            setup(&mut fixture, layer, island, lake);
+            setup(&mut fixture, group, island, lake);
             // A Landmass or Lake on each of its tabs.
             let harness = narrow_harness(fixture, width, move |ui, f| {
                 ui.ctx().data_mut(|d| d.insert_temp(object_tab_id(), tab));

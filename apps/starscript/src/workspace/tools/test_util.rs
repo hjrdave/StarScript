@@ -16,20 +16,20 @@ pub(super) fn editor() -> Editor {
     )))
 }
 
-/// An Editor whose Map has a Layer for the land brush to paint into.
+/// An Editor whose Map has a Group for the land brush to paint into.
 pub(super) fn land_editor() -> Editor {
     let mut editor = editor();
-    let layer = Id::new();
+    let group = Id::new();
     editor
-        .run(Command::CreateLayer {
-            id: layer,
+        .run(Command::CreateEmptyGroup {
+            id: group,
             parent: None,
             index: None,
             name: "Land".into(),
         })
         .unwrap();
-    // Selecting a Layer makes it the active one; the Selection can then be emptied.
-    editor.select(vec![layer]);
+    // Selecting a Group makes it the active one; the Selection can then be emptied.
+    editor.select(vec![group]);
     editor.select(Vec::new());
     editor
 }

@@ -300,8 +300,8 @@ fn measure(
     options: &Options,
     take_stages: &dyn Fn() -> Option<StageTimes>,
 ) -> Measured {
-    let (map, layer) = large_map(options.scale, asset.clone());
-    let mut world = World::new(map, layer, LANDMASSES, script);
+    let (map, group) = large_map(options.scale, asset.clone());
+    let mut world = World::new(map, group, LANDMASSES, script);
     let mut renderer = CanvasRenderer::new(&gpu.device, capabilities);
     renderer.set_sprites(SpriteStore::synchronous(library.clone()));
     let mut scene = MapScene::new(Fonts::bundled());
@@ -518,7 +518,7 @@ fn coverage(measured: &Measured) -> Option<f64> {
     (!total.is_zero()).then(|| staged.as_secs_f64() / total.as_secs_f64())
 }
 
-/// A Map like the `large_map` benchmark's, scaled by `scale`, and its Layer, which holds the
+/// A Map like the `large_map` benchmark's, scaled by `scale`, and its Group, which holds the
 /// landmasses and then the Stamps.
 fn large_map(scale: f64, asset: AssetRef) -> (Map, Id) {
     let mut map = Map::new(Canvas::new(
@@ -526,11 +526,11 @@ fn large_map(scale: f64, asset: AssetRef) -> (Map, Id) {
         16_384,
         Scale::new(1.0, DistanceUnit::Miles),
     ));
-    let layer = Id::new();
+    let group = Id::new();
     scripts::run(
         &mut map,
-        &Command::CreateLayer {
-            id: layer,
+        &Command::CreateEmptyGroup {
+            id: group,
             parent: None,
             index: None,
             name: "Bench".to_owned(),
@@ -547,7 +547,7 @@ fn large_map(scale: f64, asset: AssetRef) -> (Map, Id) {
             &mut map,
             &Command::CreateLandmass {
                 id,
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 geometry,
                 fill: None,
@@ -572,12 +572,12 @@ fn large_map(scale: f64, asset: AssetRef) -> (Map, Id) {
     scripts::run(
         &mut map,
         &Command::PlaceStamps {
-            parent: Some(layer),
+            parent: Some(group),
             stamps,
         },
         "the Layer was just created in this Map, so placing Stamps on it cannot fail",
     );
-    (map, layer)
+    (map, group)
 }
 
 fn coastline(centre: [f64; 2], vertices: usize) -> MultiPolygon {
@@ -680,8 +680,8 @@ mod tests {
     fn every_script_runs_without_a_gpu() {
         let asset = AssetRef::new("bench", "peak").unwrap();
         for script in Script::ALL {
-            let (map, layer) = large_map(0.02, asset.clone());
-            let mut world = World::new(map, layer, LANDMASSES, script);
+            let (map, group) = large_map(0.02, asset.clone());
+            let mut world = World::new(map, group, LANDMASSES, script);
             let before = world.map.revision();
             for frame in 0..scripts::frames(script).min(scripts::EDIT_FRAMES) {
                 scripts::edit(script, frame, &mut world);

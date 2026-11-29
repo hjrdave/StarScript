@@ -5,7 +5,7 @@ fn empty_map() -> Map {
 }
 
 fn create(id: Id, name: &str) -> Command {
-    Command::CreateLayer {
+    Command::CreateEmptyGroup {
         id,
         parent: None,
         index: None,
@@ -17,16 +17,16 @@ fn create(id: Id, name: &str) -> Command {
 fn undo_and_redo_restore_the_recorded_selection() {
     let mut map = empty_map();
     let mut history = History::default();
-    let layer = Id::new();
+    let group = Id::new();
     history.begin("Create and select", vec![]).unwrap();
-    history.execute(&mut map, &create(layer, "Land")).unwrap();
-    history.commit(vec![layer]).unwrap();
+    history.execute(&mut map, &create(group, "Land")).unwrap();
+    history.commit(vec![group]).unwrap();
 
     assert_eq!(history.undo_label(), Some("Create and select"));
     assert_eq!(history.undo(&mut map).unwrap(), Some(vec![]));
-    assert!(!map.contains(layer));
-    assert_eq!(history.redo(&mut map).unwrap(), Some(vec![layer]));
-    assert!(map.contains(layer));
+    assert!(!map.contains(group));
+    assert_eq!(history.redo(&mut map).unwrap(), Some(vec![group]));
+    assert!(map.contains(group));
 }
 
 #[test]
@@ -49,13 +49,13 @@ fn the_budget_drops_the_oldest_steps_but_keeps_the_newest() {
     let mut map = empty_map();
     // Small enough that only a couple of renames fit.
     let mut history = History::new(600);
-    let layer = Id::new();
+    let group = Id::new();
     history
-        .execute_step(&mut map, &create(layer, "Land"), vec![])
+        .execute_step(&mut map, &create(group, "Land"), vec![])
         .unwrap();
     for i in 0..20 {
-        let rename = Command::RenameLayer {
-            id: layer,
+        let rename = Command::RenameGroup {
+            id: group,
             name: format!("Land {i}"),
         };
         history.execute_step(&mut map, &rename, vec![]).unwrap();
@@ -66,8 +66,8 @@ fn the_budget_drops_the_oldest_steps_but_keeps_the_newest() {
         "kept {kept} of 21 steps under the budget"
     );
     while history.undo(&mut map).unwrap().is_some() {}
-    // The oldest steps are gone, so the Layer survives with an intermediate name.
-    assert!(map.contains(layer));
+    // The oldest steps are gone, so the Group survives with an intermediate name.
+    assert!(map.contains(group));
 
     let mut tiny = History::new(0);
     tiny.execute_step(&mut map, &create(Id::new(), "Big"), vec![])
@@ -79,7 +79,7 @@ fn the_budget_drops_the_oldest_steps_but_keeps_the_newest() {
 fn a_failed_step_records_nothing_and_leaves_no_transaction_open() {
     let mut map = empty_map();
     let mut history = History::default();
-    let missing = Command::RenameLayer {
+    let missing = Command::RenameGroup {
         id: Id::new(),
         name: "Nowhere".into(),
     };
@@ -110,7 +110,7 @@ fn recorded_ops_replay_commits_undos_and_redos_onto_the_starting_map() {
     // A gesture's Ops count only once it commits; a rolled-back one never.
     history.begin("Rename", vec![]).unwrap();
     for name in ["A1", "A2"] {
-        let rename = Command::RenameLayer {
+        let rename = Command::RenameGroup {
             id: a,
             name: name.into(),
         };
@@ -127,7 +127,7 @@ fn recorded_ops_replay_commits_undos_and_redos_onto_the_starting_map() {
     history.execute(&mut map, &create(Id::new(), "D")).unwrap();
     history.commit(vec![]).unwrap();
     // A refused Command records nothing.
-    let missing = Command::RenameLayer {
+    let missing = Command::RenameGroup {
         id: Id::new(),
         name: "Nowhere".into(),
     };
@@ -173,12 +173,12 @@ fn undo_and_redo_labels_list_the_steps_in_the_order_they_are_taken() {
     let mut history = History::default();
     assert_eq!(history.undo_labels().count(), 0);
     assert_eq!(history.redo_labels().count(), 0);
-    let layer = Id::new();
+    let group = Id::new();
     history
-        .execute_step(&mut map, &create(layer, "Land"), vec![])
+        .execute_step(&mut map, &create(group, "Land"), vec![])
         .unwrap();
-    let rename = Command::RenameLayer {
-        id: layer,
+    let rename = Command::RenameGroup {
+        id: group,
         name: "Sea".into(),
     };
     history.execute_step(&mut map, &rename, vec![]).unwrap();

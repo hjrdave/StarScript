@@ -185,6 +185,13 @@ fn the_test_pack_has_a_texture() {
     let reference: AssetRef = "test-pack/parchment".parse().unwrap();
     assert_eq!(reference.pack, pack.id);
     assert!(pack.texture(&reference.asset).is_some());
+    // A real tiling image of its own, not an Asset's art reused as a stand-in (issue #622): a
+    // square PNG, read from its header.
+    assert!(pack.assets.iter().all(|asset| asset.file != texture.file));
+    let bytes = std::fs::read(pack.path(&texture.file)).unwrap();
+    assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
+    let side = |at: usize| u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap());
+    assert_eq!((side(16), side(20)), (64, 64));
 }
 
 #[test]

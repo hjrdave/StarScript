@@ -35,7 +35,7 @@ fn app() -> Harness<'static, MapMakerApp> {
 #[test]
 fn escape_with_a_popup_open_leaves_the_selection_alone() {
     let mut harness = app();
-    common::new_layer(&mut harness);
+    common::new_empty_group(&mut harness);
     let selected = harness.state().editor().selection().to_vec();
     assert!(!selected.is_empty());
     // The popup gets Escape first, as the colour picker does.
@@ -47,15 +47,15 @@ fn escape_with_a_popup_open_leaves_the_selection_alone() {
 }
 
 #[test]
-fn launches_and_creates_a_layer() {
+fn launches_and_creates_a_group() {
     let mut harness = app();
-    // A new Map starts with no Layer.
+    // A new Map starts with no Group.
     assert!(harness.state().editor().map().children(None).is_empty());
 
-    common::new_layer(&mut harness);
+    common::new_empty_group(&mut harness);
     let map = &harness.state().editor().map();
     assert_eq!(map.children(None).len(), 1);
-    // The new Layer shows in the tree (and in the Properties breadcrumb) and is selected.
+    // The new Group shows in the tree (and in the Properties breadcrumb) and is selected.
     assert!(harness.query_all_by_label("Group 001").next().is_some());
     assert_eq!(harness.state().editor().selection(), map.children(None));
 
@@ -71,18 +71,18 @@ fn launches_and_creates_a_layer() {
 }
 
 #[test]
-fn a_new_map_opens_with_no_layer_and_label_styles() {
+fn a_new_map_opens_with_no_group_and_label_styles() {
     let harness = app();
     let map = &harness.state().editor().map();
-    let layers: Vec<String> = map
+    let groups: Vec<String> = map
         .children(None)
         .iter()
         .map(|&id| match map.node(id) {
-            Some(ssmap_core::Node::Layer(layer)) => layer.name.clone(),
+            Some(ssmap_core::Node::Group(group)) => group.name.clone(),
             _ => panic!("an Object at the top level"),
         })
         .collect();
-    assert!(layers.is_empty());
+    assert!(groups.is_empty());
     assert_eq!(map.label_styles().len(), 5);
 }
 
@@ -104,7 +104,7 @@ fn the_theme_is_installed_dark_by_default() {
     assert_eq!(style.text_styles[&egui::TextStyle::Body].size, 12.0);
 }
 
-/// The Layers panel's row for `label`. The Properties panel on the right names the active Layer
+/// The Layers panel's row for `label`. The Properties panel on the right names the active Group
 /// too, so the same label can match twice; the Layers panel is the leftmost.
 fn layers_row<'h>(harness: &'h Harness<'_, MapMakerApp>, label: &'h str) -> egui_kittest::Node<'h> {
     harness
@@ -114,22 +114,22 @@ fn layers_row<'h>(harness: &'h Harness<'_, MapMakerApp>, label: &'h str) -> egui
 }
 
 #[test]
-fn a_locked_layer_refuses_edits_with_a_visible_message() {
+fn a_locked_group_refuses_edits_with_a_visible_message() {
     let mut harness = app();
-    common::new_layer(&mut harness);
-    // Lock and eye show on hover; the Layers panel lists the new, topmost Layer first.
+    common::new_empty_group(&mut harness);
+    // Lock and eye show on hover; the Layers panel lists the new, topmost Group first.
     layers_row(&harness, "Group 001").hover();
     harness.run();
     harness.query_all_by_label("Lock").next().unwrap().click();
     harness.run();
-    let layer = *harness
+    let group = *harness
         .state()
         .editor()
         .map()
         .children(None)
         .last()
         .unwrap();
-    assert!(harness.state().editor().map().node(layer).unwrap().locked());
+    assert!(harness.state().editor().map().node(group).unwrap().locked());
 
     // The hide toggle is refused, and the reason shows as a toast.
     layers_row(&harness, "Group 001").hover();
@@ -141,15 +141,15 @@ fn a_locked_layer_refuses_edits_with_a_visible_message() {
     assert_eq!(editor.notice().map(|n| n.text.as_str()), Some(message));
     harness.get_by_label(&format!("Error: {message}"));
     assert!(matches!(
-        editor.map().node(layer),
-        Some(ssmap_core::Node::Layer(l)) if l.visible
+        editor.map().node(group),
+        Some(ssmap_core::Node::Group(l)) if l.visible
     ));
 }
 
 #[test]
-fn a_layer_with_100k_objects_lays_out_only_visible_rows() {
+fn a_group_with_100k_objects_lays_out_only_visible_rows() {
     use ssmap_core::{
-        Canvas, DistanceUnit, Id, Layer, Map, Node, Object, ObjectKind, Op, Scale, Stamp, Subtree,
+        Canvas, DistanceUnit, Group, Id, Map, Node, Object, ObjectKind, Op, Scale, Stamp, Subtree,
     };
     let mut map = Map::new(Canvas::new(
         1000,
@@ -168,7 +168,7 @@ fn a_layer_with_100k_objects_lays_out_only_visible_rows() {
         index: 0,
         subtree: Subtree {
             id: Id::new(),
-            node: Node::Layer(Layer::new("Forest")),
+            node: Node::Group(Group::new("Forest")),
             children: stamps,
         },
     })
@@ -197,7 +197,7 @@ fn save_as_then_open_round_trips_the_map() {
     let path = dir.path().join("world");
     let mut harness = app();
     assert_eq!(harness.state().title(), "Untitled — StarScript Map Maker");
-    common::new_layer(&mut harness);
+    common::new_empty_group(&mut harness);
     assert!(harness.state().title().starts_with("Untitled •"));
 
     assert!(harness.state_mut().save_as_path(&path));
@@ -217,7 +217,7 @@ fn save_as_then_open_round_trips_the_map() {
 
     // More edits, then open the saved file again: it is already open, so its tab is shown as
     // it was left, edits and all.
-    common::new_layer(&mut harness);
+    common::new_empty_group(&mut harness);
     assert!(harness.state().title().starts_with("world.ssmap •"));
     let edited_view = harness.state().editor().map().view();
     assert!(harness.state_mut().open_path(&saved));
@@ -228,11 +228,11 @@ fn save_as_then_open_round_trips_the_map() {
     assert_ne!(edited_view, saved_view);
     assert!(harness.query_all_by_label("Group 002").next().is_some());
     assert_eq!(harness.state().recent_files(), std::slice::from_ref(&saved));
-    // Undo the extra edit so the Ctrl+S below leaves the file with one more Layer.
+    // Undo the extra edit so the Ctrl+S below leaves the file with one more Group.
     common::undo(&mut harness);
 
     // Ctrl+S saves to the open file.
-    common::new_layer(&mut harness);
+    common::new_empty_group(&mut harness);
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::S);
     harness.run();
     assert_eq!(
@@ -361,7 +361,7 @@ fn the_label_tool_places_a_label_and_types_its_text_in_one_undo_step() {
     assert!(!editor.map().contains(id));
 }
 
-/// One Layer holding an island with a hole (0..400) and a Lake (100..200) above it.
+/// One Group holding an island with a hole (0..400) and a Lake (100..200) above it.
 fn island_map() -> (ssmap_core::Map, ssmap_core::Id, ssmap_core::Id) {
     use ssmap_core::{Canvas, Command, DistanceUnit, Id, Map, MultiPolygon, Polygon, Scale};
     let square = |min: f64, size: f64| {
@@ -377,17 +377,17 @@ fn island_map() -> (ssmap_core::Map, ssmap_core::Id, ssmap_core::Id) {
         1000,
         Scale::new(1.0, DistanceUnit::Miles),
     ));
-    let (layer, island, lake) = (Id::new(), Id::new(), Id::new());
+    let (group, island, lake) = (Id::new(), Id::new(), Id::new());
     for command in [
-        Command::CreateLayer {
-            id: layer,
+        Command::CreateEmptyGroup {
+            id: group,
             parent: None,
             index: None,
             name: "Land".into(),
         },
         Command::CreateLandmass {
             id: island,
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             geometry: MultiPolygon(vec![Polygon {
                 exterior: square(0.0, 400.0),
@@ -397,7 +397,7 @@ fn island_map() -> (ssmap_core::Map, ssmap_core::Id, ssmap_core::Id) {
         },
         Command::CreateLake {
             id: lake,
-            parent: Some(layer),
+            parent: Some(group),
             index: Some(0),
             geometry: MultiPolygon(vec![Polygon {
                 exterior: square(100.0, 100.0),
@@ -667,7 +667,7 @@ fn the_land_brush_paints_merges_and_erases_one_undo_step_per_stroke() {
         drag(harness, from, to, true);
     };
 
-    // Clicking the island with Select makes its Layer the active one; then deselect.
+    // Clicking the island with Select makes its Group the active one; then deselect.
     let at = screen(&harness, [50.0, 300.0]);
     harness.hover_at(at);
     harness.run();
@@ -700,7 +700,7 @@ fn the_land_brush_paints_merges_and_erases_one_undo_step_per_stroke() {
     assert_eq!(landmasses(&harness).len(), 2);
     assert!(outline(&harness, island).contains([50.0, 560.0]));
 
-    // Option/Alt erases from the Landmasses it touches in the active Layer: a cut across the
+    // Option/Alt erases from the Landmasses it touches in the active Group: a cut across the
     // island leaves one Landmass in two parts.
     let before_erase = outline(&harness, island).0.len();
     harness.event(egui::Event::ModifiersChanged(egui::Modifiers::ALT));

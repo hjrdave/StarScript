@@ -29,7 +29,7 @@ An entry in the Map's tree: a Group or an Object. Used in `core` and the layer t
 _Avoid_: Item (for a single entry), element
 
 **Layer**:
-One row in the Layers panel. Every Landmass, Lake, River, Stamp and Label is its own Layer. Code still uses `Layer` for the Group container until it is renamed (ADR 0018).
+One row in the Layers panel. Every Landmass, Lake, River, Stamp and Label is its own Layer. In code the container is `Group` (`Node::Group`); files, scripts and templates still spell it `layer` (ADR 0018).
 _Avoid_: Container, frame
 
 **Group**:

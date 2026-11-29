@@ -1,4 +1,4 @@
-//! Editor state around one Map: history, Selection, the active Layer and tool, and the
+//! Editor state around one Map: history, Selection, the active Group and tool, and the
 //! message bar. Every change to the Map goes through a Command here.
 
 mod boards;
@@ -25,7 +25,7 @@ use ssmap_core::file::Recovered;
 use ssmap_core::land::{self, BrushStroke};
 use ssmap_core::scatter::{self, ScatterBrush, ScatterStroke, Terrain};
 use ssmap_core::{
-    Align, Blob, BrushSettings, Color, Command, CommandError, DefaultLayers, EmbedAsset, EmbedFont,
+    Align, Blob, BrushSettings, Color, Command, CommandError, DefaultGroups, EmbedAsset, EmbedFont,
     ExecuteError, ExportSettings, History, Id, Label, Map, MultiPolygon, Node, NodeRef, ObjectKind,
     Op, OpError, PaintStroke, PasteGaps, Point, Rect, ResolvedLabel, Selection, Stamp, Subtree,
 };
@@ -93,10 +93,10 @@ pub struct Editor {
     pub scene: MapScene,
     history: History,
     selection: Selection,
-    /// The Layer new Objects go into.
-    active_layer: Option<Id>,
-    /// Where new Objects go while no Layer is active, as the Map's template names them.
-    pub default_layers: DefaultLayers,
+    /// The Group new Objects go into.
+    active_group: Option<Id>,
+    /// Where new Objects go while no Group is active, as the Map's template names them.
+    pub default_groups: DefaultGroups,
     /// Asks the window to draw again, once there is one: set when the background workers are
     /// started.
     repaint: Option<Arc<dyn Fn() + Send + Sync>>,
@@ -120,7 +120,7 @@ pub struct Editor {
     /// How much the River tool's new Rivers bend, from 0 to 1.
     pub river_meander: f64,
     node_edit: Option<NodeEdit>,
-    /// Whether the Canvas is what's selected, rather than layers or Objects.
+    /// Whether the Canvas is what's selected, rather than groups or Objects.
     /// The board selected with the Art board tool: the Canvas or an Art board.
     selected_board: Option<Id>,
     /// Set by a tool while it holds something Escape should drop (a lasso half drawn).
@@ -143,7 +143,7 @@ pub struct Editor {
     rename_request: Option<Id>,
 }
 
-/// What a new Object is, for choosing the Layer it goes into.
+/// What a new Object is, for choosing the Group it goes into.
 #[derive(Clone, Copy)]
 enum Placing {
     Land,
@@ -318,8 +318,8 @@ impl Editor {
             history,
             selection: Vec::new(),
             selected_board: None,
-            active_layer: None,
-            default_layers: DefaultLayers::default(),
+            active_group: None,
+            default_groups: DefaultGroups::default(),
             repaint: None,
             outlines_checked: 0,
             active_tool: ToolId::Select,
@@ -444,11 +444,11 @@ impl Editor {
         &self.selection
     }
 
-    pub fn active_layer(&self) -> Option<Id> {
-        self.active_layer
+    pub fn active_group(&self) -> Option<Id> {
+        self.active_group
     }
 
-    /// Replaces the Selection. The active Layer follows it: a selected Layer, or the Layer
+    /// Replaces the Selection. The active Group follows it: a selected Group, or the Group
     /// holding a selected Object.
     pub fn select(&mut self, ids: Vec<Id>) {
         if self.node_edit.as_ref().is_some_and(|edit| ids != [edit.id]) {
@@ -457,8 +457,8 @@ impl Editor {
         self.selection = ids;
         self.selected_board = None;
         if let Some(&last) = self.selection.last() {
-            self.active_layer = match self.map.node(last) {
-                Some(Node::Layer(_)) => Some(last),
+            self.active_group = match self.map.node(last) {
+                Some(Node::Group(_)) => Some(last),
                 _ => self.map.parent(last),
             };
         }
@@ -740,7 +740,7 @@ impl Editor {
         self.history.take_applied()
     }
 
-    /// Shows why a Command was refused, naming Layers and Objects the way the tree does.
+    /// Shows why a Command was refused, naming Groups and Objects the way the tree does.
     fn refused(&mut self, err: &ExecuteError) {
         let name = |id: Id| format!("“{}”", node_name(&self.map, id));
         let text = match err {
@@ -748,8 +748,8 @@ impl Editor {
             // The coloured selection box already shows the Object is pinned, and a drag repeats
             // the attempt, so a toast would only stack up. The Object just stays put.
             ExecuteError::Command(CommandError::MoveLocked(_)) => return,
-            ExecuteError::Command(CommandError::InLockedLayer { target, layer }) => {
-                format!("{} is inside locked Group {}", name(*target), name(*layer))
+            ExecuteError::Command(CommandError::InLockedGroup { target, group }) => {
+                format!("{} is inside locked Group {}", name(*target), name(*group))
             }
             ExecuteError::Command(CommandError::ContainsLocked { target, locked }) => {
                 format!("{} contains locked {}", name(*target), name(*locked))
@@ -773,8 +773,8 @@ impl Editor {
         let board = self.selected_board().filter(|_| selection.is_empty());
         self.select(selection);
         self.selected_board = board;
-        if self.active_layer.is_some_and(|id| !self.map.contains(id)) {
-            self.active_layer = None;
+        if self.active_group.is_some_and(|id| !self.map.contains(id)) {
+            self.active_group = None;
         }
     }
 }

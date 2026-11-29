@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use wgpu::util::DeviceExt;
 
 use super::cache::TessellationCache;
-use super::chunk::{Built, Draw, Tessellators, Vertex, build, resolve, split};
+use super::chunk::{Built, Draw, DrawnWidths, Tessellators, Vertex, build, resolve, split};
 use super::resident::{Budget, Pages, Resident};
 use super::{DrawFilter, VectorGroup, overlaps};
 use crate::canvas::{CLIP_INSIDE, StencilUse};
@@ -33,11 +33,127 @@ pub(crate) struct LyonRenderer {
     cache: TessellationCache,
     /// The texture array fills sample, as bind group 1.
     textures: wgpu::BindGroup,
+    /// The layout of a width table, bind group 2.
+    widths_layout: wgpu::BindGroupLayout,
+    /// The widths `resident`'s stroke vertices read.
+    resident_widths: WidthTable,
+}
+
+/// How many widths one row of a [`WidthTable`] holds. `fill.wgsl` finds a slot's texel with
+/// the same number.
+const WIDTH_ROW: u32 = 1024;
+
+/// The stroke widths that stroke vertices index by their width slot (ADR 0021). It is a
+/// one-channel float texture, `WIDTH_ROW` widths a row, not a storage buffer, because the
+/// GL backend's devices have no storage buffers in the vertex stage.
+struct WidthTable {
+    texture: wgpu::Texture,
+    bind_group: wgpu::BindGroup,
+}
+
+impl WidthTable {
+    /// An empty table with room for at least `capacity` widths.
+    fn new(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, capacity: u32) -> Self {
+        let rows = capacity.div_ceil(WIDTH_ROW).max(1);
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("stroke widths"),
+            size: wgpu::Extent3d {
+                width: WIDTH_ROW,
+                height: rows,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::R32Float,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("stroke widths"),
+            layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&view),
+            }],
+        });
+        Self {
+            texture,
+            bind_group,
+        }
+    }
+
+    /// A table holding `widths` from slot 0.
+    fn with(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        layout: &wgpu::BindGroupLayout,
+        widths: &[f32],
+    ) -> Self {
+        let table = Self::new(device, layout, widths.len() as u32);
+        table.write(queue, 0, widths);
+        table
+    }
+
+    /// Writes `widths` from slot `at`, a row at a time. Slots past the table are dropped.
+    fn write(&self, queue: &wgpu::Queue, at: u32, widths: &[f32]) {
+        let rows = self.texture.height();
+        let mut slot = at;
+        let mut rest = widths;
+        while !rest.is_empty() && slot / WIDTH_ROW < rows {
+            let column = slot % WIDTH_ROW;
+            let len = rest.len().min((WIDTH_ROW - column) as usize);
+            let (row, after) = rest.split_at(len);
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &self.texture,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d {
+                        x: column,
+                        y: slot / WIDTH_ROW,
+                        z: 0,
+                    },
+                    aspect: wgpu::TextureAspect::All,
+                },
+                bytemuck::cast_slice(row),
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: None,
+                    rows_per_image: None,
+                },
+                wgpu::Extent3d {
+                    width: len as u32,
+                    height: 1,
+                    depth_or_array_layers: 1,
+                },
+            );
+            slot += len as u32;
+            rest = after;
+        }
+    }
+}
+
+fn widths_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("stroke widths"),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::VERTEX,
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        }],
+    })
 }
 
 /// The whole Map's triangles, in as many buffer pairs as the device's `max_buffer_size` needs.
 struct Mesh {
     parts: Vec<Part>,
+    widths: WidthTable,
 }
 
 /// One vertex buffer and one index buffer, with the draws that use them.
@@ -95,9 +211,14 @@ impl LyonRenderer {
                 .into(),
             ),
         });
+        let widths_layout = widths_layout(device);
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("fill"),
-            bind_group_layouts: &[Some(view_layout), Some(textures.layout())],
+            bind_group_layouts: &[
+                Some(view_layout),
+                Some(textures.layout()),
+                Some(&widths_layout),
+            ],
             immediate_size: 0,
         });
         let pipeline = |label, stencil| {
@@ -109,7 +230,7 @@ impl LyonRenderer {
                 &[Some(wgpu::VertexBufferLayout {
                     array_stride: std::mem::size_of::<Vertex>() as u64,
                     step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x4, 2 => Unorm8x4, 3 => Unorm8x4, 4 => Unorm8x4],
+                    attributes: &wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x4, 2 => Uint32, 3 => Uint32, 4 => Uint32],
                 })],
                 samples,
                 stencil,
@@ -127,6 +248,8 @@ impl LyonRenderer {
             drawing_resident: false,
             cache: TessellationCache::new(),
             textures: textures.bind_group().clone(),
+            resident_widths: WidthTable::new(device, &widths_layout, 1),
+            widths_layout,
         }
     }
 
@@ -158,13 +281,15 @@ impl LyonRenderer {
     pub(crate) fn set_runs(
         &mut self,
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         groups: &[VectorGroup],
         cuts: &[usize],
     ) {
         let built = build(groups, cuts, &self.cache);
         self.drawing_resident = false;
+        let widths = WidthTable::with(device, queue, &self.widths_layout, &built.widths);
         let parts = upload_parts(device, built, "vector");
-        self.mesh = (!parts.is_empty()).then_some(Mesh { parts });
+        self.mesh = (!parts.is_empty()).then_some(Mesh { parts, widths });
     }
 
     /// Like [`LyonRenderer::set_runs`], but keeps every mesh on the GPU between calls and writes
@@ -189,6 +314,7 @@ impl LyonRenderer {
             .get_or_insert_with(|| Resident::new(device.limits().max_buffer_size));
         let update = resident.update(
             &meshes,
+            &DrawnWidths::of(groups),
             cuts,
             budget.map(|limit| Budget {
                 limit,
@@ -198,6 +324,8 @@ impl LyonRenderer {
                 device,
                 queue,
                 pages: &mut self.resident_pages,
+                widths_layout: &self.widths_layout,
+                widths: &mut self.resident_widths,
             },
         );
         self.drawing_resident = true;
@@ -225,6 +353,7 @@ impl LyonRenderer {
                 self.draw_draws(
                     pass,
                     &resident.draws[segment.draws.clone()],
+                    &self.resident_widths,
                     clipped,
                     filter,
                 );
@@ -237,7 +366,13 @@ impl LyonRenderer {
                 continue;
             };
             part.bind(pass);
-            self.draw_draws(pass, &part.draws[range.clone()], clipped, filter);
+            self.draw_draws(
+                pass,
+                &part.draws[range.clone()],
+                &mesh.widths,
+                clipped,
+                filter,
+            );
         }
     }
 
@@ -245,16 +380,19 @@ impl LyonRenderer {
         self.resident.as_ref().filter(|_| self.drawing_resident)
     }
 
-    /// Draws what `filter` lets through of `draws`, from the buffers already set on `pass`.
+    /// Draws what `filter` lets through of `draws`, from the buffers already set on `pass`,
+    /// with strokes at the widths in `widths`.
     fn draw_draws(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         draws: &[Draw],
+        widths: &WidthTable,
         clipped: bool,
         filter: &DrawFilter,
     ) {
         pass.set_stencil_reference(if clipped { CLIP_INSIDE } else { 0 });
         pass.set_bind_group(1, &self.textures, &[]);
+        pass.set_bind_group(2, &widths.bind_group, &[]);
         let plain = if clipped { &self.clipped } else { &self.plain };
         let visible =
             |draw: &&Draw| (filter.effects || !draw.effect) && overlaps(draw.bounds, filter.bounds);
@@ -281,6 +419,7 @@ impl LyonRenderer {
             let Some(range) = resident.runs.get(run) else {
                 return;
             };
+            pass.set_bind_group(2, &self.resident_widths.bind_group, &[]);
             for segment in &resident.segments[range.clone()] {
                 let Some(page) = self.resident_pages.get(segment.page) else {
                     continue;
@@ -293,6 +432,7 @@ impl LyonRenderer {
             return;
         }
         let Some(mesh) = &self.mesh else { return };
+        pass.set_bind_group(2, &mesh.widths.bind_group, &[]);
         for part in &mesh.parts {
             let Some(range) = part.runs.get(run) else {
                 continue;
@@ -307,8 +447,13 @@ impl LyonRenderer {
 
 impl LyonRenderer {
     /// Replaces what is drawn. Groups draw in order, first lowest.
-    pub(crate) fn set_groups(&mut self, device: &wgpu::Device, groups: &[VectorGroup]) {
-        self.set_runs(device, groups, &[]);
+    pub(crate) fn set_groups(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        groups: &[VectorGroup],
+    ) {
+        self.set_runs(device, queue, groups, &[]);
     }
 
     /// Draws everything into a Canvas render pass whose group 0 is the view uniform and which
@@ -355,12 +500,19 @@ impl GpuPage {
     }
 }
 
+const VERTEX_SIZE: usize = std::mem::size_of::<Vertex>();
+
+/// How many vertices are rebased at a time while they are written.
+const REBASE_CHUNK: usize = 4096;
+
 /// [`Resident`]'s pages on the GPU. Writes go through `queue.write_buffer`, which stages only
 /// the bytes written, so nothing else in the buffer is copied or cleared again.
 struct GpuPages<'a> {
     device: &'a wgpu::Device,
     queue: &'a wgpu::Queue,
     pages: &'a mut Vec<GpuPage>,
+    widths_layout: &'a wgpu::BindGroupLayout,
+    widths: &'a mut WidthTable,
 }
 
 impl Pages for GpuPages<'_> {
@@ -375,23 +527,45 @@ impl Pages for GpuPages<'_> {
         self.pages.push(GpuPage::new(self.device, size));
     }
 
+    fn reset_widths(&mut self, capacity: u32) {
+        *self.widths = WidthTable::new(self.device, self.widths_layout, capacity);
+    }
+
+    fn write_widths(&mut self, at: u32, widths: &[f32]) {
+        self.widths.write(self.queue, at, widths);
+    }
+
     fn write(
         &mut self,
         page: usize,
         vertex_at: u32,
         vertices: &[Vertex],
+        width_base: u32,
         index_at: u32,
         indices: &[u32],
     ) {
         let Some(target) = self.pages.get(page) else {
             return;
         };
-        if !vertices.is_empty() {
-            self.queue.write_buffer(
-                &target.vertices,
-                u64::from(vertex_at) * std::mem::size_of::<Vertex>() as u64,
-                bytemuck::cast_slice(vertices),
-            );
+        let offset = u64::from(vertex_at) * VERTEX_SIZE as u64;
+        if width_base == 0 {
+            if !vertices.is_empty() {
+                self.queue
+                    .write_buffer(&target.vertices, offset, bytemuck::cast_slice(vertices));
+            }
+        } else if let Some(size) = wgpu::BufferSize::new((vertices.len() * VERTEX_SIZE) as u64)
+            && let Some(mut view) = self.queue.write_buffer_with(&target.vertices, offset, size)
+        {
+            // Rebased a chunk at a time into the staging memory, so the mesh is copied once,
+            // as `write_buffer` copies it.
+            let mut chunk: Vec<Vertex> = Vec::with_capacity(REBASE_CHUNK);
+            for (at, from) in vertices.chunks(REBASE_CHUNK).enumerate() {
+                chunk.clear();
+                Vertex::extend_rebased(&mut chunk, from, width_base);
+                let start = at * REBASE_CHUNK * VERTEX_SIZE;
+                view.slice(start..start + chunk.len() * VERTEX_SIZE)
+                    .copy_from_slice(bytemuck::cast_slice(&chunk));
+            }
         }
         if !indices.is_empty() {
             self.queue.write_buffer(

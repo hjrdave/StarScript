@@ -8,15 +8,15 @@ use crate::paint::StrokeError;
 /// Why a Command was refused. The Map is left unchanged.
 #[derive(Clone, PartialEq, Debug, Error)]
 pub enum CommandError {
-    /// No Layer or Object has this id.
+    /// No Group or Object has this id.
     #[error("nothing has id {0}")]
     NotFound(Id),
-    /// The Layer has no Layer below it to attach to.
+    /// The Group has no Layer below it to attach to.
     #[error("{0} has no Layer below it to attach to")]
     NothingBelow(Id),
-    /// The node is an Object where a Layer is needed.
+    /// The node is an Object where a Group is needed.
     #[error("{0} is not a Group")]
-    NotALayer(Id),
+    NotAGroup(Id),
     /// A new node was given an id that already exists.
     #[error("id {0} is already in use")]
     IdInUse(Id),
@@ -26,18 +26,18 @@ pub enum CommandError {
     /// The Object is pinned to the Canvas, so it cannot move.
     #[error("{0} is pinned to the Canvas")]
     MoveLocked(Id),
-    /// The node sits inside a locked Layer.
-    #[error("{target} is inside locked Group {layer}")]
-    InLockedLayer {
+    /// The node sits inside a locked Group.
+    #[error("{target} is inside locked Group {group}")]
+    InLockedGroup {
         /// The node the Command acts on.
         target: Id,
-        /// The locked Layer above it.
-        layer: Id,
+        /// The locked Group above it.
+        group: Id,
     },
-    /// The Layer holds a locked node.
+    /// The Group holds a locked node.
     #[error("{target} contains locked {locked}")]
     ContainsLocked {
-        /// The Layer the Command acts on.
+        /// The Group the Command acts on.
         target: Id,
         /// The locked node inside it.
         locked: Id,
@@ -62,7 +62,7 @@ pub enum CommandError {
     /// The same id was listed more than once.
     #[error("{0} is listed more than once")]
     DuplicateTarget(Id),
-    /// The node is a Stamp in a Layer with Depth sort on, which orders its Stamps.
+    /// The node is a Stamp in a Group with Depth sort on, which orders its Stamps.
     #[error("{0} is in a Group with Depth sort on, which orders its Stamps")]
     DepthSorted(Id),
     /// The opacity is outside 0 to 1.
@@ -165,7 +165,7 @@ pub enum CommandError {
     /// The node is not a Stamp.
     #[error("{0} is not a Stamp")]
     NotAStamp(Id),
-    /// The node is a Layer where an Object is needed.
+    /// The node is a Group where an Object is needed.
     #[error("{0} is not an Object")]
     NotAnObject(Id),
     /// No board has this id.

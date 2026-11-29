@@ -43,7 +43,7 @@ fn saved_map(dir: &Path, name: &str) -> PathBuf {
     path
 }
 
-fn layers(harness: &Harness<'_, MapMakerApp>, tab: usize) -> usize {
+fn groups(harness: &Harness<'_, MapMakerApp>, tab: usize) -> usize {
     harness.state().tabs()[tab]
         .editor()
         .map()
@@ -51,8 +51,8 @@ fn layers(harness: &Harness<'_, MapMakerApp>, tab: usize) -> usize {
         .len()
 }
 
-fn new_layer(harness: &mut Harness<'_, MapMakerApp>) {
-    common::new_layer(harness);
+fn new_empty_group(harness: &mut Harness<'_, MapMakerApp>) {
+    common::new_empty_group(harness);
 }
 
 fn request_close(harness: &mut Harness<'_, MapMakerApp>) {
@@ -99,13 +99,13 @@ fn opening_two_maps_gives_two_tabs_and_an_open_map_is_focused_not_reopened() {
 #[test]
 fn new_map_opens_in_a_new_tab_and_leaves_the_current_map_alone() {
     let mut harness = app(None);
-    new_layer(&mut harness);
-    let edited = layers(&harness, 0);
+    new_empty_group(&mut harness);
+    let edited = groups(&harness, 0);
     harness.state_mut().new_map(canvas());
     harness.run();
     assert_eq!(harness.state().tabs().len(), 2);
     assert_eq!(harness.state().active_tab(), 1);
-    assert_eq!(layers(&harness, 0), edited);
+    assert_eq!(groups(&harness, 0), edited);
     assert!(harness.query_by_label("Discard").is_none());
 }
 
@@ -118,16 +118,16 @@ fn each_tab_keeps_its_own_undo_history() {
     harness.state_mut().open_path(&first);
     harness.state_mut().open_path(&second);
     harness.run();
-    new_layer(&mut harness);
+    new_empty_group(&mut harness);
     harness.state_mut().focus_tab(1);
     harness.run();
-    new_layer(&mut harness);
-    new_layer(&mut harness);
-    assert_eq!((layers(&harness, 1), layers(&harness, 2)), (2, 1));
+    new_empty_group(&mut harness);
+    new_empty_group(&mut harness);
+    assert_eq!((groups(&harness, 1), groups(&harness, 2)), (2, 1));
 
     // Undo in the tab being shown touches only that tab.
     common::undo(&mut harness);
-    assert_eq!((layers(&harness, 1), layers(&harness, 2)), (1, 1));
+    assert_eq!((groups(&harness, 1), groups(&harness, 2)), (1, 1));
     assert!(harness.state().tabs()[2].editor().can_undo());
     harness.state_mut().focus_tab(2);
     harness.run();
@@ -143,7 +143,7 @@ fn closing_a_dirty_tab_asks_and_cancel_keeps_it() {
     let mut harness = app(None);
     harness.state_mut().open_path(&first);
     harness.run();
-    new_layer(&mut harness);
+    new_empty_group(&mut harness);
 
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::W);
     harness.run();
@@ -169,7 +169,7 @@ fn saving_from_the_close_question_saves_the_tab_then_closes_it() {
     let mut harness = app(None);
     harness.state_mut().open_path(&first);
     harness.run();
-    new_layer(&mut harness);
+    new_empty_group(&mut harness);
     harness.state_mut().close_tab(1);
     harness.run();
     harness.get_by_label("Save").click();
@@ -182,7 +182,7 @@ fn saving_from_the_close_question_saves_the_tab_then_closes_it() {
 #[test]
 fn saving_a_map_never_saved_from_the_close_question_goes_through_save_as() {
     let mut harness = app(None);
-    new_layer(&mut harness);
+    new_empty_group(&mut harness);
     harness.state_mut().close_tab(0);
     harness.run();
     harness.get_by_label("Save").click();
@@ -218,10 +218,10 @@ fn quitting_with_two_dirty_tabs_asks_about_each_and_cancel_stops_the_quit() {
     harness.state_mut().open_path(&first);
     harness.state_mut().open_path(&second);
     harness.run();
-    new_layer(&mut harness);
+    new_empty_group(&mut harness);
     harness.state_mut().focus_tab(1);
     harness.run();
-    new_layer(&mut harness);
+    new_empty_group(&mut harness);
     harness.state_mut().focus_tab(0);
     harness.run();
 
@@ -262,7 +262,7 @@ fn closing_the_window_where_it_keeps_the_app_running_empties_it_and_only_quit_ex
     harness.state_mut().set_close_hides_window(true);
     harness.state_mut().open_path(&first);
     harness.run();
-    new_layer(&mut harness);
+    new_empty_group(&mut harness);
 
     // Unsaved changes are asked about; Cancel keeps the window open.
     request_close(&mut harness);
@@ -293,7 +293,7 @@ fn quitting_asks_about_unsaved_maps_and_exits() {
     harness.state_mut().set_close_hides_window(true);
     harness.state_mut().open_path(&first);
     harness.run();
-    new_layer(&mut harness);
+    new_empty_group(&mut harness);
     harness.state_mut().request_quit();
     harness.run();
     harness.get_by_label("Save changes to “first.ssmap”?");
@@ -347,11 +347,11 @@ fn wait_until_journaled(harness: &mut Harness<'_, MapMakerApp>, tabs: usize) {
 fn each_tab_writes_its_own_journal_and_recovery_opens_each_in_a_tab() {
     let dir = tempfile::tempdir().unwrap();
     let mut harness = app(Some(dir.path()));
-    new_layer(&mut harness);
+    new_empty_group(&mut harness);
     harness.state_mut().new_map(canvas());
     harness.run();
-    new_layer(&mut harness);
-    new_layer(&mut harness);
+    new_empty_group(&mut harness);
+    new_empty_group(&mut harness);
     wait_until_journaled(&mut harness, 2);
     let journals: Vec<PathBuf> = harness
         .state()
@@ -361,7 +361,7 @@ fn each_tab_writes_its_own_journal_and_recovery_opens_each_in_a_tab() {
         .collect();
     assert_ne!(journals[0], journals[1]);
     assert!(journals.iter().all(|journal| journal.exists()));
-    let counts = (layers(&harness, 0), layers(&harness, 1));
+    let counts = (groups(&harness, 0), groups(&harness, 1));
     // A crash: the app goes away without closing anything.
     drop(harness);
 
@@ -370,7 +370,7 @@ fn each_tab_writes_its_own_journal_and_recovery_opens_each_in_a_tab() {
     for _ in 0..2 {
         harness.get_by_label("Recover").click();
         harness.run();
-        recovered.push(layers(&harness, harness.state().active_tab()));
+        recovered.push(groups(&harness, harness.state().active_tab()));
     }
     assert_eq!(harness.state().tabs().len(), 3);
     recovered.sort_unstable();

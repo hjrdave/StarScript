@@ -610,24 +610,24 @@ mod tests {
     use super::*;
     use ssmap_core::{Canvas, DistanceUnit, Map, Scale};
 
-    fn editor_with_layer() -> (Editor, Id) {
+    fn editor_with_group() -> (Editor, Id) {
         let mut editor = Editor::new(Map::new(Canvas::new(
             100,
             100,
             Scale::new(1.0, DistanceUnit::Miles),
         )));
-        let layer = editor.new_layer().expect("a Layer");
-        (editor, layer)
+        let group = editor.new_empty_group().expect("a Layer");
+        (editor, group)
     }
 
-    fn add_label(editor: &mut Editor, layer: Id, mut label: Label) -> Id {
+    fn add_label(editor: &mut Editor, group: Id, mut label: Label) -> Id {
         label.text = "Hello".into();
         let id = Id::new();
         assert!(
             editor
                 .run(Command::CreateLabel {
                     id,
-                    parent: Some(layer),
+                    parent: Some(group),
                     index: None,
                     label: Box::new(label),
                 })
@@ -645,8 +645,8 @@ mod tests {
 
     #[test]
     fn a_label_edit_writes_the_resolved_value_as_an_override() {
-        let (mut editor, layer) = editor_with_layer();
-        let id = add_label(&mut editor, layer, Label::default());
+        let (mut editor, group) = editor_with_group();
+        let id = add_label(&mut editor, group, Label::default());
         let styles = editor.map().label_styles().clone();
         let label = editor.label(id).expect("a Label").clone();
         let mut next = label.resolve(&styles);
@@ -664,12 +664,12 @@ mod tests {
 
     #[test]
     fn a_label_reset_clears_the_override_in_one_undo_step() {
-        let (mut editor, layer) = editor_with_layer();
+        let (mut editor, group) = editor_with_group();
         let label = Label {
             size: Some(40.0),
             ..Label::default()
         };
-        let id = add_label(&mut editor, layer, label);
+        let id = add_label(&mut editor, group, label);
         let label = editor.label(id).expect("a Label").clone();
         let styles = editor.map().label_styles().clone();
         let next = label.resolve(&styles);

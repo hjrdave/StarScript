@@ -16,7 +16,7 @@ use crate::map::{Map, Subtree};
 use crate::node::{Node, ObjectKind};
 use crate::op::{Op, Property};
 
-/// The Objects and Layers picked in the editor. It is editor state, not part of the Map, but
+/// The Objects and Groups picked in the editor. It is editor state, not part of the Map, but
 /// each Undo step records it so undo and redo can restore it.
 pub type Selection = Vec<Id>;
 
@@ -346,7 +346,7 @@ fn op_bytes(op: &Op) -> usize {
 
 fn subtree_bytes(subtree: &Subtree) -> usize {
     let own = match &subtree.node {
-        Node::Layer(layer) => layer.name.len(),
+        Node::Group(group) => group.name.len(),
         Node::Object(object) => match &object.kind {
             ObjectKind::Label(label) => label.text.len(),
             ObjectKind::River(river) => river_bytes(river),

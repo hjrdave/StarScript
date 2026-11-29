@@ -50,7 +50,7 @@ impl MapMakerApp {
             return;
         };
         let editor = &tab.editor;
-        let template = MapTemplate::from_map(name, editor.map(), editor.default_layers);
+        let template = MapTemplate::from_map(name, editor.map(), editor.default_groups);
         let dialog = &mut self.win.new_map_dialog;
         let saved = match dialog.user_dir() {
             Some(dir) => template.save_to(dir),

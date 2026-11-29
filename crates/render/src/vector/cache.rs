@@ -41,7 +41,7 @@ struct TessellationInner {
 
 struct TessellationEntry {
     version: u64,
-    /// What `meshes` were made from: a Layer's opacity changes a group without changing its
+    /// What `meshes` were made from: a Group's opacity changes a group without changing its
     /// Object's version, so the groups themselves are compared too.
     source: Vec<VectorGroup>,
     meshes: Vec<Arc<GroupMesh>>,
@@ -77,9 +77,12 @@ impl TessellationCache {
     ) -> Option<Vec<Arc<GroupMesh>>> {
         let inner = self.inner();
         let entry = inner.entries.get(&object.id)?;
+        // A stroke drawn at another width in the same range keeps its mesh (ADR 0021).
         (entry.version == object.version
             && entry.source.len() == sources.len()
-            && entry.source.iter().zip(sources).all(|(a, &b)| a == b))
+            && entry.source.iter().zip(sources).all(|(a, &b)| {
+                a.object == b.object && a.placement == b.placement && a.meshes_like(b)
+            }))
         .then(|| entry.meshes.clone())
     }
 
@@ -235,9 +238,10 @@ pub(super) struct Previous {
 impl Previous {
     /// The mesh made for a group that meshes like `group`, looking first at the same
     /// `position`. A mesh depends only on a group's shapes and whether it is an effect, not on
-    /// the Object's version or placement, so it is the mesh `group` would get.
+    /// the Object's version or placement, nor on the width a stroke is drawn at within its
+    /// range, so it is the mesh `group` would get.
     fn mesh(&self, position: usize, group: &VectorGroup) -> Option<Arc<GroupMesh>> {
-        let same = |old: &VectorGroup| old.effect == group.effect && old.shapes == group.shapes;
+        let same = |old: &VectorGroup| old.meshes_like(group);
         if self.source.get(position).is_some_and(same) {
             return self.meshes.get(position).cloned();
         }

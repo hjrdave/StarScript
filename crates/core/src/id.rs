@@ -4,7 +4,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-/// The id of a Layer or Object. New ids are UUIDv7, so they sort by creation time.
+/// The id of a Group or Object. New ids are UUIDv7, so they sort by creation time.
 #[derive(
     Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Serialize, Deserialize, JsonSchema,
 )]

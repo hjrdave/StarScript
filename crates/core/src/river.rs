@@ -983,7 +983,7 @@ mod tests {
             1000,
             Scale::new(1.0, DistanceUnit::Miles),
         ));
-        let layer = Id::new();
+        let group = Id::new();
         let square = |min: f64, max: f64| {
             MultiPolygon(vec![Polygon {
                 exterior: vec![[min, min], [max, min], [max, max], [min, max]],
@@ -991,22 +991,22 @@ mod tests {
             }])
         };
         let commands = [
-            Command::CreateLayer {
-                id: layer,
+            Command::CreateEmptyGroup {
+                id: group,
                 parent: None,
                 index: None,
                 name: "Land".into(),
             },
             Command::CreateLandmass {
                 id: Id::new(),
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 geometry: square(0.0, 500.0),
                 fill: Some(Landmass::DEFAULT_FILL),
             },
             Command::CreateLake {
                 id: Id::new(),
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 geometry: square(300.0, 400.0),
                 fill: None,

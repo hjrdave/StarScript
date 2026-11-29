@@ -1,4 +1,4 @@
-//! Paste: copied branches go into a Layer as one Command, from this Map or another.
+//! Paste: copied branches go into a Group as one Command, from this Map or another.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -13,9 +13,9 @@ fn new_map() -> Map {
     Map::new(Canvas::new(100, 100, Scale::new(1.0, DistanceUnit::Miles)))
 }
 
-fn layer(map: &mut Map, name: &str) -> Id {
+fn empty_group(map: &mut Map, name: &str) -> Id {
     let id = Id::new();
-    map.execute(&Command::CreateLayer {
+    map.execute(&Command::CreateEmptyGroup {
         id,
         parent: None,
         index: None,
@@ -88,13 +88,13 @@ fn position(map: &Map, id: Id) -> [f64; 2] {
 #[test]
 fn a_pasted_branch_keeps_its_structure_and_moves_as_a_whole() {
     let mut source = new_map();
-    let group = layer(&mut source, "Pines");
+    let group = empty_group(&mut source, "Pines");
     let a = stamp(&mut source, group, 10.0);
     let b = stamp(&mut source, group, 20.0);
     let branches = copied(&source, &[group]);
 
     let mut target = new_map();
-    let _below = layer(&mut target, "Below");
+    let _below = empty_group(&mut target, "Below");
     let ids = paste(&mut target, None, None, branches, [5.0, 7.0]).unwrap();
     assert_eq!(target.children(None).last(), Some(&ids[0]));
     assert_eq!(target.children(Some(ids[0])), &[ids[1], ids[2]]);
@@ -109,12 +109,12 @@ fn a_pasted_branch_keeps_its_structure_and_moves_as_a_whole() {
 #[test]
 fn a_name_already_beside_the_paste_gets_copy_added() {
     let mut map = new_map();
-    let group = layer(&mut map, "Pine cluster");
+    let group = empty_group(&mut map, "Pine cluster");
     let branches = copied(&map, &[group]);
     let first = paste(&mut map, None, None, branches.clone(), [0.0; 2]).unwrap();
     let second = paste(&mut map, None, None, branches, [0.0; 2]).unwrap();
     let name = |id| match map.node(id).unwrap() {
-        Node::Layer(l) => l.name.clone(),
+        Node::Group(l) => l.name.clone(),
         _ => unreachable!(),
     };
     assert_eq!(name(first[0]), "Pine cluster copy");
@@ -124,9 +124,9 @@ fn a_name_already_beside_the_paste_gets_copy_added() {
 #[test]
 fn paste_goes_at_the_index_and_is_one_undo_step() {
     let mut map = new_map();
-    let bottom = layer(&mut map, "Bottom");
-    let top = layer(&mut map, "Top");
-    let other = layer(&mut map, "Other");
+    let bottom = empty_group(&mut map, "Bottom");
+    let top = empty_group(&mut map, "Top");
+    let other = empty_group(&mut map, "Other");
     let branches = copied(&map, &[other]);
     let before = map.view();
     let new_ids = vec![Id::new()];
@@ -147,24 +147,24 @@ fn paste_goes_at_the_index_and_is_one_undo_step() {
 #[test]
 fn a_clip_follows_a_pasted_landmass_and_is_dropped_when_the_landmass_is_gone() {
     let mut source = new_map();
-    let group = layer(&mut source, "Clipped");
+    let group = empty_group(&mut source, "Clipped");
     // A Clip to a Landmass that is not in the target Map.
     let mut branches = copied(&source, &[group]);
-    if let Node::Layer(l) = &mut branches[0].node {
+    if let Node::Group(l) = &mut branches[0].node {
         l.clip = Some(Id::new());
     }
     let mut target = new_map();
     let ids = paste(&mut target, None, None, branches, [0.0; 2]).unwrap();
     match target.node(ids[0]).unwrap() {
-        Node::Layer(l) => assert_eq!(l.clip, None),
+        Node::Group(l) => assert_eq!(l.clip, None),
         _ => unreachable!(),
     }
 }
 
 #[test]
-fn paste_into_a_locked_layer_or_with_wrong_ids_fails() {
+fn paste_into_a_locked_group_or_with_wrong_ids_fails() {
     let mut map = new_map();
-    let group = layer(&mut map, "Locked");
+    let group = empty_group(&mut map, "Locked");
     let branches = copied(&map, &[group]);
     map.execute(&Command::SetLocked {
         id: group,

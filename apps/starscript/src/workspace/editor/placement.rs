@@ -2,8 +2,8 @@ use super::*;
 
 impl Editor {
     /// The Objects directly in the active Group, or at the top level when no Group is active.
-    pub fn active_layer_objects(&self) -> Vec<Id> {
-        let group = self.active_layer.filter(|&id| self.map.contains(id));
+    pub fn active_group_objects(&self) -> Vec<Id> {
+        let group = self.active_group.filter(|&id| self.map.contains(id));
         self.map
             .children(group)
             .iter()
@@ -31,7 +31,7 @@ impl Editor {
     }
 
     /// The topmost Object under a Canvas point that can be selected there: visible, and
-    /// neither locked nor in a locked Layer.
+    /// neither locked nor in a locked Group.
     pub fn pick(&mut self, point: [f64; 2]) -> Option<Id> {
         // The index finds the topmost Landmass or Lake whose roughened fill is under the
         // point; Labels are weighed against it in draw order, so what shows on top is
@@ -202,7 +202,7 @@ impl Editor {
     /// top level when no Group is active) whose Anchor is inside the brush, as one Undo step.
     /// Stamps in other Groups are never touched.
     pub fn erase_stamps(&mut self, points: &[Point]) -> bool {
-        let group = self.active_layer.filter(|&id| self.map.contains(id));
+        let group = self.active_group.filter(|&id| self.map.contains(id));
         match scatter::erase_command(&self.map, group, points, self.brush_size / 2.0) {
             Some(command) => self.run(command).is_ok(),
             None => false,
@@ -283,23 +283,23 @@ impl Editor {
         AssetRef::new(pack.id.clone(), pick).ok()
     }
 
-    /// The template's Layer for what is being placed, if the Map still has it.
-    pub(super) fn default_layer(&self, placing: Placing) -> Option<Id> {
-        let layers = &self.default_layers;
-        let layer = match placing {
-            Placing::Land => layers.land,
-            Placing::Stamp => layers.assets,
-            Placing::Label => layers.labels,
+    /// The template's Group for what is being placed, if the Map still has it.
+    pub(super) fn default_group(&self, placing: Placing) -> Option<Id> {
+        let groups = &self.default_groups;
+        let group = match placing {
+            Placing::Land => groups.land,
+            Placing::Stamp => groups.assets,
+            Placing::Label => groups.labels,
         };
-        layer.filter(|&id| matches!(self.map.node(id), Some(Node::Layer(_))))
+        group.filter(|&id| matches!(self.map.node(id), Some(Node::Group(_))))
     }
 
     /// The Group new Objects go into: the active Group, else the template's Group for
     /// `placing`. `None` puts them at the top level; tools never create a Group (#640). Groups
     /// are not categorised (ADR 0014), so what is being placed does not pick the Group.
     pub(super) fn placement_parent(&self, placing: Placing) -> Option<Id> {
-        self.active_layer
+        self.active_group
             .filter(|&id| self.map.contains(id))
-            .or_else(|| self.default_layer(placing))
+            .or_else(|| self.default_group(placing))
     }
 }

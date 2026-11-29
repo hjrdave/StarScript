@@ -4,19 +4,19 @@
 use serde::{Deserialize, Serialize};
 use ssmap_core::Subtree;
 
-/// Names the payload so other text on the system clipboard is never mistaken for layers.
+/// Names the payload so other text on the system clipboard is never mistaken for groups.
 const FORMAT: &str = "starscript-map-maker/layers";
 /// Bumped whenever the payload changes shape in a way an older app cannot read.
 const VERSION: u32 = 1;
 
-/// Copied Layers and Objects, in stacking order (bottom first), with their original ids.
+/// Copied Groups and Objects, in stacking order (bottom first), with their original ids.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Clipboard {
     pub subtrees: Vec<Subtree>,
     /// The middle of the copied Objects' combined bounds, in Canvas units. Paste puts this
     /// point under the cursor. `None` when nothing copied has an extent.
     pub centre: Option<[f64; 2]>,
-    /// Whether any copied branch is an Object rather than a Layer, so it needs a Layer around it.
+    /// Whether any copied branch is an Object rather than a Group, so it needs a Group around it.
     pub has_objects: bool,
 }
 
@@ -31,7 +31,7 @@ struct Payload {
 
 impl Clipboard {
     pub fn new(subtrees: Vec<Subtree>, centre: Option<[f64; 2]>) -> Self {
-        let has_objects = subtrees.iter().any(|s| !s.node.is_layer());
+        let has_objects = subtrees.iter().any(|s| !s.node.is_group());
         Self {
             subtrees,
             centre,
@@ -63,28 +63,28 @@ impl Clipboard {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ssmap_core::{Id, Layer, Node};
+    use ssmap_core::{Group, Id, Node};
 
-    fn layer(name: &str) -> Subtree {
+    fn group(name: &str) -> Subtree {
         Subtree {
             id: Id::new(),
-            node: Node::Layer(Layer::new(name)),
+            node: Node::Group(Group::new(name)),
             children: Vec::new(),
         }
     }
 
     #[test]
     fn the_text_round_trips() {
-        let clipboard = Clipboard::new(vec![layer("Pines")], Some([3.0, 4.0]));
+        let clipboard = Clipboard::new(vec![group("Pines")], Some([3.0, 4.0]));
         let text = clipboard.to_text();
         assert_eq!(Clipboard::from_text(&text), Some(clipboard));
     }
 
     #[test]
-    fn other_text_and_other_versions_are_not_layers() {
+    fn other_text_and_other_versions_are_not_groups() {
         assert_eq!(Clipboard::from_text("hello"), None);
         assert_eq!(Clipboard::from_text("{}"), None);
-        let text = Clipboard::new(vec![layer("A")], None)
+        let text = Clipboard::new(vec![group("A")], None)
             .to_text()
             .replace("\"version\":1", "\"version\":99");
         assert_eq!(Clipboard::from_text(&text), None);

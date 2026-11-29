@@ -60,10 +60,11 @@ licence = "CC0-1.0"
 modified = 2026-10-12
 silhouette = "silhouettes/well.png"
 
-# A texture is a seamless tiling PNG. This one reuses a small existing PNG as a stand-in.
+# A texture is a seamless tiling PNG. This one is the built-in Parchment (assets/packs/textures,
+# CC0), box-averaged from 256 to 64 px so it stays small and still tiles.
 [[texture]]
 id = "parchment"
 name = "Parchment"
 tags = ["paper"]
-file = "art/well.png"
+file = "art/parchment.png"
 source_url = "https://github.com/hjrdave/StarScriptMapMaker"

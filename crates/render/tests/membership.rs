@@ -52,17 +52,17 @@ fn map_with_block(
         shore: ShoreStyle::plain(),
     })
     .expect("a valid Shore style");
-    let (layer, block) = (Id::new(), Id::new());
+    let (group, block) = (Id::new(), Id::new());
     for command in [
-        Command::CreateLayer {
-            id: layer,
+        Command::CreateEmptyGroup {
+            id: group,
             parent: None,
             index: None,
             name: "Land".into(),
         },
         Command::CreateLandmass {
             id: block,
-            parent: Some(layer),
+            parent: Some(group),
             index: None,
             geometry: MultiPolygon(vec![Polygon {
                 exterior: vec![[left, top], [right, top], [right, bottom], [left, bottom]],

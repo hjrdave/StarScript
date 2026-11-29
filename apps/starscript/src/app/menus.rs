@@ -54,9 +54,9 @@ impl MapMakerApp {
         state.board_selected = editor.selected_board().is_some();
         state.multiple_boards = editor.map().boards().len() > 1;
         state.can_paste = self.app.clipboard.is_some() || editor.has_clipboard();
-        state.can_select_all = !editor.active_layer_objects().is_empty();
-        state.has_active_layer = editor
-            .active_layer()
+        state.can_select_all = !editor.active_group_objects().is_empty();
+        state.has_active_group = editor
+            .active_group()
             .is_some_and(|id| editor.map().contains(id));
         state.can_combine = editor.can_combine();
         state.can_split = editor.can_split();
@@ -316,7 +316,7 @@ impl MapMakerApp {
             C::Ungroup => {
                 editor.ungroup_selection();
             }
-            C::DeleteLayer => editor.delete_active_layer(),
+            C::DeleteGroup => editor.delete_active_group(),
             C::Union => editor.union_selection(),
             C::Subtract => editor.subtract_selection(),
             C::SplitApart => editor.split_selection(),
@@ -409,7 +409,7 @@ impl MapMakerApp {
             self.show_slot(slot);
         }
         let (new_map, open, save, save_as, close_tab) = ctx.input_mut(|input| {
-            // Cmd+Shift+N is New Layer, below.
+            // Cmd+Shift+N is New Group, below.
             let new_map = !input.modifiers.shift && consume(input, off, menu::Command::NewMap);
             // Shift+S first: plain Cmd+S would also match it.
             let save_as = consume(input, off, menu::Command::SaveAs);

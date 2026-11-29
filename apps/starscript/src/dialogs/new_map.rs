@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use eframe::egui;
 use ssmap_core::asset::TrashError;
 use ssmap_core::{
-    Canvas, DefaultLayers, DistanceUnit, LabelStyles, Map, MapTemplate, Scale, TemplateError,
+    Canvas, DefaultGroups, DistanceUnit, LabelStyles, Map, MapTemplate, Scale, TemplateError,
 };
 
 use crate::{dialog, file_actions, theme};
@@ -18,10 +18,10 @@ pub const SIDE_RANGE: std::ops::RangeInclusive<u32> = 256..=16384;
 const DEFAULT_SIDES: (u32, u32) = (4096, 3072);
 const DEFAULT_DISTANCE: f64 = 0.25;
 
-/// A new Map from the starter template, with `canvas`, and the Layers new Objects go into at
+/// A new Map from the starter template, with `canvas`, and the Groups new Objects go into at
 /// first. If the template can't be read, the Map is blank apart from the starter Label styles,
 /// and the problem is returned beside it.
-pub fn start_map(canvas: Canvas) -> (Map, DefaultLayers, Option<String>) {
+pub fn start_map(canvas: Canvas) -> (Map, DefaultGroups, Option<String>) {
     start_map_from(MapTemplate::starter(), canvas)
 }
 
@@ -29,12 +29,12 @@ pub fn start_map(canvas: Canvas) -> (Map, DefaultLayers, Option<String>) {
 pub fn start_map_from(
     template: Result<MapTemplate, TemplateError>,
     canvas: Canvas,
-) -> (Map, DefaultLayers, Option<String>) {
+) -> (Map, DefaultGroups, Option<String>) {
     match template {
-        Ok(template) => (template.new_map(canvas), template.default_layers(), None),
+        Ok(template) => (template.new_map(canvas), template.default_groups(), None),
         Err(err) => (
             Map::new(canvas).with_label_styles(LabelStyles::starter()),
-            DefaultLayers::default(),
+            DefaultGroups::default(),
             Some(format!("Couldn’t read the starter template: {err}")),
         ),
     }
@@ -574,11 +574,11 @@ mod tests {
     }
 
     #[test]
-    fn a_new_map_has_no_layers_and_the_chosen_canvas() {
+    fn a_new_map_has_no_groups_and_the_chosen_canvas() {
         let canvas = Canvas::new(1000, 800, Scale::new(2.0, DistanceUnit::Kilometres));
-        let (map, layers, problem) = start_map(canvas.clone());
+        let (map, groups, problem) = start_map(canvas.clone());
         assert_eq!(problem, None);
-        assert_eq!(layers, ssmap_core::DefaultLayers::default());
+        assert_eq!(groups, ssmap_core::DefaultGroups::default());
         let expected = Canvas {
             template: Some("Ocean".to_owned()),
             ..canvas

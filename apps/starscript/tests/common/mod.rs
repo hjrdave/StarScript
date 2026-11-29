@@ -42,7 +42,7 @@ pub(crate) fn open_menu<S>(harness: &mut Harness<'_, S>, menu: &str) {
     harness.run();
 }
 
-/// Edit ▸ Undo, whose title carries the name of the step ("Undo New Layer").
+/// Edit ▸ Undo, whose title carries the name of the step ("Undo New Group").
 pub(crate) fn undo<S>(harness: &mut Harness<'_, S>) {
     open_menu(harness, "Edit");
     let shortcut = menu::shortcut(Command::Undo).unwrap();
@@ -51,8 +51,8 @@ pub(crate) fn undo<S>(harness: &mut Harness<'_, S>) {
     harness.run();
 }
 
-/// Layer ▸ New Group.
-pub(crate) fn new_layer<S>(harness: &mut Harness<'_, S>) {
+/// Group ▸ New Group.
+pub(crate) fn new_empty_group<S>(harness: &mut Harness<'_, S>) {
     choose(
         harness,
         "Layer",

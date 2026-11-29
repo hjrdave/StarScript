@@ -53,11 +53,12 @@ pub(super) enum Script {
     SliderAmount,
     SliderScale,
     SliderShore,
+    SliderOutline,
     Marquee,
 }
 
 impl Script {
-    pub(super) const ALL: [Script; 10] = [
+    pub(super) const ALL: [Script; 11] = [
         Script::PanZoom,
         Script::Paint,
         Script::Erase,
@@ -67,6 +68,7 @@ impl Script {
         Script::SliderAmount,
         Script::SliderScale,
         Script::SliderShore,
+        Script::SliderOutline,
         Script::Marquee,
     ];
 
@@ -81,6 +83,7 @@ impl Script {
             Script::SliderAmount => "slider-amount",
             Script::SliderScale => "slider-scale",
             Script::SliderShore => "slider-shore",
+            Script::SliderOutline => "slider-outline",
             Script::Marquee => "marquee",
         }
     }
@@ -109,7 +112,7 @@ pub(super) fn names() -> String {
 pub(super) struct World {
     pub map: Map,
     pub cache: RoughnessCache,
-    layer: Id,
+    group: Id,
     landmasses: Vec<Id>,
     stamps: Vec<Id>,
     terrain: Terrain,
@@ -118,10 +121,10 @@ pub(super) struct World {
 }
 
 impl World {
-    /// Wraps a generated Map: `layer` holds its `landmasses`, then its Stamps. For a script
+    /// Wraps a generated Map: `group` holds its `landmasses`, then its Stamps. For a script
     /// that needs it, the Map gets a high Map-wide Roughness first.
-    pub(super) fn new(mut map: Map, layer: Id, landmasses: usize, script: Script) -> Self {
-        let children = map.children(Some(layer)).to_vec();
+    pub(super) fn new(mut map: Map, group: Id, landmasses: usize, script: Script) -> Self {
+        let children = map.children(Some(group)).to_vec();
         let (land, stamps) = children.split_at(landmasses.min(children.len()));
         let (land, stamps) = (land.to_vec(), stamps.to_vec());
         if script.rough() {
@@ -144,7 +147,7 @@ impl World {
         Self {
             map,
             cache,
-            layer,
+            group,
             landmasses: land,
             stamps,
             terrain,
@@ -239,7 +242,7 @@ pub(super) fn edit(script: Script, frame: usize, world: &mut World) {
                 &world.map,
                 &mut world.cache,
                 selection,
-                Some(world.layer),
+                Some(world.group),
                 stroke,
                 Id::new(),
             );
@@ -292,7 +295,7 @@ pub(super) fn edit(script: Script, frame: usize, world: &mut World) {
                 ScatterStroke {
                     points: &points,
                     radius: 150.0,
-                    parent: Some(world.layer),
+                    parent: Some(world.group),
                     base: &world.base_stamp,
                     variants: &[],
                 },
@@ -323,11 +326,15 @@ pub(super) fn edit(script: Script, frame: usize, world: &mut World) {
                 std::thread::spawn(move || rebuild.run(|| {}));
             }
         }
-        Script::SliderShore => {
+        Script::SliderShore | Script::SliderOutline => {
             let mut shore = ShoreStyle::landmass_default();
             shore.outline.width = 1.0 + 20.0 * t;
-            shore.ripples.spacing = 8.0 + 40.0 * t;
-            shore.shading.width = 10.0 + 120.0 * t;
+            // One Shore slider changes only the outline width (ADR 0021): its strokes keep
+            // their paths, so only their widths change.
+            if script == Script::SliderShore {
+                shore.ripples.spacing = 8.0 + 40.0 * t;
+                shore.shading.width = 10.0 + 120.0 * t;
+            }
             run(
                 &mut world.map,
                 &Command::SetDefaultShore {

@@ -1,20 +1,20 @@
 use super::*;
-use ssmap_core::{Canvas, DistanceUnit, Layer, Object, ObjectKind, Op, Scale, Subtree};
+use ssmap_core::{Canvas, DistanceUnit, Group, Object, ObjectKind, Op, Scale, Subtree};
 
 /// Top level, bottom first: A, B, C. B holds b1 (bottom) and b2.
 fn map() -> (Map, [Id; 5]) {
     let mut map = Map::new(Canvas::new(10, 10, Scale::new(1.0, DistanceUnit::Miles)));
     let ids = [Id::new(), Id::new(), Id::new(), Id::new(), Id::new()];
     let [a, b, c, b1, b2] = ids;
-    let layer = |id, children| Subtree {
+    let group = |id, children| Subtree {
         id,
-        node: Node::Layer(Layer::new("")),
+        node: Node::Group(Group::new("")),
         children,
     };
     for (index, subtree) in [
-        layer(a, vec![]),
-        layer(b, vec![layer(b1, vec![]), layer(b2, vec![])]),
-        layer(c, vec![]),
+        group(a, vec![]),
+        group(b, vec![group(b1, vec![]), group(b2, vec![])]),
+        group(c, vec![]),
     ]
     .into_iter()
     .enumerate()
@@ -58,7 +58,7 @@ fn dropping_above_a_row_puts_it_higher_in_the_stack() {
 }
 
 #[test]
-fn dropping_into_a_layer_puts_it_on_top_inside() {
+fn dropping_into_a_group_puts_it_on_top_inside() {
     let (mut map, [a, b, _, b1, b2]) = map();
     drop_on(&mut map, a, DropTarget::Into(b));
     assert_eq!(map.children(Some(b)), &[b1, b2, a]);
@@ -77,7 +77,7 @@ fn no_op_and_self_nesting_drops_do_nothing() {
 }
 
 #[test]
-fn a_depth_sorted_layer_lists_its_stamps_in_draw_order_and_refuses_reordering() {
+fn a_depth_sorted_group_lists_its_stamps_in_draw_order_and_refuses_reordering() {
     use ssmap_core::{Object, Stamp};
     let (mut map, [a, ..]) = map();
     let stamps = [Id::new(), Id::new()];
@@ -125,16 +125,16 @@ fn every_tree_action_undoes_and_redoes_cleanly() {
         Scale::new(1.0, DistanceUnit::Miles),
     )));
     let empty = editor.map().view();
-    let a = editor.new_layer().unwrap();
-    let b = editor.new_layer().unwrap();
-    let c = editor.new_layer().unwrap();
+    let a = editor.new_empty_group().unwrap();
+    let b = editor.new_empty_group().unwrap();
+    let c = editor.new_empty_group().unwrap();
     let drag = |editor: &mut Editor, id, target| {
         let command = move_command(editor.map(), id, target).expect("a move");
         assert!(editor.run(command).is_ok());
     };
     assert!(
         editor
-            .run(Command::RenameLayer {
+            .run(Command::RenameGroup {
                 id: a,
                 name: "Coast".into()
             })
@@ -208,20 +208,20 @@ fn harness(editor: Editor) -> Harness<'static, Fixture> {
     harness
 }
 
-fn editor_with_two_layers() -> (Editor, Id, Id) {
+fn editor_with_two_groups() -> (Editor, Id, Id) {
     let mut editor = Editor::new(Map::new(Canvas::new(
         100,
         100,
         Scale::new(1.0, DistanceUnit::Miles),
     )));
-    let a = editor.new_layer().unwrap();
-    let b = editor.new_layer().unwrap();
+    let a = editor.new_empty_group().unwrap();
+    let b = editor.new_empty_group().unwrap();
     (editor, a, b)
 }
 
 #[test]
 fn a_hidden_row_is_italic_with_the_slashed_eye() {
-    let (mut editor, a, b) = editor_with_two_layers();
+    let (mut editor, a, b) = editor_with_two_groups();
     assert!(
         editor
             .run(Command::SetVisible {
@@ -239,8 +239,8 @@ fn a_hidden_row_is_italic_with_the_slashed_eye() {
 }
 
 #[test]
-fn a_child_of_a_locked_layer_shows_a_dashed_padlock_that_does_nothing() {
-    let (mut editor, a, b) = editor_with_two_layers();
+fn a_child_of_a_locked_group_shows_a_dashed_padlock_that_does_nothing() {
+    let (mut editor, a, b) = editor_with_two_groups();
     let command = move_command(editor.map(), b, DropTarget::Into(a)).unwrap();
     assert!(editor.run(command).is_ok());
     assert!(
@@ -268,12 +268,12 @@ fn a_child_of_a_locked_layer_shows_a_dashed_padlock_that_does_nothing() {
 }
 
 #[test]
-fn the_active_layer_shows_the_target() {
-    let (editor, a, _) = editor_with_two_layers();
+fn the_active_group_shows_the_target() {
+    let (editor, a, _) = editor_with_two_groups();
     let mut harness = harness(editor);
     harness.state_mut().editor.select(vec![a]);
     harness.run();
-    // One target, on the one active Layer.
+    // One target, on the one active Group.
     assert_eq!(
         harness
             .query_all_by_label("Active Group (new Objects go here)")
@@ -284,7 +284,7 @@ fn the_active_layer_shows_the_target() {
 
 #[test]
 fn indicators_show_clip_depth_sort_and_opacity() {
-    let (mut editor, a, _) = editor_with_two_layers();
+    let (mut editor, a, _) = editor_with_two_groups();
     assert!(
         editor
             .run(Command::SetDepthSort {
@@ -301,7 +301,7 @@ fn indicators_show_clip_depth_sort_and_opacity() {
 
 #[test]
 fn linked_rows_show_the_link_icon_and_link_and_unlink_are_undoable() {
-    let (mut editor, a, b) = editor_with_two_layers();
+    let (mut editor, a, b) = editor_with_two_groups();
     editor.select(vec![a]);
     assert!(!editor.can_link(), "one row has nothing to link to");
     editor.select(vec![a, b]);
@@ -333,7 +333,7 @@ fn linked_rows_show_the_link_icon_and_link_and_unlink_are_undoable() {
 #[test]
 fn a_stamp_can_be_renamed_and_an_empty_name_restores_the_default() {
     use ssmap_core::Stamp;
-    let (mut editor, a, _) = editor_with_two_layers();
+    let (mut editor, a, _) = editor_with_two_groups();
     let id = Id::new();
     let stamp = Stamp::new("p/a".parse().unwrap(), [0.0, 0.0]);
     editor
@@ -369,7 +369,7 @@ fn a_stamp_can_be_renamed_and_an_empty_name_restores_the_default() {
     assert_eq!(node_name(editor.map(), id), "Stamp");
     editor.undo();
     assert_eq!(node_name(editor.map(), id), "Old Keep");
-    // Layers are renamed with their own Command.
+    // Groups are renamed with their own Command.
     assert!(
         editor
             .run(Command::RenameObject {
@@ -381,9 +381,9 @@ fn a_stamp_can_be_renamed_and_an_empty_name_restores_the_default() {
 }
 
 #[test]
-fn the_footer_counts_objects_and_layers() {
+fn the_footer_counts_objects_and_groups() {
     use ssmap_core::{MultiPolygon, Polygon};
-    let (mut editor, a, _) = editor_with_two_layers();
+    let (mut editor, a, _) = editor_with_two_groups();
     assert_eq!(footer_text(0, 2), "0 Objects · 2 Groups");
     assert_eq!(footer_text(1, 1), "1 Object · 1 Group");
     assert!(
@@ -404,14 +404,14 @@ fn the_footer_counts_objects_and_layers() {
     let mut harness = harness(editor);
     harness.get_by_label("1 Object · 2 Groups");
     // The count follows the Map.
-    harness.state_mut().editor.new_layer();
+    harness.state_mut().editor.new_empty_group();
     harness.run();
     harness.get_by_label("1 Object · 3 Groups");
 }
 
 #[test]
-fn grouping_is_one_undo_step_and_ungrouping_restores_the_layers() {
-    let (mut editor, a, b) = editor_with_two_layers();
+fn grouping_is_one_undo_step_and_ungrouping_restores_the_groups() {
+    let (mut editor, a, b) = editor_with_two_groups();
     let before = editor.map().view();
     editor.select(vec![a, b]);
     let group = editor.group_selection().expect("a Group");
@@ -430,7 +430,7 @@ fn grouping_is_one_undo_step_and_ungrouping_restores_the_layers() {
 
 #[test]
 fn an_empty_group_can_be_created_and_collapses_with_its_contents() {
-    let (mut editor, a, _) = editor_with_two_layers();
+    let (mut editor, a, _) = editor_with_two_groups();
     let group = editor.new_group().expect("a Group");
     assert!(editor.map().children(Some(group)).is_empty());
     let command = move_command(editor.map(), a, DropTarget::Into(group)).unwrap();
@@ -448,7 +448,7 @@ fn an_empty_group_can_be_created_and_collapses_with_its_contents() {
 
 #[test]
 fn layers_drag_into_and_out_of_a_group() {
-    let (mut editor, a, b) = editor_with_two_layers();
+    let (mut editor, a, b) = editor_with_two_groups();
     let group = editor.new_group().unwrap();
     let into = move_command(editor.map(), a, DropTarget::Into(group)).unwrap();
     assert!(editor.run(into).is_ok());
@@ -518,7 +518,7 @@ fn top_level_objects_are_rows_that_drag_into_and_out_of_a_group() {
 
 #[test]
 fn a_locked_group_locks_its_contents_and_refuses_drops() {
-    let (mut editor, a, b) = editor_with_two_layers();
+    let (mut editor, a, b) = editor_with_two_groups();
     let group = editor.new_group().unwrap();
     let into = move_command(editor.map(), a, DropTarget::Into(group)).unwrap();
     assert!(editor.run(into).is_ok());
@@ -537,13 +537,13 @@ fn a_locked_group_locks_its_contents_and_refuses_drops() {
 
 #[test]
 fn deleting_a_group_asks_first_naming_it_and_its_contents() {
-    let (mut editor, a, _) = editor_with_two_layers();
+    let (mut editor, a, _) = editor_with_two_groups();
     let group = editor.new_group().unwrap();
     let into = move_command(editor.map(), a, DropTarget::Into(group)).unwrap();
     assert!(editor.run(into).is_ok());
     assert!(
         editor
-            .run(Command::RenameLayer {
+            .run(Command::RenameGroup {
                 id: group,
                 name: "Coast".into()
             })
@@ -572,10 +572,10 @@ fn deleting_a_group_asks_first_naming_it_and_its_contents() {
     assert!(!editor.map().contains(group) && !editor.map().contains(a));
 }
 
-/// Three Layers, the lowest inside a Group: the Group, its Layer, then the two others.
+/// Three Groups, the lowest inside a Group: the Group, its Group, then the two others.
 fn editor_with_a_group() -> (Editor, Vec<Id>) {
-    let (mut editor, a, _) = editor_with_two_layers();
-    editor.new_layer().unwrap();
+    let (mut editor, a, _) = editor_with_two_groups();
+    editor.new_empty_group().unwrap();
     let group = editor.new_group().unwrap();
     let command = move_command(editor.map(), a, DropTarget::Into(group)).unwrap();
     assert!(editor.run(command).is_ok());
@@ -700,7 +700,7 @@ fn the_menu_cuts_groups_and_deletes_the_selection() {
     assert!(harness.state().editor.has_clipboard());
     assert!(!harness.state().editor.map().contains(group));
 
-    // The Layer inside the first Group is empty, so no confirmation is asked.
+    // The Group inside the first Group is empty, so no confirmation is asked.
     let inner = ids[1];
     click_row(&mut harness, inner, egui::Modifiers::NONE);
     open_menu(&mut harness, inner);
@@ -711,21 +711,21 @@ fn the_menu_cuts_groups_and_deletes_the_selection() {
 
 #[test]
 fn the_menu_hides_locks_and_pins_the_whole_selection_in_one_undo_step() {
-    let (mut editor, a, b) = editor_with_two_layers();
+    let (mut editor, a, b) = editor_with_two_groups();
     editor.select(vec![a, b]);
     let mut harness = harness(editor);
     open_menu(&mut harness, a);
     harness.get_by_label("Hide 2 items").click();
     harness.run();
     let editor = &harness.state().editor;
-    assert!(!layer_data(editor, a).visible && !layer_data(editor, b).visible);
+    assert!(!group_data(editor, a).visible && !group_data(editor, b).visible);
     assert_eq!(editor.undo_label(), Some("Hide"));
 
     open_menu(&mut harness, a);
     harness.get_by_label("Lock 2 items").click();
     harness.run();
     let editor = &harness.state().editor;
-    assert!(layer_data(editor, a).locked && layer_data(editor, b).locked);
+    assert!(group_data(editor, a).locked && group_data(editor, b).locked);
     assert_eq!(editor.undo_label(), Some("Lock"));
 
     // Both locked now: the next menu offers Unlock, and one Undo undoes both.
@@ -733,16 +733,16 @@ fn the_menu_hides_locks_and_pins_the_whole_selection_in_one_undo_step() {
     harness.get_by_label("Unlock 2 items").click();
     harness.run();
     let editor = &harness.state().editor;
-    assert!(!layer_data(editor, a).locked && !layer_data(editor, b).locked);
+    assert!(!group_data(editor, a).locked && !group_data(editor, b).locked);
     harness.state_mut().editor.undo();
     harness.run();
     let editor = &harness.state().editor;
-    assert!(layer_data(editor, a).locked && layer_data(editor, b).locked);
+    assert!(group_data(editor, a).locked && group_data(editor, b).locked);
 }
 
 #[test]
 fn the_menu_on_a_mixed_selection_turns_the_flag_on_for_all() {
-    let (mut editor, a, b) = editor_with_two_layers();
+    let (mut editor, a, b) = editor_with_two_groups();
     editor
         .run(Command::SetMoveLocked {
             id: a,
@@ -755,13 +755,13 @@ fn the_menu_on_a_mixed_selection_turns_the_flag_on_for_all() {
     harness.get_by_label("Pin 2 items to Canvas").click();
     harness.run();
     let editor = &harness.state().editor;
-    assert!(layer_data(editor, a).pinned && layer_data(editor, b).pinned);
+    assert!(group_data(editor, a).pinned && group_data(editor, b).pinned);
     assert_eq!(editor.undo_label(), Some("Pin to Canvas"));
 }
 
 #[test]
 fn the_menu_on_an_unselected_row_acts_on_that_row_only() {
-    let (mut editor, a, b) = editor_with_two_layers();
+    let (mut editor, a, b) = editor_with_two_groups();
     editor.select(vec![a]);
     let mut harness = harness(editor);
     open_menu(&mut harness, b);
@@ -773,16 +773,16 @@ fn the_menu_on_an_unselected_row_acts_on_that_row_only() {
         .click();
     harness.run();
     let editor = &harness.state().editor;
-    assert!(layer_data(editor, a).visible);
-    assert!(!layer_data(editor, b).visible);
+    assert!(group_data(editor, a).visible);
+    assert!(!group_data(editor, b).visible);
     assert_eq!(editor.selection(), &[b]);
 }
 
-fn layer_data(editor: &Editor, id: Id) -> Layer {
-    let Some(Node::Layer(layer)) = editor.map().node(id) else {
+fn group_data(editor: &Editor, id: Id) -> Group {
+    let Some(Node::Group(group)) = editor.map().node(id) else {
         panic!("a Layer")
     };
-    layer.clone()
+    group.clone()
 }
 
 fn pointer(harness: &mut Harness<'static, Fixture>, pos: egui::Pos2, pressed: Option<bool>) {
@@ -800,7 +800,7 @@ fn pointer(harness: &mut Harness<'static, Fixture>, pos: egui::Pos2, pressed: Op
 
 #[test]
 fn depth_sort_is_in_the_layers_menu_and_nothing_sits_under_the_list() {
-    let (mut editor, a, b) = editor_with_two_layers();
+    let (mut editor, a, b) = editor_with_two_groups();
     editor.select(vec![a]);
     let mut harness = harness(editor);
     // The settings row is the only place for Opacity; the old sections and the Clipping
@@ -816,65 +816,65 @@ fn depth_sort_is_in_the_layers_menu_and_nothing_sits_under_the_list() {
         assert!(harness.query_by_label(label).is_none(), "{label}");
     }
 
-    // Depth sort is a checked item in the Layer's right-click menu.
+    // Depth sort is a checked item in the Group's right-click menu.
     open_menu(&mut harness, a);
     harness.get_by_label("Depth sort").click();
     harness.run();
     let editor = &harness.state().editor;
-    assert!(layer_data(editor, a).depth_sort);
-    assert!(!layer_data(editor, b).depth_sort);
+    assert!(group_data(editor, a).depth_sort);
+    assert!(!group_data(editor, b).depth_sort);
 }
 
 #[test]
-fn the_settings_row_acts_on_the_selection_or_the_active_layer() {
-    let (mut editor, a, b) = editor_with_two_layers();
+fn the_settings_row_acts_on_the_selection_or_the_active_group() {
+    let (mut editor, a, b) = editor_with_two_groups();
     editor.select(vec![b]);
     editor.select(Vec::new());
-    assert_eq!(editor.active_layer(), Some(b));
+    assert_eq!(editor.active_group(), Some(b));
     let mut harness = harness(editor);
-    // Nothing selected: the active Layer. Hide, Lock and Pin are one Undo step each.
+    // Nothing selected: the active Group. Hide, Lock and Pin are one Undo step each.
     harness.get_by_label("Hide").click();
     harness.run();
-    assert!(!layer_data(&harness.state().editor, b).visible);
+    assert!(!group_data(&harness.state().editor, b).visible);
     assert_eq!(harness.state().editor.undo_label(), Some("Hide"));
-    // The hidden Layer's own row shows an eye too; the settings row comes first.
+    // The hidden Group's own row shows an eye too; the settings row comes first.
     harness
         .get_all_by_label("Show")
         .next()
         .expect("the settings row")
         .click();
     harness.run();
-    assert!(layer_data(&harness.state().editor, b).visible);
+    assert!(group_data(&harness.state().editor, b).visible);
 
     harness.get_by_label("Pin to Canvas").click();
     harness.run();
-    assert!(layer_data(&harness.state().editor, b).pinned);
-    assert!(!layer_data(&harness.state().editor, a).pinned);
+    assert!(group_data(&harness.state().editor, b).pinned);
+    assert!(!group_data(&harness.state().editor, a).pinned);
     harness
         .get_all_by_label("Unpin from Canvas")
         .next()
         .expect("the settings row")
         .click();
     harness.run();
-    assert!(!layer_data(&harness.state().editor, b).pinned);
+    assert!(!group_data(&harness.state().editor, b).pinned);
 
-    // With two Layers selected it acts on both, as one Undo step.
+    // With two Groups selected it acts on both, as one Undo step.
     harness.state_mut().editor.select(vec![a, b]);
     harness.run();
     harness.get_by_label("Lock").click();
     harness.run();
     let editor = &harness.state().editor;
-    assert!(layer_data(editor, a).locked && layer_data(editor, b).locked);
+    assert!(group_data(editor, a).locked && group_data(editor, b).locked);
     assert_eq!(editor.undo_label(), Some("Lock"));
     harness.state_mut().editor.undo();
     harness.run();
     let editor = &harness.state().editor;
-    assert!(!layer_data(editor, a).locked && !layer_data(editor, b).locked);
+    assert!(!group_data(editor, a).locked && !group_data(editor, b).locked);
 }
 
 #[test]
-fn the_opacity_field_sets_every_selected_layer_in_one_undo_step() {
-    let (mut editor, a, b) = editor_with_two_layers();
+fn the_opacity_field_sets_every_selected_group_in_one_undo_step() {
+    let (mut editor, a, b) = editor_with_two_groups();
     editor.select(vec![a, b]);
     let mut harness = harness(editor);
     let field = harness.get_by_role_and_label(egui::accesskit::Role::SpinButton, "Opacity");
@@ -890,14 +890,14 @@ fn the_opacity_field_sets_every_selected_layer_in_one_undo_step() {
     harness.drop_at(start + egui::vec2(-32.0, 0.0));
     harness.run();
     let editor = &harness.state().editor;
-    let (oa, ob) = (layer_data(editor, a).opacity, layer_data(editor, b).opacity);
+    let (oa, ob) = (group_data(editor, a).opacity, group_data(editor, b).opacity);
     assert!(oa < 1.0 && (oa - ob).abs() < f32::EPSILON, "{oa} {ob}");
     assert_eq!(editor.undo_label(), Some("Change Opacity"));
 }
 
 #[test]
-fn a_layers_pin_shows_on_the_row_and_what_is_inside_it_shows_a_dashed_pin() {
-    let (mut editor, a, _) = editor_with_two_layers();
+fn a_groups_pin_shows_on_the_row_and_what_is_inside_it_shows_a_dashed_pin() {
+    let (mut editor, a, _) = editor_with_two_groups();
     let island = Id::new();
     editor
         .run(Command::CreateLandmass {
@@ -932,8 +932,8 @@ fn a_layers_pin_shows_on_the_row_and_what_is_inside_it_shows_a_dashed_pin() {
 }
 
 #[test]
-fn one_opacity_drag_in_the_layer_area_is_one_undo_step() {
-    let (mut editor, a, _) = editor_with_two_layers();
+fn one_opacity_drag_in_the_group_area_is_one_undo_step() {
+    let (mut editor, a, _) = editor_with_two_groups();
     editor.select(vec![a]);
     let mut harness = harness(editor);
     let before = harness.state().editor.undo_label().map(str::to_owned);
@@ -950,10 +950,10 @@ fn one_opacity_drag_in_the_layer_area_is_one_undo_step() {
     harness.run();
 
     let state = harness.state_mut();
-    assert!(layer_data(&state.editor, a).opacity < 1.0);
+    assert!(group_data(&state.editor, a).opacity < 1.0);
     assert_eq!(state.editor.undo_label(), Some("Change Opacity"));
     state.editor.undo();
-    assert_eq!(layer_data(&state.editor, a).opacity, 1.0);
+    assert_eq!(group_data(&state.editor, a).opacity, 1.0);
     assert_eq!(state.editor.undo_label().map(str::to_owned), before);
 }
 
@@ -1003,8 +1003,8 @@ fn a_rename_request_expands_the_row_and_opens_its_rename_box() {
 
 #[test]
 fn attach_to_layer_below_is_in_the_menu_and_the_rows_show_the_pair() {
-    // The lowest Layer has nothing below it, so it cannot attach.
-    let (editor, a, _) = editor_with_two_layers();
+    // The lowest Group has nothing below it, so it cannot attach.
+    let (editor, a, _) = editor_with_two_groups();
     let mut lowest = harness(editor);
     open_menu(&mut lowest, a);
     assert!(
@@ -1015,13 +1015,13 @@ fn attach_to_layer_below_is_in_the_menu_and_the_rows_show_the_pair() {
     );
 
     // `a` is below `b`, so b can attach to it.
-    let (editor, a, b) = editor_with_two_layers();
+    let (editor, a, b) = editor_with_two_groups();
     let mut harness = harness(editor);
     open_menu(&mut harness, b);
     harness.get_by_label("Attach to Layer Below").click();
     harness.run();
     let editor = &harness.state().editor;
-    assert!(layer_data(editor, b).attached);
+    assert!(group_data(editor, b).attached);
     assert_eq!(editor.undo_label(), Some("Attach to Layer Below"));
     // The attached row is indented with a clip arrow, and the Layer below it is underlined;
     // these are the only signs.
@@ -1035,7 +1035,7 @@ fn attach_to_layer_below_is_in_the_menu_and_the_rows_show_the_pair() {
     harness.get_by_label("Release from Layer Below").click();
     harness.run();
     let editor = &harness.state().editor;
-    assert!(!layer_data(editor, b).attached);
+    assert!(!group_data(editor, b).attached);
     assert_eq!(editor.undo_label(), Some("Release from Layer Below"));
     assert!(!RowState::of(editor.map(), a).attached_to);
 }
@@ -1044,32 +1044,32 @@ fn attach_to_layer_below_is_in_the_menu_and_the_rows_show_the_pair() {
 fn hide_lock_and_pin_show_off_on_and_mixed_and_one_click_turns_mixed_on_for_all() {
     type Set = fn(Id) -> Command;
     type Read = fn(&Editor, Id) -> bool;
-    // (off name, mixed name, on name, turns it on for one Layer, reads it from a Layer)
+    // (off name, mixed name, on name, turns it on for one Group, reads it from a Group)
     let cases: [(&str, &str, &str, Set, Read); 3] = [
         (
             "Hide",
             "Hide (Mixed)",
             "Show",
             |id| Command::SetVisible { id, visible: false },
-            |e, id| !layer_data(e, id).visible,
+            |e, id| !group_data(e, id).visible,
         ),
         (
             "Lock",
             "Lock (Mixed)",
             "Unlock",
             |id| Command::SetLocked { id, locked: true },
-            |e, id| layer_data(e, id).locked,
+            |e, id| group_data(e, id).locked,
         ),
         (
             "Pin to Canvas",
             "Pin to Canvas (Mixed)",
             "Unpin from Canvas",
             |id| Command::SetMoveLocked { id, locked: true },
-            |e, id| layer_data(e, id).pinned,
+            |e, id| group_data(e, id).pinned,
         ),
     ];
     for (off, mixed, on, set, read) in cases {
-        let (mut editor, a, b) = editor_with_two_layers();
+        let (mut editor, a, b) = editor_with_two_groups();
         editor.run(set(a)).unwrap();
         editor.select(vec![a, b]);
         let mut harness = harness(editor);
@@ -1097,13 +1097,13 @@ fn hide_lock_and_pin_show_off_on_and_mixed_and_one_click_turns_mixed_on_for_all(
 
 #[test]
 fn the_counts_follow_the_map_without_the_tree_being_shown() {
-    let (mut editor, _, _) = editor_with_two_layers();
+    let (mut editor, _, _) = editor_with_two_groups();
     let tree = LayerTree::default();
     assert_eq!(tree.counts_text(editor.map()), "0 Objects · 2 Groups");
     let id = Id::new();
     assert!(
         editor
-            .run(Command::CreateLayer {
+            .run(Command::CreateEmptyGroup {
                 id,
                 parent: None,
                 index: None,

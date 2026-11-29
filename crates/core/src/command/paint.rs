@@ -1,6 +1,6 @@
 //! The Commands that add, erase and delete paint strokes (ADR 0017).
 //!
-//! Strokes belong to the Map, not to a Layer or Object, so Locks don't apply.
+//! Strokes belong to the Map, not to a Group or Object, so Locks don't apply.
 
 use std::collections::HashSet;
 

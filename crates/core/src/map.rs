@@ -1,4 +1,4 @@
-//! The Map: a Canvas and one ordered tree of Layers and Objects.
+//! The Map: a Canvas and one ordered tree of Groups and Objects.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::LazyLock;
@@ -231,7 +231,7 @@ pub struct MapView {
     /// The paint strokes, first drawn lowest. Left out when there are none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub strokes: Vec<PaintStroke>,
-    /// The top-level Layers and Objects, first drawn lowest.
+    /// The top-level Groups and Objects, first drawn lowest.
     pub layers: Vec<Subtree>,
     /// The Assets and fonts embedded in the Map.
     #[serde(default, skip_serializing_if = "Embedded::is_empty")]
@@ -551,12 +551,12 @@ impl Map {
         self.entries.get(&id).map(|entry| &entry.node)
     }
 
-    /// The parent Layer of `id`, or `None` for a top-level node or an unknown id.
+    /// The parent Group of `id`, or `None` for a top-level node or an unknown id.
     pub fn parent(&self, id: Id) -> Option<Id> {
         self.entries.get(&id).and_then(|entry| entry.parent)
     }
 
-    /// The children of a Layer in Stacking order, or the top-level nodes for `None`.
+    /// The children of a Group in Stacking order, or the top-level nodes for `None`.
     pub fn children(&self, parent: Option<Id>) -> &[Id] {
         match parent {
             None => &self.root,
@@ -564,7 +564,7 @@ impl Map {
         }
     }
 
-    /// Every Layer and Object id, in no particular order.
+    /// Every Group and Object id, in no particular order.
     pub fn ids(&self) -> impl Iterator<Item = Id> + '_ {
         self.entries.keys().copied()
     }
@@ -596,7 +596,7 @@ impl Map {
         }
     }
 
-    /// `ancestor` itself, or any Layer above `id`.
+    /// `ancestor` itself, or any Group above `id`.
     pub fn is_ancestor_or_self(&self, ancestor: Id, id: Id) -> bool {
         let mut current = Some(id);
         while let Some(node) = current {
@@ -608,12 +608,12 @@ impl Map {
         false
     }
 
-    /// The children of `layer` in the order they draw, first lowest. Normally the tree order.
+    /// The children of `group` in the order they draw, first lowest. Normally the tree order.
     /// With Depth sort on, the Stamps take the places the Stamps held, ordered by Anchor
-    /// height with lower in front (ties keep tree order); Layers and other Objects stay put.
-    pub fn ordered_children(&self, layer: Id) -> Vec<Id> {
-        let mut children = self.children(Some(layer)).to_vec();
-        if !matches!(self.node(layer), Some(Node::Layer(l)) if l.depth_sort) {
+    /// height with lower in front (ties keep tree order); Groups and other Objects stay put.
+    pub fn ordered_children(&self, group: Id) -> Vec<Id> {
+        let mut children = self.children(Some(group)).to_vec();
+        if !matches!(self.node(group), Some(Node::Group(l)) if l.depth_sort) {
             return children;
         }
         let anchor_y = |id: Id| match self.node(id) {
@@ -638,15 +638,15 @@ impl Map {
     }
 
     /// The Objects that draw, first lowest: the tree in Stacking order, skipping hidden
-    /// Layers and Objects, except that a Layer's Lakes and Rivers draw above all its other content, so
+    /// Groups and Objects, except that a Group's Lakes and Rivers draw above all its other content, so
     /// water always lies over the land around it. At the top level, water draws above the other
-    /// Objects of its run: the Objects with no Layer between them (ADR 0018).
+    /// Objects of its run: the Objects with no Group between them (ADR 0018).
     pub fn draw_order(&self) -> Vec<Id> {
         let mut out = Vec::new();
         let mut lakes = Vec::new();
         for &id in &self.root {
             match self.node(id) {
-                Some(Node::Layer(_)) => {
+                Some(Node::Group(_)) => {
                     out.append(&mut lakes);
                     self.collect_draw_order(id, &mut out);
                 }
@@ -660,14 +660,14 @@ impl Map {
         out
     }
 
-    fn collect_draw_order(&self, layer: Id, out: &mut Vec<Id>) {
-        if !matches!(self.node(layer), Some(Node::Layer(l)) if l.visible) {
+    fn collect_draw_order(&self, group: Id, out: &mut Vec<Id>) {
+        if !matches!(self.node(group), Some(Node::Group(l)) if l.visible) {
             return;
         }
         let mut lakes = Vec::new();
-        for child in self.ordered_children(layer) {
+        for child in self.ordered_children(group) {
             match self.node(child) {
-                Some(Node::Layer(_)) => self.collect_draw_order(child, out),
+                Some(Node::Group(_)) => self.collect_draw_order(child, out),
                 Some(Node::Object(object)) if !object.visible => {}
                 Some(Node::Object(object)) if object.kind.is_water() => {
                     lakes.push(child);
@@ -715,9 +715,9 @@ impl Map {
     }
 
     /// The Objects that move or transform along with `ids` because of Links: the Objects
-    /// of every linked node (Objects inside a linked Layer, at any depth), except those in
+    /// of every linked node (Objects inside a linked Group, at any depth), except those in
     /// `ids` themselves, sorted. Fails if anything in a touched set is locked, itself or
-    /// through a Layer above it, or a linked Layer holds something locked: then nothing
+    /// through a Group above it, or a linked Group holds something locked: then nothing
     /// moves, so linked nodes never drift apart.
     pub fn linked_movers(&self, ids: &[Id]) -> Result<Vec<Id>, crate::CommandError> {
         let listed: HashSet<Id> = ids.iter().copied().collect();
@@ -735,7 +735,7 @@ impl Map {
                 let mut pending = vec![member];
                 while let Some(at) = pending.pop() {
                     match self.node(at) {
-                        Some(Node::Layer(_)) => pending.extend(self.children(Some(at))),
+                        Some(Node::Group(_)) => pending.extend(self.children(Some(at))),
                         Some(Node::Object(_)) if !listed.contains(&at) && seen.insert(at) => {
                             movers.push(at);
                         }
@@ -748,13 +748,13 @@ impl Map {
         Ok(movers)
     }
 
-    /// The first locked node among `id`, the Layers above it and everything inside it.
+    /// The first locked node among `id`, the Groups above it and everything inside it.
     fn locked_in_branch(&self, id: Id) -> Option<Id> {
         if self.node(id).is_some_and(Node::locked) {
             return Some(id);
         }
-        if let Some(layer) = self.locked_ancestor(id) {
-            return Some(layer);
+        if let Some(group) = self.locked_ancestor(id) {
+            return Some(group);
         }
         let mut pending = self.children(Some(id)).to_vec();
         while let Some(at) = pending.pop() {
@@ -767,7 +767,7 @@ impl Map {
     }
 
     /// The next free number for names that read `<prefix> 001`, `<prefix> 002`: one above the
-    /// highest in the Map now, or 1. Layers and Objects are counted together, so a number is not
+    /// highest in the Map now, or 1. Groups and Objects are counted together, so a number is not
     /// reused while the Map holds it.
     pub fn next_number(&self, prefix: &str) -> u32 {
         self.numbers
@@ -781,7 +781,7 @@ impl Map {
         numbered_name(prefix, self.next_number(prefix))
     }
 
-    /// The Layer just below `id` in its parent's Stacking order: the one `id` attaches to.
+    /// The Group just below `id` in its parent's Stacking order: the one `id` attaches to.
     pub fn layer_below(&self, id: Id) -> Option<Id> {
         let siblings = self.children(self.parent(id));
         let at = siblings.iter().position(|&sibling| sibling == id)?;
@@ -789,19 +789,19 @@ impl Map {
             .iter()
             .rev()
             .copied()
-            .find(|&sibling| matches!(self.node(sibling), Some(Node::Layer(_))))
+            .find(|&sibling| matches!(self.node(sibling), Some(Node::Group(_))))
     }
 
-    /// The Landmasses `id` is clipped to: from the nearest Layer above it that is attached
+    /// The Landmasses `id` is clipped to: from the nearest Group above it that is attached
     /// (every Landmass in the Layer below it, at any depth) or has a Clip (that one Landmass).
-    /// A Layer's own setting replaces the settings of the Layers around it. Empty when none.
+    /// A Group's own setting replaces the settings of the Groups around it. Empty when none.
     pub fn clip_targets(&self, id: Id) -> Vec<Id> {
-        for layer in std::iter::successors(self.parent(id), |&layer| self.parent(layer)) {
-            let Some(Node::Layer(node)) = self.node(layer) else {
+        for group in std::iter::successors(self.parent(id), |&group| self.parent(group)) {
+            let Some(Node::Group(node)) = self.node(group) else {
                 continue;
             };
             if node.attached {
-                return self.landmasses_under(self.layer_below(layer));
+                return self.landmasses_under(self.layer_below(group));
             }
             if let Some(clip) = node.clip {
                 return vec![clip];
@@ -810,10 +810,10 @@ impl Map {
         Vec::new()
     }
 
-    /// Every Landmass inside `layer`, at any depth.
-    fn landmasses_under(&self, layer: Option<Id>) -> Vec<Id> {
+    /// Every Landmass inside `group`, at any depth.
+    fn landmasses_under(&self, group: Option<Id>) -> Vec<Id> {
         let mut found = Vec::new();
-        let mut pending: Vec<Id> = layer.into_iter().collect();
+        let mut pending: Vec<Id> = group.into_iter().collect();
         while let Some(at) = pending.pop() {
             let children = self.children(Some(at));
             for &child in children {
@@ -821,7 +821,7 @@ impl Map {
                     Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_)) => {
                         found.push(child);
                     }
-                    Some(Node::Layer(_)) => pending.push(child),
+                    Some(Node::Group(_)) => pending.push(child),
                     _ => {}
                 }
             }
@@ -829,52 +829,52 @@ impl Map {
         found
     }
 
-    /// `id` is pinned to the Canvas: an Object that is itself, or a node inside a pinned Layer.
+    /// `id` is pinned to the Canvas: an Object that is itself, or a node inside a pinned Group.
     pub fn is_pinned(&self, id: Id) -> bool {
         std::iter::successors(Some(id), |&n| self.parent(n)).any(|n| match self.node(n) {
             Some(Node::Object(object)) => object.move_locked,
-            Some(Node::Layer(layer)) => layer.pinned,
+            Some(Node::Group(group)) => group.pinned,
             None => false,
         })
     }
 
-    /// The nearest pinned Layer above `id`, the one that makes `id` "pinned by parent".
+    /// The nearest pinned Group above `id`, the one that makes `id` "pinned by parent".
     pub fn pinned_ancestor(&self, id: Id) -> Option<Id> {
         std::iter::successors(self.parent(id), |&p| self.parent(p))
-            .find(|&ancestor| matches!(self.node(ancestor), Some(Node::Layer(l)) if l.pinned))
+            .find(|&ancestor| matches!(self.node(ancestor), Some(Node::Group(l)) if l.pinned))
     }
 
-    /// `id` is locked itself or through a Layer above it.
+    /// `id` is locked itself or through a Group above it.
     pub fn is_locked(&self, id: Id) -> bool {
         std::iter::successors(Some(id), |&n| self.parent(n))
             .any(|n| self.node(n).is_some_and(Node::locked))
     }
 
-    /// The nearest locked Layer above `id`, the one that makes `id` "locked by parent".
+    /// The nearest locked Group above `id`, the one that makes `id` "locked by parent".
     pub fn locked_ancestor(&self, id: Id) -> Option<Id> {
         std::iter::successors(self.parent(id), |&p| self.parent(p))
             .find(|&ancestor| self.node(ancestor).is_some_and(Node::locked))
     }
 
-    /// `id` is locked only through a Layer above it, not by its own Lock.
+    /// `id` is locked only through a Group above it, not by its own Lock.
     pub fn locked_by_parent(&self, id: Id) -> bool {
         self.node(id).is_some_and(|node| !node.locked()) && self.locked_ancestor(id).is_some()
     }
 
-    /// `id` is hidden itself or through a Layer above it, so it does not draw.
+    /// `id` is hidden itself or through a Group above it, so it does not draw.
     pub fn is_hidden(&self, id: Id) -> bool {
         std::iter::successors(Some(id), |&n| self.parent(n)).any(|n| match self.node(n) {
-            Some(Node::Layer(layer)) => !layer.visible,
+            Some(Node::Group(group)) => !group.visible,
             Some(Node::Object(object)) => !object.visible,
             None => false,
         })
     }
 
-    /// Whether Layers and Objects can be dragged into `id`: it must be a Layer that is not
-    /// locked, itself or through a Layer above it. A locked Group refuses new content as well
+    /// Whether Groups and Objects can be dragged into `id`: it must be a Group that is not
+    /// locked, itself or through a Group above it. A locked Group refuses new content as well
     /// as edits to what it holds.
     pub fn accepts_children(&self, id: Id) -> bool {
-        matches!(self.node(id), Some(Node::Layer(_))) && !self.is_locked(id)
+        matches!(self.node(id), Some(Node::Group(_))) && !self.is_locked(id)
     }
 
     /// Checks the tree's structural rules. A Map built only through Ops always passes.
@@ -889,7 +889,7 @@ impl Map {
             if entry.parent != parent {
                 return Err(InvariantError::WrongParent(id));
             }
-            if !entry.node.is_layer() && !entry.children.is_empty() {
+            if !entry.node.is_group() && !entry.children.is_empty() {
                 return Err(InvariantError::ObjectWithChildren(id));
             }
             stack.extend(entry.children.iter().map(|&child| (Some(id), child)));
@@ -910,7 +910,7 @@ impl Map {
             if self.contains(tree.id) || !ids.insert(tree.id) {
                 return Err(InvariantError::DuplicateId(tree.id));
             }
-            if !tree.node.is_layer() && !tree.children.is_empty() {
+            if !tree.node.is_group() && !tree.children.is_empty() {
                 return Err(InvariantError::ObjectWithChildren(tree.id));
             }
             stack.extend(&tree.children);
@@ -1045,7 +1045,7 @@ pub enum InvariantError {
     /// The id belongs to more than one node.
     #[error("id {0} appears more than once")]
     DuplicateId(Id),
-    /// The Object has children, which only Layers can.
+    /// The Object has children, which only Groups can.
     #[error("Object {0} has children; only Groups can")]
     ObjectWithChildren(Id),
     /// The node is listed as a child but does not exist.
@@ -1082,7 +1082,7 @@ pub(crate) fn numbered_name(prefix: &str, number: u32) -> String {
 /// A node's name, if it has one.
 pub(crate) fn node_name(node: &Node) -> Option<&str> {
     match node {
-        Node::Layer(layer) => Some(&layer.name),
+        Node::Group(group) => Some(&group.name),
         Node::Object(object) => object.name.as_deref(),
     }
 }

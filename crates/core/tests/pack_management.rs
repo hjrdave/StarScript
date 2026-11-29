@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use ssmap_core::asset::{DeleteError, InstallError, PackLibrary, PackRoots};
 use ssmap_core::{
-    Canvas, DistanceUnit, Id, Layer, Map, Node, Object, ObjectKind, Op, Scale, Stamp, Subtree,
+    Canvas, DistanceUnit, Group, Id, Map, Node, Object, ObjectKind, Op, Scale, Stamp, Subtree,
 };
 
 fn write_pack(dir: &Path, id: &str) {
@@ -180,21 +180,21 @@ fn a_user_pack_inside_the_built_in_folder_cannot_be_deleted() {
 fn usage_counts_stamps_of_the_pack() {
     let (_s, library) = setup();
     let mut map = Map::new(Canvas::new(64, 64, Scale::new(1.0, DistanceUnit::Miles)));
-    let layer = Id::new();
+    let group = Id::new();
     map.apply(Op::Insert {
         parent: None,
         index: 0,
         subtree: Subtree {
-            id: layer,
-            node: Node::Layer(Layer::new("L")),
+            id: group,
+            node: Node::Group(Group::new("L")),
             children: Vec::new(),
         },
     })
     .unwrap();
     for asset in ["core/one", "core/one", "other/two"] {
-        let index = map.children(Some(layer)).len();
+        let index = map.children(Some(group)).len();
         map.apply(Op::Insert {
-            parent: Some(layer),
+            parent: Some(group),
             index,
             subtree: Subtree {
                 id: Id::new(),

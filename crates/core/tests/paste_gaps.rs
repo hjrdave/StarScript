@@ -6,7 +6,7 @@
 )]
 
 use ssmap_core::{
-    AssetRef, Canvas, DistanceUnit, FontFace, Id, Label, LabelStyle, Layer, Map, Node, Object,
+    AssetRef, Canvas, DistanceUnit, FontFace, Group, Id, Label, LabelStyle, Map, Node, Object,
     ObjectKind, Scale, Stamp, Subtree,
 };
 
@@ -22,11 +22,11 @@ fn object(kind: ObjectKind) -> Subtree {
     }
 }
 
-/// A Layer holding `objects`, as a copied branch.
-fn layer_of(objects: Vec<Subtree>) -> Subtree {
+/// A Group holding `objects`, as a copied branch.
+fn group_of(objects: Vec<Subtree>) -> Subtree {
     Subtree {
         id: Id::new(),
-        node: Node::Layer(Layer::new("Copied")),
+        node: Node::Group(Group::new("Copied")),
         children: objects,
     }
 }
@@ -70,7 +70,7 @@ fn bundled(family: &str) -> bool {
 
 #[test]
 fn nothing_is_missing_when_the_map_has_it_all() {
-    let trees = vec![layer_of(vec![
+    let trees = vec![group_of(vec![
         stamp("pack/tree"),
         label(LabelStyle::DEFAULT_ID, Some("Cinzel")),
         label(LabelStyle::DEFAULT_ID, None),
@@ -81,7 +81,7 @@ fn nothing_is_missing_when_the_map_has_it_all() {
 
 #[test]
 fn an_asset_neither_installed_nor_embedded_is_missing_once() {
-    let trees = vec![layer_of(vec![
+    let trees = vec![group_of(vec![
         stamp("pack/tree"),
         stamp("pack/tree"),
         stamp("pack/rock"),
@@ -94,7 +94,7 @@ fn an_asset_neither_installed_nor_embedded_is_missing_once() {
 
 #[test]
 fn a_font_the_map_cannot_draw_is_missing() {
-    let trees = vec![layer_of(vec![
+    let trees = vec![group_of(vec![
         label(LabelStyle::DEFAULT_ID, Some("Papyrus")),
         label(LabelStyle::DEFAULT_ID, Some("Papyrus")),
     ])];
@@ -112,7 +112,7 @@ fn a_font_the_map_cannot_draw_is_missing() {
 
 #[test]
 fn an_unknown_label_style_falls_back_to_the_default_and_keeps_overrides() {
-    let trees = vec![layer_of(vec![label(Id::new(), None)])];
+    let trees = vec![group_of(vec![label(Id::new(), None)])];
     let gaps = map().paste_gaps(&trees, |_| true, bundled);
     assert_eq!(gaps.label_styles, 1);
 
@@ -127,7 +127,7 @@ fn an_unknown_label_style_falls_back_to_the_default_and_keeps_overrides() {
 
 #[test]
 fn fitting_leaves_what_the_map_has_alone() {
-    let mut trees = vec![layer_of(vec![
+    let mut trees = vec![group_of(vec![
         stamp("pack/tree"),
         label(LabelStyle::DEFAULT_ID, Some("Cinzel")),
     ])];

@@ -117,12 +117,13 @@ pub struct FillTexture {
 }
 
 impl FillTexture {
-    /// A texture of `asset` at a middling strength and size.
+    /// A texture of `asset` at a middling strength, with tiles large enough (256 Canvas units)
+    /// that the built-in textures don't visibly repeat at usual zooms (issue #712).
     pub fn new(asset: AssetRef) -> Self {
         Self {
             asset,
             amount: 0.5,
-            scale: 128.0,
+            scale: 256.0,
         }
     }
 

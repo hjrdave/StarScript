@@ -6,8 +6,8 @@ use crate::layer_tree::node_name;
 
 fn kind_noun(map: &Map, id: Id, plural: bool) -> &'static str {
     match (map.node(id), plural) {
-        (Some(Node::Layer(_)), false) => "Group",
-        (Some(Node::Layer(_)), true) => "Groups",
+        (Some(Node::Group(_)), false) => "Group",
+        (Some(Node::Group(_)), true) => "Groups",
         (Some(Node::Object(object)), plural) => match (&object.kind, plural) {
             (ObjectKind::Landmass(_), false) => "Landmass",
             (ObjectKind::Landmass(_), true) => "Landmasses",
@@ -26,10 +26,10 @@ fn kind_noun(map: &Map, id: Id, plural: bool) -> &'static str {
 }
 
 /// "2 Landmasses", "Stamp · Pine", or "Active Group: Roads" when nothing is selected.
-pub fn selection_summary(map: &Map, selection: &[Id], active_layer: Option<Id>) -> String {
+pub fn selection_summary(map: &Map, selection: &[Id], active_group: Option<Id>) -> String {
     match selection {
-        [] => active_layer
-            .map(|layer| format!("Active Group: {}", node_name(map, layer)))
+        [] => active_group
+            .map(|group| format!("Active Group: {}", node_name(map, group)))
             .unwrap_or_default(),
         [id] => {
             let noun = kind_noun(map, *id, false);
@@ -41,7 +41,7 @@ pub fn selection_summary(map: &Map, selection: &[Id], active_layer: Option<Id>) 
                     | ObjectKind::Lake(_)
                     | ObjectKind::River(_) => Some(node_name(map, *id)).filter(|name| name != noun),
                 },
-                Some(Node::Layer(layer)) => Some(layer.name.clone()),
+                Some(Node::Group(group)) => Some(group.name.clone()),
                 None => None,
             };
             match name {

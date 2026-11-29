@@ -4,13 +4,13 @@ impl Editor {
     /// Creates an empty Group named "Group 001" (the next free number) above the active one,
     /// or on top, selects it and returns its id (ADR 0018). The name stays until the container
     /// is renamed in code (#640 stage 5).
-    pub fn new_layer(&mut self) -> Option<Id> {
+    pub fn new_empty_group(&mut self) -> Option<Id> {
         self.new_group()
     }
 
     /// Creates an empty Group above the active one (or on top), selects it and returns its id.
     pub fn new_group(&mut self) -> Option<Id> {
-        let (parent, index) = match self.active_layer.filter(|&id| self.map.contains(id)) {
+        let (parent, index) = match self.active_group.filter(|&id| self.map.contains(id)) {
             Some(active) => {
                 let parent = self.map.parent(active);
                 let position = self
@@ -24,7 +24,7 @@ impl Editor {
         };
         let id = Id::new();
         let name = self.map.next_name("Group");
-        let command = Command::CreateLayer {
+        let command = Command::CreateEmptyGroup {
             id,
             parent,
             index,
@@ -47,12 +47,12 @@ impl Editor {
             .then_some(id)
     }
 
-    /// Dissolves the selected Layers and Groups, selecting what was inside. One Undo step.
+    /// Dissolves the selected Groups and Groups, selecting what was inside. One Undo step.
     pub fn ungroup_selection(&mut self) -> bool {
         let ids: Vec<Id> = self
             .selected_roots()
             .into_iter()
-            .filter(|&id| self.map.node(id).is_some_and(Node::is_layer))
+            .filter(|&id| self.map.node(id).is_some_and(Node::is_group))
             .collect();
         if ids.is_empty() {
             return false;
@@ -65,7 +65,7 @@ impl Editor {
     }
 
     /// The Objects that move or transform with the selection because of Links. When a linked
-    /// Layer or Object is locked nothing may move, so this says so in the status bar and
+    /// Group or Object is locked nothing may move, so this says so in the status bar and
     /// returns `None`.
     pub fn linked_movers(&mut self) -> Option<Vec<Id>> {
         match self.map.linked_movers(&self.selection) {
@@ -77,7 +77,7 @@ impl Editor {
         }
     }
 
-    /// Whether the selection holds two or more Layers or Objects to link.
+    /// Whether the selection holds two or more Groups or Objects to link.
     pub fn can_link(&self) -> bool {
         self.selection
             .iter()
@@ -86,7 +86,7 @@ impl Editor {
             > 1
     }
 
-    /// Links the selected Layers and Objects so they move and transform together, wherever
+    /// Links the selected Groups and Objects so they move and transform together, wherever
     /// they sit in the tree. One Undo step.
     pub fn link_selection(&mut self) -> bool {
         if !self.can_link() {
@@ -96,12 +96,12 @@ impl Editor {
         self.run(Command::Link { id: Id::new(), ids }).is_ok()
     }
 
-    /// Whether any selected Layer or Object is linked.
+    /// Whether any selected Group or Object is linked.
     pub fn can_unlink(&self) -> bool {
         self.selection.iter().any(|&id| self.map.is_linked(id))
     }
 
-    /// Takes the selected Layers and Objects out of their Link sets. One Undo step.
+    /// Takes the selected Groups and Objects out of their Link sets. One Undo step.
     pub fn unlink_selection(&mut self) -> bool {
         let ids: Vec<Id> = self
             .selection
@@ -208,11 +208,11 @@ impl Editor {
             return None;
         }
         let ids = self.selection.clone();
-        let only_layers = ids
+        let only_groups = ids
             .iter()
-            .all(|&id| self.map.node(id).is_some_and(Node::is_layer));
+            .all(|&id| self.map.node(id).is_some_and(Node::is_group));
         let (command, copies) = self.duplicate_command(&ids, [0.0, 0.0]);
-        let label = if only_layers {
+        let label = if only_groups {
             "Duplicate Group"
         } else {
             "Duplicate Objects"
@@ -227,23 +227,23 @@ impl Editor {
         done.is_some_and(|result| result.is_ok()).then_some(copies)
     }
 
-    /// Select All: selects every Object on the active Layer.
+    /// Select All: selects every Object on the active Group.
     pub fn select_all(&mut self) {
-        let objects = self.active_layer_objects();
+        let objects = self.active_group_objects();
         if !objects.is_empty() {
             self.select(objects);
         }
     }
 
-    /// Deselect: empties the Selection; the active Layer stays.
+    /// Deselect: empties the Selection; the active Group stays.
     pub fn deselect(&mut self) {
         self.select(Vec::new());
     }
 
-    /// Deletes the active Layer with what it holds. One Undo step.
-    pub fn delete_active_layer(&mut self) {
-        if let Some(layer) = self.active_layer.filter(|&id| self.map.contains(id)) {
-            self.select(vec![layer]);
+    /// Deletes the active Group with what it holds. One Undo step.
+    pub fn delete_active_group(&mut self) {
+        if let Some(group) = self.active_group.filter(|&id| self.map.contains(id)) {
+            self.select(vec![group]);
             self.delete_selection();
         }
     }

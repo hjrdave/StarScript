@@ -20,11 +20,11 @@ pub(crate) enum DropTarget {
     /// Just above the row in the list, which is just above it in the Stacking order.
     Above(Id),
     Below(Id),
-    /// On top of everything inside a Layer.
+    /// On top of everything inside a Group.
     Into(Id),
 }
 
-/// The visible rows, top of the Stacking order first, skipping collapsed Layers' contents.
+/// The visible rows, top of the Stacking order first, skipping collapsed Groups' contents.
 pub(crate) fn rows(map: &Map, collapsed: &HashSet<Id>) -> Vec<Row> {
     fn walk(
         map: &Map,
@@ -34,12 +34,12 @@ pub(crate) fn rows(map: &Map, collapsed: &HashSet<Id>) -> Vec<Row> {
         out: &mut Vec<Row>,
     ) {
         let children = match parent {
-            Some(layer) => map.ordered_children(layer),
+            Some(group) => map.ordered_children(group),
             None => map.children(None).to_vec(),
         };
         for &id in children.iter().rev() {
             out.push(Row { id, depth });
-            if map.node(id).is_some_and(Node::is_layer) && !collapsed.contains(&id) {
+            if map.node(id).is_some_and(Node::is_group) && !collapsed.contains(&id) {
                 walk(map, Some(id), depth + 1, collapsed, out);
             }
         }
@@ -50,7 +50,7 @@ pub(crate) fn rows(map: &Map, collapsed: &HashSet<Id>) -> Vec<Row> {
 }
 
 /// The Move Command for dropping `dragged` on `target`, or `None` if it would do nothing
-/// or move a Layer into itself.
+/// or move a Group into itself.
 pub(crate) fn move_command(map: &Map, dragged: Id, target: DropTarget) -> Option<Command> {
     let position = |id: Id| {
         map.children(map.parent(id))
@@ -60,7 +60,7 @@ pub(crate) fn move_command(map: &Map, dragged: Id, target: DropTarget) -> Option
     let (parent, mut index) = match target {
         DropTarget::Above(row) => (map.parent(row), position(row)? + 1),
         DropTarget::Below(row) => (map.parent(row), position(row)?),
-        DropTarget::Into(layer) => (Some(layer), map.children(Some(layer)).len()),
+        DropTarget::Into(group) => (Some(group), map.children(Some(group)).len()),
     };
     if let Some(parent) = parent
         && (map.is_ancestor_or_self(dragged, parent) || !map.accepts_children(parent))
@@ -87,7 +87,7 @@ pub(crate) fn move_command(map: &Map, dragged: Id, target: DropTarget) -> Option
     })
 }
 
-/// A Stamp inside a Layer with Depth sort on, whose place among its siblings is not its to pick.
+/// A Stamp inside a Group with Depth sort on, whose place among its siblings is not its to pick.
 pub(crate) fn is_depth_sorted_stamp(map: &Map, id: Id) -> bool {
     matches!(
         map.node(id),
@@ -97,14 +97,14 @@ pub(crate) fn is_depth_sorted_stamp(map: &Map, id: Id) -> bool {
         }))
     ) && matches!(
         map.parent(id).and_then(|p| map.node(p)),
-        Some(Node::Layer(layer)) if layer.depth_sort
+        Some(Node::Group(group)) if group.depth_sort
     )
 }
 
 pub(crate) fn node_name(map: &Map, id: Id) -> String {
     match map.node(id) {
-        Some(Node::Layer(layer)) if layer.name.trim().is_empty() => "Group".to_owned(),
-        Some(Node::Layer(layer)) => layer.name.clone(),
+        Some(Node::Group(group)) if group.name.trim().is_empty() => "Group".to_owned(),
+        Some(Node::Group(group)) => group.name.clone(),
         Some(Node::Object(Object {
             name: Some(name), ..
         })) => name.clone(),
@@ -120,9 +120,9 @@ pub(crate) fn node_name(map: &Map, id: Id) -> String {
     }
 }
 
-/// Whether the Layer just above `id` in its parent is attached to it.
+/// Whether the Group just above `id` in its parent is attached to it.
 fn is_attached_to(map: &Map, id: Id) -> bool {
-    if !map.node(id).is_some_and(Node::is_layer) {
+    if !map.node(id).is_some_and(Node::is_group) {
         return false;
     }
     let siblings = map.children(map.parent(id));
@@ -132,25 +132,25 @@ fn is_attached_to(map: &Map, id: Id) -> bool {
         .and_then(|at| {
             siblings[at + 1..]
                 .iter()
-                .find(|&&s| map.node(s).is_some_and(Node::is_layer))
+                .find(|&&s| map.node(s).is_some_and(Node::is_group))
         })
-        .is_some_and(|&above| matches!(map.node(above), Some(Node::Layer(layer)) if layer.attached))
+        .is_some_and(|&above| matches!(map.node(above), Some(Node::Group(group)) if group.attached))
 }
 
 /// How a row looks, apart from selection and hover.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct RowState {
-    /// A hidden Layer: slashed eye, name italic and dim.
+    /// A hidden Group: slashed eye, name italic and dim.
     pub hidden: bool,
     /// Locked itself: filled padlock.
     pub locked: bool,
-    /// Locked only through a Layer above: dashed padlock, dim name, not toggleable here.
+    /// Locked only through a Group above: dashed padlock, dim name, not toggleable here.
     pub locked_by_parent: bool,
     /// Pinned to the Canvas itself: filled pin.
     pub pinned: bool,
-    /// Pinned only through a Layer above: dashed pin, not toggleable here.
+    /// Pinned only through a Group above: dashed pin, not toggleable here.
     pub pinned_by_parent: bool,
-    /// An attached Layer: indented, with a clip arrow before its icon.
+    /// An attached Group: indented, with a clip arrow before its icon.
     pub attached: bool,
     /// The Layer below one that is attached to it: its name is underlined.
     pub attached_to: bool,
@@ -171,16 +171,16 @@ impl RowState {
         };
         let locked = node.locked();
         let pinned = match node {
-            Node::Layer(layer) => layer.pinned,
+            Node::Group(group) => group.pinned,
             Node::Object(object) => object.move_locked,
         };
         Self {
-            hidden: matches!(node, Node::Layer(layer) if !layer.visible),
+            hidden: matches!(node, Node::Group(group) if !group.visible),
             locked,
             locked_by_parent: !locked && map.is_locked(id),
             pinned,
             pinned_by_parent: !pinned && map.pinned_ancestor(id).is_some(),
-            attached: matches!(node, Node::Layer(layer) if layer.attached),
+            attached: matches!(node, Node::Group(group) if group.attached),
             attached_to: is_attached_to(map, id),
         }
     }
@@ -195,29 +195,29 @@ impl RowState {
     }
 }
 
-/// How many Objects and Layers the Map holds.
+/// How many Objects and Groups the Map holds.
 pub(crate) fn counts(map: &Map) -> (usize, usize) {
-    let layers = map
+    let groups = map
         .ids()
-        .filter(|&id| map.node(id).is_some_and(Node::is_layer))
+        .filter(|&id| map.node(id).is_some_and(Node::is_group))
         .count();
-    (map.ids().count() - layers, layers)
+    (map.ids().count() - groups, groups)
 }
 
 /// "3 Objects · 2 Groups".
-pub(crate) fn footer_text(objects: usize, layers: usize) -> String {
+pub(crate) fn footer_text(objects: usize, groups: usize) -> String {
     let plural =
         |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
     format!(
         "{} · {}",
         plural(objects, "Object", "Objects"),
-        plural(layers, "Group", "Groups")
+        plural(groups, "Group", "Groups")
     )
 }
 
 pub(crate) fn kind_icon(node: &Node) -> Icon {
     match node {
-        Node::Layer(_) => Icon::Layer,
+        Node::Group(_) => Icon::Layer,
         Node::Object(object) => match object.kind {
             ObjectKind::Landmass(_) => Icon::Landmass,
             ObjectKind::Lake(_) => Icon::Lake,

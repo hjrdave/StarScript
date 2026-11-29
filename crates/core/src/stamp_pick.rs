@@ -202,9 +202,9 @@ mod tests {
     #[test]
     fn the_topmost_stamp_under_the_point_wins() {
         let mut map = Map::new(Canvas::new(800, 600, Scale::new(1.0, DistanceUnit::Miles)));
-        let layer = Id::new();
-        map.execute(&Command::CreateLayer {
-            id: layer,
+        let group = Id::new();
+        map.execute(&Command::CreateEmptyGroup {
+            id: group,
             parent: None,
             index: None,
             name: "Assets".into(),
@@ -214,7 +214,7 @@ mod tests {
         for (id, x) in ids.iter().zip([200.0, 220.0]) {
             map.execute(&Command::CreateStamp {
                 id: *id,
-                parent: Some(layer),
+                parent: Some(group),
                 index: None,
                 stamp: Box::new(stamp([x, 200.0])),
             })
