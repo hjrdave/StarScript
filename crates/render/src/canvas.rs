@@ -733,9 +733,7 @@ impl CanvasRenderer {
             scissor.set(pass, Placement::OffCanvas);
             masks.draw_mask(pass, 0, CLIP_INSIDE);
             masks.draw_mask(pass, 1, 0);
-            for eraser in step.first_eraser..layer.erasers.len() {
-                masks.draw_mask(pass, 2 + eraser, 0);
-            }
+            masks.draw_masks(pass, 2 + step.first_eraser..2 + layer.erasers.len(), 0);
             if scissor.set(pass, Placement::Canvas) {
                 self.paint.draw_run(pass, run, true, filter);
             }

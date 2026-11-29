@@ -412,21 +412,37 @@ impl LyonRenderer {
     /// Sets the stencil to `value` under run `run` of the groups last given to
     /// [`LyonRenderer::set_runs`], without drawing colour.
     pub(crate) fn draw_mask(&self, pass: &mut wgpu::RenderPass<'_>, run: usize, value: u32) {
+        self.draw_masks(pass, run..run + 1, value);
+    }
+
+    /// Like [`LyonRenderer::draw_mask`] for every run in `runs`, setting the pipeline and
+    /// bindings once instead of once per run.
+    pub(crate) fn draw_masks(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        runs: Range<usize>,
+        value: u32,
+    ) {
+        if runs.is_empty() {
+            return;
+        }
         pass.set_stencil_reference(value);
         pass.set_bind_group(1, &self.textures, &[]);
         pass.set_pipeline(&self.mask);
         if let Some(resident) = self.drawn_resident() {
-            let Some(range) = resident.runs.get(run) else {
-                return;
-            };
             pass.set_bind_group(2, &self.resident_widths.bind_group, &[]);
-            for segment in &resident.segments[range.clone()] {
-                let Some(page) = self.resident_pages.get(segment.page) else {
+            for run in runs {
+                let Some(range) = resident.runs.get(run) else {
                     continue;
                 };
-                page.bind(pass);
-                for draw in &resident.draws[segment.draws.clone()] {
-                    pass.draw_indexed(draw.indices.clone(), 0, 0..1);
+                for segment in &resident.segments[range.clone()] {
+                    let Some(page) = self.resident_pages.get(segment.page) else {
+                        continue;
+                    };
+                    page.bind(pass);
+                    for draw in &resident.draws[segment.draws.clone()] {
+                        pass.draw_indexed(draw.indices.clone(), 0, 0..1);
+                    }
                 }
             }
             return;
@@ -434,12 +450,14 @@ impl LyonRenderer {
         let Some(mesh) = &self.mesh else { return };
         pass.set_bind_group(2, &mesh.widths.bind_group, &[]);
         for part in &mesh.parts {
-            let Some(range) = part.runs.get(run) else {
-                continue;
-            };
             part.bind(pass);
-            for draw in &part.draws[range.clone()] {
-                pass.draw_indexed(draw.indices.clone(), 0, 0..1);
+            for run in runs.clone() {
+                let Some(range) = part.runs.get(run) else {
+                    continue;
+                };
+                for draw in &part.draws[range.clone()] {
+                    pass.draw_indexed(draw.indices.clone(), 0, 0..1);
+                }
             }
         }
     }
