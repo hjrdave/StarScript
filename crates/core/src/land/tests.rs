@@ -321,3 +321,160 @@ fn an_irregular_erase_cuts_an_uneven_bite() {
     assert_eq!(ragged.0.len(), 1);
     assert!(stored_points(&ragged) > stored_points(&round));
 }
+
+/// What the cut was before #696: one boolean on the whole outline.
+fn full_difference(outline: &MultiPolygon, region: &MultiPolygon) -> MultiPolygon {
+    normalised(to_geo(outline).difference(&to_geo(region)))
+}
+
+/// Asserts `cut` is valid, stored-oriented land covering what `expected` covers.
+fn assert_same_land(cut: &MultiPolygon, expected: &MultiPolygon) {
+    use geo::Area;
+    assert!(cut.problem().is_none(), "{:?}", cut.problem());
+    assert_oriented(cut);
+    let apart = to_geo(cut).xor(&to_geo(expected)).unsigned_area();
+    assert!(
+        apart < 1e-6 * area(expected).max(1.0),
+        "the cuts differ by {apart}"
+    );
+}
+
+/// A rough coast of `n` vertices around the origin, radius about 1,000.
+fn rough_coast(n: u32) -> MultiPolygon {
+    let ring = (0..n)
+        .map(|i| {
+            let t = f64::from(i) / f64::from(n) * std::f64::consts::TAU;
+            let r = 1_000.0 + 40.0 * (t * 37.0).sin();
+            [r * t.cos(), r * t.sin()]
+        })
+        .collect();
+    MultiPolygon(vec![Polygon {
+        exterior: ring,
+        holes: Vec::new(),
+    }])
+}
+
+fn ring(region: MultiPolygon) -> Vec<Point> {
+    region.0.into_iter().next().unwrap().exterior
+}
+
+#[test]
+fn an_eraser_stroke_inside_land_leaves_the_coast_as_it_was() {
+    let coast = rough_coast(5_000);
+    let tolerance = simplify_tolerance(120.0, 1.0);
+    let at = |t: f64| {
+        let angle = t * std::f64::consts::PI;
+        [600.0 * angle.cos(), 600.0 * angle.sin()]
+    };
+    let mut cut = coast.clone();
+    for frame in 0..30 {
+        let t = f64::from(frame) / 30.0;
+        let region = brush_region(&[at(t), at(t + 1.0 / 30.0)], 120.0, tolerance);
+        let expected = full_difference(&cut, &region);
+        cut = difference(&cut, &region);
+        assert_same_land(&cut, &expected);
+        assert_eq!(cut.0.len(), 1);
+        assert_eq!(
+            cut.0[0].exterior, coast.0[0].exterior,
+            "the coast is untouched"
+        );
+        assert_eq!(cut.0[0].holes.len(), 1, "one channel, growing");
+    }
+}
+
+#[test]
+fn an_eraser_stroke_across_the_coast_still_bites_it() {
+    let coast = rough_coast(2_000);
+    let region = stroke_region(&[[900.0, 0.0], [1_100.0, 0.0]], 50.0);
+    let cut = difference(&coast, &region);
+    assert_same_land(&cut, &full_difference(&coast, &region));
+    assert!(cut.0[0].holes.is_empty(), "a bite, not a hole");
+    assert!(area(&cut) < area(&coast));
+}
+
+#[test]
+fn an_eraser_stroke_in_a_lake_changes_nothing() {
+    let holed = difference(&square(0.0, 1_000.0), &square(300.0, 700.0));
+    let region = stroke_region(&[[450.0, 500.0], [550.0, 500.0]], 20.0);
+    let cut = difference(&holed, &region);
+    assert_eq!(cut, holed);
+}
+
+#[test]
+fn a_stroke_joining_two_lakes_makes_one() {
+    let lakes = difference(
+        &difference(&square(0.0, 1_000.0), &square(200.0, 400.0)),
+        &square(600.0, 800.0),
+    );
+    assert_eq!(lakes.0[0].holes.len(), 2);
+    let region = stroke_region(&[[300.0, 300.0], [700.0, 700.0]], 30.0);
+    let cut = difference(&lakes, &region);
+    assert_same_land(&cut, &full_difference(&lakes, &region));
+    assert_eq!(cut.0[0].holes.len(), 1);
+}
+
+#[test]
+fn a_ring_cut_inside_land_leaves_an_island_with_its_lake() {
+    // A lake far from the ring's edges, then a square ring cut around it.
+    let land = difference(&square(0.0, 1_000.0), &square(480.0, 520.0));
+    let mut moat = ring(square(300.0, 700.0));
+    let mut inner = ring(square(350.0, 650.0));
+    inner.reverse();
+    let region = MultiPolygon(vec![Polygon {
+        exterior: std::mem::take(&mut moat),
+        holes: vec![inner],
+    }]);
+    let cut = difference(&land, &region);
+    assert_same_land(&cut, &full_difference(&land, &region));
+    assert_eq!(cut.0.len(), 2, "the coast and the island");
+    assert_eq!(cut.0[0].holes.len(), 1, "the moat");
+    assert_eq!(cut.0[1].holes.len(), 1, "the lake stays in the island");
+}
+
+#[test]
+fn a_cut_in_one_part_leaves_the_others_as_they_were() {
+    let mut parts = square(2_000.0, 2_100.0);
+    parts.0.extend(rough_coast(500).0);
+    assert!(parts.problem().is_none());
+    let region = stroke_region(&[[2_040.0, 2_050.0], [2_060.0, 2_050.0]], 5.0);
+    let cut = difference(&parts, &region);
+    assert_same_land(&cut, &full_difference(&parts, &region));
+    assert_eq!(cut.0.len(), 2, "the parts keep their order");
+    assert_eq!(cut.0[0].exterior, parts.0[0].exterior);
+    assert_eq!(cut.0[0].holes.len(), 1);
+    assert_eq!(cut.0[1], parts.0[1]);
+}
+
+#[test]
+fn a_clockwise_outline_is_cut_whole_and_comes_out_oriented() {
+    let mut clockwise = square(0.0, 1_000.0);
+    clockwise.0[0].exterior.reverse();
+    let region = stroke_region(&[[400.0, 500.0], [600.0, 500.0]], 20.0);
+    let cut = difference(&clockwise, &region);
+    assert_same_land(&cut, &full_difference(&clockwise, &region));
+    assert_eq!(cut.0[0].holes.len(), 1);
+}
+
+#[test]
+fn random_eraser_strokes_cut_as_the_whole_outline_boolean_does() {
+    let mut seed = 0x2545_f491_u64;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % 10_000) as f64 / 10_000.0
+    };
+    let mut land = rough_coast(3_000);
+    for _ in 0..150 {
+        let from = [next() * 2_000.0 - 1_000.0, next() * 2_000.0 - 1_000.0];
+        let to = [
+            from[0] + next() * 300.0 - 150.0,
+            from[1] + next() * 300.0 - 150.0,
+        ];
+        let region = stroke_region(&[from, to], 10.0 + next() * 60.0);
+        let expected = full_difference(&land, &region);
+        land = difference(&land, &region);
+        assert_same_land(&land, &expected);
+    }
+    assert!(land.0.iter().map(|p| p.holes.len()).sum::<usize>() > 5);
+}
