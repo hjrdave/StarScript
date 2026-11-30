@@ -66,6 +66,10 @@ pub enum Command {
     Subtract,
     SplitApart,
     ShuffleVariant,
+    /// Lines the selected Objects up, or a lone one on its board.
+    Align(crate::editor::Alignment),
+    /// Spreads three or more selected Objects out with equal gaps.
+    Distribute(crate::editor::Distribute),
     /// The Window menu's entry for the Map in this tab.
     ShowTab(usize),
     Credits,
@@ -245,6 +249,8 @@ pub struct State {
     pub can_combine: bool,
     pub can_split: bool,
     pub can_shuffle: bool,
+    pub can_align: bool,
+    pub can_distribute: bool,
     pub can_re_export: bool,
     /// Open Maps, in tab order.
     pub tabs: Vec<TabState>,
@@ -321,6 +327,32 @@ fn with_label(verb: &str, label: Option<&str>) -> String {
 }
 
 /// Every menu, in order, for the given state.
+/// The Object menu: combining, Variants, then aligning and distributing (issue 772).
+fn object_menu(state: &State, map: bool) -> Vec<Entry> {
+    use Command::*;
+    use Entry::Separator;
+    let mut entries = vec![
+        item(Union, "Union", map && state.can_combine),
+        item(Subtract, "Subtract", map && state.can_combine),
+        item(SplitApart, "Split Apart", map && state.can_split),
+        item(ShuffleVariant, "Shuffle Variant", map && state.can_shuffle),
+        Separator,
+    ];
+    entries.extend(
+        crate::editor::Alignment::ALL
+            .map(|align| item(Align(align), align.label(), map && state.can_align)),
+    );
+    entries.push(Separator);
+    entries.extend(crate::editor::Distribute::ALL.map(|distribute| {
+        item(
+            Distribute(distribute),
+            distribute.label(),
+            map && state.can_distribute,
+        )
+    }));
+    entries
+}
+
 pub fn menus(state: &State) -> Vec<Menu> {
     use Command::*;
     use Entry::Separator;
@@ -439,12 +471,7 @@ pub fn menus(state: &State) -> Vec<Menu> {
         },
         Menu {
             title: "Object",
-            entries: vec![
-                item(Union, "Union", map && state.can_combine),
-                item(Subtract, "Subtract", map && state.can_combine),
-                item(SplitApart, "Split Apart", map && state.can_split),
-                item(ShuffleVariant, "Shuffle Variant", map && state.can_shuffle),
-            ],
+            entries: object_menu(state, map),
         },
         Menu {
             title: "Window",

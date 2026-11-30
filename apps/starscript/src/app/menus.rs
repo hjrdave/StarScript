@@ -61,6 +61,8 @@ impl MapMakerApp {
         state.can_combine = editor.can_combine();
         state.can_split = editor.can_split();
         state.can_shuffle = editor.can_shuffle();
+        state.can_align = editor.can_align();
+        state.can_distribute = editor.can_distribute();
         state.can_re_export = self.re_export_target().is_some() && !self.win.export.is_running();
         state
     }
@@ -322,6 +324,14 @@ impl MapMakerApp {
             C::SplitApart => editor.split_selection(),
             C::ShuffleVariant => {
                 editor.shuffle_variants();
+            }
+            C::Align(align) => {
+                editor.end_open_gesture();
+                editor.align_selection(align);
+            }
+            C::Distribute(distribute) => {
+                editor.end_open_gesture();
+                editor.distribute_selection(distribute);
             }
             _ => {}
         }
