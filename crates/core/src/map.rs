@@ -197,6 +197,11 @@ impl MapDefaults {
     }
 }
 
+/// The deepest a node can sit in the Layer tree: a top-level node is at level 1 and its
+/// children at level 2. Building and freeing the tree recurse once per level, so a Map file
+/// nested deeper could overflow the stack on open.
+pub const MAX_NESTING: usize = 32;
+
 /// A node and all its descendants, in Stacking order (first child draws lowest).
 ///
 /// This is both the shape of the read view and the payload Ops use to insert and restore
@@ -211,6 +216,19 @@ pub struct Subtree {
     /// Its children, lowest in the Stacking order first, each with their own children.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub children: Vec<Subtree>,
+}
+
+impl Subtree {
+    /// How many levels the branch spans: 1 for an Object or an empty Group.
+    pub fn height(&self) -> usize {
+        let mut height = 0;
+        let mut stack = vec![(self, 1)];
+        while let Some((tree, level)) = stack.pop() {
+            height = height.max(level);
+            stack.extend(tree.children.iter().map(|child| (child, level + 1)));
+        }
+        height
+    }
 }
 
 /// A serialisable snapshot of a whole Map, for agents, tests and debugging.
@@ -347,6 +365,7 @@ impl Map {
             .filter(|name| crate::export::is_plain_file_name(name));
         map.brush_settings = view.brush_settings;
         for subtree in view.layers {
+            map.check_nesting(None, subtree.id, subtree.height())?;
             map.root.push(subtree.id);
             map.insert_subtree(None, subtree)?;
         }
@@ -940,6 +959,40 @@ impl Map {
         Ok(())
     }
 
+    /// The level `parent`'s children sit at: 1 at the top level.
+    fn level_below(&self, parent: Option<Id>) -> usize {
+        std::iter::successors(parent, |&p| self.parent(p)).count() + 1
+    }
+
+    /// How many levels `id` and its descendants span: 1 for an Object or an empty Group.
+    pub(crate) fn height(&self, id: Id) -> usize {
+        let mut height = 0;
+        let mut stack = vec![(id, 1)];
+        while let Some((id, level)) = stack.pop() {
+            height = height.max(level);
+            stack.extend(
+                self.children(Some(id))
+                    .iter()
+                    .map(|&child| (child, level + 1)),
+            );
+        }
+        height
+    }
+
+    /// A branch `height` levels tall, topped by `id`, fits under `parent` within
+    /// [`MAX_NESTING`].
+    pub(crate) fn check_nesting(
+        &self,
+        parent: Option<Id>,
+        id: Id,
+        height: usize,
+    ) -> Result<(), InvariantError> {
+        if self.level_below(parent) + height - 1 > MAX_NESTING {
+            return Err(InvariantError::TooDeep(id));
+        }
+        Ok(())
+    }
+
     /// Checks that `subtree` could be inserted: fresh, unique ids and no Object with children.
     pub(crate) fn check_insertable(&self, subtree: &Subtree) -> Result<(), InvariantError> {
         let mut ids = HashSet::new();
@@ -1118,6 +1171,9 @@ pub enum InvariantError {
     /// A paint stroke is not valid.
     #[error("paint stroke {0} is not valid: {1}")]
     InvalidStroke(Id, StrokeError),
+    /// The node, or one inside it, would sit deeper than [`MAX_NESTING`] levels.
+    #[error("{0} would put a node more than {MAX_NESTING} levels deep")]
+    TooDeep(Id),
 }
 
 /// `<prefix> NNN`: the prefix, a space and the number at least three digits wide.

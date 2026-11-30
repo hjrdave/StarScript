@@ -523,6 +523,7 @@ impl Map {
                 self.check_destination(*parent)?;
                 check_index(*index, self.children(*parent).len())?;
                 self.check_insertable(subtree)?;
+                self.check_nesting(*parent, subtree.id, subtree.height())?;
             }
             Op::Remove { id } => {
                 self.existing(*id)?;
@@ -544,6 +545,7 @@ impl Map {
                 {
                     return Err(OpError::MoveIntoSelf(*id));
                 }
+                self.check_nesting(*parent, *id, self.height(*id))?;
                 let mut len = self.children(*parent).len();
                 if self.parent(*id) == *parent {
                     len -= 1;

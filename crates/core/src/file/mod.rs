@@ -88,7 +88,7 @@ use uuid::Uuid;
 use crate::brush_settings::BrushSettings;
 use crate::export::ExportSettings;
 use crate::id::Id;
-use crate::map::{Board, Canvas, Map, MapDefaults, MapView, Subtree};
+use crate::map::{Board, Canvas, MAX_NESTING, Map, MapDefaults, MapView, Subtree};
 use crate::node::{Node, Object};
 use crate::paint::PaintStroke;
 
@@ -853,6 +853,7 @@ fn read_nodes(conn: &Connection) -> Result<(Vec<Subtree>, HashMap<Id, SavedRow>)
         }
     }
 
+    check_nesting(&saved)?;
     let groups = assemble(None, &mut by_parent);
     if let Some(orphan) = by_parent.values().flatten().next() {
         return Err(FileError::Damaged(format!(
@@ -861,6 +862,25 @@ fn read_nodes(conn: &Connection) -> Result<(Vec<Subtree>, HashMap<Id, SavedRow>)
         )));
     }
     Ok((groups, saved))
+}
+
+/// No row sits deeper than [`MAX_NESTING`], checked with a loop before `assemble` recurses
+/// once per level. A loop of parents also fails here.
+fn check_nesting(saved: &HashMap<Id, SavedRow>) -> Result<(), FileError> {
+    for (&id, row) in saved {
+        let mut level = 1;
+        let mut parent = row.parent;
+        while let Some(above) = parent {
+            level += 1;
+            if level > MAX_NESTING {
+                return Err(FileError::Damaged(format!(
+                    "{id} is nested more than {MAX_NESTING} levels deep, or in a loop"
+                )));
+            }
+            parent = saved.get(&above).and_then(|row| row.parent);
+        }
+    }
+    Ok(())
 }
 
 /// Builds the children of `parent` in `ord` order, taking them out of `by_parent`. Rows left
