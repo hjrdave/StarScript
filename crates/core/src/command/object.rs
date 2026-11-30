@@ -123,6 +123,13 @@ pub(super) fn transform(
         if let Some(problem) = geometry.problem() {
             return Err(CommandError::InvalidGeometry { id, problem });
         }
+        // A kept origin moves with the outline; without one, the first vertex does.
+        if let Some(origin) = super::land::kept_origin(map, id) {
+            ops.push(set(
+                id,
+                Property::RoughnessOrigin(Some(transform.apply(origin))),
+            ));
+        }
         ops.push(Op::ReplaceGeometry { id, geometry });
     }
     Ok(ops)

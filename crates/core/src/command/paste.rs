@@ -280,9 +280,18 @@ fn pasted_subtree(
         && !is_zero(&offset)
     {
         match &mut object.kind {
-            ObjectKind::Landmass(Landmass { geometry, .. })
-            | ObjectKind::Lake(Lake { geometry, .. }) => {
+            ObjectKind::Landmass(Landmass {
+                geometry,
+                roughness_origin,
+                ..
+            })
+            | ObjectKind::Lake(Lake {
+                geometry,
+                roughness_origin,
+                ..
+            }) => {
                 *geometry = geometry.transformed(translate);
+                *roughness_origin = roughness_origin.map(|origin| translate.apply(origin));
                 if let Some(problem) = geometry.problem() {
                     return Err(CommandError::InvalidGeometry { id, problem });
                 }
@@ -327,9 +336,18 @@ fn copied_subtree(
             }
         }
         Node::Object(object) if !is_zero(&offset) => match &mut object.kind {
-            ObjectKind::Landmass(Landmass { geometry, .. })
-            | ObjectKind::Lake(Lake { geometry, .. }) => {
+            ObjectKind::Landmass(Landmass {
+                geometry,
+                roughness_origin,
+                ..
+            })
+            | ObjectKind::Lake(Lake {
+                geometry,
+                roughness_origin,
+                ..
+            }) => {
                 *geometry = geometry.transformed(translate);
+                *roughness_origin = roughness_origin.map(|origin| translate.apply(origin));
                 if let Some(problem) = geometry.problem() {
                     return Err(CommandError::InvalidGeometry { id, problem });
                 }
