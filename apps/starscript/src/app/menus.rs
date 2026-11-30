@@ -1,10 +1,19 @@
 //! The menu bar, menu commands and keyboard shortcuts.
 
 use super::*;
+use crate::editor::Arrange;
 use crate::{tools, zoom};
 
 /// How much `[` and `]` shrink or grow the land brush.
 const BRUSH_SIZE_STEP: f64 = 1.25;
+
+/// The arrange Commands, in the order of `menu::State::can_arrange`.
+const ARRANGE_COMMANDS: [(menu::Command, Arrange); 4] = [
+    (menu::Command::BringForward, Arrange::Forward),
+    (menu::Command::SendBackward, Arrange::Backward),
+    (menu::Command::BringToFront, Arrange::Front),
+    (menu::Command::SendToBack, Arrange::Back),
+];
 
 impl MapMakerApp {
     /// Stops the egui handler from reacting to `command`'s key, or starts again.
@@ -61,6 +70,7 @@ impl MapMakerApp {
         state.can_combine = editor.can_combine();
         state.can_split = editor.can_split();
         state.can_shuffle = editor.can_shuffle();
+        state.can_arrange = ARRANGE_COMMANDS.map(|(_, how)| editor.can_arrange(how));
         state.can_re_export = self.re_export_target().is_some() && !self.win.export.is_running();
         state
     }
@@ -323,6 +333,18 @@ impl MapMakerApp {
             C::ShuffleVariant => {
                 editor.shuffle_variants();
             }
+            C::BringForward => {
+                editor.arrange_selection(Arrange::Forward);
+            }
+            C::SendBackward => {
+                editor.arrange_selection(Arrange::Backward);
+            }
+            C::BringToFront => {
+                editor.arrange_selection(Arrange::Front);
+            }
+            C::SendToBack => {
+                editor.arrange_selection(Arrange::Back);
+            }
             _ => {}
         }
     }
@@ -493,6 +515,13 @@ fn edit_shortcuts(
     } else if consume(input, off, menu::Command::Undo) {
         editor.undo();
     }
+    // Front and Back first: egui ignores an extra Shift, so ⌘] would also read as ⇧⌘].
+    for (command, how) in ARRANGE_COMMANDS.into_iter().rev() {
+        if consume(input, off, command) {
+            editor.arrange_selection(how);
+            break;
+        }
+    }
     if consume(input, off, menu::Command::Duplicate) {
         editor.duplicate_selection();
     }
@@ -624,6 +653,8 @@ fn egui_key(key: menu::Key) -> egui::Key {
         K::Z => egui::Key::Z,
         K::Plus => egui::Key::Plus,
         K::Minus => egui::Key::Minus,
+        K::BracketLeft => egui::Key::OpenBracket,
+        K::BracketRight => egui::Key::CloseBracket,
         K::Num(0) => egui::Key::Num0,
         K::Num(1) => egui::Key::Num1,
         K::Num(2) => egui::Key::Num2,
