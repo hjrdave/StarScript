@@ -37,10 +37,24 @@ pub enum InstallError {
         /// The folder of the pack that already uses it.
         existing: PathBuf,
     },
+    /// The pack's files are bigger than [`MAX_PACK_BYTES`] in all.
+    #[error("the pack is {bytes} bytes; the most a pack can be is {MAX_PACK_BYTES}")]
+    TooLarge {
+        /// The size of the files the pack would copy.
+        bytes: u64,
+    },
+    /// The pack folder holds more than [`MAX_PACK_FILES`] files to copy.
+    #[error("the pack has more than {MAX_PACK_FILES} files")]
+    TooManyFiles,
     /// Copying failed. Nothing is left half-installed.
     #[error("cannot install the pack: {0}")]
     Io(#[from] std::io::Error),
 }
+
+/// The most bytes an installed pack may copy, so picking the wrong folder can't fill the disk.
+pub const MAX_PACK_BYTES: u64 = 1 << 30;
+/// The most files an installed pack may copy.
+pub const MAX_PACK_FILES: usize = 10_000;
 
 /// Progress of an install, in bytes of pack files copied.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -135,9 +149,14 @@ impl PackLibrary {
                 existing: target,
             });
         }
-        let mut files = Vec::new();
-        collect_files(source, Path::new(""), &mut files)?;
+        let files = pack_files(source, &candidate)?;
+        if files.len() > MAX_PACK_FILES {
+            return Err(InstallError::TooManyFiles);
+        }
         let total = files.iter().map(|(_, size)| size).sum();
+        if total > MAX_PACK_BYTES {
+            return Err(InstallError::TooLarge { bytes: total });
+        }
         let mut state = InstallProgress { copied: 0, total };
         progress(state);
 
@@ -225,22 +244,38 @@ fn stamp_refs(map: &Map) -> Vec<&AssetRef> {
 }
 
 /// Regular files under `base/relative`, with sizes. Symlinks are skipped.
-fn collect_files(
-    base: &Path,
-    relative: &Path,
-    out: &mut Vec<(PathBuf, u64)>,
-) -> std::io::Result<()> {
-    for entry in std::fs::read_dir(base.join(relative))? {
+/// The files to copy from the pack folder `source`, relative to it, with their sizes: the
+/// manifest, every file it names, and the plain files beside the manifest (a licence or
+/// readme). Nothing else in the folder is copied, and links are skipped.
+fn pack_files(source: &Path, pack: &Pack) -> std::io::Result<Vec<(PathBuf, u64)>> {
+    let mut names: BTreeSet<PathBuf> = pack
+        .textures
+        .iter()
+        .map(|texture| texture.file.clone())
+        .chain(
+            pack.assets
+                .iter()
+                .flat_map(|asset| std::iter::once(&asset.file).chain(&asset.silhouette))
+                .cloned(),
+        )
+        .collect();
+    names.insert(PathBuf::from(PACK_MANIFEST));
+    for entry in std::fs::read_dir(source)? {
         let entry = entry?;
-        let kind = entry.file_type()?;
-        let path = relative.join(entry.file_name());
-        if kind.is_dir() {
-            collect_files(base, &path, out)?;
-        } else if kind.is_file() {
-            out.push((path, entry.metadata()?.len()));
+        if entry.file_type()?.is_file() {
+            names.insert(PathBuf::from(entry.file_name()));
+        }
+        if names.len() > MAX_PACK_FILES {
+            break;
         }
     }
-    Ok(())
+    names
+        .into_iter()
+        .map(|name| {
+            let size = std::fs::symlink_metadata(source.join(&name))?.len();
+            Ok((name, size))
+        })
+        .collect()
 }
 
 #[cfg(test)]

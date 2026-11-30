@@ -212,3 +212,87 @@ fn usage_counts_stamps_of_the_pack() {
     assert_eq!(library.pack_usage(&map, "none"), 0);
     assert_eq!(library.pack_assets_used(&map, "core").len(), 1);
 }
+
+#[test]
+fn install_copies_only_the_manifest_its_files_and_top_level_files() {
+    let (s, mut library) = setup();
+    write_pack(&s.incoming, "mine");
+    std::fs::write(s.incoming.join("LICENSE"), "CC0").unwrap();
+    std::fs::create_dir_all(s.incoming.join("unrelated/deep")).unwrap();
+    std::fs::write(s.incoming.join("unrelated/deep/big.bin"), "x").unwrap();
+    std::fs::write(s.incoming.join("art/unused.svg"), "<svg/>").unwrap();
+    library.install_pack(&s.incoming, &s.roots, |_| {}).unwrap();
+    let installed = s.roots.user.as_ref().unwrap().join("mine");
+    assert!(installed.join("pack.toml").is_file());
+    assert!(installed.join("art/one.svg").is_file());
+    assert!(installed.join("LICENSE").is_file());
+    assert!(!installed.join("unrelated").exists());
+    assert!(!installed.join("art/unused.svg").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_pack_file_that_is_a_link_is_refused() {
+    let (s, mut library) = setup();
+    write_pack(&s.incoming, "mine");
+    let outside = s.incoming.with_file_name("secret.svg");
+    std::fs::write(&outside, "<svg/>").unwrap();
+    std::fs::remove_file(s.incoming.join("art/one.svg")).unwrap();
+    std::os::unix::fs::symlink(&outside, s.incoming.join("art/one.svg")).unwrap();
+    let err = library
+        .install_pack(&s.incoming, &s.roots, |_| {})
+        .unwrap_err();
+    assert!(err.to_string().contains("is a link"), "{err}");
+    assert!(!s.roots.user.as_ref().unwrap().join("mine").exists());
+
+    // The same pack placed straight in the user packs folder doesn't load either.
+    let user = s.roots.user.clone().unwrap();
+    std::fs::create_dir_all(&user).unwrap();
+    std::fs::rename(&s.incoming, user.join("mine")).unwrap();
+    let (reloaded, problems) = PackLibrary::load(&s.roots);
+    assert!(reloaded.pack("mine").is_none());
+    assert!(!problems.is_empty());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_pack_file_through_a_linked_folder_is_refused() {
+    let (s, mut library) = setup();
+    write_pack(&s.incoming, "mine");
+    let elsewhere = s.incoming.with_file_name("elsewhere");
+    std::fs::rename(s.incoming.join("art"), &elsewhere).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, s.incoming.join("art")).unwrap();
+    let err = library
+        .install_pack(&s.incoming, &s.roots, |_| {})
+        .unwrap_err();
+    assert!(err.to_string().contains("outside the pack folder"), "{err}");
+}
+
+#[test]
+fn a_pack_over_the_size_limit_is_refused_before_copying() {
+    let (s, mut library) = setup();
+    write_pack(&s.incoming, "mine");
+    // A sparse file: its length counts, but it takes no disk space.
+    let big = std::fs::File::create(s.incoming.join("huge.bin")).unwrap();
+    big.set_len(ssmap_core::asset::MAX_PACK_BYTES + 1).unwrap();
+    assert!(matches!(
+        library.install_pack(&s.incoming, &s.roots, |_| {}),
+        Err(InstallError::TooLarge { .. })
+    ));
+    let user = s.roots.user.as_ref().unwrap();
+    assert!(!user.join("mine").exists());
+    assert!(!user.join(".installing-mine").exists());
+}
+
+#[test]
+fn a_pack_with_too_many_files_is_refused() {
+    let (s, mut library) = setup();
+    write_pack(&s.incoming, "mine");
+    for n in 0..=ssmap_core::asset::MAX_PACK_FILES {
+        std::fs::write(s.incoming.join(format!("{n}.txt")), "").unwrap();
+    }
+    assert!(matches!(
+        library.install_pack(&s.incoming, &s.roots, |_| {}),
+        Err(InstallError::TooManyFiles)
+    ));
+}

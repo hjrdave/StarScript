@@ -52,15 +52,12 @@ pub fn read_pack(dir: &Path, source: PackSource) -> Result<Pack, ManifestErrors>
 
     let mut errors = Vec::new();
     for texture in &pack.textures {
-        if !dir.join(&texture.file).is_file() {
+        if let Some(problem) = pack_file_problem(dir, &texture.file) {
             errors.push(ManifestError {
                 file: file.clone(),
                 asset: Some(format!("texture {}", texture.id)),
                 field: Some("file".into()),
-                message: format!(
-                    "`{}` does not exist in the pack folder",
-                    texture.file.display()
-                ),
+                message: format!("`{}` {problem}", texture.file.display()),
             });
         }
     }
@@ -68,12 +65,12 @@ pub fn read_pack(dir: &Path, source: PackSource) -> Result<Pack, ManifestErrors>
         let files = std::iter::once(("file", &asset.file))
             .chain(asset.silhouette.iter().map(|path| ("silhouette", path)));
         for (field, path) in files {
-            if !dir.join(path).is_file() {
+            if let Some(problem) = pack_file_problem(dir, path) {
                 errors.push(ManifestError {
                     file: file.clone(),
                     asset: Some(asset.id.clone()),
                     field: Some(field.into()),
-                    message: format!("`{}` does not exist in the pack folder", path.display()),
+                    message: format!("`{}` {problem}", path.display()),
                 });
             }
         }
@@ -83,6 +80,28 @@ pub fn read_pack(dir: &Path, source: PackSource) -> Result<Pack, ManifestErrors>
     } else {
         Err(ManifestErrors(errors))
     }
+}
+
+/// Why the file a manifest names at `relative` can't be used, if it can't. It must be a
+/// regular file inside the pack folder `dir`: a link could make the app read, and a Map then
+/// embed, a file from anywhere on disk.
+fn pack_file_problem(dir: &Path, relative: &Path) -> Option<&'static str> {
+    let path = dir.join(relative);
+    let missing = "does not exist in the pack folder";
+    let Ok(meta) = std::fs::symlink_metadata(&path) else {
+        return Some(missing);
+    };
+    if meta.file_type().is_symlink() {
+        return Some("is a link; a pack must hold the file itself");
+    }
+    if !meta.is_file() {
+        return Some(missing);
+    }
+    let inside = match (path.canonicalize(), dir.canonicalize()) {
+        (Ok(path), Ok(dir)) => path.starts_with(dir),
+        _ => false,
+    };
+    (!inside).then_some("is outside the pack folder")
 }
 
 /// Parses and validates manifest text. `file` is the manifest's path: errors name it, and its
