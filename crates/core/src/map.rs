@@ -953,7 +953,6 @@ impl Map {
         Ok(())
     }
 
-    /// Checks that `subtree` could be inserted: fresh, unique ids and no Object with children.
     /// The level `parent`'s children sit at: 1 at the top level.
     fn level_below(&self, parent: Option<Id>) -> usize {
         std::iter::successors(parent, |&p| self.parent(p)).count() + 1
@@ -988,6 +987,7 @@ impl Map {
         Ok(())
     }
 
+    /// Checks that `subtree` could be inserted: fresh, unique ids and no Object with children.
     pub(crate) fn check_insertable(&self, subtree: &Subtree) -> Result<(), InvariantError> {
         let mut ids = HashSet::new();
         let mut stack = vec![subtree];
