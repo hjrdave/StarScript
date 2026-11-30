@@ -198,6 +198,9 @@ pub struct LabelLayout {
     stops: Vec<CaretStop>,
 }
 
+/// How many slices a selection on an arched line is cut into.
+const ARC_SLICES: usize = 12;
+
 /// A place between two characters where a caret can stand, in the Label's own frame.
 #[derive(Clone, Copy, Debug)]
 struct CaretStop {
@@ -208,6 +211,37 @@ struct CaretStop {
     x: f32,
     top: f32,
     bottom: f32,
+    /// The arc its line is bent onto, if any.
+    arc: Option<Bend>,
+}
+
+/// The circle an arched line follows, in the Label's own frame before bending.
+#[derive(Clone, Copy, Debug)]
+struct Bend {
+    radius: f32,
+    /// The x of the line's middle, where the arc touches the baseline.
+    centre: f32,
+    baseline: f32,
+}
+
+impl CaretStop {
+    /// Where the point at height `y` over this stop falls once its line is bent onto the arc.
+    fn at(&self, x: f32, y: f32) -> [f64; 2] {
+        let Some(Bend {
+            radius,
+            centre,
+            baseline,
+        }) = self.arc
+        else {
+            return [f64::from(x), f64::from(y)];
+        };
+        let (sin, cos) = ((x - centre) / radius).sin_cos();
+        let up = y - baseline;
+        [
+            f64::from(centre + radius * sin - up * sin),
+            f64::from(baseline + radius - radius * cos + up * cos),
+        ]
+    }
 }
 
 /// The Label fields shaping depends on. Equal keys give equal layouts.
@@ -312,6 +346,11 @@ impl LabelLayout {
                 x,
                 top,
                 bottom,
+                arc: radius.map(|radius| Bend {
+                    radius,
+                    centre,
+                    baseline,
+                }),
             };
             for glyph in run.glyphs {
                 let index =
@@ -375,65 +414,62 @@ impl LabelLayout {
     }
 
     /// The caret before the `index`th character as a line from top to bottom on the Canvas,
-    /// or `None` past the end of the text. Only meant for a straight Label.
+    /// or `None` past the end of the text. On an arched Label it stands across the arc.
     pub fn caret(&self, label: &ResolvedLabel, index: usize) -> Option<[[f64; 2]; 2]> {
         let stop = self.stops.iter().find(|s| s.index == index)?;
-        let x = f64::from(stop.x);
         Some([
-            to_canvas(label, [x, f64::from(stop.top)]),
-            to_canvas(label, [x, f64::from(stop.bottom)]),
+            to_canvas(label, stop.at(stop.x, stop.top)),
+            to_canvas(label, stop.at(stop.x, stop.bottom)),
         ])
     }
 
-    /// The quads, one per line, behind the characters from `from` up to `to`, on the Canvas,
-    /// clockwise from the top-left.
+    /// The quads behind the characters from `from` up to `to`, on the Canvas, clockwise from
+    /// the top-left. A straight line has one quad; an arched line is cut into slices that
+    /// follow the curve.
     pub fn selection(&self, label: &ResolvedLabel, from: usize, to: usize) -> Vec<[[f64; 2]; 4]> {
-        self.selection_local(from, to)
-            .into_iter()
-            .map(|[min, max]| {
-                [
-                    [min[0], min[1]],
-                    [max[0], min[1]],
-                    [max[0], max[1]],
-                    [min[0], max[1]],
-                ]
-                .map(|corner| to_canvas(label, corner))
-            })
-            .collect()
+        let (from, to) = (from.min(to), from.max(to));
+        let mut lines: Vec<(CaretStop, f32, f32)> = Vec::new();
+        for stop in self.stops.iter().filter(|s| (from..=to).contains(&s.index)) {
+            match lines.iter_mut().find(|(first, ..)| first.line == stop.line) {
+                Some((_, min, max)) => {
+                    *min = min.min(stop.x);
+                    *max = max.max(stop.x);
+                }
+                None => lines.push((*stop, stop.x, stop.x)),
+            }
+        }
+        let mut quads = Vec::new();
+        for (stop, min, max) in lines {
+            if max <= min {
+                continue;
+            }
+            let slices = if stop.arc.is_some() { ARC_SLICES } else { 1 };
+            for i in 0..slices {
+                let x0 = min + (max - min) * i as f32 / slices as f32;
+                let x1 = min + (max - min) * (i + 1) as f32 / slices as f32;
+                quads.push(
+                    [
+                        stop.at(x0, stop.top),
+                        stop.at(x1, stop.top),
+                        stop.at(x1, stop.bottom),
+                        stop.at(x0, stop.bottom),
+                    ]
+                    .map(|corner| to_canvas(label, corner)),
+                );
+            }
+        }
+        quads
     }
 
     /// The number of characters before the caret stop nearest the Canvas point.
     pub fn nearest_index(&self, label: &ResolvedLabel, canvas_point: [f64; 2]) -> Option<usize> {
-        self.nearest_local(to_local(label, canvas_point))
-    }
-
-    fn selection_local(&self, from: usize, to: usize) -> Vec<[[f64; 2]; 2]> {
-        let (from, to) = (from.min(to), from.max(to));
-        let mut lines: Vec<(usize, [f32; 2])> = Vec::new();
-        for stop in self.stops.iter().filter(|s| (from..=to).contains(&s.index)) {
-            match lines.iter_mut().find(|(line, _)| *line == stop.line) {
-                Some((_, [min, max])) => {
-                    *min = min.min(stop.x);
-                    *max = max.max(stop.x);
-                }
-                None => lines.push((stop.line, [stop.x, stop.x])),
-            }
-        }
-        lines
-            .into_iter()
-            .filter_map(|(line, [min, max])| {
-                let stop = self.stops.iter().find(|s| s.line == line)?;
-                (max > min).then_some([
-                    [f64::from(min), f64::from(stop.top)],
-                    [f64::from(max), f64::from(stop.bottom)],
-                ])
-            })
-            .collect()
-    }
-
-    fn nearest_local(&self, local: [f64; 2]) -> Option<usize> {
-        let [x, y] = local;
+        let [x, y] = to_local(label, canvas_point);
         let near = |s: &&CaretStop| {
+            if s.arc.is_some() {
+                // Along the curve, so measure to the middle of the bent caret.
+                let [mx, my] = s.at(s.x, (s.top + s.bottom) / 2.0);
+                return ((mx - x).powi(2) + (my - y).powi(2)) as i64;
+            }
             let dy = (f64::from(s.top) + f64::from(s.bottom)) / 2.0 - y;
             (dy * dy * 1000.0 + (f64::from(s.x) - x).powi(2)) as i64
         };
@@ -815,6 +851,34 @@ mod tests {
             (left[1][0] + right[0][0]).abs() < 1e-3,
             "same width either way"
         );
+    }
+
+    #[test]
+    fn carets_selection_and_picking_follow_an_arch() {
+        let mut fonts = Fonts::bundled();
+        let mut text = label("Sea of Storms", "Cinzel");
+        text.arch = 0.5;
+        let layout = LabelLayout::shape(&mut fonts, &text);
+        let n = text.text.chars().count();
+        let (first, mid, last) = (
+            layout.caret(&text, 0).unwrap(),
+            layout.caret(&text, n / 2).unwrap(),
+            layout.caret(&text, n).unwrap(),
+        );
+        // An arch up: the ends sit lower than the middle, and the carets lean outwards.
+        assert!(first[0][1] > mid[0][1] + 10.0 && last[0][1] > mid[0][1] + 10.0);
+        assert!(first[0][0] != first[1][0], "the end caret is tilted");
+        // Every caret picks itself.
+        for i in 0..=n {
+            let c = layout.caret(&text, i).unwrap();
+            let middle = [(c[0][0] + c[1][0]) / 2.0, (c[0][1] + c[1][1]) / 2.0];
+            assert_eq!(layout.nearest_index(&text, middle), Some(i));
+        }
+        // The selection is several slices, and the ends of it lie off a straight line.
+        let quads = layout.selection(&text, 0, n);
+        assert!(quads.len() > 1);
+        let ys: Vec<f64> = quads.iter().map(|q| q[0][1]).collect();
+        assert!(ys[0] > ys[ys.len() / 2] + 10.0);
     }
 
     #[test]
