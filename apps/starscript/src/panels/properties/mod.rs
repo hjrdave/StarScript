@@ -247,7 +247,9 @@ impl PropertiesPanel {
                         };
                         let title = node_name(editor.map(), id);
                         self.object_header(ui, editor, &[id], &title, "Label");
-                        self.label_properties(ui, editor, id, &label);
+                        egui::Frame::NONE
+                            .inner_margin(egui::Margin::symmetric(theme::PANEL_INSET_X as i8, 0))
+                            .show(ui, |ui| self.label_properties(ui, editor, id, &label));
                     }
                     Some(Node::Object(object)) => {
                         self.object_properties(ui, editor, id, &object);
