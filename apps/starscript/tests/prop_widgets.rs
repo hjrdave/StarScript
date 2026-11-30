@@ -242,3 +242,37 @@ fn the_colour_popover_has_labelled_inputs_and_a_typed_hex_sets_the_colour() {
         Some((0x11, 0x22, 0x33))
     );
 }
+
+/// Rects of the text shapes painted last frame whose text contains `needle`.
+fn text_rects(harness: &Harness<'_, Fixture>, needle: &str) -> Vec<egui::Rect> {
+    harness
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::epaint::Shape::Text(text) if text.galley.text().contains(needle) => {
+                Some(text.galley.rect.translate(text.pos.to_vec2()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Clicking into a number field to type keeps the number on the same line and the same size.
+#[test]
+fn typing_in_a_number_field_keeps_the_text_where_it_was() {
+    let mut harness = harness(false);
+    let before = text_rects(&harness, "100");
+    assert_eq!(before.len(), 1, "the painted value");
+
+    // Click the value, not the label (the label is the scrub handle).
+    harness.get_by_value("100%").click();
+    harness.run();
+    let after = text_rects(&harness, "100");
+    assert_eq!(after.len(), 1, "the typed text");
+    let (b, a) = (before[0], after[0]);
+    assert!((b.center().y - a.center().y).abs() < 1.0, "{b:?} vs {a:?}");
+    assert!((b.height() - a.height()).abs() < 0.5, "{b:?} vs {a:?}");
+    // The unit is dropped on purpose, so the left edge (left-aligned value) stays put.
+    assert!((b.left() - a.left()).abs() < 0.5, "{b:?} vs {a:?}");
+}
