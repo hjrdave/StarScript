@@ -503,6 +503,73 @@ pub(crate) fn install_test_pack(editor: &mut Editor, attribution_required: bool)
     editor.set_sprites(SpriteStore::new(std::sync::Arc::new(library)));
 }
 
+/// Side of an Asset card's thumbnail.
+const THUMB: f32 = 40.0;
+
+/// An Asset card: the thumbnail (an empty placeholder without `art`), the name and subtitle,
+/// and `trailing` controls on the right. Shared by the Stamp tool and a selected Stamp.
+pub(crate) fn asset_card(
+    ui: &mut egui::Ui,
+    art: Option<ThumbArt>,
+    name: &str,
+    subtitle: &str,
+    trailing: impl FnOnce(&mut egui::Ui),
+) -> egui::Response {
+    let palette = theme::palette(ui.ctx());
+    egui::Frame::NONE
+        .outer_margin(egui::Margin::symmetric(theme::PANEL_INSET_X as i8, 0))
+        .inner_margin(egui::Margin::same(6))
+        .fill(palette.bg_raised)
+        .stroke(egui::Stroke::new(1.0, palette.border_subtle))
+        .corner_radius(theme::RADIUS_BUTTON)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                paint_thumb(ui, art);
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    ui.label(
+                        egui::RichText::new(name)
+                            .size(theme::BODY)
+                            .strong()
+                            .color(palette.text_primary),
+                    );
+                    ui.label(
+                        egui::RichText::new(subtitle)
+                            .size(theme::CAPTION)
+                            .color(palette.text_tertiary),
+                    );
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), trailing);
+            });
+        })
+        .response
+}
+
+/// The Asset's art on its tile, fitted inside.
+fn paint_thumb(ui: &mut egui::Ui, art: Option<ThumbArt>) {
+    let palette = theme::palette(ui.ctx());
+    let (rect, _) = ui.allocate_exact_size(egui::Vec2::splat(THUMB), egui::Sense::hover());
+    let fill = match &art {
+        Some(art) if art.light => palette.thumb_bg_light_art,
+        _ => palette.thumb_bg,
+    };
+    ui.painter().rect_filled(rect, theme::RADIUS_FIELD, fill);
+    let Some(ThumbArt { texture, .. }) = art else {
+        return;
+    };
+    let inner = rect.shrink(4.0);
+    let size = texture.size_vec2();
+    let scale = (inner.width() / size.x).min(inner.height() / size.y);
+    let fitted = egui::Rect::from_center_size(inner.center(), size * scale);
+    ui.painter().image(
+        texture.id(),
+        fitted,
+        egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+        egui::Color32::WHITE,
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

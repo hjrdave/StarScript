@@ -7,7 +7,7 @@ use eframe::egui;
 use ssmap_core::{AssetRef, Color, Command, Id, Landmass, Map, Node, ObjectKind, Stamp};
 
 use super::PropertiesPanel;
-use crate::asset_browser::{ThumbArt, load_art};
+use crate::asset_browser::{self, ThumbArt, load_art};
 use crate::editor::Editor;
 use crate::icons::{self, Icon};
 use crate::layer_tree::node_name;
@@ -16,9 +16,6 @@ use crate::theme;
 
 /// The colour a Stamp's line art takes when Tint is first chosen.
 const DEFAULT_TINT: Color = Color::rgb(0x7A, 0x2E, 0x2E);
-
-/// Side of the Asset card's thumbnail.
-const THUMB: f32 = 40.0;
 
 /// A selected Stamp: its id and its settings.
 pub(super) struct Member {
@@ -135,8 +132,34 @@ impl PropertiesPanel {
 
     /// The Asset's thumbnail, name and variant, with Shuffle variant and Replace Asset.
     fn asset_card(&mut self, ui: &mut egui::Ui, editor: &mut Editor, asset: &AssetRef) {
-        let palette = theme::palette(ui.ctx());
         let (name, subtitle) = editor.asset_card(asset);
+        let art = self.thumb_art(ui, editor, asset);
+        let mut shuffle = false;
+        let mut replace = false;
+        asset_browser::asset_card(ui, art, &name, &subtitle, |ui| {
+            replace = icons::icon_button(ui, Icon::Replace, "Replace Asset").clicked();
+            shuffle = ui
+                .add_enabled_ui(editor.can_shuffle(), |ui| {
+                    icons::icon_button(ui, Icon::Shuffle, "Shuffle variant")
+                })
+                .inner
+                .clicked();
+        });
+        if replace {
+            self.open_assets = true;
+        }
+        if shuffle {
+            editor.shuffle_variants();
+        }
+    }
+
+    /// The art of `asset`'s thumbnail, loaded once per Asset rather than every frame.
+    pub(super) fn thumb_art(
+        &mut self,
+        ui: &egui::Ui,
+        editor: &Editor,
+        asset: &AssetRef,
+    ) -> Option<ThumbArt> {
         if self
             .stamp_thumb
             .as_ref()
@@ -147,48 +170,7 @@ impl PropertiesPanel {
                 .and_then(|sprites| load_art(ui.ctx(), sprites, asset));
             self.stamp_thumb = Some((asset.clone(), art));
         }
-        let art = self.stamp_thumb.as_ref().and_then(|(_, art)| art.clone());
-        let mut shuffle = false;
-        egui::Frame::NONE
-            .outer_margin(egui::Margin::symmetric(theme::PANEL_INSET_X as i8, 0))
-            .inner_margin(egui::Margin::same(6))
-            .fill(palette.bg_raised)
-            .stroke(egui::Stroke::new(1.0, palette.border_subtle))
-            .corner_radius(theme::RADIUS_BUTTON)
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    paint_thumb(ui, art);
-                    ui.vertical(|ui| {
-                        ui.spacing_mut().item_spacing.y = 0.0;
-                        ui.label(
-                            egui::RichText::new(name)
-                                .size(theme::BODY)
-                                .strong()
-                                .color(palette.text_primary),
-                        );
-                        ui.label(
-                            egui::RichText::new(subtitle)
-                                .size(theme::CAPTION)
-                                .color(palette.text_tertiary),
-                        );
-                    });
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if icons::icon_button(ui, Icon::Replace, "Replace Asset").clicked() {
-                            self.open_assets = true;
-                        }
-                        shuffle = ui
-                            .add_enabled_ui(editor.can_shuffle(), |ui| {
-                                icons::icon_button(ui, Icon::Shuffle, "Shuffle variant")
-                            })
-                            .inner
-                            .clicked();
-                    });
-                });
-            });
-        if shuffle {
-            editor.shuffle_variants();
-        }
+        self.stamp_thumb.as_ref().and_then(|(_, art)| art.clone())
     }
 
     /// X, Y, Scale and Rotation in a 2 × 2 grid, then Flip and the board.
@@ -352,30 +334,6 @@ impl PropertiesPanel {
                 .collect()
         });
     }
-}
-
-/// The Asset's art on its tile, fitted inside.
-fn paint_thumb(ui: &mut egui::Ui, art: Option<ThumbArt>) {
-    let palette = theme::palette(ui.ctx());
-    let (rect, _) = ui.allocate_exact_size(egui::Vec2::splat(THUMB), egui::Sense::hover());
-    let fill = match &art {
-        Some(art) if art.light => palette.thumb_bg_light_art,
-        _ => palette.thumb_bg,
-    };
-    ui.painter().rect_filled(rect, theme::RADIUS_FIELD, fill);
-    let Some(ThumbArt { texture, .. }) = art else {
-        return;
-    };
-    let inner = rect.shrink(4.0);
-    let size = texture.size_vec2();
-    let scale = (inner.width() / size.x).min(inner.height() / size.y);
-    let fitted = egui::Rect::from_center_size(inner.center(), size * scale);
-    ui.painter().image(
-        texture.id(),
-        fitted,
-        egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
-        egui::Color32::WHITE,
-    );
 }
 
 #[cfg(test)]

@@ -207,7 +207,11 @@ impl PropertiesPanel {
                 if crate::tool_section::has_settings(tool) {
                     if tool == crate::tools::ToolId::Stamp {
                         crate::tool_section::place_on(ui, editor);
-                        self.tool_section.stamp_asset(ui, editor);
+                        let art = editor
+                            .selected_asset
+                            .clone()
+                            .and_then(|asset| self.thumb_art(ui, editor, &asset));
+                        self.tool_section.stamp_asset(ui, editor, art);
                         ui.add_space(theme::SPACING[2]);
                     }
                     crate::tool_section::tool_sections(ui, editor, alt);

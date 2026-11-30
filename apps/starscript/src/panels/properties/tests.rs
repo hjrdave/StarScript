@@ -929,6 +929,14 @@ fn stamp_shows_its_asset_and_scatter_settings_and_select_shows_no_tool_section()
     // The picker itself is the Assets section of the sidebar.
     assert!(harness.query_by_label("Tree (test-pack/tree)").is_none());
 
+    // With none chosen the card has an empty thumbnail; choosing one loads its art once.
+    assert!(harness.state().panel.stamp_thumb.is_none());
+    let tree: ssmap_core::AssetRef = "test-pack/tree".parse().unwrap();
+    harness.state_mut().editor.selected_asset = Some(tree.clone());
+    harness.run();
+    let shown = harness.state().panel.stamp_thumb.as_ref();
+    assert_eq!(shown.map(|(asset, _)| asset), Some(&tree));
+
     harness.state_mut().editor.active_tool = ToolId::Select;
     harness.run();
     for label in ["Density", "Choose Asset"] {
