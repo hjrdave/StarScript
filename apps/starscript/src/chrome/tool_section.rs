@@ -6,6 +6,7 @@
 use eframe::egui;
 use ssmap_core::scatter::Placement;
 
+use crate::asset_browser::{self, ThumbArt};
 use crate::editor::{DrawMode, Editor, LandMode};
 use crate::icons::{self, Icon};
 use crate::prop_widgets::{self, Provenance, ScrubSpec, SectionHeader};
@@ -103,7 +104,12 @@ impl ToolSection {
 impl ToolSection {
     /// The Asset the Stamp places, as a card that opens the Assets section where it is chosen.
     /// Shown by the Stamp tool when no Stamp is selected; a selected Stamp has its own card.
-    pub(crate) fn stamp_asset(&mut self, ui: &mut egui::Ui, editor: &Editor) {
+    pub(crate) fn stamp_asset(
+        &mut self,
+        ui: &mut egui::Ui,
+        editor: &Editor,
+        art: Option<ThumbArt>,
+    ) {
         let palette = theme::palette(ui.ctx());
         let card = editor
             .selected_asset
@@ -116,39 +122,12 @@ impl ToolSection {
             Some((name, _)) => format!("Choose Asset: {name}"),
             None => "Choose Asset".to_owned(),
         };
-        let response = egui::Frame::NONE
-            .inner_margin(egui::Margin::same(6))
-            .fill(palette.bg_raised)
-            .stroke(egui::Stroke::new(1.0, palette.border_subtle))
-            .corner_radius(theme::RADIUS_BUTTON)
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
-                        ui.spacing_mut().item_spacing.y = 0.0;
-                        ui.label(
-                            egui::RichText::new(name)
-                                .size(theme::BODY)
-                                .strong()
-                                .color(palette.text_primary),
-                        );
-                        ui.label(
-                            egui::RichText::new(subtitle)
-                                .size(theme::CAPTION)
-                                .color(palette.text_tertiary),
-                        );
-                    });
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let (rect, _) = ui.allocate_exact_size(
-                            egui::Vec2::splat(icons::GRID),
-                            egui::Sense::hover(),
-                        );
-                        icons::paint(ui, rect, Icon::ChevronRight, 14.0, palette.text_tertiary);
-                    });
-                });
-            })
-            .response
-            .interact(egui::Sense::click());
+        let response = asset_browser::asset_card(ui, art, &name, &subtitle, |ui| {
+            let (rect, _) =
+                ui.allocate_exact_size(egui::Vec2::splat(icons::GRID), egui::Sense::hover());
+            icons::paint(ui, rect, Icon::ChevronRight, 14.0, palette.text_tertiary);
+        })
+        .interact(egui::Sense::click());
         response.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), &label)
         });
