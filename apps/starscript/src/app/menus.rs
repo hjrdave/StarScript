@@ -1,6 +1,7 @@
 //! The menu bar, menu commands and keyboard shortcuts.
 
 use super::*;
+use crate::editor::Arrange;
 use crate::{tools, zoom};
 
 /// How much `[` and `]` shrink or grow the land brush.
@@ -61,6 +62,7 @@ impl MapMakerApp {
         state.can_combine = editor.can_combine();
         state.can_split = editor.can_split();
         state.can_shuffle = editor.can_shuffle();
+        state.can_arrange = Arrange::ALL.map(|way| editor.can_arrange(way));
         state.can_re_export = self.re_export_target().is_some() && !self.win.export.is_running();
         state
     }
@@ -323,6 +325,18 @@ impl MapMakerApp {
             C::ShuffleVariant => {
                 editor.shuffle_variants();
             }
+            C::BringForward => {
+                editor.arrange_selection(Arrange::Forward);
+            }
+            C::SendBackward => {
+                editor.arrange_selection(Arrange::Backward);
+            }
+            C::BringToFront => {
+                editor.arrange_selection(Arrange::Front);
+            }
+            C::SendToBack => {
+                editor.arrange_selection(Arrange::Back);
+            }
             _ => {}
         }
     }
@@ -514,6 +528,7 @@ fn edit_shortcuts(
             editor.delete_selection();
         }
     }
+    arrange_shortcuts(editor, input, off);
     if !popup_open
         && consume(input, off, menu::Command::CancelGesture)
         && !editor.cancel_open_gesture()
@@ -584,6 +599,34 @@ fn edit_shortcuts(
     }
 }
 
+/// ⌘] and ⌘[ bring the selection forward and send it backward; with Shift, to the front and
+/// back. Shifted first: egui ignores an extra Shift, so ⇧⌘] would also read as ⌘].
+fn arrange_shortcuts(
+    editor: &mut Editor,
+    input: &mut egui::InputState,
+    off: &HashSet<menu::Command>,
+) {
+    use menu::Command as C;
+    // ⇧] can come as the key it types, }, rather than ].
+    let shifted = |input: &mut egui::InputState, command: C, typed: egui::Key| {
+        consume(input, off, command)
+            || (!off.contains(&command)
+                && input.consume_key(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, typed))
+    };
+    let way = if shifted(input, C::BringToFront, egui::Key::CloseCurlyBracket) {
+        Arrange::Front
+    } else if shifted(input, C::SendToBack, egui::Key::OpenCurlyBracket) {
+        Arrange::Back
+    } else if consume(input, off, C::BringForward) {
+        Arrange::Forward
+    } else if consume(input, off, C::SendBackward) {
+        Arrange::Backward
+    } else {
+        return;
+    };
+    editor.arrange_selection(way);
+}
+
 /// Whether to show ⌘ in shortcut labels rather than Ctrl.
 const MAC: bool = cfg!(target_os = "macos");
 
@@ -624,6 +667,8 @@ fn egui_key(key: menu::Key) -> egui::Key {
         K::Z => egui::Key::Z,
         K::Plus => egui::Key::Plus,
         K::Minus => egui::Key::Minus,
+        K::OpenBracket => egui::Key::OpenBracket,
+        K::CloseBracket => egui::Key::CloseBracket,
         K::Num(0) => egui::Key::Num0,
         K::Num(1) => egui::Key::Num1,
         K::Num(2) => egui::Key::Num2,
@@ -739,5 +784,89 @@ mod tests {
         assert_eq!(press(egui::Key::Plus), Some(menu::Command::ZoomIn));
         assert_eq!(press(egui::Key::Minus), Some(menu::Command::ZoomOut));
         assert_eq!(press(egui::Key::A), None);
+    }
+
+    /// The Stacking order of `editor`'s only Group after `key` with `modifiers`, the tool
+    /// being `tool`, and the brush size.
+    fn after_key(
+        tool: ToolId,
+        key: egui::Key,
+        modifiers: egui::Modifiers,
+    ) -> (Vec<ssmap_core::Id>, Vec<ssmap_core::Id>, f64) {
+        use ssmap_core::{Canvas, DistanceUnit, Map, MultiPolygon, Polygon, Scale};
+        let mut editor = Editor::new(Map::new(Canvas::new(
+            100,
+            100,
+            Scale::new(1.0, DistanceUnit::Miles),
+        )));
+        let Some(group) = editor.new_empty_group() else {
+            panic!("a Group")
+        };
+        let ids: Vec<ssmap_core::Id> = (0..3)
+            .map(|i| {
+                let id = ssmap_core::Id::new();
+                let min = f64::from(i) * 20.0;
+                let created = editor.run(ssmap_core::Command::CreateLandmass {
+                    id,
+                    parent: Some(group),
+                    index: None,
+                    geometry: MultiPolygon(vec![Polygon {
+                        exterior: vec![[min, 0.0], [min + 10.0, 0.0], [min + 10.0, 10.0]],
+                        holes: vec![],
+                    }]),
+                    fill: None,
+                });
+                assert!(created.is_ok());
+                id
+            })
+            .collect();
+        editor.select(vec![ids[1]]);
+        editor.active_tool = tool;
+        let ctx = egui::Context::default();
+        let mut raw = egui::RawInput::default();
+        raw.events.push(egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        });
+        let mut output = ctx.run_ui(raw, |ui| {
+            ui.ctx()
+                .input_mut(|input| edit_shortcuts(&mut editor, input, &HashSet::new(), false));
+        });
+        output.textures_delta.clear();
+        let size = editor.brush_size_mut(ToolId::LandBrush, false).to_owned();
+        (ids, editor.map().children(Some(group)).to_vec(), size)
+    }
+
+    #[test]
+    fn command_brackets_arrange_and_bare_brackets_size_the_brush() {
+        let command = egui::Modifiers::COMMAND;
+        let shifted = egui::Modifiers::COMMAND | egui::Modifiers::SHIFT;
+        let (ids, order, _) = after_key(ToolId::Select, egui::Key::CloseBracket, command);
+        assert_eq!(order, [ids[0], ids[2], ids[1]], "⌘] brings forward");
+        let (ids, order, _) = after_key(ToolId::Select, egui::Key::OpenBracket, command);
+        assert_eq!(order, [ids[1], ids[0], ids[2]], "⌘[ sends backward");
+        // ⇧⌘] reaches egui as ] or as the } it types.
+        for key in [egui::Key::CloseBracket, egui::Key::CloseCurlyBracket] {
+            let (ids, order, _) = after_key(ToolId::Select, key, shifted);
+            assert_eq!(order, [ids[0], ids[2], ids[1]], "⇧⌘{key:?} brings to front");
+        }
+        for key in [egui::Key::OpenBracket, egui::Key::OpenCurlyBracket] {
+            let (ids, order, _) = after_key(ToolId::Select, key, shifted);
+            assert_eq!(order, [ids[1], ids[0], ids[2]], "⇧⌘{key:?} sends to back");
+        }
+        // With the Land Brush, ⌘] arranges and leaves the size; bare ] grows the brush.
+        let (_, _, before) = after_key(ToolId::LandBrush, egui::Key::A, egui::Modifiers::NONE);
+        let (ids, order, size) = after_key(ToolId::LandBrush, egui::Key::CloseBracket, command);
+        assert_eq!((order, size), (vec![ids[0], ids[2], ids[1]], before));
+        let (ids, order, size) = after_key(
+            ToolId::LandBrush,
+            egui::Key::CloseBracket,
+            egui::Modifiers::NONE,
+        );
+        assert_eq!(order, ids);
+        assert!(size > before, "{size} > {before}");
     }
 }

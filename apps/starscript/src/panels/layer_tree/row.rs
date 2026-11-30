@@ -476,6 +476,20 @@ fn row_context_menu(
             actions.push(Action::Delete(row.id));
             ui.close();
         }
+        ui.separator();
+        // The selection, if the row is part of it; otherwise the row alone.
+        let can = |way| {
+            if selected {
+                editor.can_arrange(way)
+            } else {
+                editor.can_arrange_ids(&[row.id], way)
+            }
+        };
+        if let Some(way) = crate::canvas_view::arrange_items(ui, can) {
+            actions.push(Action::Arrange(row.id, way));
+            ui.close();
+        }
+        ui.separator();
         let is_attached = super::model::attached(paint.node);
         let below = map.layer_below(row.id).is_some();
         let (label, attached) = if is_attached {

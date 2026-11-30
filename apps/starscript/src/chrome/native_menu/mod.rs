@@ -84,6 +84,11 @@ pub(crate) fn accelerator(shortcut: Shortcut) -> Option<Accelerator> {
         Key::Z => "z".to_owned(),
         Key::Plus => "+".to_owned(),
         Key::Minus => "-".to_owned(),
+        // macOS matches a key equivalent by the character typed, and ⇧] types }.
+        Key::OpenBracket if shortcut.shift => "{".to_owned(),
+        Key::CloseBracket if shortcut.shift => "}".to_owned(),
+        Key::OpenBracket => "[".to_owned(),
+        Key::CloseBracket => "]".to_owned(),
         Key::Num(n) => n.to_string(),
         Key::Tab | Key::Enter | Key::Escape | Key::Backspace => return None,
     };

@@ -103,6 +103,9 @@ enum Action {
     Link,
     /// Takes the selection out of its Link sets.
     Unlink,
+    /// Moves the selection (the row first, if it is not part of it) up or down the Stacking
+    /// order.
+    Arrange(Id, crate::editor::Arrange),
     FinishRename,
     CancelRename,
 }
@@ -275,6 +278,12 @@ impl LayerTree {
                 }
                 Action::Unlink => {
                     editor.unlink_selection();
+                }
+                Action::Arrange(id, way) => {
+                    if !editor.is_selected(id) {
+                        editor.select(vec![id]);
+                    }
+                    editor.arrange_selection(way);
                 }
                 Action::StartRename(id) => {
                     self.renaming = Some((id, node_name(editor.map(), id)));

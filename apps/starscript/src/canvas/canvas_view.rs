@@ -11,7 +11,7 @@ use ssmap_render::{
 };
 
 use crate::canvas_controls::{self, BannerAction};
-use crate::editor::Editor;
+use crate::editor::{Arrange, Editor};
 use crate::handles::{self, Bounds};
 use crate::tessellation::BackgroundTessellation;
 use crate::tools::{self, ToolId, ToolState};
@@ -557,6 +557,12 @@ impl CanvasView {
                 editor.group_selection();
                 ui.close();
             }
+            ui.separator();
+            if let Some(way) = arrange_items(ui, |way| editor.can_arrange(way)) {
+                editor.arrange_selection(way);
+                ui.close();
+            }
+            ui.separator();
             if ui
                 .add_enabled(has_selection, egui::Button::new("Delete"))
                 .clicked()
@@ -907,6 +913,26 @@ impl egui_wgpu::CallbackTrait for CanvasCallback {
             resources.presenter.draw(pass);
         }
     }
+}
+
+/// Bring Forward, Send Backward, Bring to Front and Send to Back, with their shortcuts, for a
+/// right-click menu. Each is enabled where `enabled` says it would move something. Returns the
+/// one clicked.
+pub(crate) fn arrange_items(
+    ui: &mut egui::Ui,
+    enabled: impl Fn(Arrange) -> bool,
+) -> Option<Arrange> {
+    let mut picked = None;
+    for way in Arrange::ALL {
+        let mut button = egui::Button::new(way.label());
+        if let Some(shortcut) = crate::menu::shortcut(way.command()) {
+            button = button.shortcut_text(shortcut.label(cfg!(target_os = "macos")));
+        }
+        if ui.add_enabled(enabled(way), button).clicked() {
+            picked = Some(way);
+        }
+    }
+    picked
 }
 
 #[cfg(test)]

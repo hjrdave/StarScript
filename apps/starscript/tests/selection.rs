@@ -10,7 +10,7 @@ mod common;
 
 use eframe::egui;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT as _, Queryable};
 use ssmap_app::MapMakerApp;
 use ssmap_core::{Canvas, DistanceUnit, Id, Scale};
 
@@ -317,4 +317,57 @@ fn the_panel_menu_pastes_what_the_canvas_copied() {
     harness.run();
     let editor = harness.state().editor();
     assert_eq!(editor.map().children(Some(group)).len(), before + 1);
+}
+
+#[test]
+fn the_menu_arranges_the_selection_in_the_stacking_order() {
+    let (mut harness, [a, b, c]) = app();
+    let group = harness
+        .state()
+        .editor()
+        .map()
+        .parent(c)
+        .expect("in the Group");
+    let order = |harness: &Harness<'static, MapMakerApp>| {
+        harness
+            .state()
+            .editor()
+            .map()
+            .children(Some(group))
+            .to_vec()
+    };
+    assert_eq!(order(&harness), [a, b, c]);
+    // C is on top already: it can only go down.
+    right_click(&mut harness, C);
+    // Each item's label ends with its shortcut, which differs by platform.
+    let label = |name: &str, mac: &str, other: &str| {
+        format!(
+            "{name} {}",
+            if cfg!(target_os = "macos") {
+                mac
+            } else {
+                other
+            }
+        )
+    };
+    let forward = label("Bring Forward", "⌘]", "Ctrl+]");
+    let backward = label("Send Backward", "⌘[", "Ctrl+[");
+    let front = label("Bring to Front", "⇧⌘]", "Ctrl+Shift+]");
+    let back = label("Send to Back", "⇧⌘[", "Ctrl+Shift+[");
+    let enabled = |harness: &Harness<'static, MapMakerApp>, item: &str| {
+        !harness
+            .get_by_role_and_label(egui::accesskit::Role::Button, item)
+            .accesskit_node()
+            .is_disabled()
+    };
+    assert!(!enabled(&harness, &forward));
+    assert!(!enabled(&harness, &front));
+    assert!(enabled(&harness, &backward));
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::Button, &back)
+        .click();
+    harness.run();
+    assert_eq!(order(&harness), [c, a, b]);
+    assert_eq!(harness.state().editor().undo_label(), Some("Send to Back"));
+    assert_eq!(selection(&harness), vec![c]);
 }
