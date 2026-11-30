@@ -95,6 +95,8 @@ enum Action {
     /// Hides, locks or pins the selection (the row first, if it is not part of it) in one
     /// Undo step.
     Flip(Id, settings_row::Toggle),
+    /// Restacks the selection (the row first, if it is not part of it).
+    Arrange(Id, crate::editor::Arrange),
     /// Wraps the selection in a Group.
     Group,
     /// Dissolves the selected Groups.
@@ -263,6 +265,12 @@ impl LayerTree {
                     }
                     let ids = editor.selection().to_vec();
                     settings_row::apply_toggle(editor, &ids, toggle);
+                }
+                Action::Arrange(id, how) => {
+                    if !editor.is_selected(id) {
+                        editor.select(vec![id]);
+                    }
+                    editor.arrange_selection(how);
                 }
                 Action::Group => {
                     editor.group_selection();
