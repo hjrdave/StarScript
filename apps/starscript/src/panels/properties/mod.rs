@@ -19,7 +19,7 @@ use ssmap_core::{AssetRef, Color, Command, Id, Map, MapTemplate, Node, ObjectKin
 
 use self::object_style::{FillTarget, Frame};
 use crate::asset_browser::ThumbArt;
-use crate::editor::Editor;
+use crate::editor::{Alignment, Distribution, Editor};
 use crate::icons::Icon;
 use crate::label_styles::StylePreviews;
 use crate::layer_tree::node_name;
@@ -567,4 +567,39 @@ fn selection_summary(map: &Map, ids: &[Id]) -> String {
         .map(|(&(one, many), n)| format!("{n} {}", if n == 1 { one } else { many }))
         .collect::<Vec<_>>()
         .join(" + ")
+}
+
+/// The icon row that lines the selected Objects up and spreads them out.
+pub(super) fn align_row(ui: &mut egui::Ui, editor: &mut Editor) {
+    let can_align = editor.can_align();
+    let can_distribute = editor.can_distribute();
+    let inset = egui::Margin::symmetric(theme::PANEL_INSET_X as i8, 0);
+    egui::Frame::NONE.inner_margin(inset).show(ui, |ui| {
+        ui.horizontal(|ui| {
+            for (icon, how) in [
+                (Icon::ObjectsLeft, Alignment::Left),
+                (Icon::ObjectsCentre, Alignment::Centre),
+                (Icon::ObjectsRight, Alignment::Right),
+                (Icon::ObjectsTop, Alignment::Top),
+                (Icon::ObjectsMiddle, Alignment::Middle),
+                (Icon::ObjectsBottom, Alignment::Bottom),
+            ] {
+                let hint = "Line the selected Objects up (a Link set moves as one)";
+                if prop_widgets::icon_action_enabled(ui, icon, how.label(), can_align, hint) {
+                    editor.align_selection(how);
+                }
+            }
+        });
+        ui.horizontal(|ui| {
+            for (icon, how) in [
+                (Icon::DistributeHorizontal, Distribution::Horizontally),
+                (Icon::DistributeVertical, Distribution::Vertically),
+            ] {
+                let hint = "Make the gaps between three or more Objects equal";
+                if prop_widgets::icon_action_enabled(ui, icon, how.label(), can_distribute, hint) {
+                    editor.distribute_selection(how);
+                }
+            }
+        });
+    });
 }

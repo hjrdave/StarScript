@@ -170,6 +170,14 @@ icons! {
     Pin, "Pin", "pin";
     PinFilled, "Pin filled", "pin-filled";
     PinDashed, "Pin dashed", "pin-dashed";
+    ObjectsLeft, "Align Objects left", "align-objects-left";
+    ObjectsCentre, "Align Objects centre", "align-objects-centre";
+    ObjectsRight, "Align Objects right", "align-objects-right";
+    ObjectsTop, "Align Objects top", "align-objects-top";
+    ObjectsMiddle, "Align Objects middle", "align-objects-middle";
+    ObjectsBottom, "Align Objects bottom", "align-objects-bottom";
+    DistributeHorizontal, "Distribute horizontally", "distribute-horizontal";
+    DistributeVertical, "Distribute vertically", "distribute-vertical";
 }
 
 /// Hand-hinted 1x replacements, by icon. None yet: the thinned 1 px stroke is crisp enough

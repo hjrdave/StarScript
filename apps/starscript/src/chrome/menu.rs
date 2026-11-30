@@ -4,6 +4,7 @@
 //! from the same list, so the two cannot drift apart. [`shortcut`] is also what the keyboard
 //! handler reads, so the label on an item is the key that runs it.
 
+use crate::editor::{Alignment, Distribution};
 use crate::tab_strip;
 
 /// Everything a menu item can do.
@@ -66,6 +67,10 @@ pub enum Command {
     Subtract,
     SplitApart,
     ShuffleVariant,
+    /// Lines the selected Objects up, or one on its Canvas or Art board.
+    AlignObjects(Alignment),
+    /// Spreads three or more selected Objects out with equal gaps.
+    DistributeObjects(Distribution),
     /// The Window menu's entry for the Map in this tab.
     ShowTab(usize),
     Credits,
@@ -245,6 +250,10 @@ pub struct State {
     pub can_combine: bool,
     pub can_split: bool,
     pub can_shuffle: bool,
+    /// The selection holds an Object to align.
+    pub can_align: bool,
+    /// The selection holds three or more Objects (Link sets count once) to distribute.
+    pub can_distribute: bool,
     pub can_re_export: bool,
     /// Open Maps, in tab order.
     pub tabs: Vec<TabState>,
@@ -310,6 +319,59 @@ fn checked(command: Command, title: impl Into<String>, enabled: bool, on: bool) 
         checked: Some(on),
         ..menu_item(command, title, enabled)
     })
+}
+
+/// The Object menu's entries.
+fn object_entries(state: &State, map: bool) -> Vec<Entry> {
+    use Command::*;
+    use Entry::Separator;
+    vec![
+        item(Union, "Union", map && state.can_combine),
+        item(Subtract, "Subtract", map && state.can_combine),
+        item(SplitApart, "Split Apart", map && state.can_split),
+        item(ShuffleVariant, "Shuffle Variant", map && state.can_shuffle),
+        Separator,
+        item(
+            AlignObjects(Alignment::Left),
+            "Align Left",
+            map && state.can_align,
+        ),
+        item(
+            AlignObjects(Alignment::Centre),
+            "Align Centre",
+            map && state.can_align,
+        ),
+        item(
+            AlignObjects(Alignment::Right),
+            "Align Right",
+            map && state.can_align,
+        ),
+        item(
+            AlignObjects(Alignment::Top),
+            "Align Top",
+            map && state.can_align,
+        ),
+        item(
+            AlignObjects(Alignment::Middle),
+            "Align Middle",
+            map && state.can_align,
+        ),
+        item(
+            AlignObjects(Alignment::Bottom),
+            "Align Bottom",
+            map && state.can_align,
+        ),
+        item(
+            DistributeObjects(Distribution::Horizontally),
+            "Distribute Horizontally",
+            map && state.can_distribute,
+        ),
+        item(
+            DistributeObjects(Distribution::Vertically),
+            "Distribute Vertically",
+            map && state.can_distribute,
+        ),
+    ]
 }
 
 /// "Undo" or "Undo Add Group".
@@ -439,12 +501,7 @@ pub fn menus(state: &State) -> Vec<Menu> {
         },
         Menu {
             title: "Object",
-            entries: vec![
-                item(Union, "Union", map && state.can_combine),
-                item(Subtract, "Subtract", map && state.can_combine),
-                item(SplitApart, "Split Apart", map && state.can_split),
-                item(ShuffleVariant, "Shuffle Variant", map && state.can_shuffle),
-            ],
+            entries: object_entries(state, map),
         },
         Menu {
             title: "Window",
@@ -551,6 +608,11 @@ mod tests {
             ("Object", Command::Subtract),
             ("Object", Command::SplitApart),
             ("Object", Command::ShuffleVariant),
+            ("Object", Command::AlignObjects(Alignment::Left)),
+            (
+                "Object",
+                Command::DistributeObjects(Distribution::Vertically),
+            ),
         ] {
             assert!(!find(&m, title, command).enabled, "{command:?}");
         }
@@ -562,6 +624,8 @@ mod tests {
             can_combine: true,
             can_split: true,
             can_shuffle: true,
+            can_align: true,
+            can_distribute: true,
             can_re_export: true,
             ..open()
         });
@@ -578,6 +642,11 @@ mod tests {
             ("Object", Command::Subtract),
             ("Object", Command::SplitApart),
             ("Object", Command::ShuffleVariant),
+            ("Object", Command::AlignObjects(Alignment::Left)),
+            (
+                "Object",
+                Command::DistributeObjects(Distribution::Vertically),
+            ),
         ] {
             assert!(find(&m, title, command).enabled, "{command:?}");
         }

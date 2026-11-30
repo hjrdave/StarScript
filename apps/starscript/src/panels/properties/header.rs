@@ -89,6 +89,7 @@ impl PropertiesPanel {
                 });
             });
         });
+        super::align_row(ui, editor);
         if toggled {
             let commands = ids
                 .iter()
