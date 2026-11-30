@@ -2,7 +2,7 @@
 
 use crate::geometry::Point;
 use crate::id::Id;
-use crate::map::{Map, Subtree};
+use crate::map::{MAX_CANVAS_SIDE, Map, Subtree};
 use crate::node::{Group, Node, Object, ObjectKind};
 use crate::op::{Op, Property};
 
@@ -144,13 +144,13 @@ pub(super) fn set_attached(map: &Map, id: Id, attached: bool) -> Result<Vec<Op>,
     Ok(ops)
 }
 
-/// Resizes the Canvas. The size must be at least 1 by 1 and the origin finite.
+/// Resizes the Canvas. Each side must be 1 to [`MAX_CANVAS_SIDE`] and the origin finite.
 pub(super) fn resize_canvas(
     origin: Point,
     width: u32,
     height: u32,
 ) -> Result<Vec<Op>, CommandError> {
-    if width == 0 || height == 0 {
+    if !(1..=MAX_CANVAS_SIDE).contains(&width) || !(1..=MAX_CANVAS_SIDE).contains(&height) {
         return Err(CommandError::InvalidCanvasSize { width, height });
     }
     if !origin.iter().all(|c| c.is_finite()) {
