@@ -3,7 +3,7 @@
 use crate::background::Background;
 use crate::geometry::Point;
 use crate::id::Id;
-use crate::map::{Board, Canvas, Map};
+use crate::map::{Board, Canvas, MAX_CANVAS_SIDE, Map};
 use crate::node::{Membership, Node};
 use crate::op::{Op, Property};
 
@@ -15,7 +15,7 @@ fn existing_board(map: &Map, id: Id) -> Result<&Board, CommandError> {
 }
 
 fn valid_rect(origin: Point, width: u32, height: u32) -> Result<(), CommandError> {
-    if width == 0 || height == 0 {
+    if !(1..=MAX_CANVAS_SIDE).contains(&width) || !(1..=MAX_CANVAS_SIDE).contains(&height) {
         return Err(CommandError::InvalidCanvasSize { width, height });
     }
     if !origin.iter().all(|c| c.is_finite()) {

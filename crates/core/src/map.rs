@@ -11,7 +11,7 @@ use crate::background::Background;
 use crate::brush_settings::BrushSettings;
 use crate::changes::{ChangeLog, Changes};
 use crate::color::Color;
-use crate::embedded::Embedded;
+use crate::embedded::{ContentHash, Embedded};
 use crate::export::ExportSettings;
 use crate::extra::Extra;
 use crate::fill::FillStyle;
@@ -22,6 +22,17 @@ use crate::node::{Landmass, Membership, Node, Object, ObjectKind};
 use crate::paint::{MAX_PAINT_STROKES, PaintStroke, StrokeError};
 use crate::roughness::Roughness;
 use crate::shore::{ShoreKind, ShoreStyle};
+
+/// The longest side a Canvas or Art board can have, in Canvas units.
+pub const MAX_CANVAS_SIDE: u32 = 1_000_000;
+
+/// Whether a board `width` by `height` at `origin` is one Commands could make: each side 1 to
+/// [`MAX_CANVAS_SIDE`] and the origin finite.
+pub(crate) fn is_valid_board_rect(origin: Point, width: u32, height: u32) -> bool {
+    (1..=MAX_CANVAS_SIDE).contains(&width)
+        && (1..=MAX_CANVAS_SIDE).contains(&height)
+        && origin.iter().all(|c| c.is_finite())
+}
 
 /// The bounded drawing area of a Map.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
@@ -337,6 +348,25 @@ impl Map {
 
     /// Builds a Map from a read view, as when loading.
     pub fn from_view(view: MapView) -> Result<Self, InvariantError> {
+        for canvas in std::iter::once(&view.canvas).chain(view.boards.iter().map(|b| &b.canvas)) {
+            if !is_valid_board_rect(canvas.origin, canvas.width, canvas.height) {
+                return Err(InvariantError::InvalidBoard {
+                    width: canvas.width,
+                    height: canvas.height,
+                    origin: canvas.origin,
+                });
+            }
+        }
+        // A file states each embedded file's hash; one that lies would let an Asset's art
+        // pass for another's.
+        if let Some(hash) = view
+            .embedded
+            .blobs
+            .iter()
+            .find_map(|(hash, blob)| (blob.hash() != *hash).then_some(*hash))
+        {
+            return Err(InvariantError::BlobHashMismatch(hash));
+        }
         let mut map = Self::new(view.canvas);
         let primary = view.primary.unwrap_or(Board::FIRST_ID);
         if view.boards.is_empty() {
@@ -1171,6 +1201,22 @@ pub enum InvariantError {
     /// A paint stroke is not valid.
     #[error("paint stroke {0} is not valid: {1}")]
     InvalidStroke(Id, StrokeError),
+    /// A board's sides are outside 1 to [`MAX_CANVAS_SIDE`], or its origin is not finite.
+    #[error(
+        "a board {width} by {height} at {origin:?} is not valid: each side must be 1 to \
+         {MAX_CANVAS_SIDE} and the origin finite"
+    )]
+    InvalidBoard {
+        /// The board's width.
+        width: u32,
+        /// The board's height.
+        height: u32,
+        /// The board's origin.
+        origin: Point,
+    },
+    /// An embedded file's bytes do not match the content hash it is stored under.
+    #[error("the embedded file stored as {0} does not match its content hash")]
+    BlobHashMismatch(ContentHash),
     /// The node, or one inside it, would sit deeper than [`MAX_NESTING`] levels.
     #[error("{0} would put a node more than {MAX_NESTING} levels deep")]
     TooDeep(Id),
