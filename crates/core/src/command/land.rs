@@ -4,13 +4,13 @@ use std::collections::HashSet;
 
 use crate::color::Color;
 use crate::fill::FillStyle;
-use crate::geometry::MultiPolygon;
+use crate::geometry::{MultiPolygon, Point};
 use crate::id::Id;
 use crate::land;
 use crate::map::{Map, Subtree};
 use crate::node::{Node, ObjectKind};
 use crate::op::{Op, Property};
-use crate::roughness::Roughness;
+use crate::roughness::{Roughness, first_vertex};
 use crate::shore::ShoreStyle;
 
 use super::CommandError;
@@ -30,7 +30,7 @@ pub(super) fn add_region(
     if let Some(problem) = geometry.problem() {
         return Err(CommandError::InvalidGeometry { id, problem });
     }
-    Ok(vec![Op::ReplaceGeometry { id, geometry }])
+    Ok(replace_outline(map, id, geometry))
 }
 
 pub(super) fn subtract_region(
@@ -53,7 +53,7 @@ pub(super) fn subtract_region(
         if geometry.is_empty() {
             emptied.push(id);
         } else {
-            ops.push(Op::ReplaceGeometry { id, geometry });
+            ops.extend(replace_outline(map, id, geometry));
         }
     }
     if !emptied.is_empty() {
@@ -100,10 +100,7 @@ pub(super) fn union_landmasses(map: &Map, ids: &[Id]) -> Result<Vec<Op>, Command
             problem,
         });
     }
-    let mut ops = vec![Op::ReplaceGeometry {
-        id: keeper,
-        geometry,
-    }];
+    let mut ops = replace_outline(map, keeper, geometry);
     let mut clipped: Vec<Id> = map
         .ids()
         .filter(|&id| matches!(map.node(id), Some(Node::Group(l)) if l.clip.is_some_and(|c| others.contains(&c))))
@@ -136,7 +133,7 @@ pub(super) fn subtract_landmasses(map: &Map, ids: &[Id]) -> Result<Vec<Op>, Comm
         if geometry.is_empty() {
             gone.push(id);
         } else {
-            ops.push(Op::ReplaceGeometry { id, geometry });
+            ops.extend(replace_outline(map, id, geometry));
         }
     }
     ops.extend(delete(map, &gone)?);
@@ -175,14 +172,14 @@ pub(super) fn split_apart(map: &Map, id: Id, new_ids: &[Id]) -> Result<Vec<Op>, 
         .iter()
         .position(|&c| c == id)
         .ok_or(CommandError::NotFound(id))?;
-    let mut ops = vec![Op::ReplaceGeometry {
-        id,
-        geometry: MultiPolygon(vec![parts[0].clone()]),
-    }];
+    let mut ops = replace_outline(map, id, MultiPolygon(vec![parts[0].clone()]));
+    // Every part keeps the coast it had, measured from where the whole was.
+    let origin = object.kind.roughness_origin();
     for (k, (&new, part)) in new_ids.iter().zip(&parts[1..]).enumerate() {
         let mut copy = object.clone();
         if let ObjectKind::Landmass(l) = &mut copy.kind {
             l.geometry = MultiPolygon(vec![part.clone()]);
+            l.roughness_origin = origin;
         }
         ops.push(Op::Insert {
             parent,
@@ -213,7 +210,31 @@ pub(super) fn node_edit(
     if let Some(problem) = geometry.problem() {
         return Err(CommandError::InvalidGeometry { id, problem });
     }
-    Ok(vec![Op::ReplaceGeometry { id, geometry }])
+    Ok(replace_outline(map, id, geometry))
+}
+
+/// Replaces the stored outline of Landmass or Lake `id` with `geometry`. Roughness measures
+/// from the first vertex while no origin is kept, so when the edit moves that vertex, the old
+/// one is kept as the origin first, and the coast the edit left alone keeps its detail (#736).
+pub(super) fn replace_outline(map: &Map, id: Id, geometry: MultiPolygon) -> Vec<Op> {
+    let mut ops = Vec::with_capacity(2);
+    if let Some(Node::Object(object)) = map.node(id)
+        && let Some(None) = object.kind.kept_roughness_origin()
+        && let Some(old) = object.kind.stored_geometry()
+        && first_vertex(old) != first_vertex(&geometry)
+    {
+        ops.push(set(id, Property::RoughnessOrigin(Some(first_vertex(old)))));
+    }
+    ops.push(Op::ReplaceGeometry { id, geometry });
+    ops
+}
+
+/// The origin kept with Landmass or Lake `id`, if it has one.
+pub(super) fn kept_origin(map: &Map, id: Id) -> Option<Point> {
+    match map.node(id)? {
+        Node::Object(object) => object.kind.kept_roughness_origin()?,
+        Node::Group(_) => None,
+    }
 }
 
 /// Like [`outlined`], but refuses Rivers, whose outlines follow their points: for edits to
