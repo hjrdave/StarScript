@@ -360,6 +360,12 @@ impl CanvasRenderer {
         self.stamps.patches
     }
 
+    /// How many times preparing the Stamps kept the unchanged ones at the start.
+    #[cfg(test)]
+    pub(crate) fn stamps_kept(&self) -> u64 {
+        self.stamps.kept
+    }
+
     pub fn new(device: &wgpu::Device, capabilities: GpuCapabilities) -> Self {
         let samples = capabilities.msaa_samples;
         let view_layout = uniform_layout(device, "view");
