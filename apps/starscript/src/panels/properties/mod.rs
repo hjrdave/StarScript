@@ -4,6 +4,8 @@ mod board;
 mod header;
 pub(crate) use board::BoardRequest;
 mod label;
+mod land_preview;
+pub(crate) use land_preview::install as install_land_preview;
 mod map;
 mod object_style;
 mod river;
@@ -215,6 +217,9 @@ impl PropertiesPanel {
                         ui.add_space(theme::SPACING[2]);
                     }
                     crate::tool_section::tool_sections(ui, editor, alt);
+                    if tool == crate::tools::ToolId::LandBrush {
+                        self.land_brush_land(ui, editor);
+                    }
                 } else if tool == crate::tools::ToolId::Select || editor.selection().is_empty() {
                     // Other tools hide a selection but keep it for the way back; with none,
                     // the hint or a selected board still shows.
@@ -317,6 +322,51 @@ impl PropertiesPanel {
             self.object_shore(ui, editor, &[id], Frame::Section);
             return;
         }
+        self.object_tabs(ui, editor, id, object, false);
+    }
+
+    /// Under the Land Brush's settings, the Landmass a stroke paints into: a preview of how it
+    /// looks, then its Fill, Shore and Shape tabs, each edit one Undo step as with Select. With
+    /// no Landmass selected, a hint, since the next stroke may make a new one.
+    fn land_brush_land(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
+        ui.add_space(theme::SPACING[3]);
+        let target = editor.land_brush_target().and_then(|id| {
+            let look = ssmap_render::LandLook::of(editor.map(), id)?;
+            let object = match editor.map().node(id) {
+                Some(Node::Object(object)) => object.clone(),
+                _ => return None,
+            };
+            Some((id, look, object))
+        });
+        prop_widgets::divider_section(
+            ui,
+            "Land",
+            |_| {},
+            |ui| match target {
+                Some((id, look, object)) => {
+                    caption(ui, &node_name(editor.map(), id));
+                    land_preview::show(ui, &look);
+                    ui.add_space(theme::SPACING[2]);
+                    self.object_tabs(ui, editor, id, &object, true);
+                }
+                None => caption(
+                    ui,
+                    "Paint to make a Landmass. The Landmass you paint into shows here, to edit its Fill, Shore and Shape.",
+                ),
+            },
+        );
+    }
+
+    /// The Fill, Shore and Shape tabs of Landmass or Lake `id`. Under the Land Brush (`brush`)
+    /// the Shape tab has Roughness only: Combine and the Board are for the Selection.
+    fn object_tabs(
+        &mut self,
+        ui: &mut egui::Ui,
+        editor: &mut Editor,
+        id: Id,
+        object: &ssmap_core::Object,
+        brush: bool,
+    ) {
         let landmass = matches!(object.kind, ObjectKind::Landmass(_));
         match object_tab(ui) {
             ObjectTab::Fill => {
@@ -335,6 +385,9 @@ impl PropertiesPanel {
             }
             ObjectTab::Shape => {
                 self.object_roughness(ui, editor, &[id], Frame::Tab);
+                if brush {
+                    return;
+                }
                 if landmass {
                     ui.add_space(theme::SPACING[3]);
                     self.combine(ui, editor, Frame::Tab);

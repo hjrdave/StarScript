@@ -1287,3 +1287,39 @@ fn with_no_group_active_select_all_eraser_and_paste_act_on_the_top_level() {
     assert!(!editor.map.contains(top));
     assert!(editor.map.contains(inside));
 }
+
+#[test]
+fn the_land_brush_adds_to_the_last_selected_landmass() {
+    let mut editor = editor();
+    let island = Id::new();
+    assert!(
+        editor
+            .run(Command::CreateLandmass {
+                id: island,
+                parent: None,
+                index: None,
+                geometry: square(0.0, 50.0),
+                fill: None,
+            })
+            .is_ok()
+    );
+    editor.select(Vec::new());
+    assert_eq!(editor.land_brush_target(), None);
+    let lake = Id::new();
+    assert!(
+        editor
+            .run(Command::CreateLake {
+                id: lake,
+                parent: None,
+                index: None,
+                geometry: square(10.0, 5.0),
+                fill: None,
+            })
+            .is_ok()
+    );
+    // A Lake is not land: the Landmass before it is the one painted into.
+    editor.select(vec![island, lake]);
+    assert_eq!(editor.land_brush_target(), Some(island));
+    editor.select(vec![lake]);
+    assert_eq!(editor.land_brush_target(), None);
+}

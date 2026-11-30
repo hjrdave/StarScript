@@ -7,6 +7,19 @@ impl Editor {
         if erase { "Erase Land" } else { "Paint Land" }
     }
 
+    /// The Landmass a land brush stroke adds to, whatever it covers: the last selected
+    /// Landmass, as [`land::brush_command`] picks it. A stroke's new Landmass becomes the
+    /// Selection, so after the first stroke this is the land being painted. `None` with no
+    /// Landmass selected, when a stroke adds to the Landmass under its start or makes a new one.
+    pub fn land_brush_target(&self) -> Option<Id> {
+        self.selection.iter().rev().copied().find(|&id| {
+            matches!(
+                self.map.node(id),
+                Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_))
+            )
+        })
+    }
+
     /// Finishes the land brush stroke whose gesture `id` opened: runs the one Command the brush
     /// rules choose ([`land::brush_command`]) and commits it as the gesture's Undo step. A new
     /// Landmass becomes the Selection, so the next stroke merges into it. A stroke that changes
