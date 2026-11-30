@@ -6,6 +6,7 @@ mod caches;
 mod clipboard;
 mod gesture;
 mod history;
+mod nudge;
 mod paste;
 mod placement;
 mod rivers;
@@ -45,6 +46,7 @@ use caches::Caches;
 use clipboard::ClipboardSlot;
 use gesture::OpenGesture;
 pub use gesture::{Gesture, GestureId};
+pub(crate) use nudge::NUDGE_PAUSE;
 pub use rivers::DEFAULT_RIVER_WIDTH;
 
 pub use ssmap_core::{DEFAULT_BRUSH_IRREGULARITY, DEFAULT_BRUSH_SIZE};
@@ -131,6 +133,8 @@ pub struct Editor {
     /// The open gesture. Set and cleared only with History's open transaction, in
     /// `open_gesture` and `close_gesture`.
     gesture: Option<OpenGesture>,
+    /// When the arrow key nudge that holds the open gesture last moved the selection.
+    nudged: Option<std::time::Instant>,
     /// The pick indexes, Roughness cache and Stamp art.
     caches: Caches,
     /// The Asset the Stamp tool places, chosen in the Asset browser.
@@ -338,6 +342,7 @@ impl Editor {
             cancel_tool: false,
             toasts: Toasts::default(),
             gesture: None,
+            nudged: None,
             caches: Caches::new(),
             selected_asset: None,
         }

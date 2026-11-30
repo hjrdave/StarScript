@@ -140,6 +140,52 @@ pub(super) fn start_drag(
     });
 }
 
+/// The Commands that move the selection, and whatever is linked to it, by `delta` Canvas
+/// units: the Select tool's move drag, from the keyboard. `None` when nothing can move; a
+/// locked Object or Link says so in the status bar, as a drag does.
+pub(crate) fn nudge_commands(editor: &mut Editor, delta: [f64; 2]) -> Option<Vec<Command>> {
+    let along = editor.linked_movers()?;
+    let moving: Vec<Id> = editor.selection().iter().copied().chain(along).collect();
+    if let Some(&locked) = moving.iter().find(|&&id| editor.map().is_locked(id)) {
+        let name = crate::layer_tree::node_name(editor.map(), locked);
+        editor.error(format!("“{name}” is locked"));
+        return None;
+    }
+    let outlines: Vec<Id> = moving
+        .iter()
+        .copied()
+        .filter(|&id| {
+            matches!(editor.map().node(id), Some(Node::Object(o)) if o.kind.geometry().is_some())
+        })
+        .collect();
+    let labels: Vec<(Id, Label)> = moving
+        .iter()
+        .filter_map(|&id| editor.label(id).map(|label| (id, label.clone())))
+        .collect();
+    let stamps: Vec<(Id, Stamp)> = moving
+        .iter()
+        .filter_map(|&id| editor.stamp(id).map(|stamp| (id, stamp.clone())))
+        .collect();
+    if outlines.is_empty() && labels.is_empty() && stamps.is_empty() {
+        return None;
+    }
+    let drag = Drag {
+        grip: None,
+        start: [0.0, 0.0],
+        bounds: Bounds {
+            min: [0.0, 0.0],
+            max: [0.0, 0.0],
+        },
+        outlines,
+        labels,
+        styles: editor.map().label_styles().clone(),
+        stamps,
+        copies: None,
+        arching: None,
+    };
+    drag_commands(&drag, delta, false)
+}
+
 /// The `SetMembership` Command a move drag ends each frame with: the centre of the dragged
 /// selection, moved by the drag to the pointer at `point`, decides which board the dragged
 /// Objects belong to (the topmost one under it), or none when it is over no board. The whole

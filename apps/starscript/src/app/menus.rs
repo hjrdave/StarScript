@@ -328,6 +328,7 @@ impl MapMakerApp {
     }
 
     pub(super) fn shortcuts(&mut self, ctx: &egui::Context) {
+        self.settle_nudge(ctx);
         // Text fields keep their own undo and keys. The Label text box keeps Escape too,
         // which egui takes its focus away for before this runs.
         if ctx.egui_wants_keyboard_input()
@@ -350,6 +351,33 @@ impl MapMakerApp {
         // An open popup (the colour picker) closes on Escape itself, so leave the key for it.
         let popup_open = egui::Popup::is_any_open(ctx);
         ctx.input_mut(|input| edit_shortcuts(&mut tab.editor, input, &off, popup_open));
+    }
+
+    /// Ends the arrow key nudge that has paused, or that another key or a click interrupts, so
+    /// the next edit is its own Undo step.
+    fn settle_nudge(&mut self, ctx: &egui::Context) {
+        use egui::{Event, Key};
+        let interrupted = ctx.input(|input| {
+            input.events.iter().any(|event| match event {
+                Event::Key { key, pressed, .. } => {
+                    *pressed
+                        && !matches!(
+                            key,
+                            Key::ArrowUp | Key::ArrowDown | Key::ArrowLeft | Key::ArrowRight
+                        )
+                }
+                Event::PointerButton { pressed, .. } => *pressed,
+                _ => false,
+            })
+        });
+        let now = std::time::Instant::now();
+        for tab in &mut self.win.tabs {
+            if interrupted {
+                tab.editor.end_nudge();
+            } else if tab.editor.end_idle_nudge(now) {
+                ctx.request_repaint_after(crate::editor::NUDGE_PAUSE);
+            }
+        }
     }
 
     /// The shortcuts for tabs, files and the panels. Returns whether the rest of the shortcuts
@@ -473,6 +501,37 @@ impl MapMakerApp {
     }
 }
 
+/// How far an arrow key nudges the selection, in Canvas units; Shift takes ten times that.
+const NUDGE_STEP: f64 = 1.0;
+
+/// The arrow keys with the Select tool: nudge the selection one step, or ten with Shift.
+fn nudge_keys(editor: &mut Editor, input: &mut egui::InputState) {
+    use egui::{Key, Modifiers};
+    if editor.active_tool != ToolId::Select
+        || editor.node_edit().is_some()
+        || editor.selection().is_empty()
+    {
+        return;
+    }
+    // Shift first: egui ignores an extra Shift, so ⇧← would also read as ←.
+    for (modifiers, scale) in [(Modifiers::SHIFT, 10.0), (Modifiers::NONE, 1.0)] {
+        for (key, direction) in [
+            (Key::ArrowLeft, [-1.0, 0.0]),
+            (Key::ArrowRight, [1.0, 0.0]),
+            (Key::ArrowUp, [0.0, -1.0]),
+            (Key::ArrowDown, [0.0, 1.0]),
+        ] {
+            if input.consume_key(modifiers, key) {
+                let step = NUDGE_STEP * scale;
+                editor.nudge_selection(
+                    [direction[0] * step, direction[1] * step],
+                    std::time::Instant::now(),
+                );
+            }
+        }
+    }
+}
+
 /// The shortcuts that edit the Map or switch tools: undo, grouping, Delete, Escape, the tool
 /// keys and the brush size keys.
 fn edit_shortcuts(
@@ -526,6 +585,7 @@ fn edit_shortcuts(
             editor.select(Vec::new());
         }
     }
+    nudge_keys(editor, input);
     // Shifted shortcuts first: egui ignores an extra Shift, so ⇧S would also read as S.
     let mut tools = ToolId::ALL;
     tools.sort_by_key(|tool| {

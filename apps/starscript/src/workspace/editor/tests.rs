@@ -1287,3 +1287,35 @@ fn with_no_group_active_select_all_eraser_and_paste_act_on_the_top_level() {
     assert!(!editor.map.contains(top));
     assert!(editor.map.contains(inside));
 }
+
+#[test]
+fn nudging_folds_quick_presses_into_one_undo_step_and_undo_puts_it_back() {
+    let mut editor = editor();
+    let group = editor.new_empty_group().unwrap();
+    let stamp = add_stamp(&mut editor, group, 10.0, 20.0);
+    editor.select(vec![stamp]);
+    let start = std::time::Instant::now();
+    assert!(editor.nudge_selection([1.0, 0.0], start));
+    assert!(editor.nudge_selection([0.0, 10.0], start));
+    assert_eq!(stamp_position(&editor, stamp), [11.0, 30.0]);
+    // Not paused long enough yet; then it ends as one step.
+    assert!(editor.end_idle_nudge(start + NUDGE_PAUSE / 2));
+    assert!(!editor.end_idle_nudge(start + NUDGE_PAUSE));
+    assert_eq!(editor.undo_label(), Some("Nudge"));
+    editor.undo();
+    assert_eq!(stamp_position(&editor, stamp), [10.0, 20.0]);
+}
+
+#[test]
+fn nudging_a_locked_object_moves_nothing_and_says_why() {
+    let mut editor = editor();
+    let group = editor.new_empty_group().unwrap();
+    let stamp = add_stamp(&mut editor, group, 10.0, 20.0);
+    editor.select(vec![stamp]);
+    editor.set_selection_locked(true);
+    assert!(!editor.nudge_selection([1.0, 0.0], std::time::Instant::now()));
+    assert_eq!(stamp_position(&editor, stamp), [10.0, 20.0]);
+    let notice = editor.notice().expect("a message");
+    assert!(notice.is_error());
+    assert!(notice.text.ends_with("is locked"), "{}", notice.text);
+}

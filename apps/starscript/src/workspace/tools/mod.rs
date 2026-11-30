@@ -27,6 +27,7 @@ use crate::export_region::RegionDrag;
 
 use self::brush::Stroke;
 use self::drag::Drag;
+pub(crate) use self::drag::nudge_commands;
 use self::input::CanvasFrame;
 use self::lasso::Lasso;
 use self::node_edit::NodeDrag;
