@@ -198,3 +198,46 @@ fn undo_and_redo_labels_list_the_steps_in_the_order_they_are_taken() {
     );
     assert_eq!(history.redo_label(), Some("Create Group"));
 }
+
+#[test]
+fn merging_the_last_two_steps_undoes_and_redoes_them_together() {
+    let mut map = empty_map();
+    let mut history = History::default();
+    let (a, b) = (Id::new(), Id::new());
+    history.begin("First", vec![]).unwrap();
+    history.execute(&mut map, &create(a, "A")).unwrap();
+    history.commit(vec![a]).unwrap();
+    history.begin("Second", vec![a]).unwrap();
+    history.execute(&mut map, &create(b, "B")).unwrap();
+    history.commit(vec![b]).unwrap();
+
+    assert_eq!(history.merge_last(), Ok(true));
+    assert_eq!(history.undo_len(), 1);
+    assert_eq!(history.undo_label(), Some("First"));
+    // One undo takes back both, and restores the Selection from before the first.
+    assert_eq!(history.undo(&mut map).unwrap(), Some(vec![]));
+    assert!(!map.contains(a) && !map.contains(b));
+    assert_eq!(history.redo(&mut map).unwrap(), Some(vec![b]));
+    assert!(map.contains(a) && map.contains(b));
+}
+
+#[test]
+fn merging_needs_two_steps_and_no_open_one() {
+    let mut map = empty_map();
+    let mut history = History::default();
+    assert_eq!(history.merge_last(), Ok(false));
+    history
+        .execute_step(&mut map, &create(Id::new(), "A"), vec![])
+        .unwrap();
+    assert_eq!(history.merge_last(), Ok(false));
+    assert_eq!(history.undo_len(), 1);
+    history
+        .execute_step(&mut map, &create(Id::new(), "B"), vec![])
+        .unwrap();
+    history.begin("Open", vec![]).unwrap();
+    assert_eq!(
+        history.merge_last(),
+        Err(ssmap_core::HistoryError::TransactionOpen)
+    );
+    assert_eq!(history.undo_len(), 2);
+}

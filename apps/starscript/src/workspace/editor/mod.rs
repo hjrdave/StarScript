@@ -6,6 +6,7 @@ mod caches;
 mod clipboard;
 mod gesture;
 mod history;
+mod nudge;
 mod paste;
 mod placement;
 mod rivers;
@@ -131,6 +132,8 @@ pub struct Editor {
     /// The open gesture. Set and cleared only with History's open transaction, in
     /// `open_gesture` and `close_gesture`.
     gesture: Option<OpenGesture>,
+    /// The last arrow-key nudge, which the next one soon after joins in one Undo step.
+    last_nudge: Option<nudge::LastNudge>,
     /// The pick indexes, Roughness cache and Stamp art.
     caches: Caches,
     /// The Asset the Stamp tool places, chosen in the Asset browser.
@@ -338,6 +341,7 @@ impl Editor {
             cancel_tool: false,
             toasts: Toasts::default(),
             gesture: None,
+            last_nudge: None,
             caches: Caches::new(),
             selected_asset: None,
         }
