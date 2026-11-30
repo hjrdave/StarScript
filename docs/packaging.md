@@ -54,7 +54,9 @@ package. `ssmap_core::asset::assets_dir` is the only code that knows where it go
 | macOS (DMG) | `StarScript Map Maker.app/Contents/MacOS/starscript-map-maker` | `…/Contents/Resources/assets/` |
 | Linux (.deb, AppImage) | `/usr/bin/starscript-map-maker` | `/usr/lib/starscript-map-maker/assets/` |
 
-From a source checkout (`cargo run`, tests) it falls back to the repo's `assets/`.
+From a source checkout (`cargo run`, tests) it falls back to the repo's `assets/`. A release
+build does that only while the binary is inside the checkout (`cargo run --release`), so a
+packaged binary never reads the build machine's path.
 `SSMAP_ASSETS_DIR` overrides all of these.
 
 `LICENSE` sits beside `assets/` in every package. It is a plain file, not a license the
