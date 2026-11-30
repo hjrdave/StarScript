@@ -353,8 +353,9 @@ fn scrub_value_box(
         let response = ui.put(
             rect,
             egui::TextEdit::singleline(text)
-                .frame(egui::Frame::NONE)
-                .margin(egui::Margin::symmetric(6, 0))
+                // An explicit frame ignores `.margin`, so the 6 px inset lives on the frame.
+                .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(6, 0)))
+                .vertical_align(egui::Align::Center)
                 .font(egui::FontId::new(theme::MONO, theme::mono_family())),
         );
         if !response.has_focus() && !response.lost_focus() {
@@ -470,8 +471,9 @@ fn number_box(
         let field = ui.put(
             text_rect,
             egui::TextEdit::singleline(text)
-                .frame(egui::Frame::NONE)
-                .margin(egui::Margin::symmetric(6, 0))
+                // An explicit frame ignores `.margin`, so the 6 px inset lives on the frame.
+                .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(6, 0)))
+                .vertical_align(egui::Align::Center)
                 .horizontal_align(egui::Align::RIGHT)
                 .font(egui::FontId::new(theme::MONO, theme::mono_family())),
         );
