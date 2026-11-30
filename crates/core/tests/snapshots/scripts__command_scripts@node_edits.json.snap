@@ -149,8 +149,8 @@ input_file: crates/core/tests/scripts/node_edits.json
                 "width": 1.5
               },
               "shading": {
-                "color": "#2a5a7a60",
-                "width": 8.0
+                "color": "#a8d8eab0",
+                "width": 24.0
               }
             },
             "roughness": {
@@ -321,8 +321,8 @@ input_file: crates/core/tests/scripts/node_edits.json
                 "width": 1.5
               },
               "shading": {
-                "color": "#2a5a7a60",
-                "width": 8.0
+                "color": "#a8d8eab0",
+                "width": 24.0
               }
             },
             "roughness": {
@@ -642,8 +642,8 @@ input_file: crates/core/tests/scripts/node_edits.json
                 "width": 1.5
               },
               "shading": {
-                "color": "#2a5a7a60",
-                "width": 8.0
+                "color": "#a8d8eab0",
+                "width": 24.0
               }
             },
             "roughness": {
@@ -723,7 +723,7 @@ input_file: crates/core/tests/scripts/node_edits.json
                 {
                   "id": "00000000-0000-7000-8000-000000000012",
                   "kind": {
-                    "fill": "#6fa8c8",
+                    "fill": "#3f7aa3",
                     "geometry": [
                       {
                         "exterior": [
@@ -825,8 +825,8 @@ input_file: crates/core/tests/scripts/node_edits.json
           "width": 1.5
         },
         "shading": {
-          "color": "#2a5a7a60",
-          "width": 8.0
+          "color": "#a8d8eab0",
+          "width": 24.0
         }
       },
       "roughness": {
@@ -906,7 +906,7 @@ input_file: crates/core/tests/scripts/node_edits.json
           {
             "id": "00000000-0000-7000-8000-000000000012",
             "kind": {
-              "fill": "#6fa8c8",
+              "fill": "#3f7aa3",
               "geometry": [
                 {
                   "exterior": [
