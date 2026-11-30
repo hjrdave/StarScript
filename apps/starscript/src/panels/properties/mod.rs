@@ -1,6 +1,8 @@
 //! The properties panel: shows and edits what is selected, through Commands.
 
 mod board;
+mod fill_thumbnails;
+pub(crate) use fill_thumbnails::install as install_fill_thumbnails;
 mod header;
 pub(crate) use board::BoardRequest;
 mod label;

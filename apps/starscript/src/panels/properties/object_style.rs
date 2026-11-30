@@ -3,11 +3,12 @@
 
 use eframe::egui;
 use ssmap_core::{
-    AssetRef, Command, FillStyle, FillTexture, Grain, Id, MAX_GRAIN_SIZE, MAX_MOTTLE_SCALE,
+    AssetRef, Color, Command, FillStyle, FillTexture, Grain, Id, MAX_GRAIN_SIZE, MAX_MOTTLE_SCALE,
     MAX_TEXTURE_SCALE, MIN_GRAIN_SIZE, MIN_MOTTLE_SCALE, MIN_TEXTURE_SCALE, Mottle, Node,
     ObjectKind, Roughness,
 };
 
+use super::fill_thumbnails::{self, TextureChoice};
 use super::{Inherit, PropertiesPanel};
 use crate::editor::Editor;
 use crate::icons::{self, Icon};
@@ -33,6 +34,18 @@ impl FillTarget {
             FillTarget::MapDefault => Command::SetDefaultFillStyle { style },
         }
     }
+
+    /// The fill colour the thumbnails are drawn in: the Landmass's own, or the Map default.
+    fn land(self, editor: &Editor) -> Color {
+        let default = editor.map().defaults().land_fill;
+        match self {
+            FillTarget::Landmass(id) => match editor.map().node(id) {
+                Some(Node::Object(o)) => o.kind.fill().unwrap_or(default),
+                _ => default,
+            },
+            FillTarget::MapDefault => default,
+        }
+    }
 }
 
 /// How a group of settings is framed: as a section of its own, or on a tab of the Landmass
@@ -45,9 +58,6 @@ pub(super) enum Frame {
     /// since the tab already names it.
     Tab,
 }
-
-/// The finishes of a Landmass's fill, in the order of the switch.
-const FINISHES: [&str; 3] = ["Flat", "Grain", "Mottled"];
 
 impl PropertiesPanel {
     /// Applies what a field did. A reset goes back to the default; anything else is an edit of
@@ -69,8 +79,8 @@ impl PropertiesPanel {
             .apply_all(editor, edit, group.label, || group.commands(apply));
     }
 
-    /// How a Landmass's fill is drawn: a Flat | Grain | Mottled switch, the settings of the
-    /// finish picked, then the texture. Picking a finish turns the other off. A style with both
+    /// How a Landmass's fill is drawn: a row of Flat, Grain and Mottled thumbnails, the settings
+    /// of the finish picked, then the texture row. Picking a finish turns the other off. A style with both
     /// (made before the switch) shows Mottled and the settings of both. Each scrub of a value
     /// is one Undo step. A Landmass with an override of its own also gets a button that returns
     /// it to the Map default.
@@ -95,12 +105,11 @@ impl PropertiesPanel {
                     .apply(editor, Edit::instant(), "Change Fill Style", || clear);
             }
         }
-        let mut finish = match (&style.grain, &style.mottle) {
-            (_, Some(_)) => 2,
-            (Some(_), None) => 1,
-            (None, None) => 0,
-        };
-        if prop_widgets::segmented(ui, &FINISHES, &mut finish) {
+        let land = target.land(editor);
+        let current = fill_thumbnails::finish_of(&style);
+        if let Some(finish) = fill_thumbnails::finish_row(ui, current, land)
+            && finish != current
+        {
             // The finish picked keeps its settings if it already had them.
             let next = FillStyle {
                 grain: (finish == 1).then(|| style.grain.unwrap_or(Grain::DEFAULT)),
@@ -121,7 +130,7 @@ impl PropertiesPanel {
         self.texture_fields(ui, editor, target, style);
     }
 
-    /// The texture picker (None, or a texture Asset of an installed pack) and, with one
+    /// The texture row (None, then each texture Asset of the installed packs) and, with one
     /// picked, its Amount and Scale.
     fn texture_fields(
         &mut self,
@@ -130,7 +139,7 @@ impl PropertiesPanel {
         target: FillTarget,
         style: FillStyle,
     ) {
-        let textures: Vec<(AssetRef, String)> = editor
+        let textures: Vec<TextureChoice> = editor
             .sprites()
             .map(|sprites| {
                 let library = sprites.library();
@@ -140,7 +149,10 @@ impl PropertiesPanel {
                     .flat_map(|pack| {
                         pack.textures.iter().filter_map(|texture| {
                             let reference = AssetRef::new(&pack.id, &texture.id).ok()?;
-                            Some((reference, texture.name.clone()))
+                            Some(TextureChoice {
+                                asset: Some(reference),
+                                name: texture.name.clone(),
+                            })
                         })
                     })
                     .collect()
@@ -150,32 +162,25 @@ impl PropertiesPanel {
         if textures.is_empty() && current.is_none() {
             return;
         }
-        let selected = current.as_ref().map_or_else(
-            || "None".to_owned(),
-            |t| {
-                textures
-                    .iter()
-                    .find(|(reference, _)| *reference == t.asset)
-                    .map_or_else(|| t.asset.to_string(), |(_, name)| name.clone())
-            },
-        );
-        let mut picked: Option<Option<AssetRef>> = None;
-        ui.horizontal(|ui| {
-            ui.label("Texture");
-            egui::ComboBox::from_id_salt("fill texture")
-                .selected_text(selected)
-                .show_ui(ui, |ui| {
-                    if ui.selectable_label(current.is_none(), "None").clicked() {
-                        picked = Some(None);
-                    }
-                    for (reference, name) in &textures {
-                        let on = current.as_ref().is_some_and(|t| t.asset == *reference);
-                        if ui.selectable_label(on, name).clicked() {
-                            picked = Some(Some(reference.clone()));
-                        }
-                    }
-                });
-        });
+        let mut choices = vec![TextureChoice {
+            asset: None,
+            name: "None".to_owned(),
+        }];
+        // A texture that is set but not in an installed pack still shows, under its Asset name.
+        if let Some(t) = &current
+            && !textures.iter().any(|c| c.asset.as_ref() == Some(&t.asset))
+        {
+            choices.push(TextureChoice {
+                asset: Some(t.asset.clone()),
+                name: t.asset.to_string(),
+            });
+        }
+        choices.extend(textures);
+        let land = target.land(editor);
+        let now = current.as_ref().map(|t| &t.asset);
+        let picked = fill_thumbnails::texture_row(ui, &choices, now, land)
+            .map(|choice| choice.asset.clone())
+            .filter(|pick| pick.as_ref() != now);
         if let Some(pick) = picked {
             // Changing the texture keeps the Amount and Scale already set.
             let texture = pick.map(|asset| match &current {
