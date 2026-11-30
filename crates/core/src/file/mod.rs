@@ -79,6 +79,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
+use rusqlite::config::DbConfig;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -622,10 +623,45 @@ fn connect(path: &Path, access: OpenFlags) -> Result<Connection, FileError> {
         .into());
     }
     let conn = Connection::open_with_flags(path, access | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
+    harden(&conn)?;
     if access.contains(OpenFlags::SQLITE_OPEN_READ_WRITE) {
         configure(&conn)?;
     }
     Ok(conn)
+}
+
+/// The tables every Map file has. A newer minor format may add others, which are kept.
+const TABLES: [&str; 4] = ["meta", "nodes", "blobs", "embedded"];
+
+/// A Map file can come from anyone, so its schema is not trusted (SQLite's guidance for
+/// untrusted databases). Nothing a file stores runs: no triggers, no views, and no
+/// functions with side effects in its schema. The file is refused if it has a view or
+/// trigger, or one of [`TABLES`] is something other than a table.
+fn harden(conn: &Connection) -> Result<(), FileError> {
+    conn.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
+    conn.set_db_config(DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA, false)?;
+    conn.set_db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_TRIGGER, false)?;
+    conn.set_db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_VIEW, false)?;
+    conn.pragma_update(None, "cell_size_check", true)?;
+    let mut statement = conn
+        .prepare("SELECT type, name FROM sqlite_schema")
+        .map_err(not_a_map_file)?;
+    let mut rows = statement.query([]).map_err(not_a_map_file)?;
+    while let Some(row) = rows.next().map_err(not_a_map_file)? {
+        let kind: String = row.get(0)?;
+        let name: String = row.get(1)?;
+        let expected = match kind.as_str() {
+            "table" => true,
+            "index" => !TABLES.contains(&name.as_str()),
+            _ => false,
+        };
+        if !expected {
+            return Err(FileError::Damaged(format!(
+                "the file holds a {kind} called {name}"
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// A rollback journal keeps the Map in one file between saves, and full syncs make each
@@ -884,4 +920,36 @@ fn id_from(bytes: &[u8]) -> Result<Id, FileError> {
     Uuid::from_slice(bytes)
         .map(Id::from_uuid)
         .map_err(|_| FileError::Damaged("an id is not 16 bytes".into()))
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, reason = "tests may panic on failure")]
+
+    use super::*;
+
+    #[test]
+    fn every_connection_is_hardened() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("world.ssmap");
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch(SCHEMA)
+            .unwrap();
+        for access in [
+            OpenFlags::SQLITE_OPEN_READ_ONLY,
+            OpenFlags::SQLITE_OPEN_READ_WRITE,
+        ] {
+            let conn = connect(&path, access).unwrap();
+            let on = |config| conn.db_config(config).unwrap();
+            assert!(on(DbConfig::SQLITE_DBCONFIG_DEFENSIVE));
+            assert!(!on(DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA));
+            assert!(!on(DbConfig::SQLITE_DBCONFIG_ENABLE_TRIGGER));
+            assert!(!on(DbConfig::SQLITE_DBCONFIG_ENABLE_VIEW));
+            let check: bool = conn
+                .pragma_query_value(None, "cell_size_check", |row| row.get(0))
+                .unwrap();
+            assert!(check);
+        }
+    }
 }
