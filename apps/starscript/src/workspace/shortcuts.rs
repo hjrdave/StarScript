@@ -128,5 +128,12 @@ mod tests {
         assert!(edit.rows.iter().any(|(keys, _)| *keys == undo));
         let drawing = groups.last().unwrap();
         assert!(drawing.rows.iter().any(|(keys, _)| keys == "L"));
+        assert!(drawing.rows.iter().any(|(keys, _)| keys == "Shift+arrows"));
+        // The window lists its own key.
+        let help = groups.iter().find(|g| g.title == "Help").unwrap();
+        let key = menu::shortcut(Command::KeyboardShortcuts)
+            .unwrap()
+            .label(MAC);
+        assert!(help.rows.iter().any(|(keys, _)| *keys == key));
     }
 }

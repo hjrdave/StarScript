@@ -223,7 +223,24 @@ fn help_keyboard_shortcuts_opens_the_window() {
         .with_size(egui::vec2(1280.0, 800.0))
         .build_eframe(|cc| MapMakerApp::with_recovery_dir(cc, None));
     harness.run();
-    common::choose(&mut harness, "Help", "Keyboard Shortcuts…");
+    common::choose(
+        &mut harness,
+        "Help",
+        &common::item_label("Keyboard Shortcuts…", Command::KeyboardShortcuts),
+    );
     harness.get_by_label("While drawing");
     harness.get_by_label("Paint Lasso (Land Brush)");
+}
+
+#[test]
+fn command_slash_opens_the_keyboard_shortcuts_on_home_too() {
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1280.0, 800.0))
+        .build_eframe(|cc| MapMakerApp::with_recovery_dir(cc, None));
+    harness.run();
+    assert!(harness.query_by_label("While drawing").is_none());
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Slash);
+    harness.run();
+    harness.get_by_label("While drawing");
+    harness.get_by_label("Nudge the selection 1 unit (Select tool)");
 }
