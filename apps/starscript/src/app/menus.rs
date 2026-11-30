@@ -526,6 +526,12 @@ fn edit_shortcuts(
             editor.select(Vec::new());
         }
     }
+    if editor.active_tool == ToolId::Select
+        && editor.node_edit().is_none()
+        && !editor.selection().is_empty()
+    {
+        nudge_keys(editor, input);
+    }
     // Shifted shortcuts first: egui ignores an extra Shift, so ⇧S would also read as S.
     let mut tools = ToolId::ALL;
     tools.sort_by_key(|tool| {
@@ -580,6 +586,33 @@ fn edit_shortcuts(
             let tool = editor.active_tool;
             let size = editor.brush_size_mut(tool, erase);
             *size = (*size * step).clamp(*tools::BRUSH_SIZES.start(), *tools::BRUSH_SIZES.end());
+        }
+    }
+}
+
+/// How far an arrow key nudges the selection, in Canvas units, and how far with Shift (#769).
+const NUDGE_STEP: f64 = 1.0;
+const NUDGE_SHIFT_STEP: f64 = 10.0;
+
+/// The arrow keys nudge the selection by [`NUDGE_STEP`], or with Shift by
+/// [`NUDGE_SHIFT_STEP`]. Holding a key repeats it.
+fn nudge_keys(editor: &mut Editor, input: &mut egui::InputState) {
+    use egui::{Key, Modifiers};
+    let directions = [
+        (Key::ArrowLeft, [-1.0, 0.0]),
+        (Key::ArrowRight, [1.0, 0.0]),
+        (Key::ArrowUp, [0.0, -1.0]),
+        (Key::ArrowDown, [0.0, 1.0]),
+    ];
+    // Shift first: egui ignores an extra Shift, so ⇧← would also read as ←.
+    for (modifiers, step) in [
+        (Modifiers::SHIFT, NUDGE_SHIFT_STEP),
+        (Modifiers::NONE, NUDGE_STEP),
+    ] {
+        for (key, [x, y]) in directions {
+            while input.consume_key(modifiers, key) {
+                editor.nudge_selection([x * step, y * step]);
+            }
         }
     }
 }
