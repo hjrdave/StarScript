@@ -205,6 +205,8 @@ pub enum Property {
     FillStyle(Option<FillStyle>),
     /// Landmasses and Lakes only. `None` uses the Map-wide default.
     Roughness(Option<Roughness>),
+    /// Landmasses and Lakes only. `None` measures Roughness from the outline's first vertex.
+    RoughnessOrigin(Option<Point>),
     /// Landmasses and Lakes only.
     Shore(Option<ShoreStyle>),
     /// Label Objects only: every field of the Label at once.
@@ -659,6 +661,12 @@ fn check_property(node: &Node, property: &Property) -> Result<(), &'static str> 
         }
         (Node::Group(_), Property::Roughness(_)) => Err("roughness"),
         (Node::Group(_), Property::Shore(_)) => Err("shore"),
+        (Node::Group(_), Property::RoughnessOrigin(_)) => Err("roughness_origin"),
+        (Node::Object(object), Property::RoughnessOrigin(_))
+            if object.kind.stored_geometry().is_none() =>
+        {
+            Err("roughness_origin")
+        }
         (Node::Object(object), Property::Shore(_)) if object.kind.geometry().is_none() => {
             Err("shore")
         }
@@ -692,6 +700,7 @@ fn check_property(node: &Node, property: &Property) -> Result<(), &'static str> 
             | Property::Attached(_)
             | Property::FillStyle(_)
             | Property::Roughness(_)
+            | Property::RoughnessOrigin(_)
             | Property::Shore(_),
         ) => Ok(()),
         (Node::Object(_), Property::Clip(_)) => Err("clip"),
@@ -723,7 +732,7 @@ fn change_of(op: &Op) -> Change {
 /// Sets a property `check_property` accepted and returns its old value.
 #[allow(
     clippy::expect_used,
-    reason = "Map::check verified the Object has a fill; Map::check verified the Object has a fill style; Map::check verified the Object has roughness; Map::check verified the Object has a shore"
+    reason = "Map::check verified the Object has a fill; Map::check verified the Object has a fill style; Map::check verified the Object has roughness; Map::check verified the Object has a stored outline; Map::check verified the Object has a shore"
 )]
 fn set_property(node: &mut Node, property: Property) -> Property {
     match (node, property) {
@@ -799,6 +808,13 @@ fn set_property(node: &mut Node, property: Property) -> Property {
                 .roughness_mut()
                 .expect("Map::check verified the Object has roughness");
             Property::Roughness(std::mem::replace(slot, roughness))
+        }
+        (Node::Object(object), Property::RoughnessOrigin(origin)) => {
+            let slot = object
+                .kind
+                .roughness_origin_mut()
+                .expect("Map::check verified the Object has a stored outline");
+            Property::RoughnessOrigin(std::mem::replace(slot, origin))
         }
         (Node::Object(object), Property::Shore(shore)) => {
             let slot = object

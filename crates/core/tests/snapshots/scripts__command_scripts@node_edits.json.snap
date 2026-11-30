@@ -393,7 +393,11 @@ input_file: crates/core/tests/scripts/node_edits.json
                         ]
                       }
                     ],
-                    "kind": "landmass"
+                    "kind": "landmass",
+                    "roughness_origin": [
+                      0.0,
+                      0.0
+                    ]
                   },
                   "locked": false,
                   "name": "Landmass 001",
@@ -714,7 +718,11 @@ input_file: crates/core/tests/scripts/node_edits.json
                         ]
                       }
                     ],
-                    "kind": "landmass"
+                    "kind": "landmass",
+                    "roughness_origin": [
+                      0.0,
+                      0.0
+                    ]
                   },
                   "locked": true,
                   "name": "Landmass 001",
@@ -746,7 +754,11 @@ input_file: crates/core/tests/scripts/node_edits.json
                         ]
                       }
                     ],
-                    "kind": "lake"
+                    "kind": "lake",
+                    "roughness_origin": [
+                      10.0,
+                      10.0
+                    ]
                   },
                   "locked": false,
                   "name": "Lake 001",
@@ -897,7 +909,11 @@ input_file: crates/core/tests/scripts/node_edits.json
                   ]
                 }
               ],
-              "kind": "landmass"
+              "kind": "landmass",
+              "roughness_origin": [
+                0.0,
+                0.0
+              ]
             },
             "locked": true,
             "name": "Landmass 001",
@@ -929,7 +945,11 @@ input_file: crates/core/tests/scripts/node_edits.json
                   ]
                 }
               ],
-              "kind": "lake"
+              "kind": "lake",
+              "roughness_origin": [
+                10.0,
+                10.0
+              ]
             },
             "locked": false,
             "name": "Lake 001",

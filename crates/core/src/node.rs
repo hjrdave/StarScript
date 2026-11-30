@@ -12,7 +12,7 @@ use crate::geometry::{MultiPolygon, Point};
 use crate::id::Id;
 use crate::label::Label;
 use crate::river::River;
-use crate::roughness::Roughness;
+use crate::roughness::{Roughness, canonical, first_vertex};
 use crate::shore::{ShoreKind, ShoreStyle};
 
 /// A Group or an Object.
@@ -319,6 +319,35 @@ impl ObjectKind {
         }
     }
 
+    /// Where Roughness measures the stored outline of a Landmass or Lake from: the origin kept
+    /// with it, or else its first vertex. `None` for other kinds.
+    pub fn roughness_origin(&self) -> Option<Point> {
+        let (stored, geometry) = match self {
+            ObjectKind::Landmass(landmass) => (landmass.roughness_origin, &landmass.geometry),
+            ObjectKind::Lake(lake) => (lake.roughness_origin, &lake.geometry),
+            ObjectKind::River(_) | ObjectKind::Stamp(_) | ObjectKind::Label(_) => return None,
+        };
+        Some(stored.map_or_else(|| first_vertex(geometry), canonical))
+    }
+
+    /// The origin kept with a Landmass or Lake: `Some(None)` when it has none, `None` for
+    /// other kinds.
+    pub(crate) fn kept_roughness_origin(&self) -> Option<Option<Point>> {
+        match self {
+            ObjectKind::Landmass(landmass) => Some(landmass.roughness_origin),
+            ObjectKind::Lake(lake) => Some(lake.roughness_origin),
+            ObjectKind::River(_) | ObjectKind::Stamp(_) | ObjectKind::Label(_) => None,
+        }
+    }
+
+    pub(crate) fn roughness_origin_mut(&mut self) -> Option<&mut Option<Point>> {
+        match self {
+            ObjectKind::Landmass(landmass) => Some(&mut landmass.roughness_origin),
+            ObjectKind::Lake(lake) => Some(&mut lake.roughness_origin),
+            ObjectKind::River(_) | ObjectKind::Stamp(_) | ObjectKind::Label(_) => None,
+        }
+    }
+
     /// The Shore style override of kinds that have an outline, if set.
     pub fn shore(&self) -> Option<&ShoreStyle> {
         match self {
@@ -356,6 +385,7 @@ impl ObjectKind {
                 fill: landmass.fill,
                 fill_style: landmass.fill_style.clone(),
                 roughness: landmass.roughness.clone(),
+                roughness_origin: landmass.roughness_origin,
                 shore: landmass.shore.clone(),
                 extra: landmass.extra.clone(),
             }),
@@ -363,6 +393,7 @@ impl ObjectKind {
                 geometry: MultiPolygon::default(),
                 fill: lake.fill,
                 roughness: lake.roughness.clone(),
+                roughness_origin: lake.roughness_origin,
                 shore: lake.shore.clone(),
                 extra: lake.extra.clone(),
             }),
@@ -397,6 +428,10 @@ pub struct Landmass {
     /// Overrides the Map-wide default Roughness.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub roughness: Option<Roughness>,
+    /// Where Roughness measures the coast from (ADR 0002). `None` means the outline's first
+    /// vertex; an edit that would move that vertex keeps it here, so the coast doesn't re-roll.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roughness_origin: Option<Point>,
     /// Overrides the Map-wide default Shore style.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shore: Option<ShoreStyle>,
@@ -416,6 +451,7 @@ impl Landmass {
             fill: Self::DEFAULT_FILL,
             fill_style: None,
             roughness: None,
+            roughness_origin: None,
             shore: None,
             extra: Extra::new(),
         }
@@ -444,6 +480,10 @@ pub struct Lake {
     /// Overrides the Map-wide default Roughness.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub roughness: Option<Roughness>,
+    /// Where Roughness measures the coast from (ADR 0002). `None` means the outline's first
+    /// vertex; an edit that would move that vertex keeps it here, so the coast doesn't re-roll.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roughness_origin: Option<Point>,
     /// Overrides the Map-wide default Shore style.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shore: Option<ShoreStyle>,
@@ -463,6 +503,7 @@ impl Lake {
             geometry,
             fill: Self::DEFAULT_FILL,
             roughness: None,
+            roughness_origin: None,
             shore: None,
             extra: Extra::new(),
         }
