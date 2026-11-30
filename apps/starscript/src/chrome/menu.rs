@@ -69,6 +69,7 @@ pub enum Command {
     /// The Window menu's entry for the Map in this tab.
     ShowTab(usize),
     Credits,
+    KeyboardShortcuts,
     CheckForUpdates,
     ToggleUpdateCheck,
 }
@@ -453,6 +454,7 @@ pub fn menus(state: &State) -> Vec<Menu> {
         Menu {
             title: "Help",
             entries: vec![
+                item(KeyboardShortcuts, "Keyboard Shortcuts…", true),
                 item(Credits, "Credits…", true),
                 Separator,
                 item(

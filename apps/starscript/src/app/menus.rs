@@ -183,6 +183,9 @@ impl MapMakerApp {
             C::Credits => {
                 self.app.credits.open = true;
             }
+            C::KeyboardShortcuts => {
+                self.app.shortcuts.open = true;
+            }
             C::CheckForUpdates => {
                 self.app.updates.start(true);
             }

@@ -120,6 +120,37 @@ pub const ERASE_MODIFIER: &str = if cfg!(target_os = "macos") {
     "Alt"
 };
 
+/// The keys and mouse gestures that work while drawing but are not in `ToolId::shortcut` or the
+/// menus, as (keys, what they do). They are handled in `edit_shortcuts` (app/menus.rs), the
+/// canvas view and the tools in this module; the Keyboard Shortcuts window lists them.
+pub fn drawing_keys() -> Vec<(String, &'static str)> {
+    let erase = ERASE_MODIFIER;
+    let duplicate = if cfg!(target_os = "macos") {
+        "Option-drag"
+    } else {
+        "Alt-drag"
+    };
+    vec![
+        ("L".into(), "Paint Lasso (Land Brush)"),
+        (
+            "[  ]".into(),
+            "Smaller or larger brush, Paint or River width",
+        ),
+        (format!("{erase}-draw"), "Erase with the Land Brush"),
+        (
+            "Shift+wheel".into(),
+            "Other bends for the River seed (River tool)",
+        ),
+        ("Shift".into(), "Snap the next River point to 45°"),
+        (
+            "Enter / double-click".into(),
+            "Finish a River or Lasso loop",
+        ),
+        ("Esc".into(), "Drop the River or Lasso loop in progress"),
+        (duplicate.into(), "Duplicate the Objects you drag"),
+    ]
+}
+
 /// The land brush size range, as a diameter in Canvas units.
 pub const BRUSH_SIZES: std::ops::RangeInclusive<f64> = 2.0..=2000.0;
 
