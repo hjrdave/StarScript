@@ -20,6 +20,9 @@ pub enum BlobError {
     /// Bytes remain after the outline.
     #[error("{0} bytes left over")]
     LeftOver(usize),
+    /// A point is NaN or infinite, which no Command makes and geometry code can't handle.
+    #[error("a point is not a finite number")]
+    NotFinite,
 }
 
 pub(super) fn encode(geometry: &MultiPolygon) -> Vec<u8> {
@@ -101,6 +104,9 @@ impl Reader<'_> {
             .map(|_| {
                 let x = f64::from_le_bytes(self.take()?);
                 let y = f64::from_le_bytes(self.take()?);
+                if !(x.is_finite() && y.is_finite()) {
+                    return Err(BlobError::NotFinite);
+                }
                 Ok([x, y])
             })
             .collect()
@@ -136,5 +142,21 @@ mod tests {
         assert!(decode(&[blob.as_slice(), &[0]].concat()).is_err());
         assert!(decode(&[0xff, 0xff, 0xff, 0xff]).is_err());
         assert!(decode(&[1, 0, 0, 0, 0, 0, 0, 0]).is_err());
+    }
+
+    #[test]
+    fn rejects_points_that_are_not_finite() {
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            for point in [[bad, 0.0], [0.0, bad]] {
+                let blob = encode(&MultiPolygon(vec![Polygon {
+                    exterior: vec![[0.0, 0.0], [1.0, 0.0], point],
+                    holes: vec![],
+                }]));
+                assert!(
+                    matches!(decode(&blob), Err(BlobError::NotFinite)),
+                    "{point:?}"
+                );
+            }
+        }
     }
 }

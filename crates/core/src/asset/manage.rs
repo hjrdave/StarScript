@@ -243,7 +243,6 @@ fn stamp_refs(map: &Map) -> Vec<&AssetRef> {
         .collect()
 }
 
-/// Regular files under `base/relative`, with sizes. Symlinks are skipped.
 /// The files to copy from the pack folder `source`, relative to it, with their sizes: the
 /// manifest, every file it names, and the plain files beside the manifest (a licence or
 /// readme). Nothing else in the folder is copied, and links are skipped.
