@@ -339,6 +339,12 @@ impl Map {
         map.strokes = view.strokes;
         map.embedded = view.embedded;
         map.export_settings = view.export_settings;
+        // A file name with a directory in it would let Re-export write outside the folder.
+        map.export_settings.file_name = map
+            .export_settings
+            .file_name
+            .take()
+            .filter(|name| crate::export::is_plain_file_name(name));
         map.brush_settings = view.brush_settings;
         for subtree in view.layers {
             map.root.push(subtree.id);
