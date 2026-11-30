@@ -30,7 +30,12 @@ fn targets(editor: &Editor) -> Vec<Id> {
 
 impl LayerTree {
     /// Draws the row and applies what the user did to it.
-    pub(super) fn settings_row(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
+    pub(super) fn settings_row(
+        &mut self,
+        ui: &mut egui::Ui,
+        editor: &mut Editor,
+        show_bounds: &mut bool,
+    ) {
         let palette = theme::palette(ui.ctx());
         let ids = targets(editor);
         let map = editor.map();
@@ -108,6 +113,21 @@ impl LayerTree {
                     ["Pin to Canvas", "Unpin from Canvas"],
                 );
             });
+            ui.add_space(theme::SPACING[1]);
+            let (rule, _) = ui.allocate_exact_size(egui::vec2(1.0, 16.0), egui::Sense::hover());
+            ui.painter().line_segment(
+                [rule.center_top(), rule.center_bottom()],
+                egui::Stroke::new(1.0, palette.border_subtle),
+            );
+            ui.add_space(theme::SPACING[1]);
+            if prop_widgets::icon_toggle(
+                ui,
+                Icon::ShowBounds,
+                "Show bounds of the selected Layer",
+                *show_bounds,
+            ) {
+                *show_bounds = !*show_bounds;
+            }
             if ids.len() > 1 {
                 ui.label(
                     egui::RichText::new(format!("{} selected", ids.len()))

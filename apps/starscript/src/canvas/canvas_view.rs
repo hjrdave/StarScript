@@ -152,6 +152,16 @@ fn handles_bounds(editor: &mut Editor) -> Option<Bounds> {
     Bounds::of_selection(editor)
 }
 
+/// The box the Layers panel's Show bounds toggle draws around the selection, Groups included,
+/// when the Select tool's handles are not drawn. None with the toggle off or in node editing.
+fn shown_bounds(editor: &mut Editor, show_bounds: bool) -> Option<Bounds> {
+    if !show_bounds || editor.node_edit().is_some() {
+        return None;
+    }
+    let ids = editor.selection().to_vec();
+    Bounds::of_nodes(editor, &ids)
+}
+
 /// Gives `view` a new target size, keeping the Canvas point at the middle of the target where
 /// it is, so the Map does not jump when a panel opens, closes or resizes beside it.
 fn resize_keeping_centre(view: &mut View, size: [u32; 2]) {
@@ -302,7 +312,7 @@ impl CanvasView {
         true
     }
 
-    pub(crate) fn show(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
+    pub(crate) fn show(&mut self, ui: &mut egui::Ui, editor: &mut Editor, show_bounds: bool) {
         let (rect, response) =
             ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
         let ppp = f64::from(ui.ctx().pixels_per_point());
@@ -397,10 +407,17 @@ impl CanvasView {
         } else {
             paint_placeholder(&painter, rect, &scene, &view, ppp);
         }
+        let select = tools::selection_mode(editor).colour(crate::theme::palette(ui.ctx()));
         if let Some(bounds) = handles_bounds(editor) {
             let knobs = tools::selection_knobs(editor);
-            let select = tools::selection_mode(editor).colour(crate::theme::palette(ui.ctx()));
             handles::paint(&painter, &bounds, &view, rect.min, ppp, knobs, select);
+        } else if let Some(bounds) = shown_bounds(editor, show_bounds) {
+            // Only where things are: no handles to grab, so the Select tool is unchanged.
+            let plain = handles::Knobs {
+                plain: true,
+                ..handles::Knobs::default()
+            };
+            handles::paint(&painter, &bounds, &view, rect.min, ppp, plain, select);
         }
         // The Art board tool names the boards itself, in the colour of the selection.
         if editor.active_tool != tools::ToolId::Canvas {
@@ -960,6 +977,73 @@ mod tests {
         assert_eq!(view.size[0], pixels(width_without));
     }
 
+    /// A Map with `outer` holding an empty Group and a Group `inner` with two islands.
+    fn nested_groups() -> (Editor, Id, Id, [Id; 2]) {
+        let mut editor = Editor::new(Map::new(Canvas::new(
+            200,
+            200,
+            Scale::new(1.0, DistanceUnit::Miles),
+        )));
+        let outer = editor.new_empty_group().unwrap();
+        let empty = editor.new_empty_group().unwrap();
+        let inner = editor.new_empty_group().unwrap();
+        let square = |x: f64| {
+            MultiPolygon(vec![Polygon {
+                exterior: vec![[x, 0.0], [x + 10.0, 0.0], [x + 10.0, 10.0], [x, 10.0]],
+                holes: Vec::new(),
+            }])
+        };
+        let islands = [Id::new(), Id::new()];
+        for (id, x) in islands.into_iter().zip([0.0, 50.0]) {
+            assert!(
+                editor
+                    .run(ssmap_core::Command::CreateLandmass {
+                        id,
+                        parent: Some(inner),
+                        index: None,
+                        geometry: square(x),
+                        fill: None,
+                    })
+                    .is_ok()
+            );
+        }
+        assert!(
+            editor
+                .run(ssmap_core::Command::Move {
+                    id: inner,
+                    parent: Some(outer),
+                    index: 0,
+                })
+                .is_ok()
+        );
+        (editor, outer, empty, islands)
+    }
+
+    #[test]
+    fn show_bounds_draws_the_box_of_the_selection_with_any_tool() {
+        let (mut editor, _, _, [a, _]) = nested_groups();
+        editor.select(vec![a]);
+        editor.active_tool = tools::ToolId::LandBrush;
+        assert!(shown_bounds(&mut editor, false).is_none());
+        let shown = shown_bounds(&mut editor, true);
+        assert_eq!(shown, Bounds::of_ids(&mut editor, &[a]));
+        assert!(shown.is_some());
+        editor.select(Vec::new());
+        assert!(shown_bounds(&mut editor, true).is_none());
+    }
+
+    #[test]
+    fn a_groups_box_is_the_union_of_what_is_inside_through_nested_groups() {
+        let (mut editor, outer, empty, [a, b]) = nested_groups();
+        editor.select(vec![outer]);
+        let union = Bounds::of_ids(&mut editor, &[a, b]);
+        assert_eq!(shown_bounds(&mut editor, true), union);
+        let union = union.unwrap();
+        assert_eq!((union.min, union.max), ([0.0, 0.0], [60.0, 10.0]));
+        editor.select(vec![empty]);
+        assert!(shown_bounds(&mut editor, true).is_none());
+    }
+
     #[test]
     fn the_selection_box_is_painted_only_under_the_select_tool() {
         let mut editor = Editor::new(Map::new(Canvas::new(
@@ -1027,7 +1111,7 @@ mod tests {
             index: 0,
         }]);
         let mut harness = Harness::new_ui_state(
-            |ui, (view, editor)| view.show(ui, editor),
+            |ui, (view, editor)| view.show(ui, editor, false),
             (CanvasView::new(None), editor),
         );
         harness.run();

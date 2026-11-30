@@ -187,6 +187,7 @@ use egui_kittest::kittest::{NodeT, Queryable};
 struct Fixture {
     editor: Editor,
     tree: LayerTree,
+    show_bounds: bool,
 }
 
 fn harness(editor: Editor) -> Harness<'static, Fixture> {
@@ -195,13 +196,16 @@ fn harness(editor: Editor) -> Harness<'static, Fixture> {
         .build_ui_state(
             |ui, fixture: &mut Fixture| {
                 theme::install(&ui.ctx().clone());
-                fixture.tree.show(ui, &mut fixture.editor);
+                fixture
+                    .tree
+                    .show(ui, &mut fixture.editor, &mut fixture.show_bounds);
                 // The sidebar draws the counts in its bottom bar.
                 ui.label(fixture.tree.counts_text(fixture.editor.map()));
             },
             Fixture {
                 editor,
                 tree: LayerTree::default(),
+                show_bounds: false,
             },
         );
     harness.run();
