@@ -7,7 +7,7 @@ use super::{CanvasFrame, ToolId, ToolState};
 use crate::editor::{Editor, GestureId};
 
 /// Editing a Label's text on the Canvas, inside an open gesture so the whole edit is one Undo
-/// step. A straight Label is edited in place; a Label with an arch in a box under it.
+/// step. Every Label is edited in place, an arched one along its curve.
 pub struct TextEditing {
     pub id: Id,
     pub text: String,
@@ -40,12 +40,6 @@ impl TextEditing {
     pub fn finish(mut self, editor: &mut Editor) {
         self.commit(editor);
     }
-}
-
-/// Whether a Label with this arch is edited in place. Text along a curve is typed in a box
-/// under the Label instead.
-pub fn edits_in_place(arch: f64) -> bool {
-    arch == 0.0
 }
 
 impl ToolState {
@@ -89,17 +83,5 @@ pub(super) fn label_tool(
         // Typing joins the "Add Label" gesture, so placing and naming undo together.
         state.edit_placed_text(editor, id, gesture);
         editor.active_tool = ToolId::Select;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_a_straight_label_is_edited_in_place() {
-        assert!(edits_in_place(0.0));
-        assert!(!edits_in_place(0.25));
-        assert!(!edits_in_place(-1.0));
     }
 }

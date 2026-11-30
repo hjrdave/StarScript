@@ -595,8 +595,7 @@ impl CanvasView {
 
     /// Edits a Label's text where it is: the Label's own render shows the text, and an
     /// invisible editor takes the typing while the caret and selection are drawn over the
-    /// glyphs. A Label with an arch is typed in a box just below it instead, with its real
-    /// render live above. Clicking away or Escape commits; emptying the text deletes the
+    /// glyphs, along the curve for a Label with an arch. Clicking away or Escape commits; emptying the text deletes the
     /// Label. The Select tool's handles keep working throughout.
     fn text_box(
         &mut self,
@@ -624,61 +623,40 @@ impl CanvasView {
             return;
         };
         let text_id = egui::Id::new("label_text").with(id);
-        let in_place = tools::edits_in_place(shown.arch);
-        let mut keep = false;
         let mut output = None;
-        if in_place {
-            keep = in_place_pointer(
-                ui.ctx(),
-                editor,
-                editing,
-                (&shown, &layout),
-                (view, origin, ppp),
-                (text_id, dragging),
-            );
-            let top_left = handles::to_screen(view, origin, ppp, bounds.min);
-            let width = (bounds.max[0] - bounds.min[0]) * view.zoom / ppp;
-            egui::Area::new(egui::Id::new("label_text_box"))
-                .fixed_pos(top_left)
-                .order(egui::Order::Foreground)
-                .interactable(false)
-                .show(ui.ctx(), |ui| {
-                    // Nothing of the editor shows: the Label's render is the text.
-                    let visuals = ui.visuals_mut();
-                    visuals.text_cursor.stroke = egui::Stroke::NONE;
-                    visuals.selection.bg_fill = egui::Color32::TRANSPARENT;
-                    visuals.selection.stroke = egui::Stroke::NONE;
-                    output = Some(
-                        egui::TextEdit::multiline(&mut editing.text)
-                            .id(text_id)
-                            .frame(egui::Frame::NONE)
-                            .margin(egui::Margin::ZERO)
-                            .text_color(egui::Color32::TRANSPARENT)
-                            .desired_rows(1)
-                            .desired_width((width as f32).max(8.0))
-                            .show(ui),
-                    );
-                });
-        } else {
-            let at = handles::to_screen(view, origin, ppp, [bounds.min[0], bounds.max[1]]);
-            egui::Area::new(egui::Id::new("label_text_box"))
-                .fixed_pos(at + egui::vec2(0.0, 6.0))
-                .order(egui::Order::Foreground)
-                .show(ui.ctx(), |ui| {
-                    egui::Frame::popup(ui.style()).show(ui, |ui| {
-                        output = Some(
-                            egui::TextEdit::multiline(&mut editing.text)
-                                .id(text_id)
-                                .desired_rows(1)
-                                .desired_width(220.0)
-                                .hint_text("Label text")
-                                .show(ui),
-                        );
-                    });
-                });
-        }
+        let keep = in_place_pointer(
+            ui.ctx(),
+            editor,
+            editing,
+            (&shown, &layout),
+            (view, origin, ppp),
+            (text_id, dragging),
+        );
+        let top_left = handles::to_screen(view, origin, ppp, bounds.min);
+        let width = (bounds.max[0] - bounds.min[0]) * view.zoom / ppp;
+        egui::Area::new(egui::Id::new("label_text_box"))
+            .fixed_pos(top_left)
+            .order(egui::Order::Foreground)
+            .interactable(false)
+            .show(ui.ctx(), |ui| {
+                // Nothing of the editor shows: the Label's render is the text.
+                let visuals = ui.visuals_mut();
+                visuals.text_cursor.stroke = egui::Stroke::NONE;
+                visuals.selection.bg_fill = egui::Color32::TRANSPARENT;
+                visuals.selection.stroke = egui::Stroke::NONE;
+                output = Some(
+                    egui::TextEdit::multiline(&mut editing.text)
+                        .id(text_id)
+                        .frame(egui::Frame::NONE)
+                        .margin(egui::Margin::ZERO)
+                        .text_color(egui::Color32::TRANSPARENT)
+                        .desired_rows(1)
+                        .desired_width((width as f32).max(8.0))
+                        .show(ui),
+                );
+            });
         let Some(mut output) = output else { return };
-        if in_place && let Some(range) = output.cursor_range {
+        if let Some(range) = output.cursor_range {
             paint_caret(ui.ctx(), (&shown, &layout), range, (view, origin, ppp));
         }
         let response = output.response.response.clone();
