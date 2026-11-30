@@ -47,6 +47,7 @@ pub use embedded::{
 pub use export::{
     CREDITS_CHUNK_KEYWORD, CreditsOptions, CreditsOutput, ExportRegion, ExportSettings, ExportSize,
     ExportSizeError, MAX_EXPORT_SIDE, SizeMode, WARN_EXPORT_SIDE, credits_file_path,
+    is_plain_file_name,
 };
 pub use extra::Extra;
 pub use fill::{

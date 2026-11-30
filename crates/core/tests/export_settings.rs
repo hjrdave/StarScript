@@ -4,7 +4,7 @@ use rusqlite::Connection;
 use ssmap_core::file::MapFile;
 use ssmap_core::{
     Canvas, CreditsOptions, DistanceUnit, ExportRegion, ExportSettings, ExportSizeError, Map, Rect,
-    Scale, SizeMode,
+    Scale, SizeMode, is_plain_file_name,
 };
 
 fn canvas(width: u32, height: u32) -> Canvas {
@@ -233,4 +233,51 @@ fn unknown_fields_survive_and_no_path_is_stored() {
     let again = serde_json::to_value(&parsed).unwrap();
     assert_eq!(again["future"], 7);
     assert_eq!(again["file_name"], "a.png");
+}
+
+#[test]
+fn only_a_bare_file_name_is_plain() {
+    for name in ["world.png", "world", "my map (v2).png", "..world.png"] {
+        assert!(is_plain_file_name(name), "{name}");
+    }
+    for name in [
+        "",
+        ".",
+        "..",
+        "../world.png",
+        "maps/world.png",
+        "/etc/world.png",
+        "maps\\world.png",
+        "C:\\world.png",
+        "world.png/",
+    ] {
+        assert!(!is_plain_file_name(name), "{name}");
+    }
+}
+
+#[test]
+fn a_file_name_with_a_directory_is_dropped_on_open() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("crafted.ssmap");
+    let mut map = Map::new(canvas(800, 600));
+    map.export_settings.file_name = Some("world.png".into());
+    map.export_settings.transparent_background = true;
+    MapFile::create(&path, &map, None).unwrap();
+
+    // A crafted file names a PNG outside the folder Re-export writes to.
+    let conn = Connection::open(&path).unwrap();
+    for name in ["../../victim.png", "/tmp/victim.png", "sub\\victim.png"] {
+        let mut settings = map.export_settings.clone();
+        settings.file_name = Some(name.into());
+        let json = serde_json::to_string(&settings).unwrap();
+        conn.execute(
+            "UPDATE meta SET value = ?1 WHERE key = 'export_settings'",
+            [&json],
+        )
+        .unwrap();
+        let (_, loaded) = MapFile::open(&path).unwrap();
+        assert_eq!(loaded.export_settings.file_name, None, "{name}");
+        // The rest of the settings still load.
+        assert!(loaded.export_settings.transparent_background);
+    }
 }

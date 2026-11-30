@@ -308,7 +308,12 @@ impl MapMakerApp {
         }
         let Some(dest) = self.re_export_target() else {
             if let Some(tab) = self.tab_mut() {
-                tab.editor.error("The export has no file name");
+                let named = tab.editor.map().export_settings.file_name.is_some();
+                tab.editor.error(if named {
+                    "The file name can't include a folder. Choose the folder under Folder"
+                } else {
+                    "The export has no file name"
+                });
             }
             return;
         };
