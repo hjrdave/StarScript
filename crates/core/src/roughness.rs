@@ -310,6 +310,23 @@ struct CacheEntry {
     /// The stored outline `outline` was made from.
     geometry: MultiPolygon,
     outline: Arc<MultiPolygon>,
+    /// Whether `outline` is exactly `geometry`: the settings added no detail to any edge.
+    plain: bool,
+}
+
+/// How many points `outline` has.
+fn point_count(outline: &MultiPolygon) -> usize {
+    outline
+        .0
+        .iter()
+        .map(|polygon| polygon.exterior.len() + polygon.holes.iter().map(Vec::len).sum::<usize>())
+        .sum()
+}
+
+/// Whether `roughened`, which [`roughen_from`] made from `geometry`, is exactly `geometry`.
+/// Roughening keeps every point and only adds points within edges, so it is when it added none.
+fn is_plain(geometry: &MultiPolygon, roughened: &MultiPolygon) -> bool {
+    point_count(roughened) == point_count(geometry)
 }
 
 impl Shared {
@@ -317,6 +334,10 @@ impl Shared {
         self.entries.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Stores `outline` for `id`. When it is `plain` and so was the outline stored for the same
+    /// version, the stored one is kept in its place: it is the same outline, and keeping the one
+    /// already drawn spares the renderer from building and comparing its paths again, as when a
+    /// Roughness slider moves over a coast too detailed for it to change (issue 696).
     fn store(
         &self,
         id: Id,
@@ -324,14 +345,23 @@ impl Shared {
         roughness: Roughness,
         geometry: MultiPolygon,
         outline: Arc<MultiPolygon>,
+        plain: bool,
     ) {
-        self.entries().insert(
+        let mut entries = self.entries();
+        let outline = match entries.get(&id) {
+            Some(stored) if plain && stored.plain && stored.version == version => {
+                stored.outline.clone()
+            }
+            _ => outline,
+        };
+        entries.insert(
             id,
             CacheEntry {
                 version,
                 roughness,
                 geometry,
                 outline,
+                plain,
             },
         );
         self.computed.fetch_add(1, Ordering::SeqCst);
@@ -370,17 +400,24 @@ impl RoughnessCache {
             );
         }
         let origin = origin_of(&object.kind, geometry);
-        let outline = self
-            .moved(id, geometry, roughness)
-            .unwrap_or_else(|| Arc::new(roughen_from(geometry, roughness, origin)));
+        let (outline, plain) = match self.moved(id, geometry, roughness) {
+            // Shifted, so not exactly the stored outline even where no detail was added.
+            Some(moved) => (moved, false),
+            None => {
+                let roughened = roughen_from(geometry, roughness, origin);
+                let plain = is_plain(geometry, &roughened);
+                (Arc::new(roughened), plain)
+            }
+        };
         self.shared.store(
             id,
             version,
             roughness.clone(),
             geometry.clone(),
-            outline.clone(),
+            outline,
+            plain,
         );
-        Some(outline)
+        self.lookup(id, version, roughness)
     }
 
     /// The outline `id` last had under other settings, if the Object has not changed since.
@@ -546,9 +583,16 @@ impl Rebuild {
             if self.shared.epoch.load(Ordering::SeqCst) != self.epoch {
                 break;
             }
-            let outline = Arc::new(roughen_from(&job.geometry, &job.roughness, job.origin));
-            self.shared
-                .store(job.id, job.version, job.roughness, job.geometry, outline);
+            let roughened = roughen_from(&job.geometry, &job.roughness, job.origin);
+            let plain = is_plain(&job.geometry, &roughened);
+            self.shared.store(
+                job.id,
+                job.version,
+                job.roughness,
+                job.geometry,
+                Arc::new(roughened),
+                plain,
+            );
             self.shared.generation.fetch_add(1, Ordering::SeqCst);
             ready();
         }
@@ -730,9 +774,14 @@ mod tests {
         let cache = RoughnessCache::new();
         let id = Id::default();
         let rough = Arc::new(roughen(&outline, &settings));
-        cache
-            .shared
-            .store(id, 1, settings.clone(), outline.clone(), rough.clone());
+        cache.shared.store(
+            id,
+            1,
+            settings.clone(),
+            outline.clone(),
+            rough.clone(),
+            false,
+        );
 
         // A whole move takes the `moved` path: the cached outline, shifted, no `roughen`.
         let offset = [40.5, -12.25];
