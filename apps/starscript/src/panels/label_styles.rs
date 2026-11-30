@@ -37,14 +37,46 @@ pub(crate) struct LabelStylesPanel {
     /// The rename box: the style it belongs to and the text typed so far.
     rename: Option<(Id, String)>,
     live: LiveEdit,
+    previews: StylePreviews,
+}
+
+/// Each style's shaped name, kept while the style is unchanged. Shared by this window and the
+/// Properties panel's Label style picker.
+#[derive(Default)]
+pub(crate) struct StylePreviews {
     /// Loaded on first use: parsing the bundled fonts is not free.
     fonts: Option<Fonts>,
-    /// Each style's shaped name, kept while the style is unchanged.
     previews: HashMap<Id, Preview>,
 }
 
+impl StylePreviews {
+    /// The style's preview, shaped again only if the style changed since.
+    pub(crate) fn get(&mut self, style: &LabelStyle) -> &Preview {
+        let fonts = self.fonts.get_or_insert_with(Fonts::bundled);
+        let entry = self
+            .previews
+            .entry(style.id)
+            .or_insert_with(|| Preview::build(fonts, style));
+        if entry.style != *style {
+            *entry = Preview::build(fonts, style);
+        }
+        entry
+    }
+
+    /// Forgets the previews of styles that are no longer in `styles`.
+    pub(crate) fn retain(&mut self, mut keep: impl FnMut(Id) -> bool) {
+        self.previews.retain(|id, _| keep(*id));
+    }
+
+    /// How many previews are held.
+    #[cfg(test)]
+    pub(crate) fn len(&self) -> usize {
+        self.previews.len()
+    }
+}
+
 /// A style's name shaped and tessellated in the style, in the Label's own frame.
-struct Preview {
+pub(crate) struct Preview {
     /// The style it was built from; the preview is rebuilt when the style differs.
     style: LabelStyle,
     fill: VertexBuffers<[f32; 2], u32>,
@@ -85,7 +117,7 @@ impl Preview {
     }
 
     /// Draws the name at `left`, centred on `centre_y`, no wider than `max_width`.
-    fn paint(&self, painter: &egui::Painter, left: f32, centre_y: f32, max_width: f32) {
+    pub(crate) fn paint(&self, painter: &egui::Painter, left: f32, centre_y: f32, max_width: f32) {
         let [min, max] = self.bounds;
         let width = (max[0] - min[0]) as f32;
         let mut scale = PREVIEW_EM / self.style.size.max(0.1) as f32;
@@ -181,23 +213,10 @@ impl LabelStylesPanel {
         self.open = open;
     }
 
-    /// The style's preview, shaped again only if the style changed since.
-    fn preview(&mut self, style: &LabelStyle) -> &Preview {
-        let fonts = self.fonts.get_or_insert_with(Fonts::bundled);
-        let entry = self
-            .previews
-            .entry(style.id)
-            .or_insert_with(|| Preview::build(fonts, style));
-        if entry.style != *style {
-            *entry = Preview::build(fonts, style);
-        }
-        entry
-    }
-
     fn contents(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
         let styles: Vec<LabelStyle> = editor.map().label_styles().iter().cloned().collect();
         self.previews
-            .retain(|id, _| styles.iter().any(|style| style.id == *id));
+            .retain(|id| styles.iter().any(|style| style.id == id));
         let selected = match self.selected {
             Some(id) if styles.iter().any(|style| style.id == id) => id,
             _ => LabelStyle::DEFAULT_ID,
@@ -259,7 +278,8 @@ impl LabelStylesPanel {
             );
             let painter = ui.painter().with_clip_rect(rect);
             let max_width = (count_rect.left() - rect.left() - 20.0).max(20.0);
-            self.preview(style)
+            self.previews
+                .get(style)
                 .paint(&painter, rect.left() + 8.0, rect.center().y, max_width);
             if response.clicked() {
                 self.selected = Some(style.id);
@@ -461,6 +481,22 @@ mod tests {
     use egui_kittest::Harness;
     use egui_kittest::kittest::{NodeT as _, Queryable};
     use ssmap_core::{Canvas, DistanceUnit, Label, Map, Scale};
+
+    #[test]
+    fn previews_are_kept_until_the_style_changes() {
+        let mut previews = StylePreviews::default();
+        let mut style = LabelStyle::new(Id::new(), "Town");
+        let first = previews.get(&style).bounds;
+        assert_eq!(previews.len(), 1);
+        // Unchanged: the same preview is returned, not another entry.
+        assert_eq!(previews.get(&style).bounds, first);
+        assert_eq!(previews.len(), 1);
+        style.name = "A much longer name".to_owned();
+        assert_ne!(previews.get(&style).bounds, first);
+        assert_eq!(previews.get(&style).style, style);
+        previews.retain(|_| false);
+        assert_eq!(previews.len(), 0);
+    }
 
     #[test]
     fn copies_get_a_free_name() {

@@ -21,6 +21,7 @@ use self::object_style::{FillTarget, Frame};
 use crate::asset_browser::ThumbArt;
 use crate::editor::Editor;
 use crate::icons::Icon;
+use crate::label_styles::StylePreviews;
 use crate::layer_tree::node_name;
 use crate::prop_widgets::{self, Edit, LiveEdit, Provenance, SectionHeader};
 use crate::theme;
@@ -34,6 +35,8 @@ pub(crate) struct PropertiesPanel {
     live: LiveEdit,
     /// "Manage Label styles…" was clicked; the window is opened by the owner of the tab.
     manage_label_styles: bool,
+    /// The Label style picker's previews, kept while a style is unchanged.
+    style_previews: StylePreviews,
     /// What the board buttons asked the window for.
     board_requests: Vec<board::BoardRequest>,
     /// What the Stamp tool's Asset card asked for.
