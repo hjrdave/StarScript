@@ -175,6 +175,9 @@ pub const MIN_TEXT: f32 = CAPTION;
 /// Spacing scale (px).
 pub const SPACING: [f32; 9] = [2.0, 4.0, 6.0, 8.0, 12.0, 16.0, 20.0, 24.0, 32.0];
 
+/// The left and right inset of a properties section's content from the panel's edges.
+pub const PANEL_INSET_X: f32 = SPACING[3];
+
 // Corner radii (px).
 pub const RADIUS_CHIP: u8 = 3;
 pub const RADIUS_FIELD: u8 = 4;

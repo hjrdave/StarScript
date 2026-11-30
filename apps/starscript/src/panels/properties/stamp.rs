@@ -150,7 +150,7 @@ impl PropertiesPanel {
         let art = self.stamp_thumb.as_ref().and_then(|(_, art)| art.clone());
         let mut shuffle = false;
         egui::Frame::NONE
-            .outer_margin(egui::Margin::symmetric(theme::SPACING[3] as i8, 0))
+            .outer_margin(egui::Margin::symmetric(theme::PANEL_INSET_X as i8, 0))
             .inner_margin(egui::Margin::same(6))
             .fill(palette.bg_raised)
             .stroke(egui::Stroke::new(1.0, palette.border_subtle))
