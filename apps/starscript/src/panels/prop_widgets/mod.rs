@@ -404,7 +404,7 @@ pub fn section(
 // ---------------------------------------------------------------------------------------------
 // Tabs, divider sections and the icon switch
 
-/// A bar of tabs under a panel header. The selected tab has a gold underline. Returns whether
+/// A bar of tabs under a panel header. The selected tab is a filled pill; the others are plain, dimmer text. Returns whether
 /// the selection changed. Each tab is a button named for its label.
 pub fn tab_bar(ui: &mut egui::Ui, tabs: &[&str], selected: &mut usize) -> bool {
     let palette = theme::palette(ui.ctx());
@@ -429,6 +429,17 @@ pub fn tab_bar(ui: &mut egui::Ui, tabs: &[&str], selected: &mut usize) -> bool {
         } else {
             palette.text_tertiary
         };
+        let pill = rect.shrink2(Vec2::new(theme::SPACING[1], theme::SPACING[0] + 1.0));
+        if on {
+            ui.painter()
+                .rect_filled(pill, theme::RADIUS_BUTTON, palette.hover_fill);
+        } else if response.hovered() {
+            ui.painter().rect_filled(
+                pill,
+                theme::RADIUS_BUTTON,
+                palette.hover_fill.gamma_multiply(0.5),
+            );
+        }
         ui.painter().text(
             rect.center(),
             egui::Align2::CENTER_CENTER,
@@ -436,13 +447,6 @@ pub fn tab_bar(ui: &mut egui::Ui, tabs: &[&str], selected: &mut usize) -> bool {
             egui::FontId::proportional(theme::HEADING),
             colour,
         );
-        if on {
-            ui.painter().hline(
-                rect.x_range(),
-                rect.bottom() - 1.0,
-                Stroke::new(2.0, palette.gold),
-            );
-        }
         if response.clicked() && !on {
             *selected = index;
             changed = true;
