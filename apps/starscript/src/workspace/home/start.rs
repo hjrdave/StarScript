@@ -16,8 +16,8 @@ const RESULTS: usize = 5;
 /// How many Maps the Recents list shows.
 const RECENTS: usize = 5;
 const CONTENT_WIDTH: f32 = 560.0;
-const ROW_HEIGHT: f32 = 52.0;
-const THUMB: egui::Vec2 = vec2(64.0, 40.0);
+const ROW_HEIGHT: f32 = 100.0;
+const THUMB: egui::Vec2 = vec2(128.0, 88.0);
 
 /// The Maps the search panel lists: the first [`RESULTS`] of `known` (the app's order, newest
 /// first) whose name contains `query`, ignoring case; with no query, simply the first ones.
@@ -275,8 +275,11 @@ impl Home {
         let mut name = name_job(&entry.name, query, theme::BODY, p.text_primary, p.gold_text);
         name.wrap.max_width = text_width;
         let galley = ui.painter().layout_job(name);
-        ui.painter()
-            .galley(egui::pos2(text_x, rect.min.y + 9.0), galley, p.text_primary);
+        ui.painter().galley(
+            egui::pos2(text_x, rect.center().y - 17.0),
+            galley,
+            p.text_primary,
+        );
         let mut parts = Vec::new();
         if entry.missing {
             parts.push("File missing".to_owned());
@@ -293,7 +296,7 @@ impl Home {
         meta.wrap.max_width = text_width;
         let galley = ui.painter().layout_job(meta);
         ui.painter()
-            .galley(egui::pos2(text_x, rect.min.y + 29.0), galley, color);
+            .galley(egui::pos2(text_x, rect.center().y + 3.0), galley, color);
         if response.clicked() {
             open_entry(entry, out);
         }
