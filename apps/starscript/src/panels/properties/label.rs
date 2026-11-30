@@ -1,13 +1,19 @@
 //! The Label section of the properties panel.
 
 use eframe::egui;
-use ssmap_core::{Align, Command, Id, Label, LabelStyles, ResolvedLabel};
+use ssmap_core::{Align, Command, Id, Label, LabelStyle, LabelStyles, ResolvedLabel};
 use ssmap_fonts::LABEL_FAMILIES;
 
 use super::PropertiesPanel;
 use crate::editor::Editor;
 use crate::icons::{self, Icon};
 use crate::prop_widgets::{self, Edit, Handle, Provenance, ScrubSpec};
+use crate::theme;
+
+/// Height of a Label style row in the picker, and the height the list scrolls at.
+const STYLE_ROW_HEIGHT: f32 = 44.0;
+const STYLE_ROW_MIN_WIDTH: f32 = 160.0;
+const STYLE_LIST_HEIGHT: f32 = 320.0;
 
 /// What a Label field needs to write its edit back.
 struct LabelEdit<'a> {
@@ -176,12 +182,11 @@ impl PropertiesPanel {
                 egui::ComboBox::from_id_salt("style")
                     .width((ui.available_width() - 28.0).max(40.0))
                     .selected_text(&current.name)
+                    .height(STYLE_LIST_HEIGHT)
                     .show_ui(ui, |ui| {
+                        self.style_previews.retain(|id| styles.get(id).is_some());
                         for style in styles.iter() {
-                            if ui
-                                .selectable_label(style.id == current.id, &style.name)
-                                .clicked()
-                            {
+                            if self.style_option(ui, style, style.id == current.id) {
                                 *restyled = Some(Label {
                                     style: style.id,
                                     ..label.clone()
@@ -195,6 +200,60 @@ impl PropertiesPanel {
             });
         });
         restyled.is_some()
+    }
+
+    /// One row of the Label style picker: the style's name drawn in the style, and the name
+    /// in plain text under it. The current style is marked. Returns whether it was clicked.
+    fn style_option(&mut self, ui: &mut egui::Ui, style: &LabelStyle, current: bool) -> bool {
+        let palette = theme::palette(ui.ctx());
+        let (rect, response) = ui.allocate_exact_size(
+            egui::vec2(
+                ui.available_width().max(STYLE_ROW_MIN_WIDTH),
+                STYLE_ROW_HEIGHT,
+            ),
+            egui::Sense::click(),
+        );
+        response.widget_info(|| {
+            egui::WidgetInfo::selected(
+                egui::WidgetType::SelectableLabel,
+                true,
+                current,
+                &style.name,
+            )
+        });
+        if ui.is_rect_visible(rect) {
+            if current || response.hovered() || response.has_focus() {
+                let fill = if current {
+                    palette.gold_subtle
+                } else {
+                    palette.hover_fill
+                };
+                ui.painter().rect_filled(rect, theme::RADIUS_FIELD, fill);
+            }
+            if current {
+                ui.painter().rect_stroke(
+                    rect,
+                    theme::RADIUS_FIELD,
+                    egui::Stroke::new(1.0, palette.gold_ring),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            let painter = ui.painter().with_clip_rect(rect);
+            self.style_previews.get(style).paint(
+                &painter,
+                rect.left() + 8.0,
+                rect.top() + 16.0,
+                rect.width() - 16.0,
+            );
+            painter.text(
+                egui::pos2(rect.left() + 8.0, rect.bottom() - 3.0),
+                egui::Align2::LEFT_BOTTOM,
+                &style.name,
+                egui::FontId::proportional(theme::CAPTION),
+                palette.text_secondary,
+            );
+        }
+        response.clicked()
     }
 
     /// The font family, weight and size, line height and letter spacing, arch and format, and align.
