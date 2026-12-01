@@ -272,6 +272,7 @@ impl PropertiesPanel {
                 } else {
                     heading(ui, &summary);
                 }
+                align_row(ui, editor);
                 // Landmasses and Lakes share Roughness and Shore style; a setting that differs
                 // between them shows "Mixed", and an edit sets all of them.
                 self.object_roughness(ui, editor, &many, Frame::Section);
@@ -536,6 +537,62 @@ fn row(ui: &mut egui::Ui, label: &str, body: impl FnOnce(&mut egui::Ui)) {
 }
 
 /// "2 Landmasses + 1 Lake": what a multi-selection holds.
+/// The align and distribute buttons for a selection of several Objects (issue 772): one row,
+/// or in a narrow panel the distribute buttons on a row of their own.
+fn align_row(ui: &mut egui::Ui, editor: &mut Editor) {
+    use crate::editor::{Alignment, Distribute};
+    let can_align = editor.can_align();
+    let can_distribute = editor.can_distribute();
+    let gap = theme::SPACING[0];
+    let between = theme::SPACING[2];
+    let button = prop_widgets::ICON_BUTTON.x;
+    let buttons = (Alignment::ALL.len() + Distribute::ALL.len()) as f32;
+    let one_row = theme::PANEL_INSET_X * 2.0 + buttons * button + (buttons - 2.0) * gap + between;
+    let wide = ui.available_width() >= one_row;
+    let aligned = |ui: &mut egui::Ui, editor: &mut Editor| {
+        for align in Alignment::ALL {
+            if prop_widgets::icon_action_enabled(
+                ui,
+                align.icon(),
+                align.label(),
+                can_align,
+                align.label(),
+            ) {
+                editor.align_selection(align);
+            }
+        }
+    };
+    let distributed = |ui: &mut egui::Ui, editor: &mut Editor| {
+        for distribute in Distribute::ALL {
+            if prop_widgets::icon_action_enabled(
+                ui,
+                distribute.icon(),
+                distribute.label(),
+                can_distribute,
+                "Spread three or more Objects out with equal gaps",
+            ) {
+                editor.distribute_selection(distribute);
+            }
+        }
+    };
+    ui.horizontal(|ui| {
+        ui.add_space(theme::PANEL_INSET_X);
+        ui.spacing_mut().item_spacing.x = gap;
+        aligned(ui, editor);
+        if wide {
+            ui.add_space(between - gap);
+            distributed(ui, editor);
+        }
+    });
+    if !wide {
+        ui.horizontal(|ui| {
+            ui.add_space(theme::PANEL_INSET_X);
+            ui.spacing_mut().item_spacing.x = gap;
+            distributed(ui, editor);
+        });
+    }
+}
+
 fn selection_summary(map: &Map, ids: &[Id]) -> String {
     const KINDS: [(&str, &str); 6] = [
         ("Group", "Groups"),

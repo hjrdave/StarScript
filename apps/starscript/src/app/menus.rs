@@ -71,6 +71,8 @@ impl MapMakerApp {
         state.can_split = editor.can_split();
         state.can_shuffle = editor.can_shuffle();
         state.can_arrange = ARRANGE_COMMANDS.map(|(_, how)| editor.can_arrange(how));
+        state.can_align = editor.can_align();
+        state.can_distribute = editor.can_distribute();
         state.can_re_export = self.re_export_target().is_some() && !self.win.export.is_running();
         state
     }
@@ -347,6 +349,12 @@ impl MapMakerApp {
             }
             C::SendToBack => {
                 editor.arrange_selection(Arrange::Back);
+            }
+            C::Align(align) => {
+                editor.align_selection(align);
+            }
+            C::Distribute(distribute) => {
+                editor.distribute_selection(distribute);
             }
             _ => {}
         }

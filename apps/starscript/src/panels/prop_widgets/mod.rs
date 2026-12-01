@@ -726,7 +726,7 @@ pub fn named_above<R>(
 }
 
 /// The side of an icon toggle or icon action: 26 × 24.
-const ICON_BUTTON: Vec2 = Vec2::new(26.0, 24.0);
+pub(crate) const ICON_BUTTON: Vec2 = Vec2::new(26.0, 24.0);
 
 /// An outlined icon button that stays pressed while `on` (Flip horizontal). Its accessible
 /// name is `label` and it reads as checked or not. Returns whether it was clicked.
