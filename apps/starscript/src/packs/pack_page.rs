@@ -32,10 +32,14 @@ pub(crate) enum Action {
     Credits,
     /// Open the folder dialog to add a pack.
     AddPack,
+    /// Open the folder dialog to import a Wonderdraft pack.
+    ImportWonderdraft,
     /// Install this dropped folder.
     AddFolder(PathBuf),
     /// Ask to move the pack with this id to the Trash.
     Delete(String),
+    /// Show this file, an imported pack's `pack.toml`, in the system file manager.
+    Reveal(PathBuf),
     /// Close the message about the last install.
     DismissStatus,
 }
@@ -179,6 +183,16 @@ impl PackPage {
                             .clicked()
                         {
                             actions.push(Action::AddPack);
+                        }
+                        if ui
+                            .add_enabled(!running, egui::Button::new("Import Wonderdraft pack…"))
+                            .on_hover_text(
+                                "Turn a Wonderdraft pack folder into an Asset pack. Check the \
+                                 pack’s licence first: many may only be used in Wonderdraft.",
+                            )
+                            .clicked()
+                        {
+                            actions.push(Action::ImportWonderdraft);
                         }
                     });
                 });
@@ -532,24 +546,29 @@ impl PackPage {
     }
 }
 
-/// The message about the last Add pack: progress while it copies, then what came of it.
+/// The message about the last Add pack: progress while it copies, then what came of it. An
+/// imported pack also lists what the importer could not carry over.
 fn status_banner(ui: &mut egui::Ui, status: &Status, actions: &mut Vec<Action>) {
     let p = theme::palette(ui.ctx());
     egui::Frame::NONE
         .inner_margin(egui::Margin::symmetric(32, 8))
-        .show(ui, |ui| {
-            ui.horizontal(|ui| match status {
-                Status::Installing { name, progress } => {
-                    ui.label(
-                        egui::RichText::new(format!("Adding {name}…")).color(p.text_secondary),
-                    );
+        .show(ui, |ui| match status {
+            Status::Installing {
+                name,
+                step,
+                progress,
+            } => {
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(step.label(name)).color(p.text_secondary));
                     let bar = match pack_install::progress_fraction(*progress) {
                         Some(fraction) => egui::ProgressBar::new(fraction),
                         None => egui::ProgressBar::new(0.0).animate(true),
                     };
                     ui.add(bar.desired_width(200.0));
-                }
-                Status::Done(message) | Status::Failed(message) => {
+                });
+            }
+            Status::Done(message) | Status::Failed(message) => {
+                ui.horizontal(|ui| {
                     let color = if matches!(status, Status::Done(_)) {
                         p.text_primary
                     } else {
@@ -559,8 +578,26 @@ fn status_banner(ui: &mut egui::Ui, status: &Status, actions: &mut Vec<Action>) 
                     if ui.button("Dismiss").clicked() {
                         actions.push(Action::DismissStatus);
                     }
+                });
+            }
+            Status::Imported {
+                message,
+                manifest,
+                warnings,
+            } => {
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(message).color(p.text_primary));
+                    if ui.button("Show pack.toml").clicked() {
+                        actions.push(Action::Reveal(manifest.clone()));
+                    }
+                    if ui.button("Dismiss").clicked() {
+                        actions.push(Action::DismissStatus);
+                    }
+                });
+                for warning in warnings {
+                    ui.label(egui::RichText::new(format!("• {warning}")).color(p.gold_text));
                 }
-            });
+            }
         });
 }
 

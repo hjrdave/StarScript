@@ -1,5 +1,5 @@
 //! Adding a pack from the Asset packs page: the folder dialog button, drag and drop, progress
-//! and the result message (no window needed).
+//! and the result message, and importing a Wonderdraft pack (no window needed).
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -15,7 +15,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use ssmap_app::MapMakerApp;
 use ssmap_app::pack_install::Status;
-use ssmap_core::asset::PackRoots;
+use ssmap_core::asset::{PackRoots, TODO_LICENCE};
 use tempfile::TempDir;
 
 /// A dropped file, as winit hands one to egui.
@@ -43,6 +43,23 @@ fn copy_dir(from: &Path, to: &Path) {
             fs::copy(entry.path(), target).unwrap();
         }
     }
+}
+
+/// A made-up Wonderdraft pack, `assets/Test Pack 1/sprites/trees/Oak Trees/` with two oaks, as
+/// a Wonderdraft zip unpacks. The art is the test pack's own well. Returns the `assets` folder.
+fn wonderdraft_pack(root: &Path) -> PathBuf {
+    let set = root.join("assets/Test Pack 1/sprites/trees/Oak Trees");
+    fs::create_dir_all(&set).unwrap();
+    let well = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../crates/core/tests/packs/test-pack/art/well.png");
+    fs::copy(&well, set.join("oak1.png")).unwrap();
+    fs::copy(&well, set.join("oak2.png")).unwrap();
+    fs::write(
+        set.join(".wonderdraft_symbols"),
+        r#"{"name": "Oak Trees", "radius": 55, "offset_x": 0, "offset_y": 0, "draw_mode": "sample_color"}"#,
+    )
+    .unwrap();
+    root.join("assets")
 }
 
 struct Fixture {
@@ -188,4 +205,105 @@ fn a_dropped_file_that_is_not_a_folder_is_ignored() {
     f.drop_folder(&file);
     f.harness.run();
     assert!(f.harness.state().pack_install_status().is_none());
+}
+
+#[test]
+fn import_wonderdraft_opens_the_folder_dialog() {
+    let mut f = fixture();
+    f.harness.get_by_label("Import Wonderdraft pack…").click();
+    f.harness.run();
+    assert!(f.harness.state().pack_dialog_open());
+}
+
+#[test]
+fn a_wonderdraft_pack_is_imported_with_its_silhouettes() {
+    let mut f = fixture();
+    let source = wonderdraft_pack(f.user.parent().unwrap());
+    f.drop_folder(&source);
+    let manifest = match f.finish() {
+        Status::Imported {
+            message,
+            manifest,
+            warnings,
+        } => {
+            assert!(message.contains("Test Pack 1"), "{message}");
+            assert!(message.contains("2 Assets"), "{message}");
+            assert!(
+                warnings.iter().any(|w| w.contains(TODO_LICENCE)),
+                "{warnings:?}"
+            );
+            // Colouring is not carried over, and the user is told.
+            assert!(
+                warnings.iter().any(|w| w.contains("Oak Trees")),
+                "{warnings:?}"
+            );
+            manifest
+        }
+        other => panic!("unexpected {other:?}"),
+    };
+    assert_eq!(manifest, f.user.join("test-pack-1/pack.toml"));
+    assert!(manifest.is_file());
+    let library = f.harness.state().sprites().library();
+    let pack = library.pack("test-pack-1").expect("the pack is installed");
+    assert_eq!(pack.licence, TODO_LICENCE);
+    assert_eq!(pack.assets.len(), 2);
+    for asset in &pack.assets {
+        let silhouette = asset
+            .silhouette
+            .as_ref()
+            .expect("every Asset has a Silhouette");
+        assert!(pack.dir.join(silhouette).is_file(), "{}", asset.id);
+    }
+    // The temporary folder it was made in is gone, and the user packs folder holds only it.
+    let staging = std::env::temp_dir().join(format!(
+        "starscript-import-{}-test-pack-1",
+        std::process::id()
+    ));
+    assert!(!staging.exists());
+    let entries: Vec<_> = fs::read_dir(&f.user).unwrap().collect();
+    assert_eq!(entries.len(), 1);
+    // The page lists what to fill in by hand.
+    f.harness.run();
+    f.harness.get_by_label("Show pack.toml");
+    f.harness.get_by_label_contains(TODO_LICENCE);
+}
+
+#[test]
+fn a_wonderdraft_pack_that_is_already_installed_is_refused() {
+    let mut f = fixture();
+    let source = wonderdraft_pack(f.user.parent().unwrap());
+    f.drop_folder(&source);
+    assert!(matches!(f.finish(), Status::Imported { .. }));
+    f.harness.get_by_label("Dismiss").click();
+    f.harness.run();
+    f.drop_folder(&source);
+    match f.finish() {
+        Status::Failed(message) => {
+            assert!(
+                message.starts_with("Couldn’t import the Wonderdraft pack"),
+                "{message}"
+            );
+            assert!(message.contains("already installed"), "{message}");
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+}
+
+#[test]
+fn a_wonderdraft_pack_without_art_is_refused_with_the_reason() {
+    let mut f = fixture();
+    let source = f.user.parent().unwrap().join("Empty Pack");
+    fs::create_dir_all(source.join("sprites/trees")).unwrap();
+    f.drop_folder(&source);
+    match f.finish() {
+        Status::Failed(message) => {
+            assert!(
+                message.starts_with("Couldn’t import the Wonderdraft pack"),
+                "{message}"
+            );
+            assert!(message.contains("no PNG art"), "{message}");
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+    assert!(fs::read_dir(&f.user).unwrap().next().is_none());
 }
