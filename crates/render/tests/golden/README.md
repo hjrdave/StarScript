@@ -10,4 +10,7 @@ tolerance. To rewrite them after an intended visual change, or to move to a newe
 SSMAP_GOLDEN_UPDATE=1 cargo test -p ssmap-render --test golden
 ```
 
-Look at the changed PNGs before committing them. Say the Mesa version in the commit message.
+It rewrites only the images that are missing or no longer match within the tolerance, and prints
+`rewrote golden image <name>` for each (run with `-- --nocapture` to see them). An image that still
+matches is left as it is, so the run's noise doesn't show up as a change. Look at the changed PNGs
+before committing them. Say the Mesa version in the commit message.
