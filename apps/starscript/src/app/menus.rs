@@ -393,6 +393,7 @@ impl MapMakerApp {
                 menu::Command::ShowAssets,
                 menu::Command::ShowHistory,
                 menu::Command::HidePanels,
+                menu::Command::KeyboardShortcuts,
             ]
             .into_iter()
             .filter(|&command| consume(input, off, command))
@@ -705,6 +706,7 @@ fn egui_key(key: menu::Key) -> egui::Key {
         K::Enter => egui::Key::Enter,
         K::Escape => egui::Key::Escape,
         K::Backspace => egui::Key::Backspace,
+        K::Slash => egui::Key::Slash,
     }
 }
 

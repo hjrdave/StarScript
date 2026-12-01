@@ -87,6 +87,7 @@ pub(crate) fn accelerator(shortcut: Shortcut) -> Option<Accelerator> {
         Key::BracketLeft => "[".to_owned(),
         Key::BracketRight => "]".to_owned(),
         Key::Num(n) => n.to_string(),
+        Key::Slash => "/".to_owned(),
         Key::Tab | Key::Enter | Key::Escape | Key::Backspace => return None,
     };
     Some(Accelerator {
