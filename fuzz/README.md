@@ -42,4 +42,5 @@ crate's tests. To keep looking past a known crash, add `-fork=2 -ignore_crashes=
 
 - `png` 0.18.1 panics on a `PLTE` chunk whose length isn't a multiple of 3. `decode_png`
   refuses such a file first (#809).
-- `tiny-skia` 0.12.0 panics on SVG paths with huge coordinates: #814.
+- `tiny-skia` 0.12.0 panics on SVGs that draw far outside their size (huge coordinates or
+  stroke widths). `Art::from_svg` refuses such an SVG (#814).
