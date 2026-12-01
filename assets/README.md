@@ -21,3 +21,13 @@ Generate Silhouettes for a pack's outline art with:
 ```
 cargo run -p ssmap-render --bin silhouettes -- assets/packs/<pack>
 ```
+
+Import a Wonderdraft asset pack as an Asset pack, with its Silhouettes, with:
+
+```
+cargo run -p ssmap-render --bin import-wonderdraft -- <wonderdraft-pack> <new-pack-folder>
+```
+
+Wonderdraft packs carry no licence, so the new `pack.toml` says `TODO` for its licence and
+author. Check the pack's licence before using or sharing it, and never add a converted pack to
+this folder unless its licence allows that.

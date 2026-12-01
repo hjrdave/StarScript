@@ -122,6 +122,21 @@ impl Bounds {
         Self::of_ids(editor, &ids)
     }
 
+    /// The same as [`Bounds::of_ids`], with each Group in `ids` standing for the Objects
+    /// inside it, through nested Groups. An empty Group adds nothing.
+    pub fn of_nodes(editor: &mut Editor, ids: &[Id]) -> Option<Self> {
+        let mut objects = Vec::new();
+        let mut pending: Vec<Id> = ids.to_vec();
+        while let Some(id) = pending.pop() {
+            match editor.map().node(id) {
+                Some(Node::Group(_)) => pending.extend(editor.map().children(Some(id))),
+                Some(Node::Object(_)) => objects.push(id),
+                None => {}
+            }
+        }
+        Self::of_ids(editor, &objects)
+    }
+
     /// The same for the Objects `ids` name.
     pub fn of_ids(editor: &mut Editor, ids: &[Id]) -> Option<Self> {
         let mut points: Vec<[f64; 2]> = Vec::new();

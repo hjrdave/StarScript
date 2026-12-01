@@ -10,6 +10,9 @@ const MAX_RECENT: usize = 10;
 const STORAGE_KEY: &str = "recent_files";
 /// Thumbnail height in the menu, in points.
 const THUMBNAIL_HEIGHT: f32 = 48.0;
+/// The largest Map preview decoded for a thumbnail. Saves write at most `PREVIEW_SIZE`; a
+/// file with a bigger one is crafted, and a small PNG could otherwise decode to gigabytes.
+pub(crate) const MAX_PREVIEW_SIDE: u32 = ssmap_core::file::PREVIEW_SIZE * 4;
 
 #[derive(Default)]
 pub(crate) struct RecentFiles {
@@ -106,9 +109,7 @@ impl RecentFiles {
 
 fn load_thumbnail(ctx: &egui::Context, path: &Path) -> Option<egui::TextureHandle> {
     let png = ssmap_core::file::read_preview(path).ok()??;
-    let image = image::load_from_memory_with_format(&png, image::ImageFormat::Png)
-        .ok()?
-        .to_rgba8();
+    let image = ssmap_render::raster::decode_png(&png, MAX_PREVIEW_SIDE).ok()?;
     let size = [image.width() as usize, image.height() as usize];
     let color = egui::ColorImage::from_rgba_unmultiplied(size, image.as_raw());
     Some(ctx.load_texture(

@@ -104,6 +104,7 @@ impl MapMakerApp {
             notices: &self.win.notices,
         };
         self.app.credits.show(&ctx, None);
+        self.app.shortcuts.show(&ctx);
         self.app.updates.show(&ctx);
         let actions = if start_page {
             self.win.home.start_page(ui, &data)
@@ -194,13 +195,12 @@ impl MapMakerApp {
 /// The sidebar's panel: the section the rail's open icon names (Layers, Map, Art boards, or
 /// History). It has no controls of its own for closing: the rail's icon does that.
 pub(super) fn layers_panel(ui: &mut egui::Ui, shell: &mut shell::Shell, tab: &mut MapTab) {
-    let section = shell.sidebar_section();
-    sidebar_section(ui, section, tab);
+    sidebar_section(ui, shell, tab);
 }
 
 /// The content of one sidebar section.
-fn sidebar_section(ui: &mut egui::Ui, section: shell::SidebarSection, tab: &mut MapTab) {
-    match section {
+fn sidebar_section(ui: &mut egui::Ui, shell: &mut shell::Shell, tab: &mut MapTab) {
+    match shell.sidebar_section() {
         shell::SidebarSection::Map => {
             let tint = crate::theme::palette(ui.ctx()).text_primary;
             shell::icon_header(ui, icons::Icon::Map, tint, "Map", |_| {});
@@ -255,7 +255,9 @@ fn sidebar_section(ui: &mut egui::Ui, section: shell::SidebarSection, tab: &mut 
                     tab.editor.new_group();
                 }
             });
-            tab.layer_tree.show(ui, &mut tab.editor);
+            let mut show_bounds = shell.show_bounds();
+            tab.layer_tree.show(ui, &mut tab.editor, &mut show_bounds);
+            shell.set_show_bounds(show_bounds);
             if std::mem::take(&mut tab.layer_tree.paste_requested)
                 && let Some(at) = tab.canvas_view.paste_point(None)
             {

@@ -1,9 +1,13 @@
 //! The properties panel: shows and edits what is selected, through Commands.
 
 mod board;
+mod fill_thumbnails;
+pub(crate) use fill_thumbnails::install as install_fill_thumbnails;
 mod header;
 pub(crate) use board::BoardRequest;
 mod label;
+mod land_preview;
+pub(crate) use land_preview::install as install_land_preview;
 mod map;
 mod object_style;
 mod river;
@@ -215,6 +219,9 @@ impl PropertiesPanel {
                         ui.add_space(theme::SPACING[2]);
                     }
                     crate::tool_section::tool_sections(ui, editor, alt);
+                    if tool == crate::tools::ToolId::LandBrush {
+                        self.land_brush_land(ui, editor);
+                    }
                 } else if tool == crate::tools::ToolId::Select || editor.selection().is_empty() {
                     // Other tools hide a selection but keep it for the way back; with none,
                     // the hint or a selected board still shows.
@@ -272,6 +279,7 @@ impl PropertiesPanel {
                 } else {
                     heading(ui, &summary);
                 }
+                align_row(ui, editor);
                 // Landmasses and Lakes share Roughness and Shore style; a setting that differs
                 // between them shows "Mixed", and an edit sets all of them.
                 self.object_roughness(ui, editor, &many, Frame::Section);
@@ -317,6 +325,51 @@ impl PropertiesPanel {
             self.object_shore(ui, editor, &[id], Frame::Section);
             return;
         }
+        self.object_tabs(ui, editor, id, object, false);
+    }
+
+    /// Under the Land Brush's settings, the Landmass a stroke paints into: a preview of how it
+    /// looks, then its Fill, Shore and Shape tabs, each edit one Undo step as with Select. With
+    /// no Landmass selected, a hint, since the next stroke may make a new one.
+    fn land_brush_land(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
+        ui.add_space(theme::SPACING[3]);
+        let target = editor.land_brush_target().and_then(|id| {
+            let look = ssmap_render::LandLook::of(editor.map(), id)?;
+            let object = match editor.map().node(id) {
+                Some(Node::Object(object)) => object.clone(),
+                _ => return None,
+            };
+            Some((id, look, object))
+        });
+        prop_widgets::divider_section(
+            ui,
+            "Land",
+            |_| {},
+            |ui| match target {
+                Some((id, look, object)) => {
+                    caption(ui, &node_name(editor.map(), id));
+                    land_preview::show(ui, &look);
+                    ui.add_space(theme::SPACING[2]);
+                    self.object_tabs(ui, editor, id, &object, true);
+                }
+                None => caption(
+                    ui,
+                    "Paint to make a Landmass. The Landmass you paint into shows here, to edit its Fill, Shore and Shape.",
+                ),
+            },
+        );
+    }
+
+    /// The Fill, Shore and Shape tabs of Landmass or Lake `id`. Under the Land Brush (`brush`)
+    /// the Shape tab has Roughness only: Combine and the Board are for the Selection.
+    fn object_tabs(
+        &mut self,
+        ui: &mut egui::Ui,
+        editor: &mut Editor,
+        id: Id,
+        object: &ssmap_core::Object,
+        brush: bool,
+    ) {
         let landmass = matches!(object.kind, ObjectKind::Landmass(_));
         match object_tab(ui) {
             ObjectTab::Fill => {
@@ -335,6 +388,9 @@ impl PropertiesPanel {
             }
             ObjectTab::Shape => {
                 self.object_roughness(ui, editor, &[id], Frame::Tab);
+                if brush {
+                    return;
+                }
                 if landmass {
                     ui.add_space(theme::SPACING[3]);
                     self.combine(ui, editor, Frame::Tab);
@@ -536,6 +592,62 @@ fn row(ui: &mut egui::Ui, label: &str, body: impl FnOnce(&mut egui::Ui)) {
 }
 
 /// "2 Landmasses + 1 Lake": what a multi-selection holds.
+/// The align and distribute buttons for a selection of several Objects (issue 772): one row,
+/// or in a narrow panel the distribute buttons on a row of their own.
+fn align_row(ui: &mut egui::Ui, editor: &mut Editor) {
+    use crate::editor::{Alignment, Distribute};
+    let can_align = editor.can_align();
+    let can_distribute = editor.can_distribute();
+    let gap = theme::SPACING[0];
+    let between = theme::SPACING[2];
+    let button = prop_widgets::ICON_BUTTON.x;
+    let buttons = (Alignment::ALL.len() + Distribute::ALL.len()) as f32;
+    let one_row = theme::PANEL_INSET_X * 2.0 + buttons * button + (buttons - 2.0) * gap + between;
+    let wide = ui.available_width() >= one_row;
+    let aligned = |ui: &mut egui::Ui, editor: &mut Editor| {
+        for align in Alignment::ALL {
+            if prop_widgets::icon_action_enabled(
+                ui,
+                align.icon(),
+                align.label(),
+                can_align,
+                align.label(),
+            ) {
+                editor.align_selection(align);
+            }
+        }
+    };
+    let distributed = |ui: &mut egui::Ui, editor: &mut Editor| {
+        for distribute in Distribute::ALL {
+            if prop_widgets::icon_action_enabled(
+                ui,
+                distribute.icon(),
+                distribute.label(),
+                can_distribute,
+                "Spread three or more Objects out with equal gaps",
+            ) {
+                editor.distribute_selection(distribute);
+            }
+        }
+    };
+    ui.horizontal(|ui| {
+        ui.add_space(theme::PANEL_INSET_X);
+        ui.spacing_mut().item_spacing.x = gap;
+        aligned(ui, editor);
+        if wide {
+            ui.add_space(between - gap);
+            distributed(ui, editor);
+        }
+    });
+    if !wide {
+        ui.horizontal(|ui| {
+            ui.add_space(theme::PANEL_INSET_X);
+            ui.spacing_mut().item_spacing.x = gap;
+            distributed(ui, editor);
+        });
+    }
+}
+
 fn selection_summary(map: &Map, ids: &[Id]) -> String {
     const KINDS: [(&str, &str); 6] = [
         ("Group", "Groups"),

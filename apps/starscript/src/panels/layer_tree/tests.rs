@@ -187,6 +187,7 @@ use egui_kittest::kittest::{NodeT, Queryable};
 struct Fixture {
     editor: Editor,
     tree: LayerTree,
+    show_bounds: bool,
 }
 
 fn harness(editor: Editor) -> Harness<'static, Fixture> {
@@ -195,13 +196,16 @@ fn harness(editor: Editor) -> Harness<'static, Fixture> {
         .build_ui_state(
             |ui, fixture: &mut Fixture| {
                 theme::install(&ui.ctx().clone());
-                fixture.tree.show(ui, &mut fixture.editor);
+                fixture
+                    .tree
+                    .show(ui, &mut fixture.editor, &mut fixture.show_bounds);
                 // The sidebar draws the counts in its bottom bar.
                 ui.label(fixture.tree.counts_text(fixture.editor.map()));
             },
             Fixture {
                 editor,
                 tree: LayerTree::default(),
+                show_bounds: false,
             },
         );
     harness.run();
@@ -1174,4 +1178,139 @@ fn the_counts_follow_the_map_without_the_tree_being_shown() {
             .is_ok()
     );
     assert_eq!(tree.counts_text(editor.map()), "0 Objects · 3 Groups");
+}
+
+/// A Group "Coast" holding a Group "Harbours" that holds a Label "Port Varn" (text
+/// "Port Varn\nFree City"), and a top-level Group "Inland" holding a Label named "Capital"
+/// whose text is "Hightower".
+fn searchable() -> (Editor, [Id; 5]) {
+    let mut editor = Editor::new(Map::new(Canvas::new(
+        100,
+        100,
+        Scale::new(1.0, DistanceUnit::Miles),
+    )));
+    let ids = [Id::new(), Id::new(), Id::new(), Id::new(), Id::new()];
+    let [coast, harbours, port, inland, capital] = ids;
+    let group = |id, parent, name: &str| Command::CreateEmptyGroup {
+        id,
+        parent,
+        index: None,
+        name: name.into(),
+    };
+    let label = |id, parent, text: &str| Command::CreateLabel {
+        id,
+        parent: Some(parent),
+        index: None,
+        label: Box::new(ssmap_core::Label {
+            text: text.into(),
+            ..ssmap_core::Label::default()
+        }),
+    };
+    for command in [
+        group(coast, None, "Coast"),
+        group(harbours, Some(coast), "Harbours"),
+        label(port, harbours, "Port Varn\nFree City"),
+        group(inland, None, "Inland"),
+        label(capital, inland, "Hightower"),
+        Command::RenameObject {
+            id: capital,
+            name: "Capital".into(),
+        },
+    ] {
+        assert!(editor.run(command).is_ok());
+    }
+    (editor, ids)
+}
+
+fn ids_of(rows: &[Row]) -> Vec<(Id, usize)> {
+    rows.iter().map(|r| (r.id, r.depth)).collect()
+}
+
+#[test]
+fn a_search_keeps_matches_and_the_groups_above_them() {
+    let (editor, [coast, harbours, port, inland, capital]) = searchable();
+    let map = editor.map();
+    // Any case, and the Groups above the match come along.
+    assert_eq!(
+        ids_of(&filtered_rows(map, "VARN")),
+        vec![(coast, 0), (harbours, 1), (port, 2)]
+    );
+    // A Group's own name matches it, without its contents.
+    assert_eq!(
+        ids_of(&filtered_rows(map, "harb")),
+        vec![(coast, 0), (harbours, 1)]
+    );
+    // A Label's text counts as well as its name, and so does a later line.
+    assert_eq!(
+        ids_of(&filtered_rows(map, "hightower")),
+        vec![(inland, 0), (capital, 1)]
+    );
+    assert_eq!(ids_of(&filtered_rows(map, "free city")).len(), 3);
+    assert_eq!(ids_of(&filtered_rows(map, "capital")).len(), 2);
+    assert!(filtered_rows(map, "nowhere").is_empty());
+}
+
+#[test]
+fn a_search_opens_collapsed_groups_and_ignores_surrounding_spaces() {
+    let (editor, [coast, harbours, port, inland, _]) = searchable();
+    let collapsed = HashSet::from([coast, harbours, inland]);
+    assert_eq!(
+        rows(editor.map(), &collapsed).len(),
+        2,
+        "both top Groups, shut"
+    );
+    assert_eq!(
+        ids_of(&filtered_rows(editor.map(), "  port ")),
+        vec![(coast, 0), (harbours, 1), (port, 2)]
+    );
+}
+
+#[test]
+fn typing_in_the_search_field_filters_the_tree_and_escape_restores_it() {
+    let (editor, [_, _, port, ..]) = searchable();
+    let mut harness = harness(editor);
+    assert!(harness.query_by_label("Capital").is_some());
+    let counts = harness
+        .state()
+        .tree
+        .counts_text(harness.state().editor.map());
+
+    harness.state_mut().tree.query = "varn".into();
+    harness.run();
+    assert!(harness.query_by_label("Capital").is_none(), "filtered out");
+    assert!(harness.query_by_label("Inland").is_none());
+    assert!(
+        harness.query_by_label("Harbours").is_some(),
+        "its Group stays"
+    );
+    // The bottom bar still counts the whole Map.
+    assert_eq!(
+        harness
+            .state()
+            .tree
+            .counts_text(harness.state().editor.map()),
+        counts
+    );
+
+    // Clicking a result selects it, as a row does.
+    harness.get_by_label("Port Varn").click();
+    harness.run();
+    assert_eq!(harness.state().editor.selection(), [port]);
+
+    // `/` focuses the field and Escape empties it: the whole tree is back.
+    harness.key_press(egui::Key::Slash);
+    harness.run();
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    assert!(harness.state().tree.query.is_empty());
+    assert!(harness.query_by_label("Capital").is_some());
+}
+
+#[test]
+fn nothing_matching_says_so() {
+    let (editor, _) = searchable();
+    let mut harness = harness(editor);
+    harness.state_mut().tree.query = "zzz".into();
+    harness.run();
+    harness.get_by_label("No Layers match.");
 }

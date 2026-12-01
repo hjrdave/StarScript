@@ -7,7 +7,6 @@ use std::sync::Arc;
 
 use ssmap_core::asset::AssetRef;
 use ssmap_core::{Color, Point};
-use wgpu::util::DeviceExt;
 
 use crate::atlas::{Atlas, AtlasEntry};
 use crate::canvas::{CLIP_INSIDE, StencilUse};
@@ -110,6 +109,29 @@ struct Prepared {
     skipped: bool,
 }
 
+/// The part of the last prepare that the next one keeps: see
+/// [`StampRenderer::keep_unchanged_start`].
+struct Kept {
+    instances: Vec<Instance>,
+    bounds: Vec<[f32; 4]>,
+    slot: Vec<u32>,
+    runs: Vec<Run>,
+    skipped: bool,
+}
+
+impl Kept {
+    /// Nothing kept, with room for `stamps` Stamps.
+    fn with_capacity(stamps: usize) -> Self {
+        Self {
+            instances: Vec::with_capacity(stamps),
+            bounds: Vec::with_capacity(stamps),
+            slot: Vec::with_capacity(stamps),
+            runs: Vec::new(),
+            skipped: false,
+        }
+    }
+}
+
 /// A Stamp with no instance, because its Asset has no usable art.
 const NO_INSTANCE: u32 = u32::MAX;
 
@@ -193,6 +215,9 @@ pub(crate) struct StampRenderer {
     /// How many prepares only updated instances.
     #[cfg(test)]
     pub(crate) patches: u64,
+    /// How many prepares kept the instances of unchanged Stamps at the start.
+    #[cfg(test)]
+    pub(crate) kept: u64,
 }
 
 impl StampRenderer {
@@ -284,6 +309,8 @@ impl StampRenderer {
             prepared: None,
             #[cfg(test)]
             patches: 0,
+            #[cfg(test)]
+            kept: 0,
         }
     }
 
@@ -339,13 +366,18 @@ impl StampRenderer {
         if self.patch(device, queue, stamps) {
             return;
         }
-        self.skipped_pending = false;
+        let Kept {
+            mut instances,
+            mut bounds,
+            mut slot,
+            mut runs,
+            skipped,
+        } = self.keep_unchanged_start(stamps);
+        self.skipped_pending = skipped;
+        let kept_stamps = slot.len();
+        let kept_instances = instances.len();
         let page_size = self.atlas.page_size();
-        let mut instances: Vec<Instance> = Vec::with_capacity(stamps.len());
-        let mut bounds: Vec<[f32; 4]> = Vec::with_capacity(stamps.len());
-        let mut slot: Vec<u32> = Vec::with_capacity(stamps.len());
-        let mut runs: Vec<Run> = Vec::new();
-        for placed in stamps.iter() {
+        for placed in &stamps[kept_stamps..] {
             let Some(uploaded) = self.upload(device, queue, &placed.draw.asset) else {
                 slot.push(NO_INSTANCE);
                 continue;
@@ -378,13 +410,7 @@ impl StampRenderer {
             }
             self.bind_group(device, pages);
         }
-        self.instances = (!instances.is_empty()).then(|| {
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("stamp instances"),
-                contents: bytemuck::cast_slice(&instances),
-                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-            })
-        });
+        self.write_instances(device, queue, &instances, kept_instances);
         self.bounds = bounds;
         self.runs = runs;
         self.prepared = Some(Prepared {
@@ -395,6 +421,104 @@ impl StampRenderer {
             completed: self.completed,
             skipped: self.skipped_pending,
         });
+    }
+
+    /// What the last prepare built for the longest run of Stamps at the start of `stamps` that
+    /// are the same as before, so that only the rest is built again. Stamps added at the end, as
+    /// a Scatter stroke adds them to its Group, then cost only their own instances (issue 696).
+    /// Nothing is kept if art landed that a kept Stamp might have been left out for.
+    fn keep_unchanged_start(&mut self, stamps: &[PlacedStamp]) -> Kept {
+        let Some(prepared) = self.prepared.take() else {
+            return Kept::with_capacity(stamps.len());
+        };
+        if prepared.generation != self.generation
+            || (prepared.skipped && prepared.completed != self.completed)
+        {
+            return Kept::with_capacity(stamps.len());
+        }
+        let same = prepared
+            .stamps
+            .iter()
+            .zip(stamps)
+            .take_while(|(old, new)| {
+                Arc::ptr_eq(&old.draw, &new.draw)
+                    && (old.after, old.clip, old.placement) == (new.after, new.clip, new.placement)
+            })
+            .count();
+        if same == 0 {
+            return Kept::with_capacity(stamps.len());
+        }
+        let Prepared {
+            mut instances,
+            mut slot,
+            skipped,
+            ..
+        } = prepared;
+        slot.truncate(same);
+        // Instances are in Stamp order, so the kept Stamps' instances are the first ones.
+        let kept = slot.iter().filter(|&&index| index != NO_INSTANCE).count();
+        instances.truncate(kept);
+        let mut bounds = std::mem::take(&mut self.bounds);
+        bounds.truncate(kept);
+        let end = kept as u32;
+        let mut runs = std::mem::take(&mut self.runs);
+        for run in &mut runs {
+            run.batches.retain_mut(|batch| {
+                batch.instances.end = batch.instances.end.min(end);
+                batch.instances.start < batch.instances.end
+            });
+        }
+        runs.retain(|run| !run.batches.is_empty());
+        #[cfg(test)]
+        {
+            self.kept += 1;
+        }
+        Kept {
+            instances,
+            bounds,
+            slot,
+            runs,
+            skipped,
+        }
+    }
+
+    /// Puts `instances` in the GPU buffer, writing only those from `from` on when the buffer
+    /// already holds the ones before and has room. A new buffer gets room to grow, so Stamps
+    /// added a few at a time don't make one every frame.
+    fn write_instances(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        instances: &[Instance],
+        from: usize,
+    ) {
+        if instances.is_empty() {
+            self.instances = None;
+            return;
+        }
+        let size = std::mem::size_of::<Instance>();
+        let needed = std::mem::size_of_val(instances) as u64;
+        if let Some(buffer) = &self.instances
+            && buffer.size() >= needed
+        {
+            if from < instances.len() {
+                queue.write_buffer(
+                    buffer,
+                    (from * size) as u64,
+                    bytemuck::cast_slice(&instances[from..]),
+                );
+            }
+            return;
+        }
+        let capacity = instances.len() + instances.len() / 4;
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("stamp instances"),
+            size: (capacity * size) as u64,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        queue.write_buffer(&buffer, 0, bytemuck::cast_slice(instances));
+        self.instances = Some(buffer);
     }
 
     /// Brings the last prepare up to date with `stamps` if they are the same Stamps in the same
@@ -415,6 +539,8 @@ impl StampRenderer {
             || prepared.generation != self.generation
             || (prepared.skipped && prepared.completed != self.completed)
         {
+            // Kept for a full prepare, which may still reuse its start.
+            self.prepared = Some(prepared);
             return false;
         }
         let Prepared {
@@ -807,5 +933,64 @@ mod tests {
             0,
             "none of those could be patched"
         );
+    }
+
+    #[test]
+    fn stamps_added_at_the_end_keep_the_ones_before_and_look_as_if_all_were_prepared() {
+        let Some(headless) = gpu() else { return };
+        let mut map = Map::new(Canvas::new(240, 160, Scale::new(1.0, DistanceUnit::Miles)));
+        let layer = Id::new();
+        map.execute(&Command::CreateEmptyGroup {
+            id: layer,
+            parent: None,
+            index: None,
+            name: "Assets".into(),
+        })
+        .unwrap();
+        let assets = ["test-pack/tree", "test-pack/castle", "test-pack/mountain-1"];
+        let place = |map: &mut Map, from: usize, count: usize| {
+            let stamps = (from..from + count)
+                .map(|i| ssmap_core::PlacedStamp {
+                    id: Id::new(),
+                    stamp: stamp(
+                        assets[i % 3],
+                        15.0 + (i % 12) as f64 * 18.0,
+                        20.0 + (i / 12) as f64 * 30.0,
+                    ),
+                })
+                .collect();
+            map.execute(&Command::PlaceStamps {
+                parent: Some(layer),
+                stamps,
+            })
+            .unwrap();
+        };
+        place(&mut map, 0, 12);
+        let mut scene = MapScene::new(Fonts::bundled());
+        let mut renderer = renderer(&headless);
+        draw(&headless, &mut renderer, &map, &mut scene);
+        assert_eq!(
+            renderer.stamps_kept(),
+            0,
+            "the first frame prepares them all"
+        );
+        // A few more each frame, as a Scatter stroke places them, past the buffer's spare room.
+        let mut placed = 12;
+        for step in 0..4 {
+            place(&mut map, placed, 3 + step * 4);
+            placed += 3 + step * 4;
+            let image = draw(&headless, &mut renderer, &map, &mut scene);
+            assert_eq!(renderer.stamps_kept(), step as u64 + 1);
+            assert_eq!(image.pixels, fresh(&headless, &map).pixels, "step {step}");
+        }
+        // The last one removed: the rest are kept.
+        let Some(&last) = map.children(Some(layer)).last() else {
+            panic!("the Group holds the Stamps")
+        };
+        map.execute(&Command::Delete { ids: vec![last] }).unwrap();
+        let image = draw(&headless, &mut renderer, &map, &mut scene);
+        assert_eq!(renderer.stamps_kept(), 5);
+        assert_eq!(image.pixels, fresh(&headless, &map).pixels);
+        assert_eq!(renderer.stamp_patches(), 0);
     }
 }

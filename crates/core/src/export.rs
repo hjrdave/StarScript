@@ -102,6 +102,16 @@ impl CreditsOptions {
     }
 }
 
+/// `name` is a bare file name: one path component, with no directory, `..` or drive.
+///
+/// A Map file can come from anyone, so the export file name it stores is checked with this
+/// before Re-export joins it to a folder.
+pub fn is_plain_file_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.contains(['/', '\\'])
+        && Path::new(name).file_name().is_some_and(|file| file == name)
+}
+
 /// `<name>.credits.txt` beside the PNG at `png`.
 pub fn credits_file_path(png: &Path) -> PathBuf {
     let mut name = png.file_stem().unwrap_or_default().to_owned();
@@ -120,7 +130,8 @@ pub struct ExportSettings {
     pub transparent_background: bool,
     /// What to do about the credits of credit-required Assets.
     pub credits: CreditsOptions,
-    /// The file name only, with no directory. `None` until the first export.
+    /// The file name only, with no directory (see [`is_plain_file_name`]). `None` until the
+    /// first export.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file_name: Option<String>,
     /// Fields from a newer file format that this version keeps without reading.

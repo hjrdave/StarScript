@@ -220,7 +220,7 @@ fn a_landmass_override_can_be_cleared_back_to_the_map_default() {
     assert!(harness.query_by_label("Use Map default").is_none());
 }
 
-/// Whether the finish switch shows `name` as the one picked.
+/// Whether the thumbnail button `name` (a finish or a texture) is ringed as the one picked.
 fn finish_picked(harness: &Harness<'static, Fixture>, name: &str) -> bool {
     harness
         .get_by_role_and_label(egui::accesskit::Role::RadioButton, name)
@@ -946,12 +946,12 @@ fn stamp_shows_its_asset_and_scatter_settings_and_select_shows_no_tool_section()
 
 #[test]
 fn a_tool_with_settings_hides_the_selection_s_properties() {
-    // With a brush active, a selected Landmass's properties stay out of the way.
+    // With the Water brush active, a selected Landmass's properties stay out of the way.
     let (mut fixture, _, island) = fixture();
     fixture.editor.select(vec![island]);
-    fixture.editor.active_tool = ToolId::LandBrush;
+    fixture.editor.active_tool = ToolId::WaterBrush;
     let mut harness = harness(fixture);
-    for label in ["Brush", "Irregularity", "Paint", "Paint Lasso", "Erase"] {
+    for label in ["Brush", "Paint", "Erase"] {
         assert!(
             harness.query_all_by_label(label).next().is_some(),
             "{label}"
@@ -967,6 +967,73 @@ fn a_tool_with_settings_hides_the_selection_s_properties() {
         assert!(harness.query_by_label(label).is_some(), "{label}");
     }
     assert!(harness.query_by_label("Irregularity").is_none());
+}
+
+#[test]
+fn the_land_brush_edits_the_landmass_it_paints_into() {
+    let (mut fixture, _, island) = fixture();
+    fixture.editor.select(vec![island]);
+    fixture.editor.active_tool = ToolId::LandBrush;
+    let mut harness = harness(fixture);
+    // The brush's settings first, then the land's preview and tabs.
+    let size = harness.get_by_label("Irregularity").rect();
+    let preview = harness.get_by_label("Land preview").rect();
+    assert!(size.bottom() <= preview.top(), "{size:?} above {preview:?}");
+    open_tab(&mut harness, "Fill");
+    harness.get_by_label("Grain").click();
+    harness.run();
+    let editor = &harness.state().editor;
+    assert!(fill_style_of(editor, island).grain.is_some());
+    assert_eq!(editor.undo_label(), Some("Change Fill Style"));
+    // Still painting, with the Landmass still the one a stroke adds to.
+    assert_eq!(editor.active_tool, ToolId::LandBrush);
+    assert_eq!(editor.land_brush_target(), Some(island));
+
+    open_tab(&mut harness, "Shore");
+    harness.get_by_label("Soft glow").click();
+    harness.run();
+    let editor = &harness.state().editor;
+    assert_eq!(editor.undo_label(), Some("Change Shore Style"));
+    assert_eq!(
+        editor.map().shore(island).and_then(|s| s.preset.as_deref()),
+        Some("Soft glow")
+    );
+    // One Undo step each.
+    harness.state_mut().editor.undo();
+    assert_eq!(
+        harness.state().editor.undo_label(),
+        Some("Change Fill Style")
+    );
+}
+
+#[test]
+fn the_land_brush_shape_tab_has_roughness_but_not_the_selection_s_actions() {
+    let (mut fixture, _, island) = fixture();
+    fixture.editor.select(vec![island]);
+    fixture.editor.active_tool = ToolId::LandBrush;
+    let mut harness = harness(fixture);
+    open_tab(&mut harness, "Shape");
+    harness.get_by_label("Amount");
+    for label in ["Union", "Subtract", "Split Apart"] {
+        assert!(harness.query_by_label(label).is_none(), "{label}");
+    }
+}
+
+#[test]
+fn the_land_brush_with_no_landmass_selected_shows_a_hint() {
+    let (mut fixture, _, _) = fixture();
+    fixture.editor.active_tool = ToolId::LandBrush;
+    let harness = harness(fixture);
+    harness.get_by_label("Irregularity");
+    assert!(harness.query_by_label("Land preview").is_none());
+    assert!(
+        harness
+            .query_by_label_contains("The Landmass you paint into shows here")
+            .is_some()
+    );
+    for label in ["Fill", "Shore", "Shape"] {
+        assert!(harness.query_by_label(label).is_none(), "{label}");
+    }
 }
 
 #[test]
@@ -2426,7 +2493,13 @@ fn properties_follow_the_select_tool_and_its_selection() {
     harness.run();
 
     // Other tools hide the selection's properties and title, and keep the selection.
-    for tool in [ToolId::LandBrush, ToolId::Stamp, ToolId::Pan, ToolId::Label] {
+    // The Land Brush shows the Landmass it paints into (issue 756), so it is not here.
+    for tool in [
+        ToolId::WaterBrush,
+        ToolId::Stamp,
+        ToolId::Pan,
+        ToolId::Label,
+    ] {
         harness.state_mut().editor.active_tool = tool;
         harness.run();
         assert!(harness.query_by_label(&name).is_none(), "{tool:?}");
@@ -2468,6 +2541,10 @@ fn properties_states() -> Vec<(&'static str, fn(&mut Fixture, Id, Id, Id))> {
             f.editor.select(vec![island, lake]);
         }),
         ("the Land brush", |f, _, _, _| {
+            f.editor.active_tool = ToolId::LandBrush;
+        }),
+        ("the Land brush on a Landmass", |f, _, island, _| {
+            f.editor.select(vec![island]);
             f.editor.active_tool = ToolId::LandBrush;
         }),
         ("the Water brush", |f, _, _, _| {
@@ -2606,14 +2683,10 @@ fn a_landmass_texture_is_picked_and_cleared() {
     fixture.editor.select(vec![island]);
     let mut harness = harness(fixture);
     open_tab(&mut harness, "Fill");
-    // No texture to begin with: the picker shows None and there are no fields.
+    // No texture to begin with: None is ringed and there are no fields.
+    assert!(finish_picked(&harness, "None"));
+    assert!(!finish_picked(&harness, "Parchment"));
     assert!(harness.query_by_label("Texture amount").is_none());
-    harness
-        .query_all_by_role(egui::accesskit::Role::ComboBox)
-        .find(|node| node.accesskit_node().value().as_deref() == Some("None"))
-        .expect("the texture picker")
-        .click();
-    harness.run();
     harness.get_by_label("Parchment").click();
     harness.run();
     let editor = &harness.state().editor;
@@ -2621,18 +2694,72 @@ fn a_landmass_texture_is_picked_and_cleared() {
     assert_eq!(texture.asset.to_string(), "test-pack/parchment");
     assert_eq!(texture.amount, 0.5);
     assert_eq!(editor.undo_label(), Some("Change Fill Style"));
+    assert!(finish_picked(&harness, "Parchment"));
+    assert!(!finish_picked(&harness, "None"));
     harness.get_by_label("Texture amount");
     harness.get_by_label("Texture scale");
 
     // None goes back to a flat fill.
-    harness
-        .query_all_by_role(egui::accesskit::Role::ComboBox)
-        .find(|node| node.accesskit_node().value().as_deref() == Some("Parchment"))
-        .expect("the texture picker")
-        .click();
-    harness.run();
     harness.get_by_label("None").click();
     harness.run();
+    assert!(fill_style_of(&harness.state().editor, island).is_flat());
+    assert!(finish_picked(&harness, "None"));
+}
+
+#[test]
+fn picking_another_texture_keeps_its_amount_and_scale() {
+    let (mut fixture, _, island) = fixture();
+    install_test_pack(&mut fixture.editor, false);
+    // A texture from a pack that isn't installed, with its own Amount and Scale.
+    let missing: ssmap_core::AssetRef = "gone-pack/sand".parse().unwrap();
+    let set = ssmap_core::FillTexture {
+        amount: 0.3,
+        scale: 64.0,
+        ..ssmap_core::FillTexture::new(missing.clone())
+    };
+    assert!(
+        fixture
+            .editor
+            .run(Command::SetFillStyle {
+                ids: vec![island],
+                style: Some(ssmap_core::FillStyle {
+                    texture: Some(set),
+                    ..ssmap_core::FillStyle::FLAT
+                }),
+            })
+            .is_ok()
+    );
+    fixture.editor.select(vec![island]);
+    let mut harness = harness(fixture);
+    open_tab(&mut harness, "Fill");
+    // It still shows, ringed, under its Asset name.
+    assert!(finish_picked(&harness, "gone-pack/sand"));
+    assert!(!finish_picked(&harness, "None"));
+
+    harness.get_by_label("Parchment").click();
+    harness.run();
+    let texture = fill_style_of(&harness.state().editor, island)
+        .texture
+        .expect("a texture");
+    assert_eq!(texture.asset.to_string(), "test-pack/parchment");
+    assert_eq!((texture.amount, texture.scale), (0.3, 64.0));
+    // Once it is no longer set, a texture that isn't installed is not offered.
+    assert!(harness.query_by_label("gone-pack/sand").is_none());
+}
+
+#[test]
+fn clicking_the_finish_already_picked_changes_nothing() {
+    let (mut fixture, _, island) = fixture();
+    fixture.editor.select(vec![island]);
+    let mut harness = harness(fixture);
+    open_tab(&mut harness, "Fill");
+    let before = harness.state().editor.undo_label().map(str::to_owned);
+    harness.get_by_label("Flat").click();
+    harness.run();
+    assert_eq!(
+        harness.state().editor.undo_label().map(str::to_owned),
+        before
+    );
     assert!(fill_style_of(&harness.state().editor, island).is_flat());
 }
 

@@ -1,11 +1,14 @@
 //! Editor state around one Map: history, Selection, the active Group and tool, and the
 //! message bar. Every change to the Map goes through a Command here.
 
+mod align;
+mod arrange;
 mod boards;
 mod caches;
 mod clipboard;
 mod gesture;
 mod history;
+mod nudge;
 mod paste;
 mod placement;
 mod rivers;
@@ -41,6 +44,8 @@ use crate::handles::Bounds;
 use crate::layer_tree::node_name;
 use crate::toast::Toasts;
 use crate::tools::ToolId;
+pub use align::{Alignment, Distribute};
+pub use arrange::Arrange;
 use caches::Caches;
 use clipboard::ClipboardSlot;
 use gesture::OpenGesture;
@@ -131,6 +136,8 @@ pub struct Editor {
     /// The open gesture. Set and cleared only with History's open transaction, in
     /// `open_gesture` and `close_gesture`.
     gesture: Option<OpenGesture>,
+    /// The last arrow-key nudge, which the next one soon after joins in one Undo step.
+    last_nudge: Option<nudge::LastNudge>,
     /// The pick indexes, Roughness cache and Stamp art.
     caches: Caches,
     /// The Asset the Stamp tool places, chosen in the Asset browser.
@@ -338,6 +345,7 @@ impl Editor {
             cancel_tool: false,
             toasts: Toasts::default(),
             gesture: None,
+            last_nudge: None,
             caches: Caches::new(),
             selected_asset: None,
         }

@@ -12,40 +12,40 @@
 <style>
 body{margin:0;background:#0B0C0E}
 a{color:#E3B85A}a:hover{color:#F0CF7A}
-.w{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,sans-serif;font-size:12px;line-height:16px;color:#ECE6D8;-webkit-font-smoothing:antialiased}
+.w{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,sans-serif;font-size:12px;line-height:16px;color:#F8FAFC;-webkit-font-smoothing:antialiased}
 .win{position:relative;width:1440px;height:900px;box-sizing:border-box;background:#14161A;border:1px solid #30353D;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
 .tools{position:absolute;left:596px;bottom:40px;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:2px;padding:4px;background:#1B1E23;border:1px solid #3B414B;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .tsep{width:1px;height:20px;background:#2E333B;margin:0 3px}
-.tool{width:32px;height:30px;border:0;border-radius:6px;background:transparent;color:#B4AE9F;display:flex;align-items:center;justify-content:center;padding:0;position:relative;font:inherit}
+.tool{width:32px;height:30px;border:0;border-radius:6px;background:transparent;color:#A1A1AA;display:flex;align-items:center;justify-content:center;padding:0;position:relative;font:inherit}
 .tool.on{background:#3A311C;color:#F0CF7A;box-shadow:inset 0 0 0 1px #8A6C2C}
 .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .sm{width:14px;height:14px}
-.btn{height:26px;padding:0 10px;border-radius:6px;border:1px solid #3B414B;background:#262A31;color:#ECE6D8;font:inherit;font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;white-space:nowrap}
+.btn{height:26px;padding:0 10px;border-radius:6px;border:1px solid #3B414B;background:#262A31;color:#F8FAFC;font:inherit;font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;white-space:nowrap}
 .btn.pri{background:#D4A84A;border-color:#D4A84A;color:#1A1406;font-weight:600}
 .seg{display:flex;background:#111317;border:1px solid #2E333B;border-radius:6px;padding:2px;gap:2px}
-.seg span{padding:1px 8px;border-radius:4px;color:#B4AE9F;line-height:16px;display:flex;align-items:center;justify-content:center;flex:1}
-.seg span.on{background:#33383F;color:#ECE6D8}
-.num{display:inline-flex;align-items:center;height:22px;background:#111317;border:1px solid #2E333B;border-radius:4px;padding:0 6px;gap:6px;font-variant-numeric:tabular-nums;color:#ECE6D8;box-sizing:border-box;min-width:56px}
+.seg span{padding:1px 8px;border-radius:4px;color:#A1A1AA;line-height:16px;display:flex;align-items:center;justify-content:center;flex:1}
+.seg span.on{background:#33383F;color:#F8FAFC}
+.num{display:inline-flex;align-items:center;height:22px;background:#111317;border:1px solid #2E333B;border-radius:4px;padding:0 6px;gap:6px;font-variant-numeric:tabular-nums;color:#F8FAFC;box-sizing:border-box;min-width:56px}
 .num i{font-style:normal;color:#8F8A7C;font-size:11px}
-.num.inh{color:#B4AE9F}
+.num.inh{color:#A1A1AA}
 .num.ov{border-color:#8A6C2C}
 .body{flex:1;display:flex;min-height:0;position:relative}
 .side{width:40px;flex:none;background:#1B1E23;border-right:1px solid #272B32;display:flex;flex-direction:column;min-height:0}
 .insp{width:288px;flex:none;background:#1B1E23;border-left:1px solid #272B32;display:flex;flex-direction:column;overflow:hidden}
 .phead{height:34px;display:flex;align-items:center;gap:2px;padding:0 6px 0 12px;font-weight:600;border-bottom:1px solid #272B32;flex:none}
 .phead .sp{flex:1}
-.ibtn{width:22px;height:22px;border:0;border-radius:5px;background:transparent;color:#B4AE9F;display:inline-flex;align-items:center;justify-content:center;padding:0;flex:none}
-.meta{font-size:11px;color:#9D9788;font-variant-numeric:tabular-nums}
-.chip{font-size:11px;line-height:16px;padding:0 5px;border-radius:4px;background:#262A31;color:#B4AE9F;display:inline-flex;align-items:center;gap:4px}
+.ibtn{width:22px;height:22px;border:0;border-radius:5px;background:transparent;color:#A1A1AA;display:inline-flex;align-items:center;justify-content:center;padding:0;flex:none}
+.meta{font-size:11px;color:#93939C;font-variant-numeric:tabular-nums}
+.chip{font-size:11px;line-height:16px;padding:0 5px;border-radius:4px;background:#262A31;color:#A1A1AA;display:inline-flex;align-items:center;gap:4px}
 .chip.gold{background:#3A311C;color:#F0CF7A}
 .canvas{flex:1;position:relative;background:#0F1114;overflow:hidden}
-.status{height:24px;flex:none;display:flex;align-items:center;gap:18px;padding:0 12px;background:#17191E;border-top:1px solid #272B32;font-size:11px;color:#9D9788;font-variant-numeric:tabular-nums}
+.status{height:24px;flex:none;display:flex;align-items:center;gap:18px;padding:0 12px;background:#17191E;border-top:1px solid #272B32;font-size:11px;color:#93939C;font-variant-numeric:tabular-nums}
 .status b{color:#D9D3C4;font-weight:500}
 .sec{border-bottom:1px solid #272B32;padding:4px 12px 10px}
-.sech{display:flex;align-items:center;gap:6px;height:28px;font-weight:600;color:#ECE6D8}
+.sech{display:flex;align-items:center;gap:6px;height:28px;font-weight:600;color:#F8FAFC}
 .sech .sp{flex:1}
 .fld{display:flex;align-items:center;gap:6px;min-height:27px}
-.fld>label{width:76px;color:#B4AE9F;flex:none;display:flex;align-items:center;gap:5px}
+.fld>label{width:76px;color:#A1A1AA;flex:none;display:flex;align-items:center;gap:5px}
 .fld>label.ov{color:#F0CF7A}
 .fld .grow{flex:1;display:flex;align-items:center;gap:6px;min-width:0}
 .ovr{width:6px;height:6px;border-radius:50%;background:#E3B85A;flex:none}
@@ -57,12 +57,12 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
 .lights{display:flex;align-items:center;gap:8px;width:84px;padding-left:16px;box-sizing:border-box;flex:none}
 .lights span{width:12px;height:12px;border-radius:50%;display:block}
 .tabs{display:flex;align-items:stretch;flex:1;min-width:0}
-.tab{display:flex;align-items:center;gap:8px;width:220px;padding:0 10px 0 14px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#9D9788;font:inherit;box-sizing:border-box}
+.tab{display:flex;align-items:center;gap:8px;width:220px;padding:0 10px 0 14px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#93939C;font:inherit;box-sizing:border-box}
 .tab .tn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
-.tab.on{background:#23272E;color:#ECE6D8;font-weight:500;box-shadow:inset 0 -2px 0 #D4A84A}
+.tab.on{background:#23272E;color:#F8FAFC;font-weight:500;box-shadow:inset 0 -2px 0 #D4A84A}
 .tab.home{width:44px;padding:0;justify-content:center}
 .tab .tdot{width:7px;height:7px;border-radius:50%;background:#E3B85A;margin-right:5px}
-.ntab{width:40px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#9D9788;display:flex;align-items:center;justify-content:center;padding:0}
+.ntab{width:40px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#93939C;display:flex;align-items:center;justify-content:center;padding:0}
 </style>
 </helmet>
 <div class="w win">
@@ -97,8 +97,8 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
     <div class="side" style="align-items:center;padding-top:6px;gap:4px">
       <button class="ibtn" aria-label="Expand Layers (⌘⌥1)" style="width:28px;height:28px"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 3v10M5 4.5 8.5 8 5 11.5"/></svg></button>
       <div style="width:24px;height:1px;background:#2E333B;margin:2px 0"></div>
-      <button class="ibtn" aria-label="Layers" style="width:28px;height:28px;background:#262A31;color:#ECE6D8"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 5.5 8 8.5 2 5.5ZM2 8.5l6 3 6-3M2 11l6 3 6-3"/></svg></button>
-      <span style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;color:#9D9788;margin-top:8px;letter-spacing:.5px">Labels › Corvale / Free City</span>
+      <button class="ibtn" aria-label="Layers" style="width:28px;height:28px;background:#262A31;color:#F8FAFC"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 5.5 8 8.5 2 5.5ZM2 8.5l6 3 6-3M2 11l6 3 6-3"/></svg></button>
+      <span style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;color:#93939C;margin-top:8px;letter-spacing:.5px">Labels › Corvale / Free City</span>
     </div>
 
     <div class="canvas">
@@ -142,7 +142,7 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
         <span class="num" style="min-width:48px">44 <i>pt</i></span>
         <div style="width:1px;height:18px;background:#3B414B;margin:0 2px"></div>
         <button class="ibtn" aria-label="Align left"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h7M2.5 12h9"/></svg></button>
-        <button class="ibtn" aria-label="Align centre" style="background:#33383F;color:#ECE6D8"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M4.5 8h7M3.5 12h9"/></svg></button>
+        <button class="ibtn" aria-label="Align centre" style="background:#33383F;color:#F8FAFC"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M4.5 8h7M3.5 12h9"/></svg></button>
         <button class="ibtn" aria-label="Align right"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6.5 8h7M4.5 12h9"/></svg></button>
         <div style="width:1px;height:18px;background:#3B414B;margin:0 2px"></div>
         <button class="btn pri" style="height:24px">Done <span style="font-size:11px;opacity:.75">⌘⏎</span></button>
@@ -151,7 +151,7 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
 
     <!-- Font picker popover -->
     <div style="position:absolute;right:262px;top:262px;width:248px;background:#24282F;border:1px solid #3B414B;border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.55);padding:6px;z-index:4" role="listbox" aria-label="Font">
-      <div style="font-size:11px;color:#9D9788;padding:4px 8px 6px">Bundled · SIL Open Font License</div>
+      <div style="font-size:11px;color:#93939C;padding:4px 8px 6px">Bundled · SIL Open Font License</div>
       <div style="display:flex;align-items:center;gap:8px;height:34px;padding:0 8px;border-radius:5px;background:#3A311C" role="option" aria-selected="true"><span style="font-family:Cinzel,serif;font-size:17px;flex:1;color:#F0CF7A">Cinzel</span><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true" style="color:#F0CF7A"><path d="M3.5 8.5l3 3 6-7"/></svg></div>
       <div style="display:flex;align-items:center;height:34px;padding:0 8px;border-radius:5px;background:#2E333B" role="option"><span style="font-family:'IM Fell Double Pica',serif;font-size:18px;flex:1">IM Fell Double Pica</span></div>
       <div style="display:flex;align-items:center;height:34px;padding:0 8px" role="option"><span style="font-family:Almendra,serif;font-size:18px;flex:1">Almendra</span></div>
@@ -163,7 +163,7 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
       <div class="phead"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="color:#F0CF7A;margin-right:6px"><path d="M4 4h8M8 4v8.5"/></svg>Label<span class="sp"></span><span class="meta" style="margin-right:6px">Editing text</span></div>
       <div class="sec" style="padding-top:10px">
         <div style="background:#111317;border:1px solid #8A6C2C;border-radius:4px;padding:6px 8px;line-height:18px;white-space:pre-line">Corvale
-Free City<span style="display:inline-block;width:1px;height:13px;background:#ECE6D8;vertical-align:-2px"></span></div>
+Free City<span style="display:inline-block;width:1px;height:13px;background:#F8FAFC;vertical-align:-2px"></span></div>
       </div>
       <div class="sec">
         <div class="fld"><label>Label style</label><div class="grow"><span class="btn" style="height:24px;flex:1;justify-content:space-between">City <svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></span></div></div>

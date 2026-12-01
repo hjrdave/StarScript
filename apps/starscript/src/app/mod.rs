@@ -34,6 +34,7 @@ use crate::new_map::NewMapDialog;
 use crate::properties;
 use crate::recent::RecentFiles;
 use crate::recovery::{Found, Recovery};
+use crate::shortcuts::Shortcuts;
 use crate::tab::MapTab;
 use crate::tools::ToolId;
 use crate::update::UpdateCheck;
@@ -61,6 +62,7 @@ struct AppState {
     /// The installed Asset packs' art, shared with the Canvas renderer and picking.
     sprites: SpriteStore,
     credits: Credits,
+    shortcuts: Shortcuts,
     /// Where packs are loaded from and added to.
     pack_roots: PackRoots,
     recent: RecentFiles,
@@ -197,6 +199,12 @@ impl MapMakerApp {
                 let installed = canvas_view::install(render_state, sprites.clone());
                 if installed {
                     properties::install_shore_thumbnails(&cc.egui_ctx, render_state);
+                    properties::install_fill_thumbnails(
+                        &cc.egui_ctx,
+                        render_state,
+                        sprites.clone(),
+                    );
+                    properties::install_land_preview(&cc.egui_ctx, render_state, sprites.clone());
                 }
                 installed
             }
@@ -231,6 +239,7 @@ impl MapMakerApp {
             gpu,
             sprites,
             credits,
+            shortcuts: Shortcuts::default(),
             pack_roots: PackRoots::installed(),
             recent: RecentFiles::load(cc.storage),
             // The native menu owns the ⌘ keys; the egui handler leaves them alone.

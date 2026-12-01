@@ -120,6 +120,59 @@ pub const ERASE_MODIFIER: &str = if cfg!(target_os = "macos") {
     "Alt"
 };
 
+/// The keys and mouse gestures that work while drawing but are not in `ToolId::shortcut` or the
+/// menus, as (keys, what they do). They are handled in `edit_shortcuts` (app/menus.rs), the
+/// canvas view and the tools in this module; the Keyboard Shortcuts window lists them.
+pub fn drawing_keys() -> Vec<(String, &'static str)> {
+    let erase = ERASE_MODIFIER;
+    let mac = cfg!(target_os = "macos");
+    let duplicate = if mac { "Option-drag" } else { "Alt-drag" };
+    let command = if mac { "⌘" } else { "Ctrl+" };
+    vec![
+        ("Arrows".into(), "Nudge the selection 1 unit (Select tool)"),
+        ("Shift+arrows".into(), "Nudge the selection 10 units"),
+        ("Space-drag, middle-drag".into(), "Pan, whatever the tool"),
+        ("Shift-click".into(), "Add to or take from the selection"),
+        ("Shift while rotating".into(), "Turn in 15° steps"),
+        (
+            "Double-click".into(),
+            "Edit a Label's text, or an outline's points",
+        ),
+        (
+            "Double-click an edge".into(),
+            "Add a point there (editing points)",
+        ),
+        (format!("{erase}-click"), "A straight River stretch"),
+        (
+            "Shift-drag a Canvas edge".into(),
+            "Keep the aspect ratio (Canvas tool)",
+        ),
+        (
+            format!("{erase}-drag a Canvas edge"),
+            "Resize about the centre (Canvas tool)",
+        ),
+        (format!("{command}Y"), "Redo"),
+        ("Ctrl+Tab, Ctrl+Shift+Tab".into(), "Next or previous tab"),
+        ("L".into(), "Paint Lasso (Land Brush)"),
+        (
+            "[  ]".into(),
+            "Smaller or larger brush, Paint or River width",
+        ),
+        (format!("{erase}-draw"), "Erase with the Land Brush"),
+        (
+            "Shift+wheel".into(),
+            "Other bends for the River seed (River tool)",
+        ),
+        ("Shift".into(), "Snap the next River point to 45°"),
+        (
+            "Enter / double-click".into(),
+            "Finish a River or Lasso loop",
+        ),
+        ("Esc".into(), "Drop the River or Lasso loop in progress"),
+        (duplicate.into(), "Duplicate the Objects you drag"),
+    ]
+}
+
 /// The land brush size range, as a diameter in Canvas units.
 pub const BRUSH_SIZES: std::ops::RangeInclusive<f64> = 2.0..=2000.0;
 

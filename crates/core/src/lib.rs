@@ -47,6 +47,7 @@ pub use embedded::{
 pub use export::{
     CREDITS_CHUNK_KEYWORD, CreditsOptions, CreditsOutput, ExportRegion, ExportSettings, ExportSize,
     ExportSizeError, MAX_EXPORT_SIDE, SizeMode, WARN_EXPORT_SIDE, credits_file_path,
+    is_plain_file_name,
 };
 pub use extra::Extra;
 pub use fill::{
@@ -58,7 +59,8 @@ pub use history::{DEFAULT_BUDGET_BYTES, ExecuteError, History, HistoryError, Sel
 pub use id::Id;
 pub use label::{Label, LabelStyle, LabelStyles, ResolvedLabel};
 pub use map::{
-    Board, Canvas, DistanceUnit, InvariantError, Map, MapDefaults, MapView, Scale, Subtree,
+    Board, Canvas, DistanceUnit, InvariantError, MAX_CANVAS_SIDE, MAX_NESTING, Map, MapDefaults,
+    MapView, Scale, Subtree,
 };
 pub use node::{
     Align, FontFace, Group, Halo, Lake, Landmass, Membership, Node, Object, ObjectKind, Stamp,

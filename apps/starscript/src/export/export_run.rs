@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use ssmap_core::{ExportSettings, ExportSize, credits_file_path};
+use ssmap_core::{ExportSettings, ExportSize, credits_file_path, is_plain_file_name};
 use ssmap_render::{ExportJob, ExportStatus, ExportStep};
 
 use crate::{dialog, theme};
@@ -141,12 +141,13 @@ impl<J: Stoppable> ExportRun<J> {
 }
 
 /// The PNG to write for `settings` in `directory`. `None` before the settings have a file
-/// name, when there is nothing to re-export to.
+/// name, when there is nothing to re-export to, and when the name is not a bare file name,
+/// which would write outside `directory`.
 pub fn export_path(settings: &ExportSettings, directory: &Path) -> Option<PathBuf> {
     let name = settings
         .file_name
         .as_deref()
-        .filter(|name| !name.is_empty())?;
+        .filter(|name| is_plain_file_name(name))?;
     let mut name = name.to_owned();
     if !name.to_ascii_lowercase().ends_with(".png") {
         name.push_str(".png");
@@ -348,5 +349,16 @@ mod tests {
             export_path(&ExportSettings::default(), Path::new("/maps")),
             None
         );
+    }
+
+    #[test]
+    fn a_name_with_a_directory_is_not_joined_to_the_folder() {
+        for name in ["../victim.png", "/tmp/victim.png", "sub/victim", "..", ""] {
+            let settings = ExportSettings {
+                file_name: Some(name.into()),
+                ..ExportSettings::default()
+            };
+            assert_eq!(export_path(&settings, Path::new("/maps")), None, "{name}");
+        }
     }
 }

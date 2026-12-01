@@ -56,6 +56,7 @@ mod install;
 mod library;
 mod manage;
 mod manifest;
+mod wonderdraft;
 
 use std::fmt;
 use std::path::PathBuf;
@@ -67,8 +68,11 @@ pub use credits::{AttributedAsset, PackCredit, credit_lines};
 pub(crate) use install::user_data_dir;
 pub use install::{PACK_MANIFEST, assets_dir};
 pub use library::{LoadProblem, PackLibrary, PackRoots};
-pub use manage::{DeleteError, InstallError, InstallProgress, TrashError};
+pub use manage::{
+    DeleteError, InstallError, InstallProgress, MAX_PACK_BYTES, MAX_PACK_FILES, TrashError,
+};
 pub use manifest::{ManifestError, ManifestErrors, parse_manifest, read_pack};
+pub use wonderdraft::{TODO_LICENCE, WonderdraftError, WonderdraftImport, plan_import};
 
 /// One Asset pack, as read from its manifest.
 #[derive(Clone, PartialEq, Debug)]

@@ -9,7 +9,9 @@
 //! ```
 //!
 //! `version` is `X.Y.Z` (a leading `v` is tolerated). `url` is where to download it.
-//! `notes_url` is optional release notes. Unknown fields are ignored.
+//! `notes_url` is optional release notes. Unknown fields are ignored. Both links are shown
+//! only if they point at this repository's GitHub Releases, so a changed feed can't send
+//! users to another site.
 
 use std::io::Read;
 use std::sync::Arc;
@@ -22,6 +24,8 @@ use serde::{Deserialize, Serialize};
 /// The `latest.json` of the newest release.
 const FEED_URL: &str =
     "https://github.com/hjrdave/StarScriptMapMaker/releases/latest/download/latest.json";
+/// Every link the feed may offer starts with this.
+const RELEASES_URL: &str = "https://github.com/hjrdave/StarScriptMapMaker/releases/";
 const STORAGE_KEY: &str = "check_for_updates";
 /// The feed is a few lines; anything bigger is not ours.
 const MAX_FEED_BYTES: u64 = 64 * 1024;
@@ -55,9 +59,10 @@ fn is_newer(feed: &Feed, current: &str) -> bool {
     }
 }
 
-/// Whether `url` is safe to show as a link to click.
-fn is_web_link(url: &str) -> bool {
-    url.starts_with("https://") || url.starts_with("http://")
+/// Whether `url` is safe to show as a link to click: a page of this repository's Releases.
+fn is_release_link(url: &str) -> bool {
+    url.strip_prefix(RELEASES_URL)
+        .is_some_and(|rest| !rest.is_empty() && !rest.contains(['@', '\\']) && !rest.contains(".."))
 }
 
 /// Fetches and parses the feed at `url`.
@@ -280,10 +285,10 @@ impl UpdateCheck {
                 Notice::Available(feed) => {
                     ui.label(format!("Version {} is available.", feed.version));
                     ui.label(format!("You have version {}.", self.current));
-                    if is_web_link(&feed.url) {
+                    if is_release_link(&feed.url) {
                         ui.hyperlink_to("Download", &feed.url);
                     }
-                    if let Some(notes) = feed.notes_url.as_deref().filter(|u| is_web_link(u)) {
+                    if let Some(notes) = feed.notes_url.as_deref().filter(|u| is_release_link(u)) {
                         ui.hyperlink_to("Release notes", notes);
                     }
                 }
@@ -414,9 +419,22 @@ mod tests {
     }
 
     #[test]
-    fn links_must_be_web_links() {
-        assert!(is_web_link("https://example.com"));
-        assert!(!is_web_link("file:///etc/passwd"));
-        assert!(!is_web_link("javascript:alert(1)"));
+    fn links_must_be_this_repositorys_releases() {
+        assert!(is_release_link(
+            "https://github.com/hjrdave/StarScriptMapMaker/releases/tag/v1.2.3"
+        ));
+        for url in [
+            "https://example.com",
+            "http://github.com/hjrdave/StarScriptMapMaker/releases/tag/v1.2.3",
+            "https://github.com/someone/StarScriptMapMaker/releases/tag/v1.2.3",
+            "https://github.com/hjrdave/StarScriptMapMaker/releases/",
+            "https://github.com/hjrdave/StarScriptMapMaker/releases/../../../evil/repo",
+            "https://github.com/hjrdave/StarScriptMapMaker/releasesx/tag/v1",
+            "https://github.com.evil.example/hjrdave/StarScriptMapMaker/releases/tag/v1",
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+        ] {
+            assert!(!is_release_link(url), "{url}");
+        }
     }
 }

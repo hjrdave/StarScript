@@ -144,18 +144,14 @@ pub(super) fn set_attached(map: &Map, id: Id, attached: bool) -> Result<Vec<Op>,
     Ok(ops)
 }
 
-/// Resizes the Canvas. The size must be at least 1 by 1 and the origin finite.
+/// Resizes the Canvas. Each side must be 1 to [`crate::map::MAX_CANVAS_SIDE`] and the origin
+/// finite.
 pub(super) fn resize_canvas(
     origin: Point,
     width: u32,
     height: u32,
 ) -> Result<Vec<Op>, CommandError> {
-    if width == 0 || height == 0 {
-        return Err(CommandError::InvalidCanvasSize { width, height });
-    }
-    if !origin.iter().all(|c| c.is_finite()) {
-        return Err(CommandError::InvalidCanvasOrigin(origin));
-    }
+    super::board::valid_rect(origin, width, height)?;
     Ok(vec![Op::ResizeCanvas {
         origin,
         width,
