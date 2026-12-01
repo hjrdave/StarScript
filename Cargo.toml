@@ -18,7 +18,7 @@ bytemuck = { version = "1.25", features = ["derive"] }
 # Text shaping without system fonts; Labels use bundled fonts only (ADR 0006).
 cosmic-text = { version = "0.19", default-features = false, features = ["std"] }
 directories = "6.0"
-eframe = { version = "0.36", features = ["persistence"] }
+eframe = { version = "0.37", features = ["persistence"] }
 etagere = "0.3"
 geo = { version = "0.34", default-features = false }
 image = { version = "0.25", default-features = false, features = ["png"] }

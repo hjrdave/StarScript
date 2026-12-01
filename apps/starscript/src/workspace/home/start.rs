@@ -210,7 +210,7 @@ impl Home {
         out: &mut Vec<Action>,
     ) -> Rect {
         let p = theme::palette(ui.ctx());
-        let area = egui::Area::new(egui::Id::new("start_search_results"))
+        let area = egui::Area::new(egui::Id::unique("start_search_results"))
             .order(egui::Order::Foreground)
             .fixed_pos(field.left_bottom() + vec2(0.0, 4.0))
             .show(ui.ctx(), |ui| {
@@ -246,7 +246,7 @@ impl Home {
         let (rect, response) =
             ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::click());
         let label = format!("Open {}", entry.name);
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &label));
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
         if response.hovered() {
             ui.painter()
                 .rect_filled(rect, theme::RADIUS_FIELD, p.hover_fill);

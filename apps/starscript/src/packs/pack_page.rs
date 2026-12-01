@@ -268,7 +268,7 @@ impl PackPage {
             origin_label(pack),
             asset_count_label(pack)
         );
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &label));
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
         let preview = Rect::from_min_size(rect.min, vec2(width, PREVIEW_HEIGHT));
         let radius = theme::RADIUS_FIELD;
         let painter = ui.painter().clone();
@@ -337,7 +337,7 @@ impl PackPage {
             vec2(24.0, 24.0),
         );
         let more = ui.interact(button, more_id, egui::Sense::click());
-        more.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Pack menu"));
+        more.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Pack menu"));
         let menu_open = egui::Popup::is_id_open(ui.ctx(), more_id.with("popup"));
         if response.hovered() || more.hovered() || more.has_focus() || menu_open {
             if more.hovered() {
@@ -458,7 +458,9 @@ impl PackPage {
                                     category,
                                 );
                             }
-                        });
+                        })
+                        .response
+                        .accessible_name("Category");
                 });
             });
         let assets = filtered(pack, self.category.as_deref(), &self.search);

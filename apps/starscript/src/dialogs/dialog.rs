@@ -34,7 +34,7 @@ pub(crate) fn show<R>(
         inner_margin: Margin::same(20),
         ..Frame::default()
     };
-    let modal = egui::Modal::new(egui::Id::new(id))
+    let modal = egui::Modal::new(egui::Id::unique(id))
         .backdrop_color(theme::SCRIM)
         .frame(frame)
         .show(ctx, |ui| {
@@ -90,7 +90,6 @@ pub(crate) fn primary_button_with_shortcut(
             .shortcut_text(RichText::new(hint).color(p.bg_window)),
     );
     // Screen readers (and tests) get the action's name, not the hint.
-    response
-        .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), text));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), text));
     response
 }

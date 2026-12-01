@@ -39,7 +39,7 @@ pub(crate) fn show(ctx: &egui::Context, canvas: egui::Rect, active: &mut ToolId)
         canvas.center().x,
         canvas.bottom() - theme::metrics::TOOL_DOCK_BOTTOM_OFFSET,
     );
-    egui::Area::new(egui::Id::new("tool_dock"))
+    egui::Area::new(egui::Id::unique("tool_dock"))
         .order(egui::Order::Foreground)
         .pivot(egui::Align2::CENTER_BOTTOM)
         .fixed_pos(anchor)
@@ -88,12 +88,7 @@ fn tool_button(ui: &mut egui::Ui, palette: &Palette, tool: ToolId, active: bool)
         egui::Sense::click(),
     );
     response.widget_info(|| {
-        egui::WidgetInfo::selected(
-            egui::WidgetType::Button,
-            ui.is_enabled(),
-            active,
-            label.clone(),
-        )
+        egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), active, label.clone())
     });
     if ui.is_rect_visible(rect) {
         let radius = theme::RADIUS_BUTTON;
@@ -138,7 +133,7 @@ fn tool_button(ui: &mut egui::Ui, palette: &Palette, tool: ToolId, active: bool)
 /// A tooltip above the button, once the pointer has rested on it for [`TOOLTIP_DELAY`].
 fn tooltip(ui: &egui::Ui, palette: &Palette, response: &egui::Response, text: &str) {
     let ctx = ui.ctx();
-    let started = egui::Id::new(("tool_dock_hover", response.id));
+    let started = egui::Id::unique(("tool_dock_hover", response.id));
     if !response.hovered() {
         ctx.data_mut(|data| data.remove::<f64>(started));
         return;
@@ -150,7 +145,7 @@ fn tooltip(ui: &egui::Ui, palette: &Palette, response: &egui::Response, text: &s
         ctx.request_repaint_after(std::time::Duration::from_secs_f64(remaining));
         return;
     }
-    egui::Area::new(egui::Id::new("tool_dock_tooltip"))
+    egui::Area::new(egui::Id::unique("tool_dock_tooltip"))
         .order(egui::Order::Tooltip)
         .interactable(false)
         .pivot(egui::Align2::CENTER_BOTTOM)

@@ -90,6 +90,7 @@ impl LayerTree {
                                 .frame(egui::Frame::NONE)
                                 .desired_width(f32::INFINITY),
                         )
+                        .accessible_name("Name")
                     })
                     .inner;
                 if !edit.has_focus() && !edit.lost_focus() {
@@ -522,7 +523,7 @@ fn row_context_menu(
 fn indicator(ui: &mut egui::Ui, icon: Icon, tint: egui::Color32, label: &str) {
     let (rect, response) =
         ui.allocate_exact_size(egui::Vec2::splat(ROW_BUTTON), egui::Sense::hover());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, label));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, label));
     icons::paint(ui, rect, icon, ROW_GLYPH, tint);
     response.on_hover_text(label);
 }

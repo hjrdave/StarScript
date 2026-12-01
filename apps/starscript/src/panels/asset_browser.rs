@@ -180,7 +180,9 @@ impl AssetBrowser {
                     for pack in library.packs() {
                         ui.selectable_value(&mut self.pack, Some(pack.id.clone()), &pack.name);
                     }
-                });
+                })
+                .response
+                .accessible_name("Pack");
             let shown = || {
                 library
                     .packs()
@@ -207,7 +209,9 @@ impl AssetBrowser {
                             category,
                         );
                     }
-                });
+                })
+                .response
+                .accessible_name("Category");
         });
         ui.add_space(theme::SPACING[1]);
 
@@ -401,12 +405,7 @@ pub(crate) fn paint_thumbnail(
         ui.allocate_exact_size(egui::Vec2::splat(look.side), egui::Sense::click_and_drag());
     let label = thumbnail_label(reference, asset, look.variants, look.attribution);
     response.widget_info(|| {
-        egui::WidgetInfo::selected(
-            egui::WidgetType::Button,
-            ui.is_enabled(),
-            look.selected,
-            &label,
-        )
+        egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), look.selected, &label)
     });
     let painter = ui.painter();
     let fill = match &texture {

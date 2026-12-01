@@ -64,7 +64,7 @@ fn section(
         font,
         palette.text_primary,
     );
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, text));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, text));
     response.on_hover_text(tooltip)
 }
 
@@ -86,7 +86,7 @@ pub(crate) fn zoom_control(
 ) -> Option<Zoom> {
     let palette = theme::palette(ctx);
     let mut chosen = None;
-    egui::Area::new(egui::Id::new("zoom_control"))
+    egui::Area::new(egui::Id::unique("zoom_control"))
         .order(egui::Order::Foreground)
         .pivot(egui::Align2::RIGHT_BOTTOM)
         .fixed_pos(zoom_control_anchor(canvas))
@@ -107,7 +107,7 @@ pub(crate) fn zoom_control(
                         let label = format!("{percent:.0}%");
                         let middle = section(ui, palette, &label, MIDDLE_WIDTH, "Zoom options");
                         egui::Popup::menu(&middle)
-                            .id(egui::Id::new("zoom_control_menu"))
+                            .id(egui::Id::unique("zoom_control_menu"))
                             .show(|ui| {
                                 if let Some(zoom) =
                                     zoom_menu(ui, percent, can_zoom_to_selection, field)
@@ -135,11 +135,13 @@ fn zoom_menu(
     field: &mut String,
 ) -> Option<Zoom> {
     let mut chosen = None;
-    let id = egui::Id::new("zoom_field");
+    let id = egui::Id::unique("zoom_field");
     if !ui.memory(|m| m.has_focus(id)) {
         *field = format!("{percent:.0}%");
     }
-    let response = ui.add(egui::TextEdit::singleline(field).id(id).desired_width(72.0));
+    let response = ui
+        .add(egui::TextEdit::singleline(field).id(id).desired_width(72.0))
+        .accessible_name("Zoom");
     if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
         let typed = field.trim().trim_end_matches('%').trim();
         if let Ok(value) = typed.parse::<f64>()
@@ -184,7 +186,7 @@ pub(crate) fn node_banner(
 ) -> Option<BannerAction> {
     let palette = theme::palette(ctx);
     let mut action = None;
-    egui::Area::new(egui::Id::new("node_edit_banner"))
+    egui::Area::new(egui::Id::unique("node_edit_banner"))
         .order(egui::Order::Foreground)
         .pivot(egui::Align2::CENTER_TOP)
         .fixed_pos(canvas.center_top() + egui::vec2(0.0, BANNER_GAP))

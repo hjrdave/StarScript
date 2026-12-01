@@ -251,7 +251,7 @@ fn compact_parts(
     let handle_rect = egui::Rect::from_min_size(rect.min, Vec2::new(handle_width, rect.height()));
     let handle = ui.interact(
         handle_rect,
-        ui.id().with(("scrub handle", spec.label)),
+        ui.scope_id().with(("scrub handle", spec.label)),
         Sense::drag(),
     );
     match glyph {
@@ -302,7 +302,7 @@ fn compact_parts(
     }
     let field = ui.interact(
         value_rect,
-        ui.id().with(("scrub value", spec.label)),
+        ui.scope_id().with(("scrub value", spec.label)),
         Sense::click(),
     );
     (handle, value_rect, field)
@@ -318,9 +318,7 @@ fn scrub_drag(
     edit: &mut Edit,
 ) {
     let enabled = ui.is_enabled();
-    handle.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::DragValue, enabled, spec.label)
-    });
+    handle.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, enabled, spec.label));
     if enabled {
         handle
             .clone()
@@ -361,14 +359,16 @@ fn scrub_value_box(
     let enabled = ui.is_enabled();
     let compact = spec.handle.is_some();
     if let Some(text) = state.typing.as_mut() {
-        let response = ui.put(
-            rect,
-            egui::TextEdit::singleline(text)
-                // An explicit frame ignores `.margin`, so the 6 px inset lives on the frame.
-                .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(6, 0)))
-                .vertical_align(egui::Align::Center)
-                .font(egui::FontId::new(theme::MONO, theme::mono_family())),
-        );
+        let response = ui
+            .put(
+                rect,
+                egui::TextEdit::singleline(text)
+                    // An explicit frame ignores `.margin`, so the 6 px inset lives on the frame.
+                    .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(6, 0)))
+                    .align(egui::Align2::LEFT_CENTER)
+                    .font(egui::FontId::new(theme::MONO, theme::mono_family())),
+            )
+            .accessible_name(spec.label);
         if !response.has_focus() && !response.lost_focus() {
             response.request_focus();
         }
@@ -407,7 +407,12 @@ fn scrub_value_box(
         paint_value(ui, rect, &shown, spec.provenance, egui::Align2::LEFT_CENTER);
     }
     field.widget_info(|| {
-        egui::WidgetInfo::text_edit(enabled, spec.format(*value), spec.format(*value), "")
+        egui::WidgetInfo::text_edit(
+            enabled,
+            spec.format(*value),
+            spec.format(*value),
+            spec.label,
+        )
     });
     if enabled && field.clicked() {
         state.typing = Some(spec.typing_start(*value));
@@ -479,15 +484,16 @@ fn number_box(
     let text_rect = egui::Rect::from_min_max(box_rect.min, egui::pos2(split, box_rect.max.y));
     let arrows = egui::Rect::from_min_max(egui::pos2(split, box_rect.min.y), box_rect.max);
     if let Some(text) = typing.as_mut() {
-        let field = ui.put(
-            text_rect,
-            egui::TextEdit::singleline(text)
-                // An explicit frame ignores `.margin`, so the 6 px inset lives on the frame.
-                .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(6, 0)))
-                .vertical_align(egui::Align::Center)
-                .horizontal_align(egui::Align::RIGHT)
-                .font(egui::FontId::new(theme::MONO, theme::mono_family())),
-        );
+        let field = ui
+            .put(
+                text_rect,
+                egui::TextEdit::singleline(text)
+                    // An explicit frame ignores `.margin`, so the 6 px inset lives on the frame.
+                    .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(6, 0)))
+                    .align(egui::Align2::RIGHT_CENTER)
+                    .font(egui::FontId::new(theme::MONO, theme::mono_family())),
+            )
+            .accessible_name(spec.label);
         if !field.has_focus() && !field.lost_focus() {
             field.request_focus();
         }
@@ -526,7 +532,7 @@ fn number_box(
     for (half, dir) in [(up, 1.0_f64), (down, -1.0_f64)] {
         let response = ui.interact(
             half,
-            ui.id().with(("stepper", spec.label, dir as i32)),
+            ui.scope_id().with(("stepper", spec.label, dir as i32)),
             if enabled {
                 Sense::click()
             } else {
@@ -538,8 +544,7 @@ fn number_box(
         } else {
             format!("Decrease {}", spec.label)
         };
-        response
-            .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, &name));
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &name));
         if enabled && response.clicked() {
             let speed = Speed::from_modifiers(ui.input(|i| i.modifiers));
             let stepped = round_to(

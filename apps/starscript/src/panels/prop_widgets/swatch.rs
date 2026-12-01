@@ -156,8 +156,7 @@ fn swatch_row(
                 },
             );
             response.widget_info(|| {
-                let mut info =
-                    egui::WidgetInfo::labeled(egui::WidgetType::ColorButton, enabled, label);
+                let mut info = egui::WidgetInfo::labeled(egui::Role::ColorWell, enabled, label);
                 info.current_text_value = Some(colour.map_or("None".to_owned(), spoken));
                 info
             });

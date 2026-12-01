@@ -491,7 +491,7 @@ impl ObjectTab {
 /// Where the chosen tab is kept in UI memory: for as long as the app is open, and the same for
 /// every Landmass and Lake, so selecting another keeps the tab.
 fn object_tab_id() -> egui::Id {
-    egui::Id::new("object panel tab")
+    egui::Id::unique("object panel tab")
 }
 
 /// The tab bar of a Landmass or Lake, and the tab chosen. Shore until another is picked.

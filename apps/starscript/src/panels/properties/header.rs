@@ -55,7 +55,7 @@ impl PropertiesPanel {
                 let (rect, hover) =
                     ui.allocate_exact_size(egui::Vec2::splat(16.0), egui::Sense::hover());
                 hover.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::WidgetType::Label, ui.is_enabled(), "Group")
+                    egui::WidgetInfo::labeled(egui::Role::Label, ui.is_enabled(), "Group")
                 });
                 icons::paint(
                     ui,

@@ -157,7 +157,7 @@ pub(crate) fn show(
         // Egui's own clock, so the slide follows frame time; the first frame fixes the start.
         let time = ctx.input(|i| i.time);
         let first_seen = ctx.data_mut(|d| {
-            *d.get_temp_mut_or_insert_with(egui::Id::new(("toast_seen", toast.id)), || time)
+            *d.get_temp_mut_or_insert_with(egui::Id::unique(("toast_seen", toast.id)), || time)
         });
         let slide = slide_offset((time - first_seen) as f32);
         sliding |= slide > 0.0;
@@ -165,7 +165,7 @@ pub(crate) fn show(
             ToastKind::Info => (palette.ok, Icon::Check, palette.border_strong),
             ToastKind::Error => (palette.danger, Icon::Warning, palette.danger),
         };
-        let area = egui::Area::new(egui::Id::new(("toast", toast.id)))
+        let area = egui::Area::new(egui::Id::unique(("toast", toast.id)))
             .order(egui::Order::Foreground)
             .pivot(egui::Align2::CENTER_TOP)
             .fixed_pos(egui::pos2(canvas.center().x, top - slide))

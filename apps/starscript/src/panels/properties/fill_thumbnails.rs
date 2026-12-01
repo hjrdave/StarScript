@@ -22,7 +22,7 @@ pub(super) const FINISHES: [&str; 3] = ["Flat", "Grain", "Mottled"];
 
 /// Where the thumbnails are kept in egui's memory.
 fn store_id() -> egui::Id {
-    egui::Id::new("fill style thumbnails")
+    egui::Id::unique("fill style thumbnails")
 }
 
 /// The rendered thumbnails, and what renders more.

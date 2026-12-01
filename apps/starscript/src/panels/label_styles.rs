@@ -246,12 +246,7 @@ impl LabelStylesPanel {
                 ui.allocate_exact_size(Vec2::new(LIST_WIDTH, ROW_HEIGHT), Sense::click());
             let is_selected = selected == style.id;
             response.widget_info(|| {
-                egui::WidgetInfo::selected(
-                    egui::WidgetType::SelectableLabel,
-                    true,
-                    is_selected,
-                    &style.name,
-                )
+                egui::WidgetInfo::selected(egui::Role::Button, true, is_selected, &style.name)
             });
             if is_selected || response.hovered() {
                 let fill = if is_selected {
@@ -350,8 +345,8 @@ impl LabelStylesPanel {
         let name = self.rename_text(current);
         let name_field = ui
             .horizontal(|ui| {
-                ui.label("Name");
-                ui.text_edit_singleline(name)
+                let label = ui.label("Name");
+                ui.text_edit_singleline(name).labelled_by(label.id)
             })
             .inner;
         if name_field.lost_focus() && *name != current.name {
@@ -388,7 +383,9 @@ impl LabelStylesPanel {
                             .selectable_value(&mut next.font.family, (*family).to_owned(), *family)
                             .clicked();
                     }
-                });
+                })
+                .response
+                .accessible_name("Font");
             if picked {
                 merge(instant());
             }

@@ -41,7 +41,7 @@ pub fn mode_chip(ui: &mut egui::Ui, text: &str, danger: bool) {
     let size = galley.size() + egui::vec2(12.0, 6.0);
     let (rect, response) = ui.allocate_exact_size(size, egui::Sense::hover());
     response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Label, true, format!("Mode: {text}"))
+        egui::WidgetInfo::labeled(egui::Role::Label, true, format!("Mode: {text}"))
     });
     ui.painter().rect_filled(rect, theme::RADIUS_CHIP, fill);
     ui.painter()
@@ -93,7 +93,7 @@ pub fn history_list(ui: &mut egui::Ui, steps: &[String], applied: usize) -> Opti
     let palette = theme::palette(ui.ctx());
     let mut clicked = None;
     // The list follows the current step when it moves, and otherwise leaves the scroll alone.
-    let seen_id = ui.id().with("history applied");
+    let seen_id = ui.scope_id().with("history applied");
     let moved = ui.data_mut(|data| data.get_temp::<usize>(seen_id)) != Some(applied);
     ui.data_mut(|data| data.insert_temp(seen_id, applied));
     egui::ScrollArea::vertical()
@@ -107,7 +107,7 @@ pub fn history_list(ui: &mut egui::Ui, steps: &[String], applied: usize) -> Opti
                     egui::Sense::click(),
                 );
                 response.widget_info(|| {
-                    egui::WidgetInfo::selected(egui::WidgetType::Button, true, current, label)
+                    egui::WidgetInfo::selected(egui::Role::Button, true, current, label)
                 });
                 if current && moved {
                     response.scroll_to_me(None);
@@ -182,13 +182,15 @@ pub fn divider(ui: &mut egui::Ui, shell: &mut Shell, side: Side, panel: egui::Re
     };
     let strip =
         egui::Rect::from_x_y_ranges((x - DIVIDER / 2.0)..=(x + DIVIDER / 2.0), panel.y_range());
-    let id = ui.id().with(("shell divider", matches!(side, Side::Left)));
+    let id = ui
+        .scope_id()
+        .with(("shell divider", matches!(side, Side::Left)));
     let response = ui
         .interact(strip, id, egui::Sense::click_and_drag())
         .on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
     response.widget_info(|| {
         egui::WidgetInfo::labeled(
-            egui::WidgetType::Other,
+            egui::Role::Unknown,
             true,
             match side {
                 Side::Left => "Layers divider",
@@ -323,12 +325,11 @@ pub fn layers_rail(ui: &mut egui::Ui, shell: &Shell) -> Option<SidebarSection> {
         );
         let response = ui.interact(
             slot,
-            ui.id().with(("sidebar section", section.title())),
+            ui.scope_id().with(("sidebar section", section.title())),
             egui::Sense::click(),
         );
-        response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, section.label())
-        });
+        response
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, section.label()));
         let open = section == current && shell.panel_open();
         let state = RailState::new(open, response.hovered());
         paint_rail_slot(ui, slot, section.icon(), section.title(), state);
@@ -353,9 +354,13 @@ pub fn properties_rail(ui: &mut egui::Ui) -> bool {
         egui::pos2(rect.center().x, rect.top() + metrics::PANEL_HEADER / 2.0),
         RAIL_SLOT,
     );
-    let response = ui.interact(slot, ui.id().with("properties rail"), egui::Sense::click());
+    let response = ui.interact(
+        slot,
+        ui.scope_id().with("properties rail"),
+        egui::Sense::click(),
+    );
     response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Open Properties (⌘⌥2)")
+        egui::WidgetInfo::labeled(egui::Role::Button, true, "Open Properties (⌘⌥2)")
     });
     let state = RailState::new(false, response.hovered());
     paint_rail_slot(ui, slot, Icon::Shape, "Properties", state);

@@ -224,34 +224,39 @@ impl NewMapDialog {
                 .num_columns(2)
                 .spacing([12.0, 8.0])
                 .show(ui, |ui| {
-                    ui.label("Width");
+                    let label = ui.label("Width");
                     ui.add(
                         egui::DragValue::new(&mut self.width)
                             .range(SIDE_RANGE)
                             .suffix(" px"),
-                    );
+                    )
+                    .labelled_by(label.id);
                     ui.end_row();
-                    ui.label("Height");
+                    let label = ui.label("Height");
                     ui.add(
                         egui::DragValue::new(&mut self.height)
                             .range(SIDE_RANGE)
                             .suffix(" px"),
-                    );
+                    )
+                    .labelled_by(label.id);
                     ui.end_row();
-                    ui.label("One pixel is");
+                    let label = ui.label("One pixel is");
                     ui.horizontal(|ui| {
                         ui.add(
                             egui::DragValue::new(&mut self.distance)
                                 .speed(0.01)
                                 .range(0.0001..=100_000.0),
-                        );
+                        )
+                        .labelled_by(label.id);
                         egui::ComboBox::from_id_salt("new map unit")
                             .selected_text(unit_name(self.unit))
                             .show_ui(ui, |ui| {
                                 for unit in [DistanceUnit::Miles, DistanceUnit::Kilometres] {
                                     ui.selectable_value(&mut self.unit, unit, unit_name(unit));
                                 }
-                            });
+                            })
+                            .response
+                            .accessible_name("Unit");
                     });
                     ui.end_row();
                 });
@@ -402,12 +407,7 @@ fn template_card(ui: &mut egui::Ui, template: &MapTemplate, selected: bool) -> e
     let size = egui::vec2(CARD_WIDTH, CARD_THUMB_HEIGHT + 26.0);
     let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
     response.widget_info(|| {
-        egui::WidgetInfo::selected(
-            egui::WidgetType::RadioButton,
-            true,
-            selected,
-            template.name(),
-        )
+        egui::WidgetInfo::selected(egui::Role::RadioButton, true, selected, template.name())
     });
     let thumb = egui::Rect::from_min_size(rect.min, egui::vec2(CARD_WIDTH, CARD_THUMB_HEIGHT));
     let radius = egui::CornerRadius::same(theme::RADIUS_FIELD);

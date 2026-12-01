@@ -246,7 +246,7 @@ impl MapMakerApp {
         let mut overlay_rect = None;
         if self.win.shell.layers_overlay() {
             let width = self.win.shell.width(shell::Side::Left);
-            let area = egui::Area::new(egui::Id::new("layers overlay"))
+            let area = egui::Area::new(egui::Id::unique("layers overlay"))
                 .order(egui::Order::Foreground)
                 .fixed_pos(canvas_rect.min)
                 .show(ctx, |ui| {
@@ -264,7 +264,7 @@ impl MapMakerApp {
             const MARGIN: f32 = 8.0;
             let width = self.win.shell.width(shell::Side::Right);
             let height = (canvas_rect.height() - 2.0 * MARGIN).max(0.0);
-            let area = egui::Area::new(egui::Id::new("properties inspector"))
+            let area = egui::Area::new(egui::Id::unique("properties inspector"))
                 .order(egui::Order::Foreground)
                 .fixed_pos(canvas_rect.right_top() + egui::vec2(-width - MARGIN, MARGIN))
                 .show(ctx, |ui| {

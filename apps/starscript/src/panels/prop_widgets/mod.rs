@@ -240,7 +240,7 @@ fn paint_label(ui: &egui::Ui, rect: egui::Rect, label: &str, provenance: Provena
     let elided = galley.elided;
     ui.painter().galley(top_left, galley, colour);
     if elided {
-        let id = ui.id().with((
+        let id = ui.scope_id().with((
             "label tip",
             label,
             rect.min.x.to_bits(),
@@ -348,7 +348,7 @@ pub fn section(
     let first = ui.min_rect().height() < 1.0;
     let (rect, response) = ui.allocate_exact_size(Vec2::new(width, 28.0), Sense::hover());
     response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Label, ui.is_enabled(), header.title)
+        egui::WidgetInfo::labeled(egui::Role::Label, ui.is_enabled(), header.title)
     });
     if !first {
         theme::panel_rule(ui, rect.top());
@@ -418,9 +418,9 @@ pub fn tab_bar(ui: &mut egui::Ui, tabs: &[&str], selected: &mut usize) -> bool {
             Vec2::new(each, bar.height()),
         );
         let on = *selected == index;
-        let response = ui.interact(rect, ui.id().with(("tab", name)), Sense::click());
+        let response = ui.interact(rect, ui.scope_id().with(("tab", name)), Sense::click());
         response.widget_info(|| {
-            egui::WidgetInfo::selected(egui::WidgetType::Button, ui.is_enabled(), on, name)
+            egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), on, name)
         });
         let colour = if on {
             palette.text_primary
@@ -495,7 +495,7 @@ pub fn mode_buttons(
         ui.spacing_mut().item_spacing.x = 4.0;
         for (index, &(icon, name, danger)) in options.iter().enumerate() {
             let on = selected == index;
-            let kind = egui::WidgetType::RadioButton;
+            let kind = egui::Role::RadioButton;
             if mode_button(ui, icon, name, on, danger, kind) && !on {
                 clicked = Some(index);
             }
@@ -512,7 +512,7 @@ pub fn mode_toggles(ui: &mut egui::Ui, options: &[(Icon, &str, bool)]) -> Option
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         for (index, &(icon, name, on)) in options.iter().enumerate() {
-            let kind = egui::WidgetType::Checkbox;
+            let kind = egui::Role::CheckBox;
             if mode_button(ui, icon, name, on, false, kind) {
                 clicked = Some(index);
             }
@@ -528,7 +528,7 @@ fn mode_button(
     name: &str,
     on: bool,
     danger: bool,
-    kind: egui::WidgetType,
+    kind: egui::Role,
 ) -> bool {
     let palette = theme::palette(ui.ctx());
     let (rect, response) = ui.allocate_exact_size(Vec2::new(40.0, 32.0), Sense::click());
@@ -571,7 +571,7 @@ pub fn chain_button(ui: &mut egui::Ui, linked: &mut bool) -> bool {
     };
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(24.0), Sense::click());
     response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::Checkbox, ui.is_enabled(), *linked, label)
+        egui::WidgetInfo::selected(egui::Role::CheckBox, ui.is_enabled(), *linked, label)
     });
     let (icon, tint) = if *linked {
         (Icon::Link, palette.gold)
@@ -611,12 +611,7 @@ pub fn segmented(ui: &mut egui::Ui, options: &[&str], selected: &mut usize) -> b
             );
             let is_selected = *selected == i;
             response.widget_info(|| {
-                egui::WidgetInfo::selected(
-                    egui::WidgetType::RadioButton,
-                    enabled,
-                    is_selected,
-                    *option,
-                )
+                egui::WidgetInfo::selected(egui::Role::RadioButton, enabled, is_selected, *option)
             });
             let (fill, text) = if !enabled {
                 (palette.bg_field, palette.text_tertiary)
@@ -666,9 +661,8 @@ pub fn field_row(
     ui.horizontal(|ui| {
         let (rect, response) =
             ui.allocate_exact_size(Vec2::new(LABEL_COLUMN, metrics::FIELD[0]), Sense::hover());
-        response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Label, ui.is_enabled(), label)
-        });
+        response
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, ui.is_enabled(), label));
         paint_label(ui, rect, label, provenance);
         ui.scope(|ui| {
             let room = (ui.available_width() - gap_before_trailing(ui, provenance)).max(40.0);
@@ -804,8 +798,8 @@ fn outlined_icon(
     let enabled = ui.is_enabled();
     let (rect, response) = ui.allocate_exact_size(ICON_BUTTON, Sense::click());
     response.widget_info(|| match on {
-        Some(on) => egui::WidgetInfo::selected(egui::WidgetType::Checkbox, enabled, on, label),
-        None => egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, label),
+        Some(on) => egui::WidgetInfo::selected(egui::Role::CheckBox, enabled, on, label),
+        None => egui::WidgetInfo::labeled(egui::Role::Button, enabled, label),
     });
     let pressed = on == Some(true);
     let (fill, stroke, glyph) = if !enabled {
@@ -872,9 +866,7 @@ pub fn chip_toggle(ui: &mut egui::Ui, label: &str, on: &mut bool) -> bool {
         .x;
     let height = metrics::FIELD[0];
     let (rect, response) = ui.allocate_exact_size(Vec2::new(text_w + 20.0, height), Sense::click());
-    response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::Checkbox, enabled, *on, label)
-    });
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, enabled, *on, label));
     let (fill, stroke, text) = if !enabled {
         (
             Color32::TRANSPARENT,

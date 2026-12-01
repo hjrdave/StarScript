@@ -100,7 +100,7 @@ impl Overlay {
             return;
         }
         let palette = theme::palette(ctx);
-        egui::Area::new(egui::Id::new("frame_time_overlay"))
+        egui::Area::new(egui::Id::unique("frame_time_overlay"))
             .order(egui::Order::Tooltip)
             .anchor(egui::Align2::LEFT_BOTTOM, [8.0, -8.0])
             .interactable(false)

@@ -1082,7 +1082,6 @@ fn the_board_row_moves_selected_objects_between_boards_in_one_undo_step() {
     let mut harness = harness(fixture);
     open_tab(&mut harness, "Shape");
     assert_eq!(member(harness.state()), Membership::Canvas);
-    harness.get_by_label("Board");
     board_combo(&harness).click();
     harness.run();
     harness.get_by_label("Art board 1").click();
@@ -1302,18 +1301,7 @@ fn the_summary_counts_each_kind() {
 
 /// The Board row's combo: the one that is not the Shore preset picker.
 fn board_combo<'a>(harness: &'a Harness<'static, Fixture>) -> egui_kittest::Node<'a> {
-    let mut boards = harness
-        .query_all_by_role(egui::accesskit::Role::ComboBox)
-        .filter(|node| {
-            !matches!(
-                node.accesskit_node().value().as_deref(),
-                Some("Default" | "Soft glow" | "Hand drawn" | "Custom" | "None" | "Parchment")
-            )
-        });
-    let (Some(combo), None) = (boards.next(), boards.next()) else {
-        panic!("one Board field")
-    };
-    combo
+    harness.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Board")
 }
 
 /// Clicks the Shore preset `name` in the preset row.
@@ -1379,9 +1367,10 @@ fn a_landmass_opens_on_the_shore_tab_and_each_tab_holds_its_settings() {
     assert!(harness.query_by_label("Outline width").is_none());
 
     open_tab(&mut harness, "Shape");
-    for label in ["Roughness", "Amount", "Combine", "Union", "Board"] {
+    for label in ["Roughness", "Amount", "Combine", "Union"] {
         harness.get_by_label(label);
     }
+    board_combo(&harness);
     assert!(harness.query_by_label("Fill colour").is_none());
     assert!(harness.query_by_label("Outline width").is_none());
 }
@@ -1413,9 +1402,10 @@ fn a_lake_has_the_same_tabs_and_its_shape_tab_has_no_combine() {
     assert!(harness.query_by_label("Lock Lake").is_some());
     harness.get_by_label("Outline width");
     open_tab(&mut harness, "Shape");
-    for label in ["Roughness", "Amount", "Board"] {
+    for label in ["Roughness", "Amount"] {
         harness.get_by_label(label);
     }
+    board_combo(&harness);
     for label in ["Combine", "Union", "Subtract", "Split Apart"] {
         assert!(harness.query_by_label(label).is_none(), "{label}");
     }
@@ -1427,9 +1417,10 @@ fn a_multi_selection_and_a_river_have_no_tabs() {
     let lake = add_lake(&mut fixture, group);
     fixture.editor.select(vec![island, lake]);
     let mut harness = harness(fixture);
-    for label in ["Roughness", "Shore style", "Combine", "Board"] {
+    for label in ["Roughness", "Shore style", "Combine"] {
         harness.get_by_label(label);
     }
+    board_combo(&harness);
     assert!(harness.query_by_label("Shape").is_none());
 
     let river = Id::new();
@@ -1647,7 +1638,7 @@ fn the_style_tab_swatches_start_at_one_x_at_every_width() {
     for width in [480.0, 320.0, 240.0, 200.0] {
         let (fixture, _, _) = fixture();
         let mut harness = narrow_harness(fixture, width, |ui, f| {
-            let id = egui::Id::new("map panel tab");
+            let id = egui::Id::unique("map panel tab");
             ui.ctx().data_mut(|d| d.insert_temp(id, 0_usize));
             f.panel.map_panel(ui, &mut f.editor);
         });
@@ -1800,7 +1791,6 @@ fn a_selected_stamp_shows_the_header_transform_and_appearance_only() {
         "Rotation",
         "Flip horizontal",
         "Flip vertical",
-        "Board",
         "Appearance",
         "Original",
         "Tint",
@@ -1809,6 +1799,7 @@ fn a_selected_stamp_shows_the_header_transform_and_appearance_only() {
     ] {
         assert!(harness.query_by_label(label).is_some(), "{label}");
     }
+    board_combo(&harness);
     // The old fields are gone: the lock is an icon and the colours hide until chosen.
     for label in [
         "Locked",
@@ -2001,19 +1992,14 @@ fn a_labels_board_is_a_full_width_field_in_its_appearance_section() {
     fixture.editor.select_board(None);
     fixture.editor.select(vec![id]);
     let mut harness = narrow_harness(fixture, 260.0, |ui, f| f.panel.show(ui, &mut f.editor));
-    // The Board field is the combo that says "Canvas"; it spans the panel, not a default width.
-    let boards: Vec<_> = harness
-        .query_all_by_role(egui::accesskit::Role::ComboBox)
-        .filter(|node| node.accesskit_node().value().as_deref() == Some("Canvas"))
-        .collect();
-    let [combo] = boards.as_slice() else {
-        panic!("one Board field, found {}", boards.len())
-    };
+    // The Board field spans the panel, not a default width.
+    let combo = harness.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Board");
+    assert_eq!(combo.accesskit_node().value().as_deref(), Some("Canvas"));
     let rect = combo.rect();
     assert!(rect.width() > 200.0, "{rect:?}");
     assert!(rect.right() <= 260.0, "{rect:?}");
-    // Only one: the generic row under the sections is not drawn for a Label.
-    assert_eq!(harness.query_all_by_label("Board").count(), 0);
+    // Only one, the combo itself: the generic row under the sections is not drawn for a Label.
+    assert_eq!(harness.query_all_by_label("Board").count(), 1);
 
     combo.click();
     harness.run();
@@ -2261,7 +2247,7 @@ fn the_shores_tab_lines_up_its_colours_and_pairs_its_numbers_at_every_width() {
     for width in [480.0, 320.0, 240.0, 200.0] {
         let (fixture, _, _) = fixture();
         let harness = narrow_harness(fixture, width, |ui, f| {
-            let id = egui::Id::new("map panel tab");
+            let id = egui::Id::unique("map panel tab");
             ui.ctx().data_mut(|d| d.insert_temp(id, 1_usize));
             f.panel.map_panel(ui, &mut f.editor);
         });
@@ -2666,7 +2652,7 @@ fn the_map_panel_tabs_fit_down_to_the_sidebar_minimum() {
         for tab in 0..2_usize {
             let (fixture, _, _) = fixture();
             let harness = narrow_harness(fixture, width, move |ui, f| {
-                let id = egui::Id::new("map panel tab");
+                let id = egui::Id::unique("map panel tab");
                 ui.ctx().data_mut(|d| d.insert_temp(id, tab));
                 f.panel.map_panel(ui, &mut f.editor);
             });

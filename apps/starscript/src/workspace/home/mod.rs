@@ -358,7 +358,9 @@ impl Home {
                                 for sort in [Sort::LastEdited, Sort::Name] {
                                     ui.selectable_value(&mut self.sort, sort, sort.label());
                                 }
-                            });
+                            })
+                            .response
+                            .accessible_name("Sort by");
                         crate::search_box::SearchBox::new(
                             &mut self.query,
                             "Search maps",

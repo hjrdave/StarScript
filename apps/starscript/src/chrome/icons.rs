@@ -349,7 +349,7 @@ fn rasterise(icon: Icon, scale: Scale, grid: Grid) -> ssmap_render::raster::Rast
 struct Texture(Arc<(egui::TextureHandle, Atlas)>);
 
 fn texture(ctx: &egui::Context, scale: Scale, grid: Grid) -> Texture {
-    let id = egui::Id::new(("ssmap-icon-atlas", scale, grid));
+    let id = egui::Id::unique(("ssmap-icon-atlas", scale, grid));
     if let Some(texture) = ctx.data(|d| d.get_temp::<Texture>(id)) {
         return texture;
     }
@@ -451,9 +451,7 @@ fn icon_button_inner(
     flip: bool,
 ) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(side), egui::Sense::click());
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), label)
-    });
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
     if ui.is_rect_visible(rect) {
         let visuals = ui.style().interact(&response);
         if response.hovered() || response.has_focus() {

@@ -186,14 +186,19 @@ impl PropertiesPanel {
                 // Full width, with the name above it.
                 picker = picker.width(ui.available_width());
             }
-            picker.selected_text(shown).show_ui(ui, |ui| {
-                for (option, name) in options.iter().zip(&names) {
-                    let current = same && memberships[0] == *option;
-                    if ui.selectable_label(current, name).clicked() && !current {
-                        chosen = Some(*option);
+            picker
+                .selected_text(shown)
+                .show_ui(ui, |ui| {
+                    for (option, name) in options.iter().zip(&names) {
+                        let current = same && memberships[0] == *option;
+                        if ui.selectable_label(current, name).clicked() && !current {
+                            chosen = Some(*option);
+                        }
                     }
-                }
-            });
+                })
+                .response
+                // The row's name is painted, so the combo carries it for screen readers.
+                .accessible_name("Board");
         };
         if above {
             prop_widgets::named_above(ui, "Board", Provenance::Plain, combo);
@@ -243,7 +248,7 @@ impl PropertiesPanel {
             return;
         };
         field.widget_info(|| {
-            egui::WidgetInfo::text_edit(!primary, "Board name", text.clone(), text.clone())
+            egui::WidgetInfo::text_edit(!primary, text.clone(), text.clone(), "Board name")
         });
         if primary {
             return;

@@ -28,9 +28,7 @@ pub(super) fn rail_row(
 ) -> egui::Response {
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::click());
-    response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, label)
-    });
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
     paint_rail_row(ui, rect, selected, response.hovered(), label, count);
     response
 }
@@ -105,11 +103,7 @@ pub(super) fn new_map_card(ui: &mut egui::Ui, width: f32, out: &mut Vec<Action>)
     let p = theme::palette(ui.ctx());
     let (rect, response) = ui.allocate_exact_size(card_size(width), egui::Sense::click());
     response.widget_info(|| {
-        egui::WidgetInfo::labeled(
-            egui::WidgetType::Button,
-            true,
-            "New Map: blank or from template",
-        )
+        egui::WidgetInfo::labeled(egui::Role::Button, true, "New Map: blank or from template")
     });
     let preview = Rect::from_min_size(rect.min, vec2(width, thumb_height(width)));
     let stroke = egui::Stroke::new(
@@ -183,7 +177,7 @@ pub(super) fn map_card(
     let p = theme::palette(ui.ctx());
     let (rect, response) = ui.allocate_exact_size(card_size(width), egui::Sense::click());
     let label = format!("Open {}", entry.name);
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &label));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
     let preview = Rect::from_min_size(rect.min, vec2(width, thumb_height(width)));
     let radius = theme::RADIUS_FIELD;
     let more_id = response.id.with("more");
@@ -297,9 +291,7 @@ pub(super) fn map_card(
             vec2(24.0, 24.0),
         );
         let more = ui.interact(button, more_id, egui::Sense::click());
-        more.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "More actions")
-        });
+        more.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "More actions"));
         if hovered || more.has_focus() {
             if more.hovered() {
                 ui.painter()
