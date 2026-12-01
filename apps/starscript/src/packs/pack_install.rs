@@ -11,6 +11,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 
@@ -291,13 +292,23 @@ fn import(
 }
 
 /// A temporary folder an imported pack is written to before it is installed, removed when
-/// dropped. It is outside the user packs folder, so a half-written pack is never loaded.
+/// dropped. It is outside the user packs folder, so a half-written pack is never loaded. Each
+/// import gets its own folder, so two imports of the same pack at once don't share one.
 struct Staging(PathBuf);
+
+/// Numbers this process's staging folders.
+static NEXT_STAGING: AtomicU64 = AtomicU64::new(0);
 
 impl Staging {
     fn new(pack_id: &str) -> std::io::Result<Self> {
-        let path = std::env::temp_dir().join(format!(
-            "starscript-import-{}-{pack_id}",
+        Self::in_dir(&std::env::temp_dir(), pack_id)
+    }
+
+    /// A staging folder in `parent`: `starscript-import-<process>-<n>-<pack_id>`.
+    fn in_dir(parent: &Path, pack_id: &str) -> std::io::Result<Self> {
+        let n = NEXT_STAGING.fetch_add(1, Ordering::Relaxed);
+        let path = parent.join(format!(
+            "starscript-import-{}-{n}-{pack_id}",
             std::process::id()
         ));
         // Left over from an import that was cut short.
@@ -363,6 +374,21 @@ mod tests {
             wonderdraft_plan(&wonderdraft),
             Some(Err(WonderdraftError::NoArt { .. }))
         ));
+    }
+
+    #[test]
+    fn two_stagings_of_one_pack_get_their_own_folders() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = Staging::in_dir(dir.path(), "lapis").unwrap();
+        let second = Staging::in_dir(dir.path(), "lapis").unwrap();
+        assert_ne!(first.0, second.0);
+        std::fs::write(first.0.join("art.png"), "").unwrap();
+        drop(second);
+        // Dropping one leaves the other's files alone.
+        assert!(first.0.join("art.png").is_file());
+        let path = first.0.clone();
+        drop(first);
+        assert!(!path.exists());
     }
 
     #[test]

@@ -45,10 +45,14 @@ fn copy_dir(from: &Path, to: &Path) {
     }
 }
 
-/// A made-up Wonderdraft pack, `assets/Test Pack 1/sprites/trees/Oak Trees/` with two oaks, as
-/// a Wonderdraft zip unpacks. The art is the test pack's own well. Returns the `assets` folder.
-fn wonderdraft_pack(root: &Path) -> PathBuf {
-    let set = root.join("assets/Test Pack 1/sprites/trees/Oak Trees");
+/// A made-up Wonderdraft pack, `assets/<name>/sprites/trees/Oak Trees/` with two oaks, as a
+/// Wonderdraft zip unpacks. The art is the test pack's own well. Returns the `assets` folder.
+/// Tests run at once in one process, so each gives its pack its own name.
+fn wonderdraft_pack(root: &Path, name: &str) -> PathBuf {
+    let set = root
+        .join("assets")
+        .join(name)
+        .join("sprites/trees/Oak Trees");
     fs::create_dir_all(&set).unwrap();
     let well = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../crates/core/tests/packs/test-pack/art/well.png");
@@ -218,7 +222,7 @@ fn import_wonderdraft_opens_the_folder_dialog() {
 #[test]
 fn a_wonderdraft_pack_is_imported_with_its_silhouettes() {
     let mut f = fixture();
-    let source = wonderdraft_pack(f.user.parent().unwrap());
+    let source = wonderdraft_pack(f.user.parent().unwrap(), "Test Pack 1");
     f.drop_folder(&source);
     let manifest = match f.finish() {
         Status::Imported {
@@ -255,11 +259,13 @@ fn a_wonderdraft_pack_is_imported_with_its_silhouettes() {
         assert!(pack.dir.join(silhouette).is_file(), "{}", asset.id);
     }
     // The temporary folder it was made in is gone, and the user packs folder holds only it.
-    let staging = std::env::temp_dir().join(format!(
-        "starscript-import-{}-test-pack-1",
-        std::process::id()
-    ));
-    assert!(!staging.exists());
+    let prefix = format!("starscript-import-{}-", std::process::id());
+    let left: Vec<_> = fs::read_dir(std::env::temp_dir())
+        .unwrap()
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter(|name| name.starts_with(&prefix) && name.ends_with("-test-pack-1"))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
     let entries: Vec<_> = fs::read_dir(&f.user).unwrap().collect();
     assert_eq!(entries.len(), 1);
     // The page lists what to fill in by hand.
@@ -271,7 +277,7 @@ fn a_wonderdraft_pack_is_imported_with_its_silhouettes() {
 #[test]
 fn a_wonderdraft_pack_that_is_already_installed_is_refused() {
     let mut f = fixture();
-    let source = wonderdraft_pack(f.user.parent().unwrap());
+    let source = wonderdraft_pack(f.user.parent().unwrap(), "Test Pack 2");
     f.drop_folder(&source);
     assert!(matches!(f.finish(), Status::Imported { .. }));
     f.harness.get_by_label("Dismiss").click();
