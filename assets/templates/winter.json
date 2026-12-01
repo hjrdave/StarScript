@@ -21,7 +21,7 @@
     "lake_shore": {
       "outline": { "color": "#4a6074", "width": 1.0 },
       "ripples": { "color": "#ffffff90", "count": 0, "fade": 0.6, "spacing": 12.0, "width": 1.5 },
-      "shading": { "color": "#5a7a9860", "width": 8.0 }
+      "shading": { "color": "#d4e4f0b0", "width": 24.0 }
     },
     "label_styles": [
       {

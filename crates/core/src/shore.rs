@@ -234,7 +234,9 @@ impl ShoreStyle {
         }
     }
 
-    /// The Map-wide default for Lakes: an outline and a little shading, no ripples.
+    /// The Map-wide default for Lakes: an outline and a wide, pale shallow-water shading that
+    /// fades inward, so over the deeper [`Lake::DEFAULT_FILL`](crate::Lake::DEFAULT_FILL) a
+    /// Lake is light at its shore and darker toward its middle (issue 753). No ripples.
     pub fn lake_default() -> Self {
         Self {
             outline: ShoreOutline {
@@ -246,14 +248,26 @@ impl ShoreStyle {
                 ..Self::landmass_default().ripples
             },
             shading: ShoreShading {
-                width: 8.0,
-                color: Color::rgba(0x2a, 0x5a, 0x7a, 0x60),
+                width: 24.0,
+                color: Color::rgba(0xa8, 0xd8, 0xea, 0xb0),
             },
             glow: ShoreGlow::default(),
             lines: ShoreLines::default(),
             waves: ShoreWaves::default(),
             preset: None,
             extra: Extra::new(),
+        }
+    }
+
+    /// The Lake default before issue 753: an outline and a thin dark shading at the shore.
+    /// Maps saved with it keep it as their Lake default, and it still reads as a preset.
+    pub fn lake_classic() -> Self {
+        Self {
+            shading: ShoreShading {
+                width: 8.0,
+                color: Color::rgba(0x2a, 0x5a, 0x7a, 0x60),
+            },
+            ..Self::lake_default()
         }
     }
 
@@ -360,7 +374,10 @@ impl ShoreStyle {
                 ("Soft glow", Self::soft_glow()),
                 ("Hand drawn", Self::hand_drawn()),
             ],
-            ShoreKind::Lake => vec![("Default", Self::lake_default())],
+            ShoreKind::Lake => vec![
+                ("Default", Self::lake_default()),
+                ("Classic", Self::lake_classic()),
+            ],
         }
     }
 

@@ -267,8 +267,8 @@ input_file: crates/core/tests/scripts/land_edits.json
                 "width": 1.5
               },
               "shading": {
-                "color": "#2a5a7a60",
-                "width": 8.0
+                "color": "#a8d8eab0",
+                "width": 24.0
               }
             },
             "roughness": {
@@ -476,8 +476,8 @@ input_file: crates/core/tests/scripts/land_edits.json
                 "width": 1.5
               },
               "shading": {
-                "color": "#2a5a7a60",
-                "width": 8.0
+                "color": "#a8d8eab0",
+                "width": 24.0
               }
             },
             "roughness": {
@@ -732,8 +732,8 @@ input_file: crates/core/tests/scripts/land_edits.json
                 "width": 1.5
               },
               "shading": {
-                "color": "#2a5a7a60",
-                "width": 8.0
+                "color": "#a8d8eab0",
+                "width": 24.0
               }
             },
             "roughness": {
@@ -1006,8 +1006,8 @@ input_file: crates/core/tests/scripts/land_edits.json
                 "width": 1.5
               },
               "shading": {
-                "color": "#2a5a7a60",
-                "width": 8.0
+                "color": "#a8d8eab0",
+                "width": 24.0
               }
             },
             "roughness": {
@@ -1256,8 +1256,8 @@ input_file: crates/core/tests/scripts/land_edits.json
                 "width": 1.5
               },
               "shading": {
-                "color": "#2a5a7a60",
-                "width": 8.0
+                "color": "#a8d8eab0",
+                "width": 24.0
               }
             },
             "roughness": {
@@ -1401,8 +1401,8 @@ input_file: crates/core/tests/scripts/land_edits.json
           "width": 1.5
         },
         "shading": {
-          "color": "#2a5a7a60",
-          "width": 8.0
+          "color": "#a8d8eab0",
+          "width": 24.0
         }
       },
       "roughness": {

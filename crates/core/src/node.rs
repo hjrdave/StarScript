@@ -493,8 +493,9 @@ pub struct Lake {
 }
 
 impl Lake {
-    /// The fill colour a new Lake gets.
-    pub const DEFAULT_FILL: Color = Color::rgb(0x6f, 0xa8, 0xc8);
+    /// The fill colour a new Lake gets: the deep water at its middle. The default Lake Shore
+    /// style lightens it toward the shore (issue 753).
+    pub const DEFAULT_FILL: Color = Color::rgb(0x3f, 0x7a, 0xa3);
 
     /// A Lake with outline `geometry` and the default fill, Roughness and Shore style.
     pub fn new(geometry: MultiPolygon) -> Self {
