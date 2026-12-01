@@ -37,9 +37,10 @@ wherever the file lives. A new module goes in its group's `mod.rs` and gets a re
 
 Several Claude sessions and the cloud bot (`claude-implement.yml`) take issues from the same list. An issue with an assignee is taken: leave it alone.
 
-1. **Free?** `gh issue view <n> --json assignees` shows none, and `gh pr list --search <n>` and `git ls-remote origin 'claude/issue-<n>*'` show no work on it.
-2. **Claim it before any work:** `gh issue edit <n> --add-assignee @me`, then `gh issue comment <n> --body "Claimed by <session name>."`. Every session runs as the same GitHub user, so the comment says which one took it.
-3. **Giving it up:** `gh issue edit <n> --remove-assignee @me`, and a comment saying why.
+1. **Claim it before any work:** `scripts/claim-issue.sh claim <n> "<session name>"`. It refuses an issue that has an assignee, an open PR or a `claude/issue-<n>` branch. Otherwise it assigns @me and comments "Claimed by <session name>." Every session runs as the same GitHub user, so the comment says which one took it.
+2. **Giving it up:** `scripts/claim-issue.sh release <n> "<why>"`.
+
+The script records each claim, with the session's id and process, in the git common dir, which every worktree shares. When a local session quits, the SessionEnd hook releases its claims. When a session starts, the SessionStart hook releases the claims of sessions that crashed or were killed. So an assignee means a session is still on the issue. A released issue may still have an open PR, and the release comment lists it.
 
 The bot assigns the repo owner and comments "Claimed by claude[bot]" when it starts an issue.
 

@@ -48,6 +48,22 @@ copies it to `.github/workflows/release.yml`). The notes template, which explain
 Gatekeeper and SmartScreen first-launch warnings, is `docs/release/release-notes-template.md`.
 To build and test the macOS app locally without a tag, see `docs/release/macos-local-build.md`.
 
+### Checking a download
+
+The packages are unsigned (ADR 0008), and `SHA256SUMS.txt` comes from the same release, so
+the checksums alone can't tell a tampered release from a real one. The release workflow also
+records a GitHub build provenance attestation for every package: a signed statement that this
+repository's `release.yml` built the file from the release's tag. To check a downloaded
+package with the GitHub CLI:
+
+```sh
+gh attestation verify <downloaded package> --repo hjrdave/StarScriptMapMaker
+```
+
+It prints the workflow and tag that built the file, or fails if the file was changed or
+built anywhere else. An attestation isn't a code signature: Gatekeeper and SmartScreen still
+warn on first launch.
+
 ## Install layout
 
 The repo's `assets/` (the built-in Asset packs and fonts) is copied read-only into each

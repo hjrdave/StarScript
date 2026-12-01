@@ -7,6 +7,11 @@ on:
     - cron: "17 4 * * *"
   workflow_dispatch:
 
+# Read-only: no job writes to the repo. Caches and artifacts use the runner's own token,
+# not GITHUB_TOKEN (#805).
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
