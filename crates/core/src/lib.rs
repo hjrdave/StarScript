@@ -59,8 +59,8 @@ pub use history::{DEFAULT_BUDGET_BYTES, ExecuteError, History, HistoryError, Sel
 pub use id::Id;
 pub use label::{Label, LabelStyle, LabelStyles, ResolvedLabel};
 pub use map::{
-    Board, Canvas, DistanceUnit, InvariantError, MAX_NESTING, Map, MapDefaults, MapView, Scale,
-    Subtree,
+    Board, Canvas, DistanceUnit, InvariantError, MAX_CANVAS_SIDE, MAX_NESTING, Map, MapDefaults,
+    MapView, Scale, Subtree,
 };
 pub use node::{
     Align, FontFace, Group, Halo, Lake, Landmass, Membership, Node, Object, ObjectKind, Stamp,

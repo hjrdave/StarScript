@@ -378,3 +378,108 @@ fn a_rebuild_takes_every_outline_and_nothing_else_in_a_map_full_of_stamps() {
         assert_eq!(*cache.outline(&map, id).unwrap(), expected);
     }
 }
+
+/// A square ring with a point every `step` units: edges far shorter than a Roughness scale,
+/// which roughening leaves as they are.
+fn dense_island(step: f64) -> MultiPolygon {
+    let side = 400.0;
+    let n = (side / step) as usize;
+    let mut ring = Vec::new();
+    for i in 0..n {
+        ring.push([i as f64 * step, 0.0]);
+    }
+    for i in 0..n {
+        ring.push([side, i as f64 * step]);
+    }
+    for i in 0..n {
+        ring.push([side - i as f64 * step, side]);
+    }
+    for i in 0..n {
+        ring.push([0.0, side - i as f64 * step]);
+    }
+    MultiPolygon(vec![Polygon {
+        exterior: ring,
+        holes: vec![],
+    }])
+}
+
+fn set_default_roughness(map: &mut Map, roughness: Roughness) {
+    map.apply(Op::SetDefaults {
+        defaults: MapDefaults {
+            roughness,
+            ..Default::default()
+        },
+    })
+    .unwrap();
+}
+
+/// A Roughness slider over a coast too detailed for it to change (issue 696).
+#[test]
+fn settings_that_leave_an_outline_as_it_is_keep_the_outline_already_drawn() {
+    let (mut map, west, _, _) = two_islands();
+    let dense = insert(&mut map, None, landmass(dense_island(0.5)));
+    set_default_roughness(&mut map, Roughness::new(6.0, 200.0, 1));
+    let mut cache = RoughnessCache::new();
+    let first = cache.outline(&map, dense).unwrap();
+    assert_eq!(
+        *first,
+        dense_island(0.5),
+        "no edge is long enough to roughen"
+    );
+    let first_west = cache.outline(&map, west).unwrap();
+
+    for (amount, scale) in [(9.0, 200.0), (20.0, 300.0)] {
+        set_default_roughness(&mut map, Roughness::new(amount, scale, 1));
+        // Computed on demand, and in a rebuild on another thread.
+        let shown = cache.outline(&map, dense).unwrap();
+        assert!(Arc::ptr_eq(&shown, &first), "{amount}, {scale}: on demand");
+        let rebuild = cache.rebuild(&map);
+        std::thread::spawn(move || rebuild.run(|| {}))
+            .join()
+            .unwrap();
+        assert!(cache.is_ready(&map, dense));
+        assert!(Arc::ptr_eq(&cache.outline(&map, dense).unwrap(), &first));
+    }
+    // An outline the settings do change gets the new one.
+    let west_now = cache.outline(&map, west).unwrap();
+    assert!(!Arc::ptr_eq(&west_now, &first_west));
+    assert_eq!(
+        *west_now,
+        roughen(&island(0.0), &Roughness::new(20.0, 300.0, 1))
+    );
+}
+
+#[test]
+fn an_edited_outline_is_never_given_the_one_before() {
+    let (mut map, _, _, _) = two_islands();
+    let dense = insert(&mut map, None, landmass(dense_island(0.5)));
+    set_default_roughness(&mut map, Roughness::new(6.0, 200.0, 1));
+    let mut cache = RoughnessCache::new();
+    let first = cache.outline(&map, dense).unwrap();
+    map.apply(Op::ReplaceGeometry {
+        id: dense,
+        geometry: dense_island(0.25),
+    })
+    .unwrap();
+    let edited = cache.outline(&map, dense).unwrap();
+    assert!(!Arc::ptr_eq(&edited, &first));
+    assert_eq!(*edited, dense_island(0.25));
+}
+
+#[test]
+fn an_outline_that_gains_detail_is_not_kept_and_then_loses_it_again() {
+    let (mut map, _, _, _) = two_islands();
+    let dense = insert(&mut map, None, landmass(dense_island(0.5)));
+    // A scale shorter than the edges adds detail; a longer one leaves them as they are.
+    set_default_roughness(&mut map, Roughness::new(6.0, 200.0, 1));
+    let mut cache = RoughnessCache::new();
+    let plain = cache.outline(&map, dense).unwrap();
+    assert_eq!(*plain, dense_island(0.5));
+    set_default_roughness(&mut map, Roughness::new(6.0, 0.1, 1));
+    let detailed = cache.outline(&map, dense).unwrap();
+    assert_ne!(*detailed, dense_island(0.5));
+    set_default_roughness(&mut map, Roughness::new(9.0, 200.0, 1));
+    let again = cache.outline(&map, dense).unwrap();
+    assert_eq!(*again, dense_island(0.5));
+    assert!(!Arc::ptr_eq(&again, &detailed));
+}

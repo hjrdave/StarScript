@@ -216,3 +216,14 @@ fn a_switched_off_shortcut_is_left_alone() {
         groups + 1
     );
 }
+
+#[test]
+fn help_keyboard_shortcuts_opens_the_window() {
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1280.0, 800.0))
+        .build_eframe(|cc| MapMakerApp::with_recovery_dir(cc, None));
+    harness.run();
+    common::choose(&mut harness, "Help", "Keyboard Shortcuts…");
+    harness.get_by_label("While drawing");
+    harness.get_by_label("Paint Lasso (Land Brush)");
+}

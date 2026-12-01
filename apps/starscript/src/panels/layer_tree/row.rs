@@ -472,6 +472,14 @@ fn row_context_menu(
             actions.push(Action::Flip(row.id, Toggle::Hide));
             ui.close();
         }
+        ui.separator();
+        for (label, how) in crate::canvas_view::ARRANGE_ITEMS {
+            if ui.button(label).clicked() {
+                actions.push(Action::Arrange(row.id, how));
+                ui.close();
+            }
+        }
+        ui.separator();
         if ui.button("Delete").clicked() {
             actions.push(Action::Delete(row.id));
             ui.close();
