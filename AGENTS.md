@@ -58,6 +58,17 @@ back in the queue after `needs-info` or `ready-for-human`, remove that label, un
 `ready-for-agent`. `claude-skip` keeps the bot off an issue; `needs-human` is the PR-level stop
 label used by the review workflows.
 
+### Priority
+
+The owner sets these to order the queue. They don't change an issue's state.
+
+| Label | Meaning |
+| --- | --- |
+| `blocker` | Blocks other work; the dispatcher takes it first |
+| `priority:high` | Taken first, with `blocker` |
+| `priority:low` | Taken last, with `post-v1` |
+| `post-v1` | Not needed for v1; taken last |
+
 ### Rules
 
 1. **One owner per issue.** Never start work on an issue that has an assignee, or any of
