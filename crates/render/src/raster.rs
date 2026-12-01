@@ -9,6 +9,12 @@ use ssmap_core::asset::ArtFormat;
 /// The longest side [`Art::rasterise`] produces, so a runaway zoom can't exhaust memory.
 pub const MAX_RASTER_SIZE: u32 = 8192;
 
+/// How far an SVG's drawn content may reach past its own edges, as a share of its longer side.
+/// Real art stays within a thousandth of that. Content far outside, from huge coordinates or
+/// stroke widths, makes tiny-skia's fixed-point rasteriser panic (#814); with this limit and
+/// [`MAX_RASTER_SIZE`] no point is more than 16384 px from the image.
+const MAX_SVG_OVERHANG: f32 = 1.0;
+
 /// Premultiplied-alpha, sRGB-encoded RGBA8 pixels, rows top to bottom. Atlases store this.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Raster {
@@ -87,6 +93,20 @@ fn palette_is_whole(data: &[u8]) -> bool {
     true
 }
 
+/// True if everything `tree` draws, strokes included, lies within [`MAX_SVG_OVERHANG`] of its
+/// size past each edge.
+fn within_bounds(tree: &usvg::Tree) -> bool {
+    let size = tree.size();
+    let reach = size.width().max(size.height()) * MAX_SVG_OVERHANG;
+    let drawn = tree.root().abs_stroke_bounding_box();
+    let edges = [drawn.left(), drawn.top(), drawn.right(), drawn.bottom()];
+    edges.iter().all(|edge| edge.is_finite())
+        && drawn.left() >= -reach
+        && drawn.top() >= -reach
+        && drawn.right() <= size.width() + reach
+        && drawn.bottom() <= size.height() + reach
+}
+
 /// Asset art that could not be loaded.
 #[derive(Debug, thiserror::Error)]
 pub enum ArtError {
@@ -100,6 +120,9 @@ pub enum ArtError {
         #[source]
         source: std::io::Error,
     },
+    /// An SVG whose content reaches far outside its own size (see [`MAX_SVG_OVERHANG`]).
+    #[error("is not a usable SVG: it draws far outside its own size")]
+    SvgOutOfBounds,
     #[error("{}: is neither an .svg nor a .png file", path.display())]
     UnknownFormat { path: PathBuf },
     /// Art read from a file that then failed to parse.
@@ -158,6 +181,9 @@ impl Art {
             ..usvg::Options::default()
         };
         let tree = usvg::Tree::from_data(data, &options)?;
+        if !within_bounds(&tree) {
+            return Err(ArtError::SvgOutOfBounds);
+        }
         Ok(Art::Svg(Box::new(tree)))
     }
 
@@ -275,6 +301,64 @@ mod tests {
         );
         chunk(b"IEND", &[]);
         png
+    }
+
+    /// Inputs from the `art_bytes` fuzz target (#814): the first two made tiny-skia panic in
+    /// release builds too, the third tripped a debug assertion.
+    const FAR_OUTSIDE: [&str; 3] = [
+        r##"<svg xmlnu="http://www.w3`.org/2000/svg" viewBox="1 0 16 16" width="16" height="16" fill="httnone" stroke="#Fff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2h9v5H73-333333333v4H2ZHM9 9h5v5H9Z"/></svg>"##,
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="5ound" stroke-linejoin="rd"><path d="M30 1h7v4h5v8H7-111111111111111111111111111111v5H2Z"/></svg>"##,
+        r##"<svg xmlns="http://www.w3.org/2000/svg" tiewBox="0 0 hAMA16 16" width="16" height="16" fill="~one" stroke="#fff" stroke-width="00000000000000000000000000000000000686704751.5" stroke-linecap="round" strokd-linejoin="round"><path d="M8 3v10M3 8h10"/></svg>"##,
+    ];
+
+    #[test]
+    fn an_svg_drawing_far_outside_its_size_is_an_error_not_a_panic() {
+        for svg in FAR_OUTSIDE {
+            assert!(
+                matches!(
+                    Art::from_bytes(svg.as_bytes()),
+                    Err(ArtError::SvgOutOfBounds)
+                ),
+                "{svg}"
+            );
+        }
+    }
+
+    #[test]
+    fn content_a_little_outside_its_size_still_loads() {
+        // A stroke on the edge and a shape one width past it: within the limit.
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10">
+            <rect x="0" y="0" width="20" height="10" fill="none" stroke="black" stroke-width="4"/>
+            <rect x="-20" y="0" width="5" height="5"/>
+        </svg>"#;
+        let art = Art::from_svg(svg.as_bytes()).unwrap();
+        assert_eq!(art.rasterise(40).width, 40);
+        let beyond = r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10">
+            <rect x="-45" y="0" width="5" height="5"/>
+        </svg>"#;
+        assert!(matches!(
+            Art::from_svg(beyond.as_bytes()),
+            Err(ArtError::SvgOutOfBounds)
+        ));
+    }
+
+    #[test]
+    fn every_bundled_svg_is_within_bounds() {
+        let mut stack = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")];
+        let mut checked = 0;
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else if path.extension().is_some_and(|ext| ext == "svg") {
+                    let data = std::fs::read(&path).unwrap();
+                    Art::from_svg(&data).unwrap_or_else(|err| panic!("{}: {err}", path.display()));
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 0, "no SVGs found under assets/");
     }
 
     #[test]
