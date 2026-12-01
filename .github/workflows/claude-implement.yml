@@ -210,7 +210,7 @@ jobs:
             echo "$delim"
           } >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: steps.gate.outputs.proceed == 'true'
         with:
           fetch-depth: 0
@@ -219,14 +219,14 @@ jobs:
         if: steps.gate.outputs.proceed == 'true'
         run: rustup show active-toolchain || rustup toolchain install
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.gate.outputs.proceed == 'true'
 
       - name: Install software GPU (lavapipe) for render tests
         if: steps.gate.outputs.proceed == 'true'
         run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
 
-      - uses: anthropics/claude-code-action@v1
+      - uses: anthropics/claude-code-action@b316733c35db57a22f891345e735bf74e2ed4ac8 # v1.0.291
         if: steps.gate.outputs.proceed == 'true'
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
