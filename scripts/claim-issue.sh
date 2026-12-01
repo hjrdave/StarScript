@@ -1,5 +1,5 @@
 #!/bin/bash
-# Claims and releases issues for local Claude sessions (see "Claiming an issue" in CLAUDE.md).
+# Claims and releases issues for local agent sessions (see "Claiming an issue" in AGENTS.md).
 #
 #   scripts/claim-issue.sh claim <issue> <session name>   assign @me, comment, record the claim
 #   scripts/claim-issue.sh release <issue> <reason>       unassign, comment, forget the claim
