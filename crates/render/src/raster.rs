@@ -94,11 +94,13 @@ fn palette_is_whole(data: &[u8]) -> bool {
 }
 
 /// True if everything `tree` draws, strokes included, lies within [`MAX_SVG_OVERHANG`] of its
-/// size past each edge.
+/// size past each edge. An SVG that draws nothing has no bounding box, and passes.
 fn within_bounds(tree: &usvg::Tree) -> bool {
     let size = tree.size();
     let reach = size.width().max(size.height()) * MAX_SVG_OVERHANG;
-    let drawn = tree.root().abs_stroke_bounding_box();
+    let Some(drawn) = tree.root().abs_stroke_bounding_box() else {
+        return true;
+    };
     let edges = [drawn.left(), drawn.top(), drawn.right(), drawn.bottom()];
     edges.iter().all(|edge| edge.is_finite())
         && drawn.left() >= -reach
@@ -322,6 +324,13 @@ mod tests {
                 "{svg}"
             );
         }
+    }
+
+    #[test]
+    fn an_svg_that_draws_nothing_loads() {
+        let empty = r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"/>"#;
+        let art = Art::from_svg(empty.as_bytes()).unwrap();
+        assert_eq!(art.rasterise(20).pixels, vec![0; 20 * 10 * 4]);
     }
 
     #[test]
