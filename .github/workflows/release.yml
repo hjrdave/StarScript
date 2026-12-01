@@ -2,9 +2,9 @@ name: Release
 
 # A pushed vX.Y.Z tag builds every package (ADR 0008), checksums them, and publishes a
 # GitHub Release with the packages, SHA256SUMS.txt and the latest.json update feed
-# (apps/starscript/src/update.rs). Nothing is signed. A tag with a suffix (v1.2.3-rc.1) is
-# published as a pre-release, which GitHub never serves as "latest", so it does not reach
-# the feed users read.
+# (apps/starscript/src/update.rs). Nothing is signed, but every package gets a GitHub build
+# provenance attestation. A tag with a suffix (v1.2.3-rc.1) is published as a pre-release,
+# which GitHub never serves as "latest", so it does not reach the feed users read.
 on:
   push:
     tags:
@@ -77,6 +77,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # For the build provenance attestations (docs/packaging.md, #808).
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -97,6 +100,16 @@ jobs:
           cat dist/latest.json
           sed -e "s/__VERSION__/$version/" -e 's/__CHANGES__//' \
             docs/release/release-notes-template.md > notes.md
+      # Records that each package was built by this workflow from this tag, so a download can
+      # be checked with `gh attestation verify` (docs/packaging.md). Not a code signature.
+      - name: Attest the packages' build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.deb
+            dist/*.AppImage
+            dist/*-setup.exe
+            dist/*.dmg
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
