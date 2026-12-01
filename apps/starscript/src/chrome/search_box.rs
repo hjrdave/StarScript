@@ -15,6 +15,11 @@ const BORDER: f32 = 1.5;
 const TEXT_SIZE: f32 = 14.0;
 /// Width reserved at each end for the icon and the clear button.
 const GUTTER: f32 = 36.0;
+/// Gap between each gutter and the text field.
+const FIELD_GAP: f32 = 2.0;
+/// The narrowest the box gets, however little room there is: both gutters and their gaps, so
+/// the text field's width never goes below zero.
+const MIN_WIDTH: f32 = (GUTTER + FIELD_GAP) * 2.0;
 
 /// A single-line search field. Build it with [`SearchBox::new`] and add it with
 /// [`SearchBox::show`].
@@ -46,7 +51,7 @@ impl<'a> SearchBox<'a> {
     /// it counts as changed when the clear button emptied the text.
     pub(crate) fn show(self, ui: &mut egui::Ui) -> egui::Response {
         let p = theme::palette(ui.ctx());
-        let width = self.width.min(ui.available_width()).max(GUTTER * 2.0);
+        let width = self.width.min(ui.available_width()).max(MIN_WIDTH);
         let (outer, _) = ui.allocate_exact_size(egui::vec2(width, HEIGHT), egui::Sense::hover());
         let clear_rect = egui::Rect::from_center_size(
             egui::pos2(outer.right() - GUTTER / 2.0 - 2.0, outer.center().y),
@@ -105,8 +110,8 @@ impl<'a> SearchBox<'a> {
         );
 
         let field_rect = egui::Rect::from_min_max(
-            egui::pos2(outer.left() + GUTTER + 2.0, outer.top()),
-            egui::pos2(outer.right() - GUTTER - 2.0, outer.bottom()),
+            egui::pos2(outer.left() + GUTTER + FIELD_GAP, outer.top()),
+            egui::pos2(outer.right() - GUTTER - FIELD_GAP, outer.bottom()),
         );
         let mut field_ui = ui.new_child(
             egui::UiBuilder::new()
@@ -208,6 +213,19 @@ mod tests {
             },
             egui::Event::Text("/".to_owned()),
         ]
+    }
+
+    #[test]
+    fn fits_in_less_room_than_its_gutters() {
+        let ctx = egui::Context::default();
+        let mut text = String::new();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            ui.allocate_ui(egui::vec2(10.0, HEIGHT), |ui| {
+                let response = SearchBox::new(&mut text, "Search", 240.0, "narrow").show(ui);
+                assert!(response.rect.width() >= MIN_WIDTH);
+            });
+        });
+        output.textures_delta.clear();
     }
 
     #[test]
