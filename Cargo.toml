@@ -36,7 +36,7 @@ tracing = { version = "0.1", default-features = false, features = ["std"] }
 rfd = "0.17"
 pollster = "1.0"
 proptest = "1.12"
-rstar = "0.12"
+rstar = "0.14"
 # Without its default features: no system fonts, no embedded raster images in SVGs.
 resvg = { version = "0.48", default-features = false }
 rusqlite = { version = "0.41", features = ["bundled"] }
