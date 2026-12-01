@@ -217,7 +217,7 @@ pub fn shadow_e3() -> Shadow {
 }
 
 fn panel_edges_id() -> egui::Id {
-    egui::Id::new("panel edges")
+    egui::Id::unique("panel edges")
 }
 
 /// Runs `add_contents` as a panel whose outer x-range is `edges`, so that [`panel_rule`] runs
@@ -352,6 +352,12 @@ pub fn font_definitions() -> egui::FontDefinitions {
             .entry(family)
             .or_default()
             .insert(0, font.family.to_owned());
+    }
+    // Inter right after JetBrains Mono, for symbols it lacks such as ⌫ in shortcut text: since
+    // egui 0.37 the built-in Monospace fallbacks no longer carry them.
+    if let [ui, ..] = ssmap_fonts::UI_FONTS {
+        let mono = fonts.families.entry(mono_family()).or_default();
+        mono.insert(1.min(mono.len()), ui.family.to_owned());
     }
     // Inter Medium, then the fallbacks of the regular UI family.
     fonts.font_data.insert(
@@ -519,7 +525,7 @@ mod tests {
         let mut harness = egui_kittest::Harness::new_ui(move |ui| {
             let ctx = ui.ctx().clone();
             let mut rule = None;
-            let area = egui::Area::new(egui::Id::new("test overlay"))
+            let area = egui::Area::new(egui::Id::unique("test overlay"))
                 .fixed_pos(egui::pos2(300.0, 40.0))
                 .show(&ctx, |ui| {
                     egui::Frame::new().show(ui, |ui| {
@@ -715,6 +721,8 @@ mod tests {
         let monospace = &fonts.families[&FontFamily::Monospace];
         assert_eq!(proportional[0], "Inter");
         assert_eq!(monospace[0], "JetBrains Mono");
+        // Inter backs up JetBrains Mono for symbols such as ⌫ that egui's fonts no longer have.
+        assert_eq!(monospace[1], "Inter");
         // egui's own fonts remain as the fallback.
         assert!(proportional.len() > 1 && monospace.len() > 1);
         for name in proportional.iter().chain(monospace) {

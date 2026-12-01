@@ -77,7 +77,7 @@ fn editing_a_label_never_opens_a_box_under_it() {
         let corner = harness.state().canvas_to_screen([left, top]).unwrap();
         let area = harness
             .ctx
-            .memory(|m| m.area_rect(egui::Id::new("label_text_box")))
+            .memory(|m| m.area_rect(egui::Id::unique("label_text_box")))
             .expect("the editor is open");
         assert!(
             (area.min - corner).length() < 2.0,

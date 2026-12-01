@@ -128,9 +128,8 @@ impl ToolSection {
             icons::paint(ui, rect, Icon::ChevronRight, 14.0, palette.text_tertiary);
         })
         .interact(egui::Sense::click());
-        response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), &label)
-        });
+        response
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &label));
         if response.clicked() {
             self.open_assets = true;
         }

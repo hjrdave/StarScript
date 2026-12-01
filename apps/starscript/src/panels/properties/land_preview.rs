@@ -15,7 +15,7 @@ use crate::theme;
 
 /// Where the preview is kept in egui's memory.
 fn store_id() -> egui::Id {
-    egui::Id::new("land preview")
+    egui::Id::unique("land preview")
 }
 
 /// The latest preview, and what renders the next.
@@ -100,7 +100,7 @@ pub(super) fn show(ui: &mut egui::Ui, look: &LandLook) {
     let size = egui::vec2(width, width * h / w);
     let (rect, response) = ui.allocate_exact_size(size, egui::Sense::hover());
     response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Other, ui.is_enabled(), "Land preview")
+        egui::WidgetInfo::labeled(egui::Role::Unknown, ui.is_enabled(), "Land preview")
     });
     let radius = theme::RADIUS_FIELD;
     match texture(ui.ctx(), look) {

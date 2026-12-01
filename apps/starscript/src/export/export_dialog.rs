@@ -195,15 +195,20 @@ impl ExportDialog {
                 .num_columns(2)
                 .spacing([12.0, 8.0])
                 .show(ui, |ui| {
-                    ui.label("File name");
+                    let label = ui.label("File name");
                     let mut name = self.draft.file_name.clone().unwrap_or_default();
-                    if ui.text_edit_singleline(&mut name).changed() {
+                    if ui
+                        .text_edit_singleline(&mut name)
+                        .labelled_by(label.id)
+                        .changed()
+                    {
                         self.draft.file_name = (!name.is_empty()).then_some(name);
                     }
                     ui.end_row();
-                    ui.label("Folder");
+                    let label = ui.label("Folder");
                     ui.horizontal(|ui| {
-                        ui.text_edit_singleline(&mut self.directory);
+                        ui.text_edit_singleline(&mut self.directory)
+                            .labelled_by(label.id);
                         let browse = ui
                             .add_enabled(!self.folder_pick.is_open(), egui::Button::new("Choose…"));
                         if browse.clicked() {
@@ -275,7 +280,9 @@ impl ExportDialog {
                                 chosen = Some(mode);
                             }
                         }
-                    });
+                    })
+                    .response
+                    .accessible_name("Size");
                 if let Some(mode) = chosen {
                     self.draft.size = switch_size_mode(&mode, &self.draft, canvas);
                 }
@@ -284,14 +291,15 @@ impl ExportDialog {
                 let allowed = SCALE_PRESETS.map(|f| scale_allowed(f, &self.draft, canvas));
                 match &mut self.draft.size {
                     SizeMode::Scale { factor } => {
-                        ui.label("Scale");
+                        let label = ui.label("Scale");
                         ui.horizontal(|ui| {
                             ui.add(
                                 egui::DragValue::new(factor)
                                     .speed(0.05)
                                     .range(0.01..=64.0)
                                     .suffix("×"),
-                            );
+                            )
+                            .labelled_by(label.id);
                             for (preset, allowed) in SCALE_PRESETS.into_iter().zip(allowed) {
                                 let button = egui::Button::new(format!("{preset}×")).small();
                                 if ui.add_enabled(allowed, button).clicked() {
@@ -302,28 +310,31 @@ impl ExportDialog {
                         ui.end_row();
                     }
                     SizeMode::Width { pixels } => {
-                        ui.label("Width");
+                        let label = ui.label("Width");
                         ui.add(
                             egui::DragValue::new(pixels)
                                 .range(1..=MAX_EXPORT_SIDE * 2)
                                 .suffix(" px"),
-                        );
+                        )
+                        .labelled_by(label.id);
                         ui.end_row();
                         ui.label("");
                         ui.label("The height keeps the region's proportions.");
                         ui.end_row();
                     }
                     SizeMode::Print { width_inches, dpi } => {
-                        ui.label("Width");
+                        let label = ui.label("Width");
                         ui.add(
                             egui::DragValue::new(width_inches)
                                 .speed(0.1)
                                 .range(0.1..=1000.0)
                                 .suffix(" in"),
-                        );
+                        )
+                        .labelled_by(label.id);
                         ui.end_row();
-                        ui.label("Resolution");
-                        ui.add(egui::DragValue::new(dpi).range(1..=2400).suffix(" DPI"));
+                        let label = ui.label("Resolution");
+                        ui.add(egui::DragValue::new(dpi).range(1..=2400).suffix(" DPI"))
+                            .labelled_by(label.id);
                         ui.end_row();
                     }
                 }
@@ -349,8 +360,9 @@ impl ExportDialog {
                 .num_columns(4)
                 .show(ui, |ui| {
                     let edge = |ui: &mut egui::Ui, label: &str, value: &mut f64| {
-                        ui.label(label);
-                        ui.add(egui::DragValue::new(value).speed(1.0));
+                        let label = ui.label(label);
+                        ui.add(egui::DragValue::new(value).speed(1.0))
+                            .labelled_by(label.id);
                     };
                     edge(ui, "Left", &mut rect.min[0]);
                     edge(ui, "Top", &mut rect.min[1]);

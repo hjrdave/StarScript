@@ -152,7 +152,7 @@ fn board_row(
         egui::Sense::click(),
     );
     response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::Button, ui.is_enabled(), selected, label)
+        egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, label)
     });
     if selected {
         ui.painter().rect_filled(rect, 2.0, palette.gold_subtle);

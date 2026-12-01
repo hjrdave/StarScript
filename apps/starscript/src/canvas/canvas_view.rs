@@ -444,7 +444,7 @@ impl CanvasView {
             && let Some(pointer) = ui.input(|i| i.pointer.latest_pos())
         {
             let palette = crate::theme::palette(ui.ctx());
-            egui::Area::new(egui::Id::new("canvas_hud"))
+            egui::Area::new(egui::Id::unique("canvas_hud"))
                 .order(egui::Order::Tooltip)
                 .interactable(false)
                 .fixed_pos(pointer + egui::vec2(14.0, 14.0))
@@ -650,7 +650,7 @@ impl CanvasView {
         let Some(bounds) = Bounds::around(&layout.corners(&shown)) else {
             return;
         };
-        let text_id = egui::Id::new("label_text").with(id);
+        let text_id = egui::Id::unique("label_text").with(id);
         let mut output = None;
         let keep = in_place_pointer(
             ui.ctx(),
@@ -662,7 +662,7 @@ impl CanvasView {
         );
         let top_left = handles::to_screen(view, origin, ppp, bounds.min);
         let width = (bounds.max[0] - bounds.min[0]) * view.zoom / ppp;
-        egui::Area::new(egui::Id::new("label_text_box"))
+        egui::Area::new(egui::Id::unique("label_text_box"))
             .fixed_pos(top_left)
             .order(egui::Order::Foreground)
             .interactable(false)
@@ -687,7 +687,11 @@ impl CanvasView {
         if let Some(range) = output.cursor_range {
             paint_caret(ui.ctx(), (&shown, &layout), range, (view, origin, ppp));
         }
-        let response = output.response.response.clone();
+        let response = output
+            .response
+            .response
+            .clone()
+            .accessible_name("Label text");
         if editing.just_opened {
             // A new Area's first frame only sizes it, so keep asking until the box has the
             // keyboard, then select the text so typing replaces it.
@@ -787,7 +791,7 @@ fn paint_caret(
     let select = crate::theme::palette(ctx).select;
     let painter = ctx.layer_painter(egui::LayerId::new(
         egui::Order::Foreground,
-        egui::Id::new("label_caret"),
+        egui::Id::unique("label_caret"),
     ));
     let to = |point: [f64; 2]| handles::to_screen(view, origin, ppp, point);
     let (primary, secondary) = (range.primary.index.into(), range.secondary.index.into());

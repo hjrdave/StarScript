@@ -38,7 +38,7 @@ impl<'a> SearchBox<'a> {
             text,
             hint,
             width,
-            id: egui::Id::new(("search box", id_salt)),
+            id: egui::Id::unique(("search box", id_salt)),
         }
     }
 
@@ -113,22 +113,25 @@ impl<'a> SearchBox<'a> {
                 .max_rect(field_rect)
                 .layout(egui::Layout::left_to_right(egui::Align::Center)),
         );
-        let mut response = field_ui.add_sized(
-            field_rect.size(),
-            egui::TextEdit::singleline(&mut *self.text)
-                .id(self.id)
-                .frame(egui::Frame::NONE)
-                .margin(egui::Margin::ZERO)
-                .font(egui::FontId::new(TEXT_SIZE, theme::ui_family()))
-                .text_color(p.text_primary)
-                .hint_text(
-                    egui::RichText::new(self.hint)
-                        .size(TEXT_SIZE)
-                        .color(p.text_tertiary),
-                )
-                .vertical_align(egui::Align::Center)
-                .desired_width(field_rect.width()),
-        );
+        let mut response = field_ui
+            .add_sized(
+                field_rect.size(),
+                egui::TextEdit::singleline(&mut *self.text)
+                    .id(self.id)
+                    .frame(egui::Frame::NONE)
+                    .margin(egui::Margin::ZERO)
+                    .font(egui::FontId::new(TEXT_SIZE, theme::ui_family()))
+                    .text_color(p.text_primary)
+                    .hint_text(
+                        egui::RichText::new(self.hint)
+                            .size(TEXT_SIZE)
+                            .color(p.text_tertiary),
+                    )
+                    .align(egui::Align2::LEFT_CENTER)
+                    .desired_width(field_rect.width()),
+            )
+            // A styled hint isn't read out as the field's placeholder, so name it too.
+            .accessible_name(self.hint);
 
         if has_text {
             let clear = ui.interact(clear_rect, self.id.with("clear"), egui::Sense::click());
@@ -147,9 +150,7 @@ impl<'a> SearchBox<'a> {
                     p.text_secondary
                 },
             );
-            clear.widget_info(|| {
-                egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Clear text")
-            });
+            clear.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Clear text"));
             if clear.clicked() {
                 self.text.clear();
                 response.mark_changed();
@@ -217,7 +218,7 @@ mod tests {
         assert!(ctx.memory(|m| m.focused()).is_none());
         run(&ctx, &mut text, slash());
         run(&ctx, &mut text, Vec::new());
-        assert!(ctx.memory(|m| m.has_focus(egui::Id::new(("search box", "test")))));
+        assert!(ctx.memory(|m| m.has_focus(egui::Id::unique(("search box", "test")))));
         assert!(text.is_empty());
     }
 

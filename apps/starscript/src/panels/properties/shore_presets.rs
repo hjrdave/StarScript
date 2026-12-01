@@ -17,7 +17,7 @@ use crate::theme;
 
 /// Where the thumbnails are kept in egui's memory.
 fn store_id() -> egui::Id {
-    egui::Id::new("shore preset thumbnails")
+    egui::Id::unique("shore preset thumbnails")
 }
 
 /// The rendered thumbnails, and what renders more.
@@ -195,7 +195,7 @@ pub(super) fn thumbnail_button(
     let (rect, response) =
         ui.allocate_exact_size(size + egui::vec2(0.0, caption), egui::Sense::click());
     response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::RadioButton, ui.is_enabled(), on, name)
+        egui::WidgetInfo::selected(egui::Role::RadioButton, ui.is_enabled(), on, name)
     });
     let image = egui::Rect::from_min_size(rect.min, size);
     let radius = theme::RADIUS_FIELD;

@@ -165,8 +165,7 @@ fn checker(painter: &egui::Painter, rect: Rect) {
 /// Where in `rect` (0 to 1 each way) a click or drag on it is, if it is one.
 fn drag_in(ui: &egui::Ui, rect: Rect, id: Id, name: &str) -> Option<Vec2> {
     let response = ui.interact(rect, id, Sense::click_and_drag());
-    response
-        .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Slider, ui.is_enabled(), name));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, ui.is_enabled(), name));
     if !(response.dragged() || response.clicked() || response.drag_started()) {
         return None;
     }
@@ -325,7 +324,7 @@ fn input(ui: &mut egui::Ui, id: Id, name: &str, current: String, width: f32) -> 
             .desired_width(width)
             .font(egui::TextStyle::Monospace),
     );
-    field.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, name));
+    field.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, name));
     let changed = field.changed();
     if field.has_focus() {
         ui.data_mut(|d| d.insert_temp(id, text.clone()));

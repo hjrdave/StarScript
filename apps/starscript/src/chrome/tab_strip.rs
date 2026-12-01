@@ -331,7 +331,11 @@ pub(crate) fn show(
 /// Lets the empty part of the strip drag the window and a double-click zoom it. It goes behind
 /// everything else, so a tab or button wins where they overlap.
 fn drag_window(ui: &mut egui::Ui, strip: Rect) {
-    let background = ui.interact(strip, ui.id().with("tab-strip-bg"), Sense::click_and_drag());
+    let background = ui.interact(
+        strip,
+        ui.scope_id().with("tab-strip-bg"),
+        Sense::click_and_drag(),
+    );
     if background.drag_started() {
         ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
     }
@@ -345,10 +349,8 @@ fn drag_window(ui: &mut egui::Ui, strip: Rect) {
 /// A flat button over `rect` that highlights when hovered.
 fn flat_button(ui: &mut egui::Ui, rect: Rect, id: &str, label: &str) -> egui::Response {
     let p: &Palette = theme::palette(ui.ctx());
-    let response = ui.interact(rect, ui.id().with(id), Sense::click());
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), label)
-    });
+    let response = ui.interact(rect, ui.scope_id().with(id), Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
     if response.hovered() {
         fill(ui, rect, p.tab_hover);
     }
@@ -358,14 +360,9 @@ fn flat_button(ui: &mut egui::Ui, rect: Rect, id: &str, label: &str) -> egui::Re
 /// Draws the Home tab in `home` and records a click on it.
 fn paint_home(ui: &mut egui::Ui, home: Rect, home_active: bool, actions: &mut Vec<Action>) {
     let p: &Palette = theme::palette(ui.ctx());
-    let response = ui.interact(home, ui.id().with("tab-home"), Sense::click());
+    let response = ui.interact(home, ui.scope_id().with("tab-home"), Sense::click());
     response.widget_info(|| {
-        egui::WidgetInfo::selected(
-            egui::WidgetType::Button,
-            ui.is_enabled(),
-            home_active,
-            "Home",
-        )
+        egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), home_active, "Home")
     });
     if home_active {
         fill(ui, home, p.tab_active);
@@ -416,7 +413,7 @@ fn paint_tab(ui: &mut egui::Ui, tab: &TabDraw<'_>, actions: &mut Vec<Action>) {
     } = *tab;
     let body = ui.interact(
         rect.intersect(viewport),
-        ui.id().with(("tab", index)),
+        ui.scope_id().with(("tab", index)),
         Sense::click_and_drag(),
     );
     if body.dragged() {
@@ -428,12 +425,7 @@ fn paint_tab(ui: &mut egui::Ui, tab: &TabDraw<'_>, actions: &mut Vec<Action>) {
         actions.push(Action::Dropped { index, at });
     }
     body.widget_info(|| {
-        egui::WidgetInfo::selected(
-            egui::WidgetType::Button,
-            ui.is_enabled(),
-            active,
-            &info.name,
-        )
+        egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), active, &info.name)
     });
     if active {
         fill(ui, rect, p.tab_active);
@@ -483,11 +475,11 @@ fn paint_tab(ui: &mut egui::Ui, tab: &TabDraw<'_>, actions: &mut Vec<Action>) {
             let label = format!("Close {}", info.name);
             let close = ui.interact(
                 hit.intersect(viewport),
-                ui.id().with(("tab-close", index)),
+                ui.scope_id().with(("tab-close", index)),
                 Sense::click(),
             );
             close.widget_info(|| {
-                egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), &label)
+                egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &label)
             });
             if close.hovered() {
                 ui.painter()

@@ -140,11 +140,13 @@ impl PropertiesPanel {
             .text_edit
             .get_or_insert_with(|| (id, label.text.clone()))
             .1;
-        let field = ui.add(
-            egui::TextEdit::multiline(text)
-                .desired_rows(2)
-                .desired_width(f32::INFINITY),
-        );
+        let field = ui
+            .add(
+                egui::TextEdit::multiline(text)
+                    .desired_rows(2)
+                    .desired_width(f32::INFINITY),
+            )
+            .accessible_name("Text");
         if field.lost_focus() && *text != label.text {
             let next = Label {
                 text: text.clone(),
@@ -193,7 +195,9 @@ impl PropertiesPanel {
                                 });
                             }
                         }
-                    });
+                    })
+                    .response
+                    .accessible_name("Style");
                 if icons::icon_button(ui, Icon::More, "Manage Label styles…").clicked() {
                     self.manage_label_styles = true;
                 }
@@ -214,12 +218,7 @@ impl PropertiesPanel {
             egui::Sense::click(),
         );
         response.widget_info(|| {
-            egui::WidgetInfo::selected(
-                egui::WidgetType::SelectableLabel,
-                true,
-                current,
-                &style.name,
-            )
+            egui::WidgetInfo::selected(egui::Role::Button, true, current, &style.name)
         });
         if ui.is_rect_visible(rect) {
             if current || response.hovered() || response.has_focus() {
@@ -300,7 +299,9 @@ impl PropertiesPanel {
                                 edit = Edit::instant();
                             }
                         }
-                    });
+                    })
+                    .response
+                    .accessible_name("Font");
                 font == Provenance::Overridden
                     && icons::icon_button(ui, Icon::Reset, "Reset Font").clicked()
             })

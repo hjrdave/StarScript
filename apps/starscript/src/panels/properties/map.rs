@@ -42,7 +42,7 @@ impl PropertiesPanel {
         };
         let mut width = f64::from(canvas.width);
         let mut height = f64::from(canvas.height);
-        let chain_id = egui::Id::new("canvas aspect chain");
+        let chain_id = egui::Id::unique("canvas aspect chain");
         let mut linked = ui.ctx().data(|d| d.get_temp::<bool>(chain_id)) == Some(true);
         let field_height = crate::theme::metrics::FIELD[0];
         let mut edits = (Edit::default(), Edit::default());
@@ -140,11 +140,7 @@ impl PropertiesPanel {
                                 )
                                 .on_hover_text(&name);
                             button.widget_info(|| {
-                                egui::WidgetInfo::labeled(
-                                    egui::WidgetType::RadioButton,
-                                    true,
-                                    &name,
-                                )
+                                egui::WidgetInfo::labeled(egui::Role::RadioButton, true, &name)
                             });
                             if button.clicked() {
                                 self.canvas_anchor = (x, y);
@@ -282,7 +278,7 @@ impl PropertiesPanel {
     fn map_fields(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
         let canvas = editor.map().canvas().clone();
         let primary = editor.map().primary_board();
-        let tab_id = egui::Id::new("map panel tab");
+        let tab_id = egui::Id::unique("map panel tab");
         let mut tab = ui.ctx().data(|d| d.get_temp::<usize>(tab_id)).unwrap_or(0);
         if prop_widgets::tab_bar(ui, &["Style", "Shores"], &mut tab) {
             ui.ctx().data_mut(|d| d.insert_temp(tab_id, tab));
@@ -344,7 +340,7 @@ impl PropertiesPanel {
     /// right under the tab bar pick which, as in the tool panels; the tab already says Shores,
     /// so there is no heading row. The two keep their own values.
     fn shores_tab(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
-        let switch_id = egui::Id::new("map panel shore");
+        let switch_id = egui::Id::unique("map panel shore");
         let mut which = ui
             .ctx()
             .data(|d| d.get_temp::<usize>(switch_id))
@@ -397,7 +393,7 @@ fn look_card(
     let (rect, response) = ui.allocate_exact_size(egui::vec2(84.0, 48.0), egui::Sense::click());
     let label = format!("{name} look");
     response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::Button, ui.is_enabled(), same, &label)
+        egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), same, &label)
     });
     let water = look.water;
     let fill = egui::Color32::from_rgb(water.r, water.g, water.b);

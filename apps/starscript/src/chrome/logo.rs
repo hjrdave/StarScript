@@ -34,7 +34,7 @@ pub(crate) fn window_icon() -> Option<egui::IconData> {
 /// Draws the logo `height` points tall, at the current pixel density.
 pub(crate) fn show(ui: &mut egui::Ui, height: f32) -> egui::Response {
     let ctx = ui.ctx();
-    let id = egui::Id::new("ssmap-logo");
+    let id = egui::Id::unique("ssmap-logo");
     let ppp = ctx.pixels_per_point();
     let pixels = (height * ppp).round().max(1.0) as u32;
     let cached = ctx.data(|d| d.get_temp::<(u32, egui::TextureHandle)>(id));
