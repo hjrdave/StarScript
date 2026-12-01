@@ -200,3 +200,24 @@ fn an_embedded_font_wins_over_the_bundled_one() {
     let embedded = width(&mut Fonts::with_embedded(map.embedded()), "Cinzel");
     assert!((plain - embedded).abs() > 1.0, "{plain} vs {embedded}");
 }
+
+#[test]
+fn an_embedded_font_over_the_limit_falls_back_to_the_bundled_one() {
+    let cinzel = bundled("Cinzel");
+    let noto = bundled("NotoSerif[");
+    // Noto Serif under Cinzel's name, padded past the limit: the parser never sees it.
+    let mut data = noto.data.to_vec();
+    data.resize(ssmap_render::MAX_EMBEDDED_FONT_BYTES + 1, 0);
+    let map = map_embedding(
+        &[],
+        vec![EmbedFont {
+            family: cinzel.family.into(),
+            file: cinzel.file.into(),
+            licence: "OFL".into(),
+            data: Blob::new(data),
+        }],
+    );
+    let plain = width(&mut Fonts::bundled(), "Cinzel");
+    let embedded = width(&mut Fonts::with_embedded(map.embedded()), "Cinzel");
+    assert!((plain - embedded).abs() < 1e-6, "{plain} vs {embedded}");
+}

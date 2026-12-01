@@ -63,6 +63,10 @@ impl Fallback for BundledFallback {
     }
 }
 
+/// The largest embedded font file loaded. The bundled fonts are under 3 MB each; a Map from
+/// someone else could embed a much bigger file for the font parser to read.
+pub const MAX_EMBEDDED_FONT_BYTES: usize = 32 * 1024 * 1024;
+
 impl Fonts {
     /// Loads every bundled font. This parses each font file, so do it once.
     pub fn bundled() -> Self {
@@ -74,17 +78,23 @@ impl Fonts {
     }
 
     /// The fonts a Map renders with: every font file it embeds, and the bundled files it
-    /// doesn't. An embedded file wins over the bundled file of the same name (ADR 0005).
+    /// doesn't. An embedded file wins over the bundled file of the same name (ADR 0005). An
+    /// embedded file over [`MAX_EMBEDDED_FONT_BYTES`] is skipped, and the bundled file of its
+    /// name is used.
     pub fn with_embedded(embedded: &Embedded) -> Self {
+        let own: HashMap<&str, &[u8]> = embedded
+            .fonts
+            .iter()
+            .filter_map(|(file, font)| Some((file.as_str(), &**embedded.blob(&font.data)?)))
+            .filter(|(_, data)| data.len() <= MAX_EMBEDDED_FONT_BYTES)
+            .collect();
         let bundled = FONTS
             .iter()
-            .filter(|font| !embedded.fonts.contains_key(font.file))
+            .filter(|font| !own.contains_key(font.file))
             .map(|font| fontdb::Source::Binary(Arc::new(font.data)));
-        let own = embedded
-            .fonts
+        let own = own
             .values()
-            .filter_map(|font| embedded.blob(&font.data))
-            .map(|blob| fontdb::Source::Binary(Arc::new(blob.to_vec())));
+            .map(|data| fontdb::Source::Binary(Arc::new(data.to_vec())));
         Self::from_sources(bundled.chain(own))
     }
 
