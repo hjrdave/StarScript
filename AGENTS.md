@@ -50,6 +50,20 @@ exited. A released issue may still have an open PR, and the release comment list
 
 The bot assigns the repo owner and comments "Claimed by claude[bot]" when it starts an issue.
 
+## Worktrees
+
+Several sessions put worktrees in `.claude/worktrees/` at once, so a plain name like `adr-0021`
+may already be taken. Give each worktree a name unique to your session (prefix it with a session
+tag). Chain the `git worktree add`, the `cd` into it and the git commands that follow with `&&`,
+and check the current branch before you commit: if `git worktree add` fails, a `;`-chained
+command carries on in the main checkout and commits on `master`.
+
+As soon as your PR merges or closes, remove its worktree and its local branch
+(`git worktree remove <path>`, then `git branch -D <branch>`), before you start the next issue.
+Each worktree's `target/` grows to about 12 GB, and many sessions share this machine, so
+leftover worktrees fill the disk and every command fails with ENOSPC. Remove only worktrees your
+own session created, and ask before deleting one that has uncommitted changes.
+
 ## Before you call work done
 
 Run, in this order:
