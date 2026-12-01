@@ -53,6 +53,8 @@ pub(crate) enum Action {
     ShowPacks,
     /// The folder dialog for a pack to add.
     AddPack,
+    /// The folder dialog for a Wonderdraft pack to import.
+    ImportWonderdraft,
     /// Install this pack folder.
     AddPackFolder(PathBuf),
     /// Ask to move the Asset pack with this id to the Trash.
@@ -321,6 +323,8 @@ impl Home {
                 match action {
                     pack_page::Action::Credits => out.push(Action::Credits),
                     pack_page::Action::AddPack => out.push(Action::AddPack),
+                    pack_page::Action::ImportWonderdraft => out.push(Action::ImportWonderdraft),
+                    pack_page::Action::Reveal(path) => out.push(Action::Reveal(path)),
                     pack_page::Action::AddFolder(path) => out.push(Action::AddPackFolder(path)),
                     pack_page::Action::Delete(id) => out.push(Action::DeletePack(id)),
                     pack_page::Action::DismissStatus => out.push(Action::DismissPackStatus),

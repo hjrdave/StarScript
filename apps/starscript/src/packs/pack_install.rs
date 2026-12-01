@@ -1,6 +1,11 @@
 //! Adding a pack folder in the background: the copy runs on a thread of its own so the window
 //! keeps drawing, and the Asset packs page shows its progress and then its result.
 //!
+//! A folder with no `pack.toml` that is a Wonderdraft pack is imported first (issue 602): the
+//! importer writes it as an Asset pack in a temporary folder, its Silhouettes are generated
+//! there, and that folder is then installed like any other. What the importer could not carry
+//! over, such as the licence, is listed in the result for the user to fill in by hand.
+//!
 //! The thread works on a copy of the library; the app reloads the packs from disk once the
 //! install has succeeded, which is what the picker and open Maps see (via the sprite store).
 
@@ -10,25 +15,66 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 
 use eframe::egui;
-use ssmap_core::asset::{InstallError, InstallProgress, Pack, PackLibrary, PackRoots};
+use ssmap_core::asset::{
+    InstallError, InstallProgress, PACK_MANIFEST, Pack, PackLibrary, PackRoots, WonderdraftError,
+    WonderdraftImport, plan_import,
+};
+use ssmap_render::pack_silhouettes;
 
 /// What the Asset packs page says about the last Add pack.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Status {
-    /// Copying `name`; `progress` is empty until the files have been counted.
+    /// Adding `name`; `progress` is empty until the step has counted its work.
     Installing {
         name: String,
+        step: Step,
         progress: Option<InstallProgress>,
     },
     /// The pack was added.
     Done(String),
+    /// A Wonderdraft pack was imported and added.
+    Imported {
+        message: String,
+        /// The new pack's `pack.toml`, where the user fills in what is missing.
+        manifest: PathBuf,
+        /// What the importer could not carry over, such as the licence.
+        warnings: Vec<String>,
+    },
     /// The pack was not added; the reason.
     Failed(String),
 }
 
+/// What a running Add pack is doing.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Step {
+    /// Turning a Wonderdraft pack into an Asset pack.
+    Importing,
+    /// Generating an imported pack's Silhouettes; the progress counts Assets.
+    Silhouettes,
+    /// Copying the pack into the user packs folder; the progress counts bytes.
+    Copying,
+}
+
+impl Step {
+    /// What the Asset packs page says while adding `name`.
+    pub fn label(self, name: &str) -> String {
+        match self {
+            Self::Importing => format!("Importing {name}…"),
+            Self::Silhouettes => format!("Making Silhouettes for {name}…"),
+            Self::Copying => format!("Adding {name}…"),
+        }
+    }
+}
+
+/// A finished install: the pack, and for an imported one what it could not carry over.
+struct Installed {
+    pack: Pack,
+    warnings: Option<Vec<String>>,
+}
+
 enum Message {
-    Progress(InstallProgress),
-    Finished(Result<Pack, InstallError>),
+    Progress(Step, Option<InstallProgress>),
+    Finished(Result<Installed, String>),
 }
 
 /// An install in progress, or the message about the last one.
@@ -55,8 +101,8 @@ impl PackInstall {
         }
     }
 
-    /// Starts installing the folder `source`, unless an install is already running. The window
-    /// repaints as the copy advances.
+    /// Starts installing the folder `source`, unless an install is already running. A
+    /// Wonderdraft pack is imported first. The window repaints as the work advances.
     pub fn start(
         &mut self,
         ctx: &egui::Context,
@@ -74,8 +120,8 @@ impl PackInstall {
             .name("pack-install".into())
             .spawn(move || {
                 let mut library = (*library).clone();
-                let result = library.install_pack(&source, &roots, |progress| {
-                    let _ = sender.send(Message::Progress(progress));
+                let result = add(&source, &mut library, &roots, |step, progress| {
+                    let _ = sender.send(Message::Progress(step, progress));
                     ctx.request_repaint();
                 });
                 let _ = sender.send(Message::Finished(result));
@@ -85,6 +131,7 @@ impl PackInstall {
             self.job = Some(receiver);
             self.status = Some(Status::Installing {
                 name,
+                step: Step::Copying,
                 progress: None,
             });
         } else {
@@ -100,27 +147,21 @@ impl PackInstall {
         let mut installed = None;
         loop {
             match job.try_recv() {
-                Ok(Message::Progress(now)) => {
-                    if let Some(Status::Installing { progress, .. }) = &mut self.status {
-                        *progress = Some(now);
+                Ok(Message::Progress(now, counted)) => {
+                    if let Some(Status::Installing { step, progress, .. }) = &mut self.status {
+                        *step = now;
+                        *progress = counted;
                     }
                 }
                 Ok(Message::Finished(result)) => {
                     self.job = None;
                     self.status = Some(match result {
-                        Ok(pack) => {
-                            let status = Status::Done(format!(
-                                "Added “{}” with {}",
-                                pack.name,
-                                match pack.asset_count() {
-                                    1 => "1 Asset".to_owned(),
-                                    n => format!("{n} Assets"),
-                                }
-                            ));
+                        Ok(Installed { pack, warnings }) => {
+                            let status = finished_status(&pack, warnings);
                             installed = Some(pack);
                             status
                         }
-                        Err(err) => Status::Failed(format!("Couldn’t add the pack: {err}")),
+                        Err(message) => Status::Failed(message),
                     });
                     break;
                 }
@@ -136,6 +177,139 @@ impl PackInstall {
             }
         }
         installed
+    }
+}
+
+/// What the page says about the installed `pack`; `warnings` are there for an imported one.
+fn finished_status(pack: &Pack, warnings: Option<Vec<String>>) -> Status {
+    let assets = match pack.asset_count() {
+        1 => "1 Asset".to_owned(),
+        n => format!("{n} Assets"),
+    };
+    match warnings {
+        None => Status::Done(format!("Added “{}” with {assets}", pack.name)),
+        Some(warnings) => Status::Imported {
+            message: format!(
+                "Imported the Wonderdraft pack “{}” with {assets}. What it couldn’t carry \
+                 over:",
+                pack.name
+            ),
+            manifest: pack.dir.join(PACK_MANIFEST),
+            warnings,
+        },
+    }
+}
+
+/// Adds the folder `source` to `library`: imports it first if it is a Wonderdraft pack, and
+/// installs it as it is otherwise. The error is the message to show.
+fn add(
+    source: &Path,
+    library: &mut PackLibrary,
+    roots: &PackRoots,
+    mut progress: impl FnMut(Step, Option<InstallProgress>),
+) -> Result<Installed, String> {
+    match wonderdraft_plan(source) {
+        Some(plan) => {
+            progress(Step::Importing, None);
+            let plan =
+                plan.map_err(|err| format!("Couldn’t import the Wonderdraft pack: {err}"))?;
+            import(&plan, library, roots, progress)
+                .map(|pack| Installed {
+                    pack,
+                    warnings: Some(plan.warnings.clone()),
+                })
+                .map_err(|err| format!("Couldn’t import the Wonderdraft pack: {err}"))
+        }
+        None => library
+            .install_pack(source, roots, |copied| {
+                progress(Step::Copying, Some(copied));
+            })
+            .map(|pack| Installed {
+                pack,
+                warnings: None,
+            })
+            .map_err(|err| format!("Couldn’t add the pack: {err}")),
+    }
+}
+
+/// The import of `source` if it is a Wonderdraft pack rather than an Asset pack: it has no
+/// `pack.toml`, and holds a `sprites` folder or a folder that does. `None` for any other folder,
+/// which is installed (or refused) as an Asset pack.
+fn wonderdraft_plan(source: &Path) -> Option<Result<WonderdraftImport, WonderdraftError>> {
+    if !source.is_dir() || source.join(PACK_MANIFEST).is_file() {
+        return None;
+    }
+    match plan_import(source) {
+        Err(WonderdraftError::NotAPack { .. }) => None,
+        plan => Some(plan),
+    }
+}
+
+/// Writes `plan` to a temporary folder, generates its Silhouettes there, and installs it.
+fn import(
+    plan: &WonderdraftImport,
+    library: &mut PackLibrary,
+    roots: &PackRoots,
+    mut progress: impl FnMut(Step, Option<InstallProgress>),
+) -> Result<Pack, String> {
+    // Refuse a pack that is already in before doing the work.
+    if let Some(existing) = library.pack(&plan.pack_id) {
+        return Err(InstallError::DuplicateId {
+            id: plan.pack_id.clone(),
+            existing: existing.dir.clone(),
+        }
+        .to_string());
+    }
+    let staging = Staging::new(&plan.pack_id).map_err(|err| err.to_string())?;
+    plan.write(&staging.0).map_err(|err| err.to_string())?;
+    let total = plan.files.len() as u64;
+    let mut done = 0;
+    progress(
+        Step::Silhouettes,
+        Some(InstallProgress { copied: 0, total }),
+    );
+    pack_silhouettes::generate_for_pack(
+        &staging.0,
+        pack_silhouettes::Options::default(),
+        |_, _| {
+            done += 1;
+            progress(
+                Step::Silhouettes,
+                Some(InstallProgress {
+                    copied: done,
+                    total,
+                }),
+            );
+        },
+    )
+    .map_err(|err| format!("its Silhouettes could not be made: {err}"))?;
+    library
+        .install_pack(&staging.0, roots, |copied| {
+            progress(Step::Copying, Some(copied));
+        })
+        .map_err(|err| err.to_string())
+}
+
+/// A temporary folder an imported pack is written to before it is installed, removed when
+/// dropped. It is outside the user packs folder, so a half-written pack is never loaded.
+struct Staging(PathBuf);
+
+impl Staging {
+    fn new(pack_id: &str) -> std::io::Result<Self> {
+        let path = std::env::temp_dir().join(format!(
+            "starscript-import-{}-{pack_id}",
+            std::process::id()
+        ));
+        // Left over from an import that was cut short.
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path)?;
+        Ok(Self(path))
+    }
+}
+
+impl Drop for Staging {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
     }
 }
 
@@ -167,5 +341,37 @@ mod tests {
             total: 10,
         };
         assert_eq!(progress_fraction(Some(half)), Some(0.5));
+    }
+
+    #[test]
+    fn only_a_folder_without_a_manifest_is_taken_for_a_wonderdraft_pack() {
+        let dir = tempfile::tempdir().unwrap();
+        // An Asset pack, even one that also has a `sprites` folder, is installed as it is.
+        let pack = dir.path().join("asset-pack");
+        std::fs::create_dir_all(pack.join("sprites/trees")).unwrap();
+        std::fs::write(pack.join(PACK_MANIFEST), "").unwrap();
+        assert!(wonderdraft_plan(&pack).is_none());
+        // A folder that is neither is left to the install to refuse.
+        let other = dir.path().join("other");
+        std::fs::create_dir_all(&other).unwrap();
+        assert!(wonderdraft_plan(&other).is_none());
+        assert!(wonderdraft_plan(&dir.path().join("missing")).is_none());
+        // A Wonderdraft pack is imported, and its errors are the importer's.
+        let wonderdraft = dir.path().join("Wonderdraft Pack");
+        std::fs::create_dir_all(wonderdraft.join("sprites/trees")).unwrap();
+        assert!(matches!(
+            wonderdraft_plan(&wonderdraft),
+            Some(Err(WonderdraftError::NoArt { .. }))
+        ));
+    }
+
+    #[test]
+    fn each_step_says_what_it_is_doing() {
+        assert_eq!(Step::Importing.label("Lapis"), "Importing Lapis…");
+        assert_eq!(
+            Step::Silhouettes.label("Lapis"),
+            "Making Silhouettes for Lapis…"
+        );
+        assert_eq!(Step::Copying.label("Lapis"), "Adding Lapis…");
     }
 }
