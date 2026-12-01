@@ -11,7 +11,7 @@ use crate::background::Background;
 use crate::brush_settings::BrushSettings;
 use crate::changes::{ChangeLog, Changes};
 use crate::color::Color;
-use crate::embedded::Embedded;
+use crate::embedded::{ContentHash, Embedded};
 use crate::export::ExportSettings;
 use crate::extra::Extra;
 use crate::fill::FillStyle;
@@ -22,6 +22,17 @@ use crate::node::{Landmass, Membership, Node, Object, ObjectKind};
 use crate::paint::{MAX_PAINT_STROKES, PaintStroke, StrokeError};
 use crate::roughness::Roughness;
 use crate::shore::{ShoreKind, ShoreStyle};
+
+/// The longest side a Canvas or Art board can have, in Canvas units.
+pub const MAX_CANVAS_SIDE: u32 = 1_000_000;
+
+/// Whether a board `width` by `height` at `origin` is one Commands could make: each side 1 to
+/// [`MAX_CANVAS_SIDE`] and the origin finite.
+pub(crate) fn is_valid_board_rect(origin: Point, width: u32, height: u32) -> bool {
+    (1..=MAX_CANVAS_SIDE).contains(&width)
+        && (1..=MAX_CANVAS_SIDE).contains(&height)
+        && origin.iter().all(|c| c.is_finite())
+}
 
 /// The bounded drawing area of a Map.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
@@ -197,6 +208,11 @@ impl MapDefaults {
     }
 }
 
+/// The deepest a node can sit in the Layer tree: a top-level node is at level 1 and its
+/// children at level 2. Building and freeing the tree recurse once per level, so a Map file
+/// nested deeper could overflow the stack on open.
+pub const MAX_NESTING: usize = 32;
+
 /// A node and all its descendants, in Stacking order (first child draws lowest).
 ///
 /// This is both the shape of the read view and the payload Ops use to insert and restore
@@ -211,6 +227,19 @@ pub struct Subtree {
     /// Its children, lowest in the Stacking order first, each with their own children.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub children: Vec<Subtree>,
+}
+
+impl Subtree {
+    /// How many levels the branch spans: 1 for an Object or an empty Group.
+    pub fn height(&self) -> usize {
+        let mut height = 0;
+        let mut stack = vec![(self, 1)];
+        while let Some((tree, level)) = stack.pop() {
+            height = height.max(level);
+            stack.extend(tree.children.iter().map(|child| (child, level + 1)));
+        }
+        height
+    }
 }
 
 /// A serialisable snapshot of a whole Map, for agents, tests and debugging.
@@ -319,6 +348,25 @@ impl Map {
 
     /// Builds a Map from a read view, as when loading.
     pub fn from_view(view: MapView) -> Result<Self, InvariantError> {
+        for canvas in std::iter::once(&view.canvas).chain(view.boards.iter().map(|b| &b.canvas)) {
+            if !is_valid_board_rect(canvas.origin, canvas.width, canvas.height) {
+                return Err(InvariantError::InvalidBoard {
+                    width: canvas.width,
+                    height: canvas.height,
+                    origin: canvas.origin,
+                });
+            }
+        }
+        // A file states each embedded file's hash; one that lies would let an Asset's art
+        // pass for another's.
+        if let Some(hash) = view
+            .embedded
+            .blobs
+            .iter()
+            .find_map(|(hash, blob)| (blob.hash() != *hash).then_some(*hash))
+        {
+            return Err(InvariantError::BlobHashMismatch(hash));
+        }
         let mut map = Self::new(view.canvas);
         let primary = view.primary.unwrap_or(Board::FIRST_ID);
         if view.boards.is_empty() {
@@ -339,8 +387,15 @@ impl Map {
         map.strokes = view.strokes;
         map.embedded = view.embedded;
         map.export_settings = view.export_settings;
+        // A file name with a directory in it would let Re-export write outside the folder.
+        map.export_settings.file_name = map
+            .export_settings
+            .file_name
+            .take()
+            .filter(|name| crate::export::is_plain_file_name(name));
         map.brush_settings = view.brush_settings;
         for subtree in view.layers {
+            map.check_nesting(None, subtree.id, subtree.height())?;
             map.root.push(subtree.id);
             map.insert_subtree(None, subtree)?;
         }
@@ -934,6 +989,40 @@ impl Map {
         Ok(())
     }
 
+    /// The level `parent`'s children sit at: 1 at the top level.
+    fn level_below(&self, parent: Option<Id>) -> usize {
+        std::iter::successors(parent, |&p| self.parent(p)).count() + 1
+    }
+
+    /// How many levels `id` and its descendants span: 1 for an Object or an empty Group.
+    pub(crate) fn height(&self, id: Id) -> usize {
+        let mut height = 0;
+        let mut stack = vec![(id, 1)];
+        while let Some((id, level)) = stack.pop() {
+            height = height.max(level);
+            stack.extend(
+                self.children(Some(id))
+                    .iter()
+                    .map(|&child| (child, level + 1)),
+            );
+        }
+        height
+    }
+
+    /// A branch `height` levels tall, topped by `id`, fits under `parent` within
+    /// [`MAX_NESTING`].
+    pub(crate) fn check_nesting(
+        &self,
+        parent: Option<Id>,
+        id: Id,
+        height: usize,
+    ) -> Result<(), InvariantError> {
+        if self.level_below(parent) + height - 1 > MAX_NESTING {
+            return Err(InvariantError::TooDeep(id));
+        }
+        Ok(())
+    }
+
     /// Checks that `subtree` could be inserted: fresh, unique ids and no Object with children.
     pub(crate) fn check_insertable(&self, subtree: &Subtree) -> Result<(), InvariantError> {
         let mut ids = HashSet::new();
@@ -1112,6 +1201,25 @@ pub enum InvariantError {
     /// A paint stroke is not valid.
     #[error("paint stroke {0} is not valid: {1}")]
     InvalidStroke(Id, StrokeError),
+    /// A board's sides are outside 1 to [`MAX_CANVAS_SIDE`], or its origin is not finite.
+    #[error(
+        "a board {width} by {height} at {origin:?} is not valid: each side must be 1 to \
+         {MAX_CANVAS_SIDE} and the origin finite"
+    )]
+    InvalidBoard {
+        /// The board's width.
+        width: u32,
+        /// The board's height.
+        height: u32,
+        /// The board's origin.
+        origin: Point,
+    },
+    /// An embedded file's bytes do not match the content hash it is stored under.
+    #[error("the embedded file stored as {0} does not match its content hash")]
+    BlobHashMismatch(ContentHash),
+    /// The node, or one inside it, would sit deeper than [`MAX_NESTING`] levels.
+    #[error("{0} would put a node more than {MAX_NESTING} levels deep")]
+    TooDeep(Id),
 }
 
 /// `<prefix> NNN`: the prefix, a space and the number at least three digits wide.

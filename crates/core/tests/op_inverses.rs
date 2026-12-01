@@ -219,6 +219,7 @@ fn property() -> impl Strategy<Value = Property> {
         Just(Property::Clip(None)),
         any::<[u8; 4]>().prop_map(|[r, g, b, a]| Property::Fill(Color::rgba(r, g, b, a))),
         prop::option::of(roughness()).prop_map(Property::Roughness),
+        prop::option::of(point()).prop_map(Property::RoughnessOrigin),
         label().prop_map(|label| Property::Label(Box::new(label))),
         river().prop_map(|river| Property::River(Box::new(river))),
     ]

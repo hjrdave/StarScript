@@ -2,6 +2,7 @@ use thiserror::Error;
 
 use crate::geometry::Point;
 use crate::id::Id;
+use crate::map::MAX_CANVAS_SIDE;
 use crate::op::OpError;
 use crate::paint::StrokeError;
 
@@ -177,8 +178,10 @@ pub enum CommandError {
     /// The primary board, the Canvas, cannot be deleted.
     #[error("the Canvas cannot be deleted; make another board primary first")]
     DeletePrimaryBoard(Id),
-    /// The Canvas would be smaller than 1 by 1.
-    #[error("the Canvas needs a width and height of at least 1, not {width} by {height}")]
+    /// A side of the Canvas would be below 1 or above [`MAX_CANVAS_SIDE`].
+    #[error(
+        "the Canvas needs a width and height of 1 to {MAX_CANVAS_SIDE}, not {width} by {height}"
+    )]
     InvalidCanvasSize {
         /// The width that was given.
         width: u32,

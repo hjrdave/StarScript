@@ -141,10 +141,10 @@ pub struct ObjectRef {
 }
 
 impl VectorGroup {
-    pub fn fill(path: Path, color: Color, rule: FillRule) -> Self {
+    pub fn fill(path: impl Into<Arc<Path>>, color: Color, rule: FillRule) -> Self {
         Self {
             shapes: vec![VectorShape {
-                path: Arc::new(path),
+                path: path.into(),
                 color,
                 paint: Paint::Fill(rule),
                 style: FillStyle::FLAT,

@@ -6,5 +6,6 @@ pub(crate) mod file_actions;
 pub(crate) mod home;
 pub(crate) mod recent;
 pub mod shell;
+pub(crate) mod shortcuts;
 pub mod tools;
 pub(crate) mod update;

@@ -28,6 +28,7 @@ impl MapMakerApp {
             return;
         };
         self.app.credits.show(&ctx, Some(&mut tab.editor));
+        self.app.shortcuts.show(&ctx);
         self.app.updates.show(&ctx);
         tab.label_styles.show(&ctx, &mut tab.editor);
         egui::Panel::bottom("status")

@@ -3,7 +3,7 @@
 use crate::background::Background;
 use crate::geometry::Point;
 use crate::id::Id;
-use crate::map::{Board, Canvas, Map};
+use crate::map::{Board, Canvas, Map, is_valid_board_rect};
 use crate::node::{Membership, Node};
 use crate::op::{Op, Property};
 
@@ -14,14 +14,17 @@ fn existing_board(map: &Map, id: Id) -> Result<&Board, CommandError> {
     map.board(id).ok_or(CommandError::NoSuchBoard(id))
 }
 
-fn valid_rect(origin: Point, width: u32, height: u32) -> Result<(), CommandError> {
-    if width == 0 || height == 0 {
-        return Err(CommandError::InvalidCanvasSize { width, height });
+/// The check [`is_valid_board_rect`] makes on a loaded Map, saying which part failed.
+pub(super) fn valid_rect(origin: Point, width: u32, height: u32) -> Result<(), CommandError> {
+    if is_valid_board_rect(origin, width, height) {
+        return Ok(());
     }
-    if !origin.iter().all(|c| c.is_finite()) {
-        return Err(CommandError::InvalidCanvasOrigin(origin));
+    // A bad size is reported first, as before the check was shared.
+    if is_valid_board_rect([0.0, 0.0], width, height) {
+        Err(CommandError::InvalidCanvasOrigin(origin))
+    } else {
+        Err(CommandError::InvalidCanvasSize { width, height })
     }
-    Ok(())
 }
 
 /// The ids of the Objects whose membership is `membership`, in id order so Ops are repeatable.

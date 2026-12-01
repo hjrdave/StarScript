@@ -194,7 +194,11 @@ input_file: crates/core/tests/scripts/boolean_commands.json
                         ]
                       }
                     ],
-                    "kind": "landmass"
+                    "kind": "landmass",
+                    "roughness_origin": [
+                      80.0,
+                      20.0
+                    ]
                   },
                   "locked": false,
                   "type": "object"
@@ -492,7 +496,11 @@ input_file: crates/core/tests/scripts/boolean_commands.json
                         ]
                       }
                     ],
-                    "kind": "landmass"
+                    "kind": "landmass",
+                    "roughness_origin": [
+                      80.0,
+                      20.0
+                    ]
                   },
                   "locked": false,
                   "type": "object"
@@ -1226,7 +1234,11 @@ input_file: crates/core/tests/scripts/boolean_commands.json
                         ]
                       }
                     ],
-                    "kind": "landmass"
+                    "kind": "landmass",
+                    "roughness_origin": [
+                      300.0,
+                      0.0
+                    ]
                   },
                   "locked": false,
                   "type": "object"
@@ -1257,7 +1269,11 @@ input_file: crates/core/tests/scripts/boolean_commands.json
                         ]
                       }
                     ],
-                    "kind": "landmass"
+                    "kind": "landmass",
+                    "roughness_origin": [
+                      300.0,
+                      0.0
+                    ]
                   },
                   "locked": false,
                   "type": "object"
@@ -1619,7 +1635,11 @@ input_file: crates/core/tests/scripts/boolean_commands.json
                         ]
                       }
                     ],
-                    "kind": "landmass"
+                    "kind": "landmass",
+                    "roughness_origin": [
+                      300.0,
+                      0.0
+                    ]
                   },
                   "locked": false,
                   "type": "object"
@@ -1650,7 +1670,11 @@ input_file: crates/core/tests/scripts/boolean_commands.json
                         ]
                       }
                     ],
-                    "kind": "landmass"
+                    "kind": "landmass",
+                    "roughness_origin": [
+                      300.0,
+                      0.0
+                    ]
                   },
                   "locked": false,
                   "type": "object"
@@ -2001,7 +2025,11 @@ input_file: crates/core/tests/scripts/boolean_commands.json
                   ]
                 }
               ],
-              "kind": "landmass"
+              "kind": "landmass",
+              "roughness_origin": [
+                300.0,
+                0.0
+              ]
             },
             "locked": false,
             "type": "object"
@@ -2032,7 +2060,11 @@ input_file: crates/core/tests/scripts/boolean_commands.json
                   ]
                 }
               ],
-              "kind": "landmass"
+              "kind": "landmass",
+              "roughness_origin": [
+                300.0,
+                0.0
+              ]
             },
             "locked": false,
             "type": "object"

@@ -192,6 +192,26 @@ impl History {
         Ok(())
     }
 
+    /// Folds the latest Undo step into the one before it, so one undo takes back both, as when
+    /// quick nudges of the Selection make one step. The merged step keeps the earlier step's
+    /// label and Selection before, and the later one's Selection after. Refused while a step is
+    /// open; returns whether there were two steps to merge.
+    pub fn merge_last(&mut self) -> Result<bool, HistoryError> {
+        self.ensure_closed()?;
+        if self.undo.len() < 2 {
+            return Ok(false);
+        }
+        let last = self.undo.pop_back();
+        let (Some(last), Some(before)) = (last, self.undo.back_mut()) else {
+            return Ok(false);
+        };
+        // Undo reverts the inverses from the last back, so the later step's come off first.
+        before.inverses.extend(last.inverses);
+        before.bytes += last.bytes;
+        before.selection_after = last.selection_after;
+        Ok(true)
+    }
+
     /// Undoes the latest step and returns the Selection to restore, or `None` if there is
     /// nothing to undo.
     pub fn undo(&mut self, map: &mut Map) -> Result<Option<Selection>, HistoryError> {

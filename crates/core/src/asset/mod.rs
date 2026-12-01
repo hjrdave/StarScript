@@ -67,7 +67,9 @@ pub use credits::{AttributedAsset, PackCredit, credit_lines};
 pub(crate) use install::user_data_dir;
 pub use install::{PACK_MANIFEST, assets_dir};
 pub use library::{LoadProblem, PackLibrary, PackRoots};
-pub use manage::{DeleteError, InstallError, InstallProgress, TrashError};
+pub use manage::{
+    DeleteError, InstallError, InstallProgress, MAX_PACK_BYTES, MAX_PACK_FILES, TrashError,
+};
 pub use manifest::{ManifestError, ManifestErrors, parse_manifest, read_pack};
 
 /// One Asset pack, as read from its manifest.
