@@ -49,6 +49,45 @@ pub(crate) fn rows(map: &Map, collapsed: &HashSet<Id>) -> Vec<Row> {
     out
 }
 
+/// The rows a search for `query` shows (issue 771): every node whose name, or for a Label its
+/// text, contains it, ignoring case, with the Groups above each one, expanded whatever their
+/// collapse state. Top of the Stacking order first, as [`rows`].
+pub(crate) fn filtered_rows(map: &Map, query: &str) -> Vec<Row> {
+    fn walk(map: &Map, parent: Option<Id>, depth: usize, needle: &str, out: &mut Vec<Row>) -> bool {
+        let children = match parent {
+            Some(group) => map.ordered_children(group),
+            None => map.children(None).to_vec(),
+        };
+        let mut found = false;
+        for &id in children.iter().rev() {
+            let at = out.len();
+            out.push(Row { id, depth });
+            let inside = map.node(id).is_some_and(Node::is_group)
+                && walk(map, Some(id), depth + 1, needle, out);
+            if inside || matches(map, id, needle) {
+                found = true;
+            } else {
+                out.truncate(at);
+            }
+        }
+        found
+    }
+    let needle = query.trim().to_lowercase();
+    let mut out = Vec::new();
+    walk(map, None, 0, &needle, &mut out);
+    out
+}
+
+/// Whether `id`'s name, or a Label's text, contains `needle`, which is in lower case.
+fn matches(map: &Map, id: Id, needle: &str) -> bool {
+    let has = |text: &str| text.to_lowercase().contains(needle);
+    has(&node_name(map, id))
+        || matches!(
+            map.node(id),
+            Some(Node::Object(Object { kind: ObjectKind::Label(label), .. })) if has(&label.text)
+        )
+}
+
 /// The Move Command for dropping `dragged` on `target`, or `None` if it would do nothing
 /// or move a Group into itself.
 pub(crate) fn move_command(map: &Map, dragged: Id, target: DropTarget) -> Option<Command> {
