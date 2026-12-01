@@ -141,7 +141,7 @@ fn is_clean(outline: &MultiPolygon) -> bool {
     for entry in tree.iter() {
         let (ring, i, len) = entry.data;
         let envelope = rstar::AABB::from_corners(entry.geom().lower(), entry.geom().upper());
-        for other in tree.locate_in_envelope_intersecting(&envelope) {
+        for other in tree.locate_in_envelope_intersecting(envelope) {
             let (other_ring, j, _) = other.data;
             if (other_ring, j) <= (ring, i) {
                 continue;
