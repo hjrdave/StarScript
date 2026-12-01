@@ -84,6 +84,9 @@ pub(crate) fn accelerator(shortcut: Shortcut) -> Option<Accelerator> {
         Key::Z => "z".to_owned(),
         Key::Plus => "+".to_owned(),
         Key::Minus => "-".to_owned(),
+        // macOS matches a key equivalent by the character typed, and ⇧] types }.
+        Key::BracketLeft if shortcut.shift => "{".to_owned(),
+        Key::BracketRight if shortcut.shift => "}".to_owned(),
         Key::BracketLeft => "[".to_owned(),
         Key::BracketRight => "]".to_owned(),
         Key::Num(n) => n.to_string(),
@@ -201,6 +204,19 @@ mod tests {
             .and_then(|menu| menu.item(command))
             .unwrap_or_else(|| panic!("{title} has {command:?}"))
             .clone()
+    }
+
+    #[test]
+    fn shifted_brackets_are_the_characters_they_type() {
+        let key = |command| {
+            accelerator(menu::shortcut(command).expect("a shortcut")).expect("a key equivalent")
+        };
+        assert_eq!(key(Command::BringForward).key, "]");
+        assert_eq!(key(Command::SendBackward).key, "[");
+        let front = key(Command::BringToFront);
+        assert_eq!((front.key.as_str(), front.shift), ("}", true));
+        let back = key(Command::SendToBack);
+        assert_eq!((back.key.as_str(), back.shift), ("{", true));
     }
 
     #[test]
