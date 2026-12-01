@@ -1,5 +1,5 @@
-//! The StarScript logo (`packaging/StarScript_Logo.svg`): the window icon, and the mark shown
-//! on Home and the Credits screen. Rasterised with resvg on first use, like the UI icons.
+//! The StarScript logo (`packaging/StarScript_Logo.svg`), shown on Home and the Credits screen,
+//! and the window icon, which is the app icon tile (`packaging/StarScript_AppIcon.svg`). Rasterised with resvg on first use, like the UI icons.
 
 use eframe::egui;
 use ssmap_render::raster::{Art, Raster};
@@ -9,9 +9,8 @@ const SVG: &[u8] = include_bytes!("../../packaging/StarScript_Logo.svg");
 /// Side of the window icon in pixels; the OS scales it for title bars and taskbars.
 const WINDOW_ICON_SIDE: u32 = 256;
 
-/// The logo is tall, so the window icon centres it on a square canvas. The share of the
-/// canvas the logo's height fills.
-const WINDOW_ICON_FILL: f32 = 0.88;
+/// The app icon (`packaging/StarScript_AppIcon.svg`): the logo on a rounded-square tile.
+const APP_ICON_SVG: &[u8] = include_bytes!("../../packaging/StarScript_AppIcon.svg");
 
 /// The logo rasterised `height` pixels tall, as premultiplied RGBA8.
 fn raster(height: u32) -> Option<Raster> {
@@ -20,26 +19,15 @@ fn raster(height: u32) -> Option<Raster> {
     Some(art.rasterise((height as f32 * width / art_height).round() as u32))
 }
 
-/// The window icon: the logo centred on a transparent square.
+/// The window icon: the app icon tile, the same art as the packaged icons.
 pub(crate) fn window_icon() -> Option<egui::IconData> {
-    let side = WINDOW_ICON_SIDE;
-    let logo = raster((side as f32 * WINDOW_ICON_FILL).round() as u32)?;
-    let pixels = logo.unpremultiplied();
-    let (x0, y0) = (
-        side.saturating_sub(logo.width) / 2,
-        side.saturating_sub(logo.height) / 2,
-    );
-    let mut rgba = vec![0; (side * side * 4) as usize];
-    let len = (logo.width.min(side) * 4) as usize;
-    for row in 0..logo.height.min(side) {
-        let from = (row * logo.width * 4) as usize;
-        let to = (((y0 + row) * side + x0) * 4) as usize;
-        rgba[to..to + len].copy_from_slice(&pixels[from..from + len]);
-    }
+    let tile = Art::from_svg(APP_ICON_SVG)
+        .ok()?
+        .rasterise(WINDOW_ICON_SIDE);
     Some(egui::IconData {
-        rgba,
-        width: side,
-        height: side,
+        rgba: tile.unpremultiplied(),
+        width: tile.width,
+        height: tile.height,
     })
 }
 
@@ -76,7 +64,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn window_icon_is_a_centred_square() {
+    fn window_icon_is_the_tile() {
         let icon = window_icon().unwrap();
         assert_eq!(
             (icon.width, icon.height),
@@ -84,15 +72,11 @@ mod tests {
         );
         assert_eq!(icon.rgba.len(), (icon.width * icon.height * 4) as usize);
         let alpha = |x: u32, y: u32| icon.rgba[((y * icon.width + x) * 4 + 3) as usize];
-        // Corners are padding; the middle is the mark.
+        // Outside the tile's rounded corner is transparent; the tile and the mark are opaque.
         assert_eq!(alpha(0, 0), 0);
         assert_eq!(alpha(icon.width - 1, icon.height - 1), 0);
-        assert!(alpha(icon.width / 2, icon.height / 2) > 0);
-        // The padding left and right of the mark matches.
-        let opaque = |x: &u32| (0..icon.height).any(|y| alpha(*x, y) > 0);
-        let first = (0..icon.width).find(opaque).unwrap();
-        let last = (0..icon.width).rev().find(opaque).unwrap();
-        assert!(first.abs_diff(icon.width - 1 - last) <= 2);
+        assert_eq!(alpha(icon.width / 2, icon.height / 2), 255);
+        assert_eq!(alpha(icon.width / 4, icon.height / 4), 255);
     }
 
     #[test]

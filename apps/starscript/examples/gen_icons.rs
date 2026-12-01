@@ -1,5 +1,5 @@
-//! Renders `packaging/StarScript_Logo.svg` into the icon set: square PNGs and a multi-size
-//! `icon.ico`, the logo centred with padding. Run from the repo root:
+//! Renders `packaging/StarScript_AppIcon.svg` (the logo on a rounded-square tile) into the icon
+//! set: square PNGs and a multi-size `icon.ico`. Run from the repo root:
 //!
 //! `cargo run -p app --example gen_icons -- apps/starscript/packaging/icons`
 
@@ -7,32 +7,20 @@
 
 use ssmap_render::raster::Art;
 
-fn square(side: u32, fill: f32) -> Vec<u8> {
-    let art = Art::from_svg(include_bytes!("../packaging/StarScript_Logo.svg")).unwrap();
-    let [w, h] = art.size();
-    let lh = (side as f32 * fill).round() as u32;
-    let r = art.rasterise((lh as f32 * w / h).round() as u32);
-    let px = r.unpremultiplied();
-    let mut out = vec![0u8; (side * side * 4) as usize];
-    let (x0, y0) = ((side - r.width) / 2, (side - r.height) / 2);
-    let len = (r.width * 4) as usize;
-    for row in 0..r.height {
-        let from = (row * r.width * 4) as usize;
-        let to = (((y0 + row) * side + x0) * 4) as usize;
-        out[to..to + len].copy_from_slice(&px[from..from + len]);
-    }
-    out
-}
-
-fn fill_for(side: u32) -> f32 {
-    if side <= 32 { 0.94 } else { 0.88 }
+/// The tile rasterised to `side` pixels square, unpremultiplied. The 100 px margin of Apple's
+/// icon grid is already in the art, so nothing is padded here.
+fn square(side: u32) -> Vec<u8> {
+    let art = Art::from_svg(include_bytes!("../packaging/StarScript_AppIcon.svg")).unwrap();
+    let r = art.rasterise(side);
+    assert_eq!((r.width, r.height), (side, side));
+    r.unpremultiplied()
 }
 
 fn png(side: u32) -> Vec<u8> {
     let mut buf = std::io::Cursor::new(Vec::new());
     image::write_buffer_with_format(
         &mut buf,
-        &square(side, fill_for(side)),
+        &square(side),
         side,
         side,
         image::ColorType::Rgba8,
@@ -44,7 +32,7 @@ fn png(side: u32) -> Vec<u8> {
 
 fn main() {
     let dir = std::env::args().nth(1).unwrap();
-    for s in [32, 128, 256, 512] {
+    for s in [32, 128, 256, 512, 1024] {
         std::fs::write(format!("{dir}/{s}x{s}.png"), png(s)).unwrap();
     }
     let sizes = [16u32, 32, 48, 64, 128, 256];

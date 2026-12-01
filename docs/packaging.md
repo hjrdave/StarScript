@@ -6,9 +6,14 @@ How the installable packages are built and laid out (ADR 0008). The config is
 
 ## Icons
 
-The logo is `apps/starscript/packaging/StarScript_Logo.svg`. The same file is embedded for the
-window icon and the Home and Credits screens. The files in `packaging/icons/` are rendered
-from it (centred on a square canvas) with:
+There are two SVGs in `apps/starscript/packaging/`:
+
+- `StarScript_Logo.svg` is the bare logo, used on the Home and Credits screens.
+- `StarScript_AppIcon.svg` is the app icon: the logo on a dark rounded-square tile, on a
+  1024 px canvas with the tile inset 100 px each side (Apple's macOS icon grid), so it sits
+  in the Dock at the same size as other apps. It is embedded for the window icon (what the
+  Dock shows under `cargo run` on macOS) and the files in `packaging/icons/` are rendered
+  from it, with no extra padding, with:
 
 ```sh
 cargo run -p app --example gen_icons -- apps/starscript/packaging/icons
