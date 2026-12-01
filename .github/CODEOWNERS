@@ -1,0 +1,13 @@
+# Files that run code in CI, in agent sessions or in the release build (#637, finding 7).
+# The reviewer bot's "Block PRs that touch protected paths" step in claude-review.yml guards the
+# same paths; keep the two in step. A branch ruleset that requires Code Owner review makes this
+# binding (owner setting, #810).
+/.github/            @hjrdave
+/.claude/            @hjrdave
+/scripts/            @hjrdave
+/deny.toml           @hjrdave
+/clippy.toml         @hjrdave
+/rust-toolchain.toml @hjrdave
+**/Cargo.toml        @hjrdave
+**/Cargo.lock        @hjrdave
+**/build.rs          @hjrdave

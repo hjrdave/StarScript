@@ -191,5 +191,5 @@ jobs:
             `gh pr edit ${{ env.PR }} --add-label needs-human`, and stop without pushing.
           claude_args: |
             --max-turns 60
-            --allowedTools "Read,Glob,Grep,Edit,Write,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git fetch:*),Bash(git add:*),Bash(git mv:*),Bash(git rm:*),Bash(git commit:*),Bash(git push:*),Bash(cargo:*),Bash(./scripts/check-core-deps.sh:*),Bash(npm:*),Bash(npx:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Bash(gh run view:*)"
+            --allowedTools "Read,Glob,Grep,Edit,Write,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git fetch:*),Bash(git add:*),Bash(git mv:*),Bash(git rm:*),Bash(git commit:*),Bash(git push:*),Bash(cargo:*),Bash(./scripts/check-core-deps.sh:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Bash(gh run view:*)"
             --disallowedTools "Bash(git push --force:*),Bash(git push -f:*),Bash(git push --force-with-lease:*)"
