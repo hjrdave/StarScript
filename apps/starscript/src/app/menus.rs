@@ -351,11 +351,9 @@ impl MapMakerApp {
                 editor.arrange_selection(Arrange::Back);
             }
             C::Align(align) => {
-                editor.end_open_gesture();
                 editor.align_selection(align);
             }
             C::Distribute(distribute) => {
-                editor.end_open_gesture();
                 editor.distribute_selection(distribute);
             }
             _ => {}

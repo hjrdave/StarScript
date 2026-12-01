@@ -210,6 +210,8 @@ impl Editor {
     /// Lines the selection up on `align`: several units on the box around them, a single one
     /// on its board. One Undo step. Locked and pinned units stay put, and the status bar says so.
     pub fn align_selection(&mut self, align: Alignment) -> bool {
+        // An edit still open, such as a field being typed in, is finished first.
+        self.end_open_gesture();
         let units = self.align_units();
         let reference = match units.as_slice() {
             [] => return false,
@@ -241,9 +243,10 @@ impl Editor {
     }
 
     /// Spreads the selection out along `distribute` so the gaps between neighbouring units are
-    /// equal, keeping the first and last where they are. Needs three units or more. One Undo
+    /// equal, within the span from the outermost edges. Needs three units or more. One Undo
     /// step. Locked and pinned units stay put, and the status bar says so.
     pub fn distribute_selection(&mut self, distribute: Distribute) -> bool {
+        self.end_open_gesture();
         let mut units = self.align_units();
         if units.len() < 3 {
             return false;
@@ -252,13 +255,19 @@ impl Editor {
         let centre = |unit: &Unit| unit.bounds.min[axis] + unit.bounds.max[axis];
         units.sort_by(|a, b| centre(a).total_cmp(&centre(b)));
         let size = |unit: &Unit| unit.bounds.max[axis] - unit.bounds.min[axis];
-        let (Some(first), Some(last)) = (units.first(), units.last()) else {
-            return false;
-        };
-        let span = last.bounds.max[axis] - first.bounds.min[axis];
+        // The span runs between the outermost edges: a wide unit whose centre is not last can
+        // still reach furthest.
+        let start = units
+            .iter()
+            .map(|unit| unit.bounds.min[axis])
+            .fold(f64::INFINITY, f64::min);
+        let end = units
+            .iter()
+            .map(|unit| unit.bounds.max[axis])
+            .fold(f64::NEG_INFINITY, f64::max);
         let filled: f64 = units.iter().map(size).sum();
-        let gap = (span - filled) / (units.len() - 1) as f64;
-        let mut at = first.bounds.min[axis];
+        let gap = (end - start - filled) / (units.len() - 1) as f64;
+        let mut at = start;
         let mut moves = Vec::with_capacity(units.len());
         for unit in &units {
             let mut offset = [0.0, 0.0];
@@ -588,5 +597,43 @@ mod tests {
         assert_eq!(bounds(&mut editor, c), c_before);
         let text = &editor.notice().expect("a toast").text;
         assert!(text.contains("locked or pinned"), "{text}");
+    }
+
+    #[test]
+    fn the_span_runs_between_the_outermost_edges_not_the_end_units_own() {
+        let (mut editor, group) = editor();
+        // Centres at 25, 60 and 100, but the middle one is wide and reaches 160, past the
+        // far edge of the one whose centre is last.
+        let ids = [
+            land(&mut editor, group, rect(10.0, 0.0, 30.0, 10.0)),
+            land(&mut editor, group, rect(-40.0, 20.0, 200.0, 10.0)),
+            land(&mut editor, group, rect(90.0, 40.0, 20.0, 10.0)),
+        ];
+        editor.select(ids.to_vec());
+        assert!(editor.distribute_selection(Distribute::Horizontally));
+        let boxes: Vec<Bounds> = ids.iter().map(|&id| bounds(&mut editor, id)).collect();
+        // The span is the outermost edges, -40 to 160, not the first and last units' own
+        // (10 to 110): the first in centre order starts at one end and the last ends at the
+        // other.
+        assert_eq!(boxes[0].min[0], -40.0);
+        assert_eq!(boxes[2].max[0], 160.0);
+        // In centre order the gaps are equal: here they are negative, as the units are wider
+        // together than the span.
+        let gap_a = boxes[1].min[0] - boxes[0].max[0];
+        let gap_b = boxes[2].min[0] - boxes[1].max[0];
+        assert!((gap_a - gap_b).abs() < 1e-9, "{gap_a} {gap_b}");
+    }
+
+    #[test]
+    fn an_open_edit_is_finished_first_so_the_buttons_still_work() {
+        let (mut editor, ids) = three();
+        let id = editor.begin_gesture("Rename");
+        assert!(editor.gesture_open());
+        assert!(editor.align_selection(Alignment::Left));
+        assert!(!editor.end_gesture(id), "the align ended it");
+        for &id in &ids {
+            assert_eq!(bounds(&mut editor, id).min[0], 10.0);
+        }
+        assert_eq!(editor.undo_label(), Some("Align Left"));
     }
 }
