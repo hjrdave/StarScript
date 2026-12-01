@@ -1,6 +1,7 @@
 //! Editor state around one Map: history, Selection, the active Group and tool, and the
 //! message bar. Every change to the Map goes through a Command here.
 
+mod align;
 mod arrange;
 mod boards;
 mod caches;
@@ -43,6 +44,7 @@ use crate::handles::Bounds;
 use crate::layer_tree::node_name;
 use crate::toast::Toasts;
 use crate::tools::ToolId;
+pub use align::{Alignment, Distribute};
 pub use arrange::Arrange;
 use caches::Caches;
 use clipboard::ClipboardSlot;

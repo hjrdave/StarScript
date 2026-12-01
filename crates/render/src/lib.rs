@@ -13,6 +13,7 @@ mod canvas;
 mod color;
 mod export_job;
 mod fill_texture;
+mod fill_thumbnail;
 mod gpu;
 mod land_thumbnail;
 mod ocean;
@@ -38,6 +39,9 @@ pub use canvas::{
 };
 pub use color::Color;
 pub use export_job::{ExportContext, ExportError, ExportJob, ExportStep};
+pub use fill_thumbnail::{
+    FILL_THUMBNAIL_PIXELS, FillThumbnailError, FillThumbnailer, fill_sample_map, fill_sample_size,
+};
 pub use gpu::{GpuCapabilities, Headless, HeadlessError, Suitability, device_limits};
 pub use land_thumbnail::{LandLook, LandThumbnailer, land_sample_map};
 pub use offscreen::{ReadbackError, RgbaImage, read_texture, render_to_image};

@@ -12,18 +12,18 @@
 <style>
 body{margin:0;background:#0B0C0E}
 a{color:#E3B85A}a:hover{color:#F0CF7A}
-.w{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,sans-serif;font-size:12px;line-height:16px;color:#ECE6D8;-webkit-font-smoothing:antialiased}
+.w{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,sans-serif;font-size:12px;line-height:16px;color:#F8FAFC;-webkit-font-smoothing:antialiased}
 .page{width:1440px;height:1760px;box-sizing:border-box;background:#121418;padding:56px 64px;display:flex;flex-direction:column;gap:36px}
 h2{margin:0 0 14px;font-size:13px;line-height:18px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:#E3B85A}
 .card{background:#1B1E23;border:1px solid #272B32;border-radius:12px;padding:20px 22px}
-.meta{font-size:11px;color:#9D9788;font-variant-numeric:tabular-nums}
+.meta{font-size:11px;color:#93939C;font-variant-numeric:tabular-nums}
 .mono{font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:11px}
 .tk{display:grid;grid-template-columns:28px 28px 170px 74px 74px minmax(0,1fr);gap:10px;align-items:center;height:28px;border-bottom:1px solid #23262C}
 .sw{width:28px;height:20px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
 .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.btn{height:26px;padding:0 10px;border-radius:6px;border:1px solid #3B414B;background:#262A31;color:#ECE6D8;font:inherit;font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;white-space:nowrap}
+.btn{height:26px;padding:0 10px;border-radius:6px;border:1px solid #3B414B;background:#262A31;color:#F8FAFC;font:inherit;font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;white-space:nowrap}
 .st{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
-.st .cap{font-size:11px;color:#9D9788}
+.st .cap{font-size:11px;color:#93939C}
 .num{display:inline-flex;align-items:center;height:22px;width:110px;background:#111317;border:1px solid #2E333B;border-radius:4px;padding:0 6px;gap:6px;font-variant-numeric:tabular-nums;box-sizing:border-box}
 .num i{font-style:normal;color:#8F8A7C;font-size:11px}
 .ovr{width:6px;height:6px;border-radius:50%;background:#E3B85A;flex:none}
@@ -34,7 +34,7 @@ h2{margin:0 0 14px;font-size:13px;line-height:18px;font-weight:600;letter-spacin
     <svg viewBox="0 0 64 64" width="52" height="52" aria-hidden="true"><circle cx="32" cy="32" r="27" fill="none" stroke="#8A6C2C" stroke-width="1.2"/><path d="M32 4l5 23 23 5-23 5-5 23-5-23-23-5 23-5Z" fill="#D4A84A"/><path d="M32 4l5 23-5 5ZM60 32l-23 5-5-5ZM32 60l-5-23 5-5ZM4 32l23-5 5 5Z" fill="#8A6C2C"/></svg>
     <div style="flex:1">
       <div style="font-family:Cinzel,serif;font-weight:600;font-size:34px;line-height:40px;letter-spacing:3px">StarScript Foundations</div>
-      <div style="color:#B4AE9F;font-size:13px;margin-top:6px">Ink-dark chrome, parchment content, one gold accent. The map is always the brightest thing on screen.</div>
+      <div style="color:#A1A1AA;font-size:13px;margin-top:6px">Ink-dark chrome, parchment content, one gold accent. The map is always the brightest thing on screen.</div>
     </div>
     <div class="meta" style="text-align:right">egui-ready: flat fills, 1px strokes,<br>rounded rects, at most one shadow per layer</div>
   </div>
@@ -48,13 +48,13 @@ h2{margin:0 0 14px;font-size:13px;line-height:18px;font-weight:600;letter-spacin
         <div class="tk">
           <span class="sw" style="background:{{t.d}}"></span>
           <span class="sw" style="background:{{t.l}}"></span>
-          <span class="mono" style="color:#ECE6D8">{{t.n}}</span>
-          <span class="mono" style="color:#B4AE9F">{{t.d}}</span>
-          <span class="mono" style="color:#B4AE9F">{{t.l}}</span>
+          <span class="mono" style="color:#F8FAFC">{{t.n}}</span>
+          <span class="mono" style="color:#A1A1AA">{{t.d}}</span>
+          <span class="mono" style="color:#A1A1AA">{{t.l}}</span>
           <span class="meta" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{t.u}}</span>
         </div>
       </sc-for>
-      <div class="meta" style="margin-top:12px">All text pairs ≥ 4.5:1 on their panel: text.primary 13.4:1, text.secondary 7.7:1, text.tertiary 5.8:1, gold text 11.3:1 on bg.panel (dark). Light tertiary 5.0:1.</div>
+      <div class="meta" style="margin-top:12px">All text pairs ≥ 4.5:1 on their panel: text.primary 16.0:1, text.secondary 6.5:1, text.tertiary 5.5:1, gold text 11.3:1 on bg.panel (dark). Light tertiary 5.0:1.</div>
     </div>
 
     <div style="flex:1;display:flex;flex-direction:column;gap:28px">
@@ -78,7 +78,7 @@ h2{margin:0 0 14px;font-size:13px;line-height:18px;font-weight:600;letter-spacin
           <div style="display:flex;align-items:baseline;gap:16px"><span class="meta" style="width:110px;flex:none">Title · 15/20 ·600</span><span style="font-size:15px;line-height:20px;font-weight:600">Export PNG</span></div>
           <div style="display:flex;align-items:baseline;gap:16px"><span class="meta" style="width:110px;flex:none">Heading · 13/18 ·600</span><span style="font-size:13px;line-height:18px;font-weight:600">Isles of Valdren</span></div>
           <div style="display:flex;align-items:baseline;gap:16px"><span class="meta" style="width:110px;flex:none">Body · 12/16</span><span>Roughness, Shore style, Layers — the default for all UI</span></div>
-          <div style="display:flex;align-items:baseline;gap:16px"><span class="meta" style="width:110px;flex:none">Caption · 11/14 (min)</span><span style="font-size:11px;line-height:14px;color:#B4AE9F">Zoom 84% · 1,284 Stamps · Frame 4.1 ms</span></div>
+          <div style="display:flex;align-items:baseline;gap:16px"><span class="meta" style="width:110px;flex:none">Caption · 11/14 (min)</span><span style="font-size:11px;line-height:14px;color:#A1A1AA">Zoom 84% · 1,284 Stamps · Frame 4.1 ms</span></div>
           <div style="display:flex;align-items:baseline;gap:16px"><span class="meta" style="width:110px;flex:none">Mono · 11/15</span><span class="mono" style="color:#C9C2B2">⌘⇧S  EADCB3  48213</span></div>
         </div>
         <div class="meta" style="margin-top:12px">UI: SF Pro (system) — Inter/Noto Sans fallback on Windows/Linux. Cinzel only for brand moments; map Label fonts never appear in chrome except the font picker. Numbers use tabular figures.</div>
@@ -124,7 +124,7 @@ h2{margin:0 0 14px;font-size:13px;line-height:18px;font-weight:600;letter-spacin
       <div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px">
         <sc-for list="{{icons}}" as="i" hint-placeholder-count="32">
           <div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0;border-radius:6px;background:#14161A">
-            <svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:20px;height:20px;color:#ECE6D8"><path d="{{i.d}}" stroke-width="{{i.sw}}"/></svg>
+            <svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:20px;height:20px;color:#F8FAFC"><path d="{{i.d}}" stroke-width="{{i.sw}}"/></svg>
             <span class="meta" style="font-size:11px;white-space:nowrap">{{i.n}}</span>
           </div>
         </sc-for>
@@ -135,7 +135,7 @@ h2{margin:0 0 14px;font-size:13px;line-height:18px;font-weight:600;letter-spacin
           <rect x="1.5" y="1.5" width="13" height="13" fill="none" stroke="#3A311C" stroke-width=".1"/>
           <path d="M11.5 2 14 4.5 8 10.5 5.5 8ZM5.5 8C3.5 8.3 3 10 2.5 13.5 6 13 7.7 12.5 8 10.5" fill="none" stroke="#F0CF7A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <div style="color:#B4AE9F;line-height:18px">16 px grid, 1.5 px stroke, round caps and joins, 1.5 px live-area inset. 14 px variant for layer rows. Drawn in <span class="mono">currentColor</span> so state colour comes from the parent. Kind icons (Landmass, Lake, Stamp, Label, Layer) are always paired with a name — never colour alone.</div>
+        <div style="color:#A1A1AA;line-height:18px">16 px grid, 1.5 px stroke, round caps and joins, 1.5 px live-area inset. 14 px variant for layer rows. Drawn in <span class="mono">currentColor</span> so state colour comes from the parent. Kind icons (Landmass, Lake, Stamp, Label, Layer) are always paired with a name — never colour alone.</div>
       </div>
     </div>
   </div>
@@ -149,15 +149,15 @@ h2{margin:0 0 14px;font-size:13px;line-height:18px;font-weight:600;letter-spacin
       <div class="st"><span class="cap">Active / pressed</span><button class="btn" style="background:#3A311C;border-color:#8A6C2C;color:#F0CF7A">Re-roll</button></div>
       <div class="st"><span class="cap">Focus</span><button class="btn" style="box-shadow:0 0 0 3px rgba(212,168,74,.35);border-color:#D4A84A">Re-roll</button></div>
       <div class="st"><span class="cap">Disabled</span><button class="btn" style="opacity:.45" disabled>Union</button></div>
-      <div class="st"><span class="cap">Locked</span><span class="btn" style="color:#9D9788"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:14px;height:14px;color:#ECE6D8"><path d="M5.5 7.5v-2a2.5 2.5 0 0 1 5 0v2"/><rect x="4" y="7.5" width="8" height="6" rx="1" style="fill:currentColor"/></svg>Background</span></div>
-      <div class="st"><span class="cap">Inherited lock</span><span class="btn" style="color:#9D9788;border-style:dashed"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:14px;height:14px;stroke-dasharray:1.6 1.6"><path d="M4 7.5h8v6H4ZM5.5 7.5v-2a2.5 2.5 0 0 1 5 0v2"/></svg>Parchment</span></div>
-      <div class="st"><span class="cap">Inherited value</span><span class="num" style="color:#B4AE9F;font-style:italic">Map default<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:12px;height:12px;margin-left:auto;color:#8F8A7C"><path d="M6 10 10 6M5 7.5 3.8 8.7a2.3 2.3 0 0 0 3.3 3.3L8.3 11M7.7 5l1.2-1.2a2.3 2.3 0 0 1 3.3 3.3L11 8.3"/></svg></span></div>
+      <div class="st"><span class="cap">Locked</span><span class="btn" style="color:#93939C"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:14px;height:14px;color:#F8FAFC"><path d="M5.5 7.5v-2a2.5 2.5 0 0 1 5 0v2"/><rect x="4" y="7.5" width="8" height="6" rx="1" style="fill:currentColor"/></svg>Background</span></div>
+      <div class="st"><span class="cap">Inherited lock</span><span class="btn" style="color:#93939C;border-style:dashed"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:14px;height:14px;stroke-dasharray:1.6 1.6"><path d="M4 7.5h8v6H4ZM5.5 7.5v-2a2.5 2.5 0 0 1 5 0v2"/></svg>Parchment</span></div>
+      <div class="st"><span class="cap">Inherited value</span><span class="num" style="color:#A1A1AA;font-style:italic">Map default<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:12px;height:12px;margin-left:auto;color:#8F8A7C"><path d="M6 10 10 6M5 7.5 3.8 8.7a2.3 2.3 0 0 0 3.3 3.3L8.3 11M7.7 5l1.2-1.2a2.3 2.3 0 0 1 3.3 3.3L11 8.3"/></svg></span></div>
       <div class="st"><span class="cap">Overridden value</span><span class="num" style="border-color:#8A6C2C"><span class="ovr"></span>3 <i>lines</i><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:12px;height:12px;margin-left:auto;color:#E3B85A"><path d="M3.5 6H10a3 3 0 0 1 0 6H7M6 3.5 3.5 6 6 8.5"/></svg></span></div>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px;color:#B4AE9F;line-height:18px">
-      <div><b style="color:#ECE6D8;font-weight:600">Never colour alone.</b> Active = gold fill + inset ring. Overridden = gold dot + reset arrow. Inherited = italic + link glyph. Locked = filled padlock; inherited lock = dashed padlock. Hidden = slashed eye + italic name.</div>
-      <div><b style="color:#ECE6D8;font-weight:600">Mixed values</b> show the word “Mixed” in tertiary italic. Scrubbing a mixed field offsets every selected Object relatively; typing sets them all.</div>
-      <div><b style="color:#ECE6D8;font-weight:600">Light theme</b> swaps the token column only. Gold darkens to #8A6414 to keep 5:1 on parchment panels; overlays (select.blue) darken to #2F78B8.</div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px;color:#A1A1AA;line-height:18px">
+      <div><b style="color:#F8FAFC;font-weight:600">Never colour alone.</b> Active = gold fill + inset ring. Overridden = gold dot + reset arrow. Inherited = italic + link glyph. Locked = filled padlock; inherited lock = dashed padlock. Hidden = slashed eye + italic name.</div>
+      <div><b style="color:#F8FAFC;font-weight:600">Mixed values</b> show the word “Mixed” in tertiary italic. Scrubbing a mixed field offsets every selected Object relatively; typing sets them all.</div>
+      <div><b style="color:#F8FAFC;font-weight:600">Light theme</b> swaps the token column only. Gold darkens to #8A6414 to keep 5:1 on parchment panels; overlays (select.blue) darken to #2F78B8.</div>
     </div>
   </div>
 
@@ -179,14 +179,14 @@ h2{margin:0 0 14px;font-size:13px;line-height:18px;font-weight:600;letter-spacin
     </div>
     <div style="flex:1;background:#1B1E23;border:1px solid #272B32;border-radius:12px;padding:16px;display:flex;gap:18px">
       <div style="width:220px">
-        <div style="font-weight:600;margin-bottom:8px">Layers <span style="font-weight:400;color:#9D9788">· dark</span></div>
+        <div style="font-weight:600;margin-bottom:8px">Layers <span style="font-weight:400;color:#93939C">· dark</span></div>
         <div style="height:26px;display:flex;align-items:center;gap:6px;padding:0 6px;border-radius:5px;background:#3A311C;box-shadow:inset 0 0 0 1px #6E5626"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:14px;height:14px;color:#F0CF7A"><path d="M3 6c0-2.5 3-3.5 5-2.5 2-1.5 5.5 0 5 3 1.5 2 0 5.5-3 5.5-2 1.8-6 1-6.5-1.5C2 9.5 2 7.5 3 6Z"/></svg>Valdren mainland</div>
-        <div style="height:26px;display:flex;align-items:center;gap:6px;padding:0 6px"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:14px;height:14px;color:#9D9788"><path d="M2 6c2-1.5 4 1.5 6 0s4 1.5 6 0M2 10c2-1.5 4 1.5 6 0s4 1.5 6 0"/></svg>Mere of Ash</div>
-        <div style="height:26px;display:flex;align-items:center;gap:6px;padding:0 6px;color:#9D9788;font-style:italic"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:14px;height:14px;stroke-dasharray:1.6 1.6"><path d="M4 7.5h8v6H4ZM5.5 7.5v-2a2.5 2.5 0 0 1 5 0v2"/></svg>Parchment</div>
+        <div style="height:26px;display:flex;align-items:center;gap:6px;padding:0 6px"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:14px;height:14px;color:#93939C"><path d="M2 6c2-1.5 4 1.5 6 0s4 1.5 6 0M2 10c2-1.5 4 1.5 6 0s4 1.5 6 0"/></svg>Mere of Ash</div>
+        <div style="height:26px;display:flex;align-items:center;gap:6px;padding:0 6px;color:#93939C;font-style:italic"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:14px;height:14px;stroke-dasharray:1.6 1.6"><path d="M4 7.5h8v6H4ZM5.5 7.5v-2a2.5 2.5 0 0 1 5 0v2"/></svg>Parchment</div>
       </div>
       <div style="flex:1">
         <div style="font-weight:600;margin-bottom:8px">Shore style</div>
-        <div style="display:flex;align-items:center;gap:8px;height:28px"><span style="width:80px;color:#B4AE9F">Outline</span><span style="color:#9D9788;font-style:italic">Map default · 1.8 px ink</span></div>
+        <div style="display:flex;align-items:center;gap:8px;height:28px"><span style="width:80px;color:#A1A1AA">Outline</span><span style="color:#93939C;font-style:italic">Map default · 1.8 px ink</span></div>
         <div style="display:flex;align-items:center;gap:8px;height:28px"><span style="width:80px;color:#F0CF7A;display:flex;align-items:center;gap:5px"><span class="ovr"></span>Ripples</span><span class="num" style="width:auto;border-color:#8A6C2C">3 lines</span></div>
         <div style="display:flex;gap:8px;margin-top:8px"><span class="btn" style="background:#D4A84A;border-color:#D4A84A;color:#1A1406;font-weight:600">Export</span><span class="btn">Cancel</span></div>
       </div>
@@ -206,9 +206,9 @@ class Component extends DCLogic {
       { n: 'bg.canvas', d: '#0F1114', l: '#D6CDB8', u: 'Pasteboard around the Map' },
       { n: 'border.subtle', d: '#272B32', l: '#D9CEB6', u: 'Panel dividers' },
       { n: 'border.strong', d: '#3B414B', l: '#BFB298', u: 'Controls, popovers, dialogs' },
-      { n: 'text.primary', d: '#ECE6D8', l: '#231E15', u: 'Labels, values' },
-      { n: 'text.secondary', d: '#B4AE9F', l: '#5A5040', u: 'Field labels, idle icons' },
-      { n: 'text.tertiary', d: '#9D9788', l: '#6E6452', u: 'Meta, inherited, hints' },
+      { n: 'text.primary', d: '#F8FAFC', l: '#231E15', u: 'Labels, values' },
+      { n: 'text.secondary', d: '#A1A1AA', l: '#5A5040', u: 'Field labels, idle icons' },
+      { n: 'text.tertiary', d: '#93939C', l: '#6E6452', u: 'Meta, inherited, hints' },
       { n: 'accent.gold', d: '#D4A84A', l: '#8A6414', u: 'Primary button, slider fill, active ring' },
       { n: 'accent.goldText', d: '#F0CF7A', l: '#7A5810', u: 'Active tool, overridden labels' },
       { n: 'accent.goldSubtle', d: '#3A311C', l: '#F1E2B8', u: 'Selected row, active tool fill' },

@@ -73,9 +73,9 @@ impl Palette {
         tab_divider: hex(0x2A2E35),
         border_subtle: hex(0x272B32),
         border_strong: hex(0x3B414B),
-        text_primary: hex(0xECE6D8),
-        text_secondary: hex(0xB4AE9F),
-        text_tertiary: hex(0x9D9788),
+        text_primary: hex(0xF8FAFC),
+        text_secondary: hex(0xA1A1AA),
+        text_tertiary: hex(0x93939C),
         gold: hex(0xD4A84A),
         gold_text: hex(0xF0CF7A),
         gold_subtle: hex(0x3A311C),
@@ -674,9 +674,9 @@ mod tests {
         // Figures quoted in Foundations.html, which rounds them loosely.
         let d = &Palette::DARK;
         for (fg, quoted) in [
-            (d.text_primary, 13.4),
-            (d.text_secondary, 7.7),
-            (d.text_tertiary, 5.8),
+            (d.text_primary, 16.0),
+            (d.text_secondary, 6.5),
+            (d.text_tertiary, 5.5),
             (d.gold_text, 11.3),
         ] {
             let ratio = contrast(fg, d.bg_panel);

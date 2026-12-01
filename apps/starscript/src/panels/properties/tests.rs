@@ -220,7 +220,7 @@ fn a_landmass_override_can_be_cleared_back_to_the_map_default() {
     assert!(harness.query_by_label("Use Map default").is_none());
 }
 
-/// Whether the finish switch shows `name` as the one picked.
+/// Whether the thumbnail button `name` (a finish or a texture) is ringed as the one picked.
 fn finish_picked(harness: &Harness<'static, Fixture>, name: &str) -> bool {
     harness
         .get_by_role_and_label(egui::accesskit::Role::RadioButton, name)
@@ -2683,14 +2683,10 @@ fn a_landmass_texture_is_picked_and_cleared() {
     fixture.editor.select(vec![island]);
     let mut harness = harness(fixture);
     open_tab(&mut harness, "Fill");
-    // No texture to begin with: the picker shows None and there are no fields.
+    // No texture to begin with: None is ringed and there are no fields.
+    assert!(finish_picked(&harness, "None"));
+    assert!(!finish_picked(&harness, "Parchment"));
     assert!(harness.query_by_label("Texture amount").is_none());
-    harness
-        .query_all_by_role(egui::accesskit::Role::ComboBox)
-        .find(|node| node.accesskit_node().value().as_deref() == Some("None"))
-        .expect("the texture picker")
-        .click();
-    harness.run();
     harness.get_by_label("Parchment").click();
     harness.run();
     let editor = &harness.state().editor;
@@ -2698,18 +2694,72 @@ fn a_landmass_texture_is_picked_and_cleared() {
     assert_eq!(texture.asset.to_string(), "test-pack/parchment");
     assert_eq!(texture.amount, 0.5);
     assert_eq!(editor.undo_label(), Some("Change Fill Style"));
+    assert!(finish_picked(&harness, "Parchment"));
+    assert!(!finish_picked(&harness, "None"));
     harness.get_by_label("Texture amount");
     harness.get_by_label("Texture scale");
 
     // None goes back to a flat fill.
-    harness
-        .query_all_by_role(egui::accesskit::Role::ComboBox)
-        .find(|node| node.accesskit_node().value().as_deref() == Some("Parchment"))
-        .expect("the texture picker")
-        .click();
-    harness.run();
     harness.get_by_label("None").click();
     harness.run();
+    assert!(fill_style_of(&harness.state().editor, island).is_flat());
+    assert!(finish_picked(&harness, "None"));
+}
+
+#[test]
+fn picking_another_texture_keeps_its_amount_and_scale() {
+    let (mut fixture, _, island) = fixture();
+    install_test_pack(&mut fixture.editor, false);
+    // A texture from a pack that isn't installed, with its own Amount and Scale.
+    let missing: ssmap_core::AssetRef = "gone-pack/sand".parse().unwrap();
+    let set = ssmap_core::FillTexture {
+        amount: 0.3,
+        scale: 64.0,
+        ..ssmap_core::FillTexture::new(missing.clone())
+    };
+    assert!(
+        fixture
+            .editor
+            .run(Command::SetFillStyle {
+                ids: vec![island],
+                style: Some(ssmap_core::FillStyle {
+                    texture: Some(set),
+                    ..ssmap_core::FillStyle::FLAT
+                }),
+            })
+            .is_ok()
+    );
+    fixture.editor.select(vec![island]);
+    let mut harness = harness(fixture);
+    open_tab(&mut harness, "Fill");
+    // It still shows, ringed, under its Asset name.
+    assert!(finish_picked(&harness, "gone-pack/sand"));
+    assert!(!finish_picked(&harness, "None"));
+
+    harness.get_by_label("Parchment").click();
+    harness.run();
+    let texture = fill_style_of(&harness.state().editor, island)
+        .texture
+        .expect("a texture");
+    assert_eq!(texture.asset.to_string(), "test-pack/parchment");
+    assert_eq!((texture.amount, texture.scale), (0.3, 64.0));
+    // Once it is no longer set, a texture that isn't installed is not offered.
+    assert!(harness.query_by_label("gone-pack/sand").is_none());
+}
+
+#[test]
+fn clicking_the_finish_already_picked_changes_nothing() {
+    let (mut fixture, _, island) = fixture();
+    fixture.editor.select(vec![island]);
+    let mut harness = harness(fixture);
+    open_tab(&mut harness, "Fill");
+    let before = harness.state().editor.undo_label().map(str::to_owned);
+    harness.get_by_label("Flat").click();
+    harness.run();
+    assert_eq!(
+        harness.state().editor.undo_label().map(str::to_owned),
+        before
+    );
     assert!(fill_style_of(&harness.state().editor, island).is_flat());
 }
 

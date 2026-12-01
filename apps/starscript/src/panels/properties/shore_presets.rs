@@ -151,17 +151,12 @@ pub(super) fn preset_row(
         }
     });
     let presets = ShoreStyle::presets(kind);
-    // Three to a row, the width of the panel, whatever the number of presets.
-    let gap = theme::SPACING[1];
-    let width = ((ui.available_width() - 2.0 * gap) / 3.0).max(24.0);
-    let [w, h] = SHORE_THUMBNAIL_SIZE.map(|n| n as f32);
-    let size = egui::vec2(width, width * h / w);
+    let size = thumbnail_size(ui, SHORE_THUMBNAIL_SIZE);
     let mut picked = None;
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = egui::vec2(gap, gap);
+    thumbnail_grid(ui, |ui| {
         for (name, style) in presets {
             let texture = thumbnail(ui.ctx(), kind, name, &style, sample);
-            if preset_button(ui, name, texture.as_ref(), size, current == Some(name)) {
+            if thumbnail_button(ui, name, texture.as_ref(), size, current == Some(name)) {
                 picked = Some(name);
             }
         }
@@ -169,8 +164,26 @@ pub(super) fn preset_row(
     picked
 }
 
-/// One preset: its thumbnail with its name under it, ringed in gold when `on`.
-fn preset_button(
+/// The size of a thumbnail button of `shape` (any width and height), three to a row across
+/// the width of the panel.
+pub(super) fn thumbnail_size(ui: &egui::Ui, shape: [u32; 2]) -> egui::Vec2 {
+    let gap = theme::SPACING[1];
+    let width = ((ui.available_width() - 2.0 * gap) / 3.0).max(24.0);
+    let [w, h] = shape.map(|n| n as f32);
+    egui::vec2(width, width * h / w)
+}
+
+/// Lays out thumbnail buttons in rows, wrapping to the next when one is full.
+pub(super) fn thumbnail_grid(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+    let gap = theme::SPACING[1];
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(gap, gap);
+        add(ui);
+    });
+}
+
+/// One choice: its thumbnail with its name under it, ringed in gold when `on`.
+pub(super) fn thumbnail_button(
     ui: &mut egui::Ui,
     name: &str,
     texture: Option<&egui::TextureHandle>,

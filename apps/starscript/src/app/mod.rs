@@ -199,6 +199,11 @@ impl MapMakerApp {
                 let installed = canvas_view::install(render_state, sprites.clone());
                 if installed {
                     properties::install_shore_thumbnails(&cc.egui_ctx, render_state);
+                    properties::install_fill_thumbnails(
+                        &cc.egui_ctx,
+                        render_state,
+                        sprites.clone(),
+                    );
                     properties::install_land_preview(&cc.egui_ctx, render_state, sprites.clone());
                 }
                 installed

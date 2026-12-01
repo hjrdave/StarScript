@@ -70,6 +70,10 @@ pub enum Command {
     SendBackward,
     BringToFront,
     SendToBack,
+    /// Lines the selected Objects up, or a lone one on its board.
+    Align(crate::editor::Alignment),
+    /// Spreads three or more selected Objects out with equal gaps.
+    Distribute(crate::editor::Distribute),
     /// The Window menu's entry for the Map in this tab.
     ShowTab(usize),
     Credits,
@@ -266,6 +270,8 @@ pub struct State {
     /// Bring Forward, Send Backward, Bring to Front and Send to Back would each change the
     /// Stacking order.
     pub can_arrange: [bool; 4],
+    pub can_align: bool,
+    pub can_distribute: bool,
     pub can_re_export: bool,
     /// Open Maps, in tab order.
     pub tabs: Vec<TabState>,
@@ -341,7 +347,8 @@ fn with_label(verb: &str, label: Option<&str>) -> String {
     }
 }
 
-/// The Object menu's entries.
+/// The Object menu's entries: combining, Variants, the Stacking order, then aligning and
+/// distributing (issue 772).
 fn object_entries(state: &State) -> Vec<Entry> {
     use Command::*;
     let map = state.has_map;
@@ -355,7 +362,22 @@ fn object_entries(state: &State) -> Vec<Entry> {
         item(SendBackward, "Send Backward", map && state.can_arrange[1]),
         item(BringToFront, "Bring to Front", map && state.can_arrange[2]),
         item(SendToBack, "Send to Back", map && state.can_arrange[3]),
+        Entry::Separator,
     ]
+    .into_iter()
+    .chain(
+        crate::editor::Alignment::ALL
+            .map(|align| item(Align(align), align.label(), map && state.can_align)),
+    )
+    .chain([Entry::Separator])
+    .chain(crate::editor::Distribute::ALL.map(|distribute| {
+        item(
+            Distribute(distribute),
+            distribute.label(),
+            map && state.can_distribute,
+        )
+    }))
+    .collect()
 }
 
 /// Every menu, in order, for the given state.
