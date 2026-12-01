@@ -77,6 +77,8 @@ pub struct Shell {
     properties_width: f32,
     /// The user collapsed Layers to its rail.
     layers_collapsed: bool,
+    /// The Layers panel's Show bounds toggle: selecting there draws the box on the Map.
+    show_bounds: bool,
     /// ⇥ hid both panels. Kept apart from the two flags above so that showing them again
     /// restores exactly what the user had collapsed.
     panels_hidden: bool,
@@ -167,6 +169,7 @@ impl Default for Shell {
             map_width: metrics::MAP_PANEL_DEFAULT,
             properties_width: metrics::PROPERTIES_PANEL_DEFAULT,
             layers_collapsed: true,
+            show_bounds: false,
             panels_hidden: false,
             window_width: FULL_WIDTH,
             layers_overlay: false,
@@ -182,6 +185,15 @@ impl Shell {
             .and_then(|json| serde_json::from_str::<Self>(&json).ok())
             .unwrap_or_default()
             .clamped()
+    }
+
+    /// Whether selecting in the Layers panel draws the selection's box on the Map.
+    pub fn show_bounds(&self) -> bool {
+        self.show_bounds
+    }
+
+    pub fn set_show_bounds(&mut self, on: bool) {
+        self.show_bounds = on;
     }
 
     #[allow(clippy::expect_used, reason = "shell state serialises")]

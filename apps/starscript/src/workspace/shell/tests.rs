@@ -62,6 +62,18 @@ fn the_sidebar_section_defaults_to_layers_and_is_stored() {
     assert!(json.contains("sidebar_section"));
 }
 
+#[test]
+fn show_bounds_defaults_off_and_is_stored() {
+    assert!(!Shell::default().show_bounds());
+    let old: Shell = serde_json::from_str(r#"{"layers_width": 300}"#).unwrap();
+    assert!(!old.show_bounds());
+    let mut shell = Shell::default();
+    shell.set_show_bounds(true);
+    let json = serde_json::to_string(&shell).unwrap();
+    let back: Shell = serde_json::from_str(&json).unwrap();
+    assert!(back.show_bounds());
+}
+
 fn expanded() -> Shell {
     let mut shell = Shell::default();
     shell.set_layers_collapsed(false);

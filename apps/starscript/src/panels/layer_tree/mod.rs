@@ -155,7 +155,7 @@ impl LayerTree {
     }
 
     /// Shows the tree. The sidebar's bottom bar sits under it, so it is not drawn here.
-    pub(crate) fn show(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
+    pub(crate) fn show(&mut self, ui: &mut egui::Ui, editor: &mut Editor, show_bounds: &mut bool) {
         let revision = editor.map().revision();
         if let Some(id) = editor.take_rename_request()
             && editor.map().contains(id)
@@ -174,7 +174,7 @@ impl LayerTree {
         self.live.apply(editor, Edit::default(), "", || {
             unreachable!("nothing changed")
         });
-        self.settings_row(ui, editor);
+        self.settings_row(ui, editor, show_bounds);
         let list_height = ui.available_height().max(ROW_HEIGHT);
         let mut scroll = egui::ScrollArea::vertical()
             .auto_shrink(false)

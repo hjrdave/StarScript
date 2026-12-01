@@ -170,6 +170,7 @@ icons! {
     Pin, "Pin", "pin";
     PinFilled, "Pin filled", "pin-filled";
     PinDashed, "Pin dashed", "pin-dashed";
+    ShowBounds, "Show bounds", "show-bounds";
 }
 
 /// Hand-hinted 1x replacements, by icon. None yet: the thinned 1 px stroke is crisp enough
