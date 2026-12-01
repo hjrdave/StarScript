@@ -106,18 +106,22 @@ jobs:
           permission-actions: read
           permission-checks: read
 
-      # Deterministic enforcement of the hard rule; does not rely on the model.
-      - name: Block PRs that touch .github/
+      # Deterministic enforcement of the hard rule; does not rely on the model. Protected are
+      # the files that run code in CI, in agent sessions or in the release build (#637,
+      # finding 7): .github/, .claude/, scripts/, the toolchain and lint/deny config, every
+      # Cargo.toml and Cargo.lock, and any build.rs. CODEOWNERS lists the same paths.
+      - name: Block PRs that touch protected paths
         id: protected
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           set -euo pipefail
+          protected='^(\.github/|\.claude/|scripts/|deny\.toml$|clippy\.toml$|rust-toolchain\.toml$)|(^|/)(Cargo\.toml|Cargo\.lock|build\.rs)$'
           hits=$(gh api --paginate "repos/$REPO/pulls/$PR/files" \
-                   --jq '.[] | .filename, (.previous_filename // empty)' | grep -E '^\.github/' || true)
+                   --jq '.[] | .filename, (.previous_filename // empty)' | grep -E "$protected" || true)
           if [ -n "$hits" ]; then
             gh pr review "$PR" --repo "$REPO" --request-changes --body "$(printf '%s\n\n%s\n\n%s' \
-              'This PR modifies files under `.github/`, which the automated reviewer will never approve.' \
+              'This PR modifies protected files (`.github/`, `.claude/`, `scripts/`, toolchain or Cargo files, `build.rs`), which the automated reviewer will never approve:' \
               "$hits" \
               'Labelled `needs-human`; a maintainer must review this.')"
             gh api -X POST "repos/$REPO/issues/$PR/labels" -f 'labels[]=needs-human' >/dev/null
@@ -156,7 +160,9 @@ jobs:
                  `gh run view` / `gh pr checks ${{ env.PR }}` to find the cause and cite it.
 
             HARD RULES
-            - Never approve if any changed file is under `.github/` (this is also pre-checked).
+            - Never approve if any changed file is protected: under `.github/`, `.claude/` or
+              `scripts/`, `deny.toml`, `clippy.toml`, `rust-toolchain.toml`, any `Cargo.toml` or
+              `Cargo.lock`, or any `build.rs` (this is also pre-checked).
             - Never approve unless the CI result is `success`.
             - Never merge. Merging is done by the workflow after your approval; do not run
               `gh pr merge`.
