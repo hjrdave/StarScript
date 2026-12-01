@@ -1,0 +1,48 @@
+# Fuzz targets for input from Map files and Asset packs (#637, #809). Not a workspace member:
+# normal builds, CI and the workspace's Cargo.lock are unchanged. See README.md.
+[package]
+name = "ssmap-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+# `test-support` lets the seed generator build a Map from Ops; `fuzzing` exposes the decoders.
+ssmap-core = { path = "../crates/core", features = ["test-support", "fuzzing"] }
+ssmap-render = { path = "../crates/render" }
+tempfile = "3.27"
+
+# Its own workspace, so the root workspace doesn't claim this crate.
+[workspace]
+
+[[bin]]
+name = "open_map"
+path = "fuzz_targets/open_map.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "outline_blob"
+path = "fuzz_targets/outline_blob.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "art_bytes"
+path = "fuzz_targets/art_bytes.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "make_seeds"
+path = "src/bin/make_seeds.rs"
+test = false
+doc = false
+bench = false

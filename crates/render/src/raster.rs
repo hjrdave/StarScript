@@ -52,6 +52,14 @@ impl Raster {
 /// against the header before any pixels are decoded, so a small file from a pack or a Map
 /// can't ask for a huge image.
 pub fn decode_png(data: &[u8], max_side: u32) -> Result<image::RgbaImage, image::ImageError> {
+    if !palette_is_whole(data) {
+        return Err(image::ImageError::Decoding(
+            image::error::DecodingError::new(
+                image::ImageFormat::Png.into(),
+                "the palette's length is not a multiple of 3",
+            ),
+        ));
+    }
     let mut reader =
         image::ImageReader::with_format(std::io::Cursor::new(data), image::ImageFormat::Png);
     let mut limits = image::Limits::default();
@@ -59,6 +67,24 @@ pub fn decode_png(data: &[u8], max_side: u32) -> Result<image::RgbaImage, image:
     limits.max_image_height = Some(max_side);
     reader.limits(limits);
     Ok(reader.decode()?.into_rgba8())
+}
+
+/// False if the PNG has a palette (`PLTE`) chunk whose length isn't a whole number of RGB
+/// entries. The `png` crate (0.18.1) panics on such a palette instead of returning an error
+/// (found by the `art_bytes` fuzz target, #809). Other damage is left to the decoder.
+fn palette_is_whole(data: &[u8]) -> bool {
+    let mut rest = data.get(8..).unwrap_or_default();
+    while let Some((head, after)) = rest.split_first_chunk::<8>() {
+        let len = u32::from_be_bytes([head[0], head[1], head[2], head[3]]) as usize;
+        match &head[4..] {
+            b"PLTE" => return len.is_multiple_of(3),
+            b"IDAT" | b"IEND" => return true,
+            _ => {}
+        }
+        // The chunk's data and its 4-byte CRC.
+        rest = after.get(len.saturating_add(4)..).unwrap_or_default();
+    }
+    true
 }
 
 /// Asset art that could not be loaded.
@@ -212,6 +238,57 @@ impl Art {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn crc32(bytes: &[u8]) -> u32 {
+        let mut crc = !0u32;
+        for &byte in bytes {
+            crc ^= u32::from(byte);
+            for _ in 0..8 {
+                crc = if crc & 1 == 1 {
+                    (crc >> 1) ^ 0xedb8_8320
+                } else {
+                    crc >> 1
+                };
+            }
+        }
+        !crc
+    }
+
+    /// A 1x1 palette PNG whose `PLTE` chunk holds `palette`, with correct CRCs.
+    fn palette_png(palette: &[u8]) -> Vec<u8> {
+        let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+        let mut chunk = |kind: &[u8; 4], data: &[u8]| {
+            png.extend_from_slice(&(data.len() as u32).to_be_bytes());
+            let start = png.len();
+            png.extend_from_slice(kind);
+            png.extend_from_slice(data);
+            let crc = crc32(&png[start..]);
+            png.extend_from_slice(&crc.to_be_bytes());
+        };
+        // 1x1, 8-bit, colour type 3 (palette).
+        chunk(b"IHDR", &[0, 0, 0, 1, 0, 0, 0, 1, 8, 3, 0, 0, 0]);
+        chunk(b"PLTE", palette);
+        // zlib stream of one row: filter byte 0, palette index 0.
+        chunk(
+            b"IDAT",
+            &[0x78, 0x9c, 0x63, 0x60, 0x00, 0x00, 0x00, 0x02, 0x00, 0x01],
+        );
+        chunk(b"IEND", &[]);
+        png
+    }
+
+    #[test]
+    fn a_palette_png_decodes() {
+        let image = decode_png(&palette_png(&[255, 0, 0]), MAX_RASTER_SIZE).unwrap();
+        assert_eq!(image.get_pixel(0, 0).0, [255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn a_palette_of_part_entries_is_an_error_not_a_panic() {
+        let damaged = palette_png(&[255, 0, 0, 7]);
+        assert!(decode_png(&damaged, MAX_RASTER_SIZE).is_err());
+        assert!(matches!(Art::from_bytes(&damaged), Err(ArtError::Png(_))));
+    }
 
     const RING: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10">
         <rect x="1" y="1" width="18" height="8" fill="none" stroke="black" stroke-width="2"/>

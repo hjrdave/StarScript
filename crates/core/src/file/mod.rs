@@ -74,6 +74,13 @@ mod migrate;
 
 pub use blob::BlobError;
 pub use journal::{Journal, JournalBase, JournalError, Recovered, recovery_path, remove_journal};
+
+/// Decodes the outline blob of a Landmass or Lake as stored in a Map file. Only for the fuzz
+/// targets in `fuzz/`; the file reader calls the decoder itself.
+#[cfg(feature = "fuzzing")]
+pub fn decode_outline_blob(bytes: &[u8]) -> Result<crate::MultiPolygon, BlobError> {
+    blob::decode(bytes)
+}
 use std::collections::HashMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
