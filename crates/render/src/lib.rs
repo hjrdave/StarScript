@@ -5,7 +5,8 @@
 //! golden tests read it back ([`render_to_image`]), so the screen and export share one path.
 //!
 //! Asset art is rasterised on the CPU ([`raster`]), given Silhouettes ([`silhouette`]) and
-//! packed into paged textures ([`atlas`]).
+//! packed into paged textures ([`atlas`]). [`pack_silhouettes`] writes a pack's Silhouettes
+//! to disk for the pack tools.
 
 // Stays `pub`: the atlas packing test in `tests/golden.rs` is an integration test.
 pub mod atlas;
@@ -17,6 +18,7 @@ mod fill_thumbnail;
 mod gpu;
 mod ocean;
 mod offscreen;
+pub mod pack_silhouettes;
 mod paint;
 mod png_writer;
 mod present;
