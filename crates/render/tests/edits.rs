@@ -344,7 +344,11 @@ fn a_tiled_export_after_edits_matches_the_canvas() {
     );
     assert_eq!(differing(&after_edits, &from_scratch), 0);
     // An export samples a few edge pixels slightly differently from the Canvas, edits or not
-    // (master does the same), so the two are compared with a little room.
-    assert_eq!(far_apart(&after_edits, &canvas), 0);
+    // (master does the same), so the two are compared with a little room. A tile's view is
+    // offset from the Canvas's, so an edge can round onto the other side of one of a pixel's
+    // four samples: on lavapipe that moves a pixel by a quarter of the contrast across the
+    // edge, far more than a few levels (#801). A missing or stale Object would differ in far
+    // more pixels than these bounds allow.
+    assert!(far_apart(&after_edits, &canvas) <= (WIDTH * HEIGHT / 10_000) as usize);
     assert!(differing(&after_edits, &canvas) <= (WIDTH * HEIGHT / 1000) as usize);
 }
