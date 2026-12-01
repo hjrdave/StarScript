@@ -66,9 +66,14 @@ pub enum Command {
     Subtract,
     SplitApart,
     ShuffleVariant,
+    BringForward,
+    SendBackward,
+    BringToFront,
+    SendToBack,
     /// The Window menu's entry for the Map in this tab.
     ShowTab(usize),
     Credits,
+    KeyboardShortcuts,
     CheckForUpdates,
     ToggleUpdateCheck,
 }
@@ -91,12 +96,17 @@ pub enum Key {
     Z,
     Plus,
     Minus,
+    /// The `[` key.
+    BracketLeft,
+    /// The `]` key.
+    BracketRight,
     /// The digit key `0` to `9`.
     Num(u8),
     Tab,
     Enter,
     Escape,
     Backspace,
+    Slash,
 }
 
 /// A key and its modifiers. `command` is ⌘ on macOS and Ctrl elsewhere.
@@ -137,6 +147,8 @@ impl Shortcut {
             (Key::Plus, _) => "+".to_owned(),
             (Key::Minus, true) => "−".to_owned(),
             (Key::Minus, false) => "-".to_owned(),
+            (Key::BracketLeft, _) => "[".to_owned(),
+            (Key::BracketRight, _) => "]".to_owned(),
             (Key::Num(n), _) => n.to_string(),
             (Key::Tab, true) => "⇥".to_owned(),
             (Key::Tab, false) => "Tab".to_owned(),
@@ -145,6 +157,7 @@ impl Shortcut {
             (Key::Escape, _) => "Esc".to_owned(),
             (Key::Backspace, true) => "⌫".to_owned(),
             (Key::Backspace, false) => "Backspace".to_owned(),
+            (Key::Slash, _) => "/".to_owned(),
         };
         if mac {
             // Apple's order: ⌥ ⇧ ⌘.
@@ -209,6 +222,11 @@ pub fn shortcut(command: Command) -> Option<Shortcut> {
         NewGroup => Shortcut::new(c, s, !a, Key::N),
         Group => Shortcut::new(c, !s, !a, Key::G),
         Ungroup => Shortcut::new(c, s, !a, Key::G),
+        BringForward => Shortcut::new(c, !s, !a, Key::BracketRight),
+        SendBackward => Shortcut::new(c, !s, !a, Key::BracketLeft),
+        BringToFront => Shortcut::new(c, s, !a, Key::BracketRight),
+        SendToBack => Shortcut::new(c, s, !a, Key::BracketLeft),
+        KeyboardShortcuts => Shortcut::new(c, !s, !a, Key::Slash),
         _ => return None,
     })
 }
@@ -245,6 +263,9 @@ pub struct State {
     pub can_combine: bool,
     pub can_split: bool,
     pub can_shuffle: bool,
+    /// Bring Forward, Send Backward, Bring to Front and Send to Back would each change the
+    /// Stacking order.
+    pub can_arrange: [bool; 4],
     pub can_re_export: bool,
     /// Open Maps, in tab order.
     pub tabs: Vec<TabState>,
@@ -318,6 +339,23 @@ fn with_label(verb: &str, label: Option<&str>) -> String {
         Some(label) if !label.is_empty() => format!("{verb} {label}"),
         _ => verb.to_owned(),
     }
+}
+
+/// The Object menu's entries.
+fn object_entries(state: &State) -> Vec<Entry> {
+    use Command::*;
+    let map = state.has_map;
+    vec![
+        item(Union, "Union", map && state.can_combine),
+        item(Subtract, "Subtract", map && state.can_combine),
+        item(SplitApart, "Split Apart", map && state.can_split),
+        item(ShuffleVariant, "Shuffle Variant", map && state.can_shuffle),
+        Entry::Separator,
+        item(BringForward, "Bring Forward", map && state.can_arrange[0]),
+        item(SendBackward, "Send Backward", map && state.can_arrange[1]),
+        item(BringToFront, "Bring to Front", map && state.can_arrange[2]),
+        item(SendToBack, "Send to Back", map && state.can_arrange[3]),
+    ]
 }
 
 /// Every menu, in order, for the given state.
@@ -439,12 +477,7 @@ pub fn menus(state: &State) -> Vec<Menu> {
         },
         Menu {
             title: "Object",
-            entries: vec![
-                item(Union, "Union", map && state.can_combine),
-                item(Subtract, "Subtract", map && state.can_combine),
-                item(SplitApart, "Split Apart", map && state.can_split),
-                item(ShuffleVariant, "Shuffle Variant", map && state.can_shuffle),
-            ],
+            entries: object_entries(state),
         },
         Menu {
             title: "Window",
@@ -453,6 +486,7 @@ pub fn menus(state: &State) -> Vec<Menu> {
         Menu {
             title: "Help",
             entries: vec![
+                item(KeyboardShortcuts, "Keyboard Shortcuts…", true),
                 item(Credits, "Credits…", true),
                 Separator,
                 item(
@@ -551,6 +585,10 @@ mod tests {
             ("Object", Command::Subtract),
             ("Object", Command::SplitApart),
             ("Object", Command::ShuffleVariant),
+            ("Object", Command::BringForward),
+            ("Object", Command::SendBackward),
+            ("Object", Command::BringToFront),
+            ("Object", Command::SendToBack),
         ] {
             assert!(!find(&m, title, command).enabled, "{command:?}");
         }
@@ -562,6 +600,7 @@ mod tests {
             can_combine: true,
             can_split: true,
             can_shuffle: true,
+            can_arrange: [true; 4],
             can_re_export: true,
             ..open()
         });
@@ -578,6 +617,10 @@ mod tests {
             ("Object", Command::Subtract),
             ("Object", Command::SplitApart),
             ("Object", Command::ShuffleVariant),
+            ("Object", Command::BringForward),
+            ("Object", Command::SendBackward),
+            ("Object", Command::BringToFront),
+            ("Object", Command::SendToBack),
         ] {
             assert!(find(&m, title, command).enabled, "{command:?}");
         }

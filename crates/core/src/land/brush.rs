@@ -9,7 +9,9 @@ use crate::geometry::{MultiPolygon, Point, Polygon};
 use crate::id::Id;
 use crate::map::Map;
 use crate::node::{Node, ObjectKind};
-use crate::roughness::{Roughness, RoughnessCache, roughen, roughen_chain, roughen_ring_of};
+use crate::roughness::{
+    Roughness, RoughnessCache, roughen, roughen_chain, roughen_from, roughen_ring_from,
+};
 
 use super::keep_coast::Origins;
 use super::{
@@ -405,19 +407,19 @@ pub fn preview_area(
             roughen(geometry, &map.defaults.roughness)
         }
         Command::AddRegion { id, region } => {
-            let geometry = outline_of(map, *id)?;
+            let (geometry, origin) = outline_of(map, *id)?;
             let rough = map.roughness(*id)?;
             let (after, origins) = union_with_origins(geometry, region);
             let before = roughness.outline(map, *id)?;
-            match changed_loops(geometry, &after, &origins, rough) {
+            match changed_loops(geometry, &after, &origins, rough, origin) {
                 Some(loops) => between(&loops, false),
-                None => between(&whole_loops(&after, &before, rough), false),
+                None => between(&whole_loops(&after, &before, rough, origin), false),
             }
         }
         Command::SubtractRegion { ids, region } => {
             let mut removed = MultiPolygon::default();
             for &id in ids {
-                let Some(geometry) = outline_of(map, id) else {
+                let Some((geometry, origin)) = outline_of(map, id) else {
                     continue;
                 };
                 if !intersects(geometry, region) {
@@ -425,14 +427,14 @@ pub fn preview_area(
                 }
                 let rough = map.roughness(id)?;
                 let cut = difference(geometry, region);
-                let gone = match removed_inside(geometry, &cut, region, rough) {
+                let gone = match removed_inside(geometry, &cut, region, rough, origin) {
                     Some(gone) => gone,
                     None => {
                         let (cut, origins) = difference_with_origins(geometry, region);
                         let before = roughness.outline(map, id)?;
-                        match changed_loops(geometry, &cut, &origins, rough) {
+                        match changed_loops(geometry, &cut, &origins, rough, origin) {
                             Some(loops) => between(&loops, true),
-                            None => between(&whole_loops(&cut, &before, rough), true),
+                            None => between(&whole_loops(&cut, &before, rough, origin), true),
                         }
                     }
                 };
@@ -455,6 +457,7 @@ fn removed_inside(
     cut: &MultiPolygon,
     region: &MultiPolygon,
     rough: &Roughness,
+    origin: Point,
 ) -> Option<MultiPolygon> {
     let bounds = region.bounds()?;
     let reach = 2.0 * rough.amount.max(0.0);
@@ -469,17 +472,13 @@ fn removed_inside(
     let mut islands: Vec<&Polygon> = Vec::new();
     let mut holes_after: Vec<&Vec<Point>> = Vec::new();
     let mut next = 0;
-    for (i, part) in geometry.0.iter().enumerate() {
+    for part in &geometry.0 {
         let found = next
             + cut
                 .0
                 .get(next..)?
                 .iter()
                 .position(|p| p.exterior == part.exterior)?;
-        // The first exterior fixes where roughening measures from, so it must stay first.
-        if i == 0 && found != 0 {
-            return None;
-        }
         islands.extend(&cut.0[next..found]);
         holes_after.extend(&cut.0[found].holes);
         next = found + 1;
@@ -490,7 +489,7 @@ fn removed_inside(
     let new = holes_after.iter().filter(|h| !holes_before.contains(h));
     let old = holes_before.iter().filter(|h| !holes_after.contains(h));
 
-    let rough_ring = |ring: &[Point]| roughen_ring_of(cut, ring, rough);
+    let rough_ring = |ring: &[Point]| roughen_ring_from(ring, rough, origin);
     let water = |ring: &[Point]| {
         MultiPolygon(vec![Polygon {
             exterior: rough_ring(ring).into_iter().rev().collect(),
@@ -519,18 +518,17 @@ fn removed_inside(
 /// coast between two unchanged vertices, back along the old one between the same two. Rings
 /// all new are loops as they are, and rings gone are loops run backwards.
 ///
-/// `None` when this can't be worked out locally: the edit moved the first vertex (which every
-/// edge's rough detail is measured from), or split a ring or joined two.
+/// Both sides are roughened from `origin`, the Object's
+/// [`roughness_origin`](ObjectKind::roughness_origin), which the edit keeps even when it moves
+/// the first vertex (#736). `None` when this can't be worked out locally: the edit split a ring
+/// or joined two.
 fn changed_loops(
     before: &MultiPolygon,
     after: &MultiPolygon,
     origins: &Origins,
     rough: &Roughness,
+    origin: Point,
 ) -> Option<Vec<Vec<Point>>> {
-    let first = |m: &MultiPolygon| m.0.first().and_then(|p| p.exterior.first()).copied();
-    if first(before) != first(after) {
-        return None;
-    }
     let old: Vec<&[Point]> = before.0.iter().flat_map(Polygon::rings).collect();
     let new: Vec<&[Point]> = after.0.iter().flat_map(Polygon::rings).collect();
     if new.len() != origins.len() {
@@ -541,17 +539,17 @@ fn changed_loops(
     for (ring, from) in new.iter().zip(origins) {
         let mut rings = from.iter().flatten().map(|&(r, _)| r);
         let Some(r) = rings.next() else {
-            loops.push(roughen_ring_of(after, ring, rough));
+            loops.push(roughen_ring_from(ring, rough, origin));
             continue;
         };
         if rings.any(|other| other != r) || std::mem::replace(&mut used[r], true) {
             return None;
         }
-        loops.extend(stretch_loops(before, after, old[r], ring, from, rough)?);
+        loops.extend(stretch_loops(old[r], ring, from, rough, origin)?);
     }
     for (r, ring) in old.iter().enumerate() {
         if !used[r] {
-            let mut gone = roughen_ring_of(before, ring, rough);
+            let mut gone = roughen_ring_from(ring, rough, origin);
             gone.reverse();
             loops.push(gone);
         }
@@ -559,15 +557,14 @@ fn changed_loops(
     Some(loops)
 }
 
-/// The loops of [`changed_loops`] for one ring of `after` and the ring of `before` it came
+/// The loops of [`changed_loops`] for one ring of the edited outline and the ring `old` it came
 /// from (`from` gives each vertex's index there).
 fn stretch_loops(
-    before: &MultiPolygon,
-    after: &MultiPolygon,
     old: &[Point],
     ring: &[Point],
     from: &[Option<(usize, usize)>],
     rough: &Roughness,
+    origin: Point,
 ) -> Option<Vec<Vec<Point>>> {
     let (n, m) = (old.len(), ring.len());
     let index = |k: usize| from[k % m].map(|(_, i)| i);
@@ -578,9 +575,9 @@ fn stretch_loops(
     };
     let Some(start) = (0..m).find(|&k| steady(k)) else {
         // Nothing of the old ring is left as it was: the whole ring is the change.
-        let mut gone = roughen_ring_of(before, old, rough);
+        let mut gone = roughen_ring_from(old, rough, origin);
         gone.reverse();
-        return Some(vec![roughen_ring_of(after, ring, rough), gone]);
+        return Some(vec![roughen_ring_from(ring, rough, origin), gone]);
     };
     let mut loops = Vec::new();
     let mut k = start;
@@ -606,8 +603,8 @@ fn stretch_loops(
             span => span,
         };
         let old_chain: Vec<Point> = (0..=span).map(|t| old[(i + t) % n]).collect();
-        let mut lap = roughen_chain(after, &new_chain, rough);
-        let back = roughen_chain(before, &old_chain, rough);
+        let mut lap = roughen_chain(&new_chain, rough, origin);
+        let back = roughen_chain(&old_chain, rough, origin);
         lap.extend(back.iter().rev().skip(1).take(back.len().saturating_sub(2)));
         loops.push(lap);
         k = end;
@@ -634,8 +631,13 @@ fn between(loops: &[Vec<Point>], taken: bool) -> MultiPolygon {
 /// Exact, but the whole coast goes through the boolean. Comparing the two roughened coasts
 /// with a plain difference is not exact now that they share long stretches vertex for vertex
 /// (#729): i_overlay then gives some of the change to the wrong side.
-fn whole_loops(after: &MultiPolygon, before: &MultiPolygon, rough: &Roughness) -> Vec<Vec<Point>> {
-    let mut loops: Vec<Vec<Point>> = roughen(after, rough)
+fn whole_loops(
+    after: &MultiPolygon,
+    before: &MultiPolygon,
+    rough: &Roughness,
+    origin: Point,
+) -> Vec<Vec<Point>> {
+    let mut loops: Vec<Vec<Point>> = roughen_from(after, rough, origin)
         .0
         .iter()
         .flat_map(Polygon::rings)
@@ -670,9 +672,10 @@ fn winding(loops: &[Vec<Point>], rule: FillRule) -> MultiPolygon {
     ))
 }
 
-fn outline_of(map: &Map, id: Id) -> Option<&MultiPolygon> {
+/// The outline of Landmass or Lake `id`, and where its Roughness is measured from.
+fn outline_of(map: &Map, id: Id) -> Option<(&MultiPolygon, Point)> {
     match map.node(id)? {
-        Node::Object(o) => o.kind.geometry(),
+        Node::Object(o) => Some((o.kind.geometry()?, o.kind.roughness_origin()?)),
         _ => None,
     }
 }
@@ -726,9 +729,11 @@ mod tests {
             } else {
                 difference_with_origins(&land, &region)
             };
-            let loops = changed_loops(&land, &after, &origins, &rough).expect("worked out locally");
+            let origin = crate::roughness::first_vertex(&land);
+            let loops =
+                changed_loops(&land, &after, &origins, &rough, origin).expect("worked out locally");
             let before = roughen(&land, &rough);
-            let grew = area(&roughen(&after, &rough)) - area(&before);
+            let grew = area(&roughen_from(&after, &rough, origin)) - area(&before);
             let added = area(&between(&loops, false));
             let taken = area(&between(&loops, true));
             assert!(added + taken > 0.0, "add = {add}");

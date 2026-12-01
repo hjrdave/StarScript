@@ -104,6 +104,7 @@ impl MapMakerApp {
             notices: &self.win.notices,
         };
         self.app.credits.show(&ctx, None);
+        self.app.shortcuts.show(&ctx);
         self.app.updates.show(&ctx);
         let actions = if start_page {
             self.win.home.start_page(ui, &data)

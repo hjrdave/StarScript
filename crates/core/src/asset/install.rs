@@ -21,7 +21,9 @@ const APP_NAME: &str = "StarScript Map Maker";
 /// 2. `assets/` beside the executable (the Windows installer and portable builds).
 /// 3. `../Resources/assets/` from the executable (a macOS app bundle).
 /// 4. `../lib/starscript-map-maker/assets/` from the executable (Linux `.deb` and AppImage).
-/// 5. The repository's `assets/`, for development builds.
+/// 5. The repository's `assets/`, for development builds, and for a release build only while
+///    the executable is inside the repository (`cargo run --release`). A packaged binary never
+///    looks there: the path is the build machine's, which another user may be able to create.
 pub fn assets_dir() -> PathBuf {
     let exe = std::env::current_exe().ok();
     resolve_assets_dir(
@@ -55,18 +57,44 @@ fn resolve_assets_dir(
     if let Some(dir) = env.filter(|dir| !dir.is_empty()) {
         return PathBuf::from(dir);
     }
-    let development = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
-    let beside_exe = exe.and_then(Path::parent).into_iter().flat_map(|bin| {
-        [
-            bin.join("assets"),
-            bin.join("../Resources/assets"),
-            bin.join("../lib/starscript-map-maker/assets"),
-        ]
-    });
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let development = workspace.join("assets");
+    let beside_exe: Vec<PathBuf> = exe
+        .and_then(Path::parent)
+        .into_iter()
+        .flat_map(|bin| {
+            [
+                bin.join("assets"),
+                bin.join("../Resources/assets"),
+                bin.join("../lib/starscript-map-maker/assets"),
+            ]
+        })
+        .collect();
+    if !uses_repo_assets(cfg!(debug_assertions), exe, &workspace) {
+        let first = beside_exe.first().cloned().unwrap_or_default();
+        return beside_exe
+            .into_iter()
+            .find(|dir| exists(dir))
+            .unwrap_or(first);
+    }
     beside_exe
+        .into_iter()
         .chain(std::iter::once(development.clone()))
         .find(|dir| exists(dir))
         .unwrap_or(development)
+}
+
+/// Whether the repository's `assets/` may be used: in a debug build, or when the executable
+/// sits inside the repository at `workspace`.
+fn uses_repo_assets(debug: bool, exe: Option<&Path>, workspace: &Path) -> bool {
+    debug
+        || exe.is_some_and(|exe| {
+            let canonical = |path: &Path| std::fs::canonicalize(path).ok();
+            matches!(
+                (canonical(exe), canonical(workspace)),
+                (Some(exe), Some(workspace)) if exe.starts_with(&workspace)
+            )
+        })
 }
 
 #[cfg(test)]
@@ -94,6 +122,28 @@ mod tests {
             dir,
             PathBuf::from("/Applications/S.app/Contents/MacOS/../Resources/assets")
         );
+    }
+
+    #[test]
+    fn a_release_build_uses_the_repo_only_from_inside_it() {
+        let repo = tempfile::tempdir().unwrap();
+        let exe = repo.path().join("target/release/ssmap");
+        std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        std::fs::write(&exe, "").unwrap();
+        assert!(uses_repo_assets(false, Some(&exe), repo.path()));
+
+        let elsewhere = tempfile::tempdir().unwrap();
+        let installed = elsewhere.path().join("ssmap");
+        std::fs::write(&installed, "").unwrap();
+        assert!(!uses_repo_assets(false, Some(&installed), repo.path()));
+        assert!(!uses_repo_assets(false, None, repo.path()));
+        // A workspace that doesn't exist on this machine, as on a user's, is never used.
+        assert!(!uses_repo_assets(
+            false,
+            Some(&installed),
+            &repo.path().join("missing")
+        ));
+        assert!(uses_repo_assets(true, Some(&installed), repo.path()));
     }
 
     #[test]

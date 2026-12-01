@@ -47,6 +47,9 @@ pub struct MapScene {
     built: Option<Built>,
     /// What each Stamp last drew, so an edit that leaves a Stamp alone does not rebuild it.
     stamps: HashMap<Id, CachedStamp>,
+    /// The paths of each Landmass's, Lake's and River's outline, so a change that leaves the
+    /// outline alone, such as a Shore setting, keeps them (#692).
+    outline_paths: HashMap<Id, OutlinePaths>,
     /// The Stamps of `built`, in the order of its Stamps.
     slot_ids: Vec<Id>,
     /// Where each of `slot_ids` is, made when an edit first needs it.
@@ -135,6 +138,43 @@ struct Replacement {
     new: Vec<VectorGroup>,
 }
 
+/// The paths drawn from one roughened outline. The same `Arc`s frame after frame let the
+/// tessellation cache see an unchanged path without walking its points, and spare building
+/// the paths again.
+struct OutlinePaths {
+    /// The roughened outline they were built from.
+    outline: Arc<MultiPolygon>,
+    /// The fill path of each part.
+    fills: Vec<Arc<Path>>,
+    /// The coast's stroke paths, made when first asked for.
+    coast: Option<Vec<Arc<Path>>>,
+    /// The build that last used them.
+    build: u64,
+}
+
+impl OutlinePaths {
+    fn new(outline: Arc<MultiPolygon>, build: u64) -> Self {
+        let fills = outline
+            .0
+            .iter()
+            .map(|polygon| Arc::new(polygon_path(polygon)))
+            .collect();
+        Self {
+            outline,
+            fills,
+            coast: None,
+            build,
+        }
+    }
+
+    fn coast(&mut self) -> Vec<Arc<Path>> {
+        let outline = &self.outline;
+        self.coast
+            .get_or_insert_with(|| coast_paths(outline).into_iter().map(Arc::new).collect())
+            .clone()
+    }
+}
+
 /// A Stamp's draw, and what it was built from.
 struct CachedStamp {
     /// The version of the Stamp when it was built.
@@ -158,6 +198,7 @@ impl MapScene {
             complete: false,
             built: None,
             stamps: HashMap::new(),
+            outline_paths: HashMap::new(),
             seen: HashSet::new(),
             slot_ids: Vec::new(),
             slots: None,
@@ -174,6 +215,7 @@ impl MapScene {
         self.layouts.clear();
         self.rings.clear();
         self.stamps.clear();
+        self.outline_paths.clear();
         self.built = None;
         self.paint = None;
     }
@@ -474,6 +516,8 @@ impl MapScene {
             let build = self.build;
             self.stamps.retain(|_, cached| cached.build == build);
         }
+        let build = self.build;
+        self.outline_paths.retain(|_, paths| paths.build == build);
         self.rings.end_build();
         self.slot_ids = slot_ids;
         self.slots = None;
@@ -987,8 +1031,20 @@ impl MapScene {
                 // cancel out.
                 let color = fill.faded(opacity);
                 let style = map.fill_style(id);
-                groups.extend(outline.0.iter().map(|polygon| {
-                    VectorGroup::fill(polygon_path(polygon), color, FillRule::EvenOdd)
+                let build = self.build;
+                let paths = match self.outline_paths.get_mut(&id) {
+                    Some(paths) if Arc::ptr_eq(&paths.outline, &outline) => {
+                        paths.build = build;
+                        paths
+                    }
+                    _ => self
+                        .outline_paths
+                        .entry(id)
+                        .insert_entry(OutlinePaths::new(outline.clone(), build))
+                        .into_mut(),
+                };
+                groups.extend(paths.fills.iter().map(|path| {
+                    VectorGroup::fill(path.clone(), color, FillRule::EvenOdd)
                         .with_style(style.clone())
                 }));
                 if let Some(shore) = map.shore(id) {
@@ -1014,8 +1070,11 @@ impl MapScene {
                     );
                     if shore.outline.width > 0.0 {
                         let paths = match river {
-                            Some(river) => vec![lines_path(&river.banks())],
-                            None => coast_paths(&outline),
+                            Some(river) => vec![Arc::new(lines_path(&river.banks()))],
+                            None => self.outline_paths.get_mut(&id).map_or_else(
+                                || coast_paths(&outline).into_iter().map(Arc::new).collect(),
+                                OutlinePaths::coast,
+                            ),
                         };
                         groups.push(strokes(
                             paths,
@@ -1207,16 +1266,16 @@ fn opacity_above(map: &Map, id: Id) -> f32 {
 }
 
 fn stroke(path: Path, color: Color, width: f32, opacity: f32) -> VectorGroup {
-    strokes(vec![path], color, width, opacity)
+    strokes(vec![Arc::new(path)], color, width, opacity)
 }
 
 /// One group stroking every path alike, drawn once per sample as one stroke would be.
-fn strokes(paths: Vec<Path>, color: Color, width: f32, opacity: f32) -> VectorGroup {
+fn strokes(paths: Vec<Arc<Path>>, color: Color, width: f32, opacity: f32) -> VectorGroup {
     VectorGroup {
         shapes: paths
             .into_iter()
             .map(|path| VectorShape {
-                path: Arc::new(path),
+                path,
                 color: color.faded(opacity),
                 paint: Paint::Stroke { width },
                 style: ssmap_core::FillStyle::FLAT,
@@ -2038,6 +2097,56 @@ mod tests {
         };
         assert!(shared(lands[0]) && shared(lands[2]));
         assert!(!shared(lands[1]));
+    }
+
+    /// A Shore change leaves every outline alone, so each Landmass draws its fill and coast
+    /// from the very paths it had: the tessellation cache then sees them unchanged without
+    /// walking their points (#692).
+    #[test]
+    fn a_shore_change_keeps_every_outlines_paths() {
+        let (mut map, lands) = map_with_land();
+        let mut scene = MapScene::new(Fonts::bundled());
+        let mut roughness = RoughnessCache::new();
+        let paths = |content: &Content| {
+            content
+                .groups()
+                .iter()
+                .filter(|g| g.object.is_some_and(|o| lands.contains(&o.id)) && !g.effect)
+                .flat_map(|g| g.shapes.iter().map(|shape| shape.path.clone()))
+                .collect::<Vec<_>>()
+        };
+        let before = paths(&scene.content(&map, &mut roughness));
+        let mut shore = map.shore(lands[0]).unwrap().clone();
+        shore.outline.width += 1.5;
+        map.execute(&Command::SetDefaultShore {
+            kind: ssmap_core::ShoreKind::Landmass,
+            shore,
+        })
+        .unwrap();
+        let content = scene.content(&map, &mut roughness);
+        let fresh = MapScene::new(Fonts::bundled()).content(&map, &mut RoughnessCache::new());
+        assert_same_content(&content, &fresh);
+        let after = paths(&content);
+        assert_eq!(before.len(), after.len());
+        assert!(before.len() >= 2 * lands.len(), "a fill and a coast each");
+        assert!(before.iter().zip(&after).all(|(a, b)| Arc::ptr_eq(a, b)));
+    }
+
+    #[test]
+    fn a_deleted_object_forgets_its_outline_paths() {
+        let (mut map, lands) = map_with_land();
+        let mut scene = MapScene::new(Fonts::bundled());
+        let mut roughness = RoughnessCache::new();
+        scene.content(&map, &mut roughness);
+        assert!(scene.outline_paths.contains_key(&lands[1]));
+        map.execute(&Command::Delete {
+            ids: vec![lands[1]],
+        })
+        .unwrap();
+        scene.invalidate();
+        scene.content(&map, &mut roughness);
+        assert!(!scene.outline_paths.contains_key(&lands[1]));
+        assert_eq!(scene.outline_paths.len(), lands.len() - 1);
     }
 
     #[test]

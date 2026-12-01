@@ -557,6 +557,17 @@ impl CanvasView {
                 editor.group_selection();
                 ui.close();
             }
+            ui.separator();
+            for (label, how) in ARRANGE_ITEMS {
+                if ui
+                    .add_enabled(editor.can_arrange(how), egui::Button::new(label))
+                    .clicked()
+                {
+                    editor.arrange_selection(how);
+                    ui.close();
+                }
+            }
+            ui.separator();
             if ui
                 .add_enabled(has_selection, egui::Button::new("Delete"))
                 .clicked()
@@ -908,6 +919,14 @@ impl egui_wgpu::CallbackTrait for CanvasCallback {
         }
     }
 }
+
+/// The arrange items of the right-click menus.
+pub(crate) const ARRANGE_ITEMS: [(&str, crate::editor::Arrange); 4] = [
+    ("Bring Forward", crate::editor::Arrange::Forward),
+    ("Send Backward", crate::editor::Arrange::Backward),
+    ("Bring to Front", crate::editor::Arrange::Front),
+    ("Send to Back", crate::editor::Arrange::Back),
+];
 
 #[cfg(test)]
 mod tests {

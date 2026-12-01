@@ -50,7 +50,7 @@ pub use shore_thumbnail::{
 };
 pub use sprite::{PLACEHOLDER_SIZE, Sprite, SpriteError, SpriteState, SpriteStore, placeholder};
 pub use stamp::{PlacedStamp, StampDraw};
-pub use text::{Fonts, LabelLayout};
+pub use text::{Fonts, LabelLayout, MAX_EMBEDDED_FONT_BYTES};
 pub use tiled::{ExportStatus, TiledExport, TiledExportError};
 pub use vector::{FillRule, Paint, Placement, TessellationCache, TessellationRebuild, VectorGroup};
 pub use view::View;

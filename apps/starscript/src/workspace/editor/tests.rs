@@ -1323,3 +1323,120 @@ fn the_land_brush_adds_to_the_last_selected_landmass() {
     editor.select(vec![lake]);
     assert_eq!(editor.land_brush_target(), None);
 }
+
+/// A Group holding `n` Stamps, bottom first.
+fn group_of_stamps(editor: &mut Editor, n: usize) -> (Id, Vec<Id>) {
+    let group = editor.new_empty_group().unwrap();
+    let ids = (0..n)
+        .map(|i| add_stamp(editor, group, i as f64, 0.0))
+        .collect();
+    (group, ids)
+}
+
+#[test]
+fn arrange_moves_one_place_or_to_the_end_as_one_named_undo_step() {
+    let mut editor = editor();
+    let (group, s) = group_of_stamps(&mut editor, 4);
+    editor.select(vec![s[1]]);
+    assert!(editor.arrange_selection(Arrange::Forward));
+    assert_eq!(editor.map.children(Some(group)), &[s[0], s[2], s[1], s[3]]);
+    assert_eq!(editor.undo_label(), Some("Bring Forward"));
+    assert!(editor.arrange_selection(Arrange::Back));
+    assert_eq!(editor.map.children(Some(group)), &[s[1], s[0], s[2], s[3]]);
+    assert_eq!(editor.undo_label(), Some("Send to Back"));
+    assert!(editor.arrange_selection(Arrange::Front));
+    assert_eq!(editor.map.children(Some(group)), &[s[0], s[2], s[3], s[1]]);
+    assert_eq!(editor.undo_label(), Some("Bring to Front"));
+    assert!(editor.arrange_selection(Arrange::Backward));
+    assert_eq!(editor.undo_label(), Some("Send Backward"));
+    assert_eq!(editor.map.children(Some(group)), &[s[0], s[2], s[1], s[3]]);
+    editor.undo();
+    assert_eq!(editor.map.children(Some(group)), &[s[0], s[2], s[3], s[1]]);
+}
+
+#[test]
+fn arrange_does_nothing_at_the_edge() {
+    let mut editor = editor();
+    let (group, s) = group_of_stamps(&mut editor, 3);
+    let steps = editor.history.undo_len();
+    editor.select(vec![s[2]]);
+    assert!(!editor.can_arrange(Arrange::Forward) && !editor.can_arrange(Arrange::Front));
+    assert!(editor.can_arrange(Arrange::Backward) && editor.can_arrange(Arrange::Back));
+    assert!(!editor.arrange_selection(Arrange::Front));
+    editor.select(vec![s[0]]);
+    assert!(!editor.can_arrange(Arrange::Backward) && !editor.can_arrange(Arrange::Back));
+    // The whole Group selected has nowhere to go either.
+    editor.select(s.clone());
+    assert!(!editor.can_arrange(Arrange::Forward) && !editor.can_arrange(Arrange::Back));
+    assert_eq!(editor.history.undo_len(), steps);
+    assert_eq!(editor.map.children(Some(group)), &s[..]);
+}
+
+#[test]
+fn arrange_keeps_the_relative_order_of_a_multiple_selection() {
+    let mut editor = editor();
+    let (group, s) = group_of_stamps(&mut editor, 5);
+    editor.select(vec![s[3], s[1]]);
+    assert!(editor.arrange_selection(Arrange::Forward));
+    assert_eq!(
+        editor.map.children(Some(group)),
+        &[s[0], s[2], s[1], s[4], s[3]]
+    );
+    editor.undo();
+    assert!(editor.arrange_selection(Arrange::Front));
+    assert_eq!(
+        editor.map.children(Some(group)),
+        &[s[0], s[2], s[4], s[1], s[3]]
+    );
+    editor.undo();
+    assert!(editor.arrange_selection(Arrange::Back));
+    assert_eq!(
+        editor.map.children(Some(group)),
+        &[s[1], s[3], s[0], s[2], s[4]]
+    );
+    // A block already at the top only moves down.
+    editor.undo();
+    editor.select(vec![s[3], s[4]]);
+    assert!(!editor.can_arrange(Arrange::Forward));
+    assert!(editor.arrange_selection(Arrange::Backward));
+    assert_eq!(
+        editor.map.children(Some(group)),
+        &[s[0], s[1], s[3], s[4], s[2]]
+    );
+}
+
+#[test]
+fn arrange_moves_each_node_within_its_own_group_in_one_undo_step() {
+    let mut editor = editor();
+    let (first, a) = group_of_stamps(&mut editor, 3);
+    let (second, b) = group_of_stamps(&mut editor, 3);
+    editor.select(vec![a[0], b[1]]);
+    let steps = editor.history.undo_len();
+    assert!(editor.arrange_selection(Arrange::Front));
+    assert_eq!(editor.history.undo_len(), steps + 1);
+    assert_eq!(editor.map.children(Some(first)), &[a[1], a[2], a[0]]);
+    assert_eq!(editor.map.children(Some(second)), &[b[0], b[2], b[1]]);
+    editor.undo();
+    assert_eq!(editor.map.children(Some(first)), &a[..]);
+    assert_eq!(editor.map.children(Some(second)), &b[..]);
+}
+
+#[test]
+fn arrange_leaves_locked_nodes_alone() {
+    let mut editor = editor();
+    let (group, s) = group_of_stamps(&mut editor, 3);
+    editor.select(vec![s[0]]);
+    editor.set_selection_locked(true);
+    assert!(!editor.can_arrange(Arrange::Front));
+    assert!(!editor.arrange_selection(Arrange::Front));
+    editor.select(vec![s[0], s[1]]);
+    assert!(editor.arrange_selection(Arrange::Front));
+    assert_eq!(editor.map.children(Some(group)), &[s[0], s[2], s[1]]);
+    // Inside a locked Group nothing moves.
+    editor.select(vec![s[1]]);
+    editor.undo();
+    editor.select(vec![group]);
+    editor.set_selection_locked(true);
+    editor.select(vec![s[1]]);
+    assert!(!editor.can_arrange(Arrange::Back));
+}

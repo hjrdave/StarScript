@@ -48,6 +48,19 @@ impl Raster {
     }
 }
 
+/// Decodes a PNG of at most `max_side` pixels on each side into RGBA. The limit is checked
+/// against the header before any pixels are decoded, so a small file from a pack or a Map
+/// can't ask for a huge image.
+pub fn decode_png(data: &[u8], max_side: u32) -> Result<image::RgbaImage, image::ImageError> {
+    let mut reader =
+        image::ImageReader::with_format(std::io::Cursor::new(data), image::ImageFormat::Png);
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(max_side);
+    limits.max_image_height = Some(max_side);
+    reader.limits(limits);
+    Ok(reader.decode()?.into_rgba8())
+}
+
 /// Asset art that could not be loaded.
 #[derive(Debug, thiserror::Error)]
 pub enum ArtError {
@@ -122,9 +135,10 @@ impl Art {
         Ok(Art::Svg(Box::new(tree)))
     }
 
+    /// Parses a PNG of at most [`MAX_RASTER_SIZE`] pixels a side, the most an SVG rasterises
+    /// to.
     pub fn from_png(data: &[u8]) -> Result<Self, ArtError> {
-        let image =
-            image::load_from_memory_with_format(data, image::ImageFormat::Png)?.into_rgba8();
+        let image = decode_png(data, MAX_RASTER_SIZE)?;
         let (width, height) = image.dimensions();
         let mut pixels = image.into_raw();
         for px in pixels.chunks_exact_mut(4) {
@@ -268,6 +282,58 @@ mod tests {
         assert_eq!(raster.pixel(0, 0), [100, 50, 25, 128]);
         assert_eq!(raster.pixel(1, 0), [10, 20, 30, 255]);
         assert_eq!(&raster.unpremultiplied()[..4], &[199, 100, 50, 128]);
+    }
+
+    /// A 1×1 PNG whose header claims `width` × `height`, with the header's checksum fixed up.
+    fn png_claiming(width: u32, height: u32) -> Vec<u8> {
+        let mut png = Vec::new();
+        image::write_buffer_with_format(
+            &mut std::io::Cursor::new(&mut png),
+            &[0, 0, 0, 255],
+            1,
+            1,
+            image::ExtendedColorType::Rgba8,
+            image::ImageFormat::Png,
+        )
+        .unwrap();
+        // The IHDR chunk: length at 8, type at 12, width at 16, height at 20, CRC at 29.
+        png[16..20].copy_from_slice(&width.to_be_bytes());
+        png[20..24].copy_from_slice(&height.to_be_bytes());
+        let crc = png[12..29].iter().fold(!0u32, |mut crc, &byte| {
+            crc ^= u32::from(byte);
+            for _ in 0..8 {
+                crc = if crc & 1 == 1 {
+                    (crc >> 1) ^ 0xedb8_8320
+                } else {
+                    crc >> 1
+                };
+            }
+            crc
+        });
+        png[29..33].copy_from_slice(&(!crc).to_be_bytes());
+        png
+    }
+
+    #[test]
+    fn a_png_claiming_a_huge_size_is_refused_before_decoding() {
+        for (width, height) in [
+            (MAX_RASTER_SIZE + 1, 1),
+            (1, MAX_RASTER_SIZE + 1),
+            (100_000, 100_000),
+        ] {
+            let png = png_claiming(width, height);
+            let error = Art::from_png(&png).err().unwrap();
+            assert!(
+                matches!(&error, ArtError::Png(image::ImageError::Limits(_))),
+                "{width} by {height}: {error}"
+            );
+            assert!(matches!(
+                decode_png(&png, MAX_RASTER_SIZE),
+                Err(image::ImageError::Limits(_))
+            ));
+        }
+        // A side equal to the limit is allowed.
+        assert!(decode_png(&png_claiming(1, 1), 1).is_ok());
     }
 
     #[test]

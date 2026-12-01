@@ -28,8 +28,8 @@ mod row;
 mod settings_row;
 pub(crate) use model::kind_icon;
 pub(crate) use model::{
-    DropTarget, Row, RowState, counts, footer_text, is_depth_sorted_stamp, move_command, node_name,
-    rows,
+    DropTarget, Row, RowState, counts, filtered_rows, footer_text, is_depth_sorted_stamp,
+    move_command, node_name, rows,
 };
 #[cfg(test)]
 mod tests;
@@ -41,8 +41,11 @@ pub(crate) struct LayerTree {
     renaming: Option<(Id, String)>,
     /// A row to scroll to on the next frame.
     scroll_to: Option<Id>,
-    /// Rows cached by Map revision and collapse state, so huge trees aren't walked every frame.
-    cache: Option<(u64, u64, Vec<Row>)>,
+    /// Rows cached by Map revision, collapse state and search, so huge trees aren't walked every
+    /// frame.
+    cache: Option<(u64, u64, String, Vec<Row>)>,
+    /// What the search field holds (issue 771). While it has text, only matching rows show.
+    query: String,
     /// Object and Group counts by Map revision, for the same reason.
     counts: Cell<Option<(u64, (usize, usize))>>,
     collapse_generation: u64,
@@ -95,6 +98,8 @@ enum Action {
     /// Hides, locks or pins the selection (the row first, if it is not part of it) in one
     /// Undo step.
     Flip(Id, settings_row::Toggle),
+    /// Restacks the selection (the row first, if it is not part of it).
+    Arrange(Id, crate::editor::Arrange),
     /// Wraps the selection in a Group.
     Group,
     /// Dissolves the selected Groups.
@@ -159,13 +164,9 @@ impl LayerTree {
         }
         // The generation the rows are built for; a Toggle later this frame bumps the live one.
         let rows_generation = self.collapse_generation;
-        let rows = match self.cache.take() {
-            Some((r, g, rows)) if r == revision && g == rows_generation => rows,
-            _ => rows(editor.map(), &self.collapsed),
-        };
-        if rows.is_empty() {
-            ui.weak("No Layers yet. Draw on the Map, or use New Group to add a Group.");
-        }
+        self.search_field(ui);
+        let filtering = !self.query.trim().is_empty();
+        let rows = self.visible_rows(ui, editor.map(), rows_generation);
 
         let mut actions = Vec::new();
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -187,7 +188,7 @@ impl LayerTree {
         }
         scroll.show_rows(ui, ROW_HEIGHT, rows.len(), |ui, range| {
             for row in &rows[range] {
-                self.row(ui, editor, *row, &mut actions);
+                self.row(ui, editor, *row, filtering, &mut actions);
             }
         });
 
@@ -221,6 +222,9 @@ impl LayerTree {
                 Action::Run(command) => {
                     let _ = editor.run(*command);
                 }
+                // While filtering every Group shows open; the tree's own state waits for the
+                // search to be cleared.
+                Action::Toggle(_) if filtering => {}
                 Action::Toggle(id) => {
                     if !self.collapsed.remove(&id) {
                         self.collapsed.insert(id);
@@ -264,6 +268,12 @@ impl LayerTree {
                     let ids = editor.selection().to_vec();
                     settings_row::apply_toggle(editor, &ids, toggle);
                 }
+                Action::Arrange(id, how) => {
+                    if !editor.is_selected(id) {
+                        editor.select(vec![id]);
+                    }
+                    editor.arrange_selection(how);
+                }
                 Action::Group => {
                     editor.group_selection();
                 }
@@ -293,8 +303,46 @@ impl LayerTree {
                 Action::CancelRename => self.renaming = None,
             }
         }
-        self.cache = Some((revision, rows_generation, rows));
+        self.cache = Some((revision, rows_generation, self.query.clone(), rows));
         self.confirm_delete_dialog(ui.ctx(), editor);
+    }
+
+    /// The rows to show, from the cache when the Map, the collapse state and the search are as
+    /// they were, and a word in their place when there are none.
+    fn visible_rows(&mut self, ui: &mut egui::Ui, map: &Map, generation: u64) -> Vec<Row> {
+        let filtering = !self.query.trim().is_empty();
+        let rows = match self.cache.take() {
+            Some((r, g, q, rows)) if r == map.revision() && g == generation && q == self.query => {
+                rows
+            }
+            _ if filtering => filtered_rows(map, &self.query),
+            _ => rows(map, &self.collapsed),
+        };
+        if rows.is_empty() {
+            ui.weak(if filtering {
+                "No Layers match."
+            } else {
+                "No Layers yet. Draw on the Map, or use New Group to add a Group."
+            });
+        }
+        rows
+    }
+
+    /// The search field above the tree. Escape, or its clear button, empties it.
+    fn search_field(&mut self, ui: &mut egui::Ui) {
+        let field = crate::search_box::SearchBox::new(
+            &mut self.query,
+            "Search Layers",
+            f32::INFINITY,
+            "layers",
+        )
+        .show(ui);
+        let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
+        if escape && (field.has_focus() || field.lost_focus()) {
+            self.query.clear();
+            field.surrender_focus();
+        }
+        ui.add_space(theme::SPACING[2]);
     }
 
     /// Opens the rename box on `id`, expanding the Groups around it and scrolling to its row.
