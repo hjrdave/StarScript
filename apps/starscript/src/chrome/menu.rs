@@ -110,6 +110,7 @@ pub enum Key {
     Enter,
     Escape,
     Backspace,
+    Slash,
 }
 
 /// A key and its modifiers. `command` is ⌘ on macOS and Ctrl elsewhere.
@@ -160,6 +161,7 @@ impl Shortcut {
             (Key::Escape, _) => "Esc".to_owned(),
             (Key::Backspace, true) => "⌫".to_owned(),
             (Key::Backspace, false) => "Backspace".to_owned(),
+            (Key::Slash, _) => "/".to_owned(),
         };
         if mac {
             // Apple's order: ⌥ ⇧ ⌘.
@@ -228,6 +230,7 @@ pub fn shortcut(command: Command) -> Option<Shortcut> {
         SendBackward => Shortcut::new(c, !s, !a, Key::BracketLeft),
         BringToFront => Shortcut::new(c, s, !a, Key::BracketRight),
         SendToBack => Shortcut::new(c, s, !a, Key::BracketLeft),
+        KeyboardShortcuts => Shortcut::new(c, !s, !a, Key::Slash),
         _ => return None,
     })
 }

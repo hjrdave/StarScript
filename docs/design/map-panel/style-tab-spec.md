@@ -38,9 +38,9 @@ the number, and never a literal colour.
 | Panel fill | `palette.bg_panel` | #1B1E23 |
 | Field fill | `palette.bg_field` | #111317 |
 | Dividers, field border | `palette.border_subtle` | #272B32 |
-| Primary text | `palette.text_primary` | #ECE6D8 |
-| Labels | `palette.text_secondary` | #B4AE9F |
-| Captions | `palette.text_tertiary` | #9D9788 |
+| Primary text | `palette.text_primary` | #F8FAFC |
+| Labels | `palette.text_secondary` | #A1A1AA |
+| Captions | `palette.text_tertiary` | #93939C |
 | Selected card ring, tab underline | `palette.gold` | #D4A84A |
 
 ## Layout, top to bottom

@@ -102,9 +102,7 @@ pub(crate) fn read_info(path: &Path) -> (Info, Option<egui::ColorImage>) {
 
 fn read_thumbnail(path: &Path) -> Option<egui::ColorImage> {
     let png = ssmap_core::file::read_preview(path).ok()??;
-    let image = image::load_from_memory_with_format(&png, image::ImageFormat::Png)
-        .ok()?
-        .to_rgba8();
+    let image = ssmap_render::raster::decode_png(&png, crate::recent::MAX_PREVIEW_SIDE).ok()?;
     let size = [image.width() as usize, image.height() as usize];
     Some(egui::ColorImage::from_rgba_unmultiplied(
         size,

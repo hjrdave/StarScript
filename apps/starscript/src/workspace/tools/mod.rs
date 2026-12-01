@@ -125,12 +125,34 @@ pub const ERASE_MODIFIER: &str = if cfg!(target_os = "macos") {
 /// canvas view and the tools in this module; the Keyboard Shortcuts window lists them.
 pub fn drawing_keys() -> Vec<(String, &'static str)> {
     let erase = ERASE_MODIFIER;
-    let duplicate = if cfg!(target_os = "macos") {
-        "Option-drag"
-    } else {
-        "Alt-drag"
-    };
+    let mac = cfg!(target_os = "macos");
+    let duplicate = if mac { "Option-drag" } else { "Alt-drag" };
+    let command = if mac { "⌘" } else { "Ctrl+" };
     vec![
+        ("Arrows".into(), "Nudge the selection 1 unit (Select tool)"),
+        ("Shift+arrows".into(), "Nudge the selection 10 units"),
+        ("Space-drag, middle-drag".into(), "Pan, whatever the tool"),
+        ("Shift-click".into(), "Add to or take from the selection"),
+        ("Shift while rotating".into(), "Turn in 15° steps"),
+        (
+            "Double-click".into(),
+            "Edit a Label's text, or an outline's points",
+        ),
+        (
+            "Double-click an edge".into(),
+            "Add a point there (editing points)",
+        ),
+        (format!("{erase}-click"), "A straight River stretch"),
+        (
+            "Shift-drag a Canvas edge".into(),
+            "Keep the aspect ratio (Canvas tool)",
+        ),
+        (
+            format!("{erase}-drag a Canvas edge"),
+            "Resize about the centre (Canvas tool)",
+        ),
+        (format!("{command}Y"), "Redo"),
+        ("Ctrl+Tab, Ctrl+Shift+Tab".into(), "Next or previous tab"),
         ("L".into(), "Paint Lasso (Land Brush)"),
         (
             "[  ]".into(),

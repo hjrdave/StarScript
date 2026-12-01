@@ -52,9 +52,9 @@ Never: project, element, symbol, folder (except real filesystem folders on the H
 - No window title text: the active tab identifies the file.
 - **Home tab**: 44 px, house icon, always first, can't be closed.
 - **Map tabs**: 220 px, flat, 1 px left divider `#2A2E35`. Text ellipsises.
-  - Inactive: text `#9D9788`, transparent.
+  - Inactive: text `#93939C`, transparent.
   - Hover: bg `#1D2025`, shows close × (16 px hit area).
-  - Active: bg `#23272E`, text `#ECE6D8` 500 weight, 2 px gold `#D4A84A` bottom inset line.
+  - Active: bg `#23272E`, text `#F8FAFC` 500 weight, 2 px gold `#D4A84A` bottom inset line.
   - Unsaved: 7 px gold dot where the × sits (× replaces it on hover).
 - **+** (40 px) = New Tab (⌘T): opens a blank tab with a start page (New Map card, recent Maps, Open…). A Map opened or created there takes that tab. New Map is ⌘N.
 - Overflow: tabs shrink 220 → 120 pt, then the strip scrolls with chevrons.

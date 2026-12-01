@@ -100,9 +100,12 @@ impl MapMakerApp {
                 properties_divider = Some(panel.response.rect);
             }
         }
+        let show_bounds = self.win.shell.show_bounds();
         let canvas = egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
-            .show(ui, |ui| tab.canvas_view.show(ui, &mut tab.editor));
+            .show(ui, |ui| {
+                tab.canvas_view.show(ui, &mut tab.editor, show_bounds)
+            });
         tool_dock::show(&ctx, canvas.response.rect, &mut tab.editor.active_tool);
         tab.editor.show_toasts(&ctx, canvas.response.rect);
         // After the Canvas, so the strips on its edges win the pointer over it.

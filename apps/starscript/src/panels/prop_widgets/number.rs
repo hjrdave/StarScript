@@ -179,7 +179,7 @@ pub fn scrub_field(ui: &mut egui::Ui, value: &mut f64, spec: &ScrubSpec<'_>) -> 
     ui.horizontal(|ui| {
         let (handle, value_rect, field) = match spec.handle {
             None => labelled_parts(ui, spec),
-            Some(glyph) => compact_parts(ui, spec, glyph),
+            Some(glyph) => compact_parts(ui, spec, glyph, *value),
         };
         scrub_drag(ui, &handle, &mut state, value, spec, &mut edit);
         scrub_value_box(ui, value_rect, &field, &mut state, value, spec, &mut edit);
@@ -216,11 +216,13 @@ fn labelled_parts(
 }
 
 /// One box with the handle at its left and the unit at its right: the handle's response,
-/// where the value goes and the response of the value part.
+/// where the value goes and the response of the value part. The unit is left out when
+/// `value` wouldn't fit beside it, as in a narrow field with a word for a handle.
 fn compact_parts(
     ui: &mut egui::Ui,
     spec: &ScrubSpec<'_>,
     glyph: Handle<'_>,
+    value: f64,
 ) -> (egui::Response, egui::Rect, egui::Response) {
     let palette = theme::palette(ui.ctx());
     let word_handle = matches!(glyph, Handle::Word(_));
@@ -280,14 +282,23 @@ fn compact_parts(
         rect.max,
     );
     if !spec.unit.is_empty() && !spec.mixed {
-        let unit = ui.painter().text(
-            egui::pos2(rect.right() - 6.0, rect.center().y),
-            egui::Align2::RIGHT_CENTER,
-            spec.unit.trim(),
+        let unit = ui.painter().layout_no_wrap(
+            spec.unit.trim().to_owned(),
             egui::FontId::proportional(theme::CAPTION),
             colour,
         );
-        value_rect.max.x = unit.left() - 2.0;
+        let shown = ui.painter().layout_no_wrap(
+            spec.format_bare(value),
+            egui::FontId::new(theme::MONO, theme::mono_family()),
+            colour,
+        );
+        let unit_left = rect.right() - 6.0 - unit.size().x;
+        // `paint_value` insets the value 6 points from the left of its rect.
+        if value_rect.left() + 6.0 + shown.size().x + 2.0 <= unit_left - 2.0 {
+            let pos = egui::pos2(unit_left, rect.center().y - unit.size().y / 2.0);
+            ui.painter().galley(pos, unit, colour);
+            value_rect.max.x = unit_left - 2.0;
+        }
     }
     let field = ui.interact(
         value_rect,
@@ -818,5 +829,36 @@ mod tests {
         }
         assert_eq!(slider_t(0.0, 100.0, 50.0, false), 0.5);
         assert_eq!(slider_t(0.0, 100.0, 500.0, true), 1.0);
+    }
+
+    /// Whether a compact "Amount" field `width` points wide paints its unit.
+    fn paints_unit(width: f32) -> bool {
+        let ctx = egui::Context::default();
+        theme::install(&ctx);
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            ui.set_max_width(width);
+            let mut value = 10.0;
+            scrub_field(
+                ui,
+                &mut value,
+                &ScrubSpec::new("Amount")
+                    .prefix("Amount")
+                    .unit(" u")
+                    .decimals(1),
+            );
+        });
+        output.textures_delta.clear();
+        output.shapes.iter().any(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) => text.galley.text() == "u",
+            _ => false,
+        })
+    }
+
+    /// A word handle leaves a narrow field too little room for the value and the unit both, so
+    /// the unit gives way rather than run into the value (#651).
+    #[test]
+    fn a_narrow_compact_field_drops_its_unit_before_the_value_runs_into_it() {
+        assert!(paints_unit(160.0));
+        assert!(!paints_unit(80.0));
     }
 }

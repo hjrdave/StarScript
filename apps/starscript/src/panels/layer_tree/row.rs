@@ -129,6 +129,7 @@ impl LayerTree {
         ui: &mut egui::Ui,
         editor: &Editor,
         row: Row,
+        filtering: bool,
         actions: &mut Vec<Action>,
     ) {
         let map = &editor.map();
@@ -178,7 +179,8 @@ impl LayerTree {
             actions.push(Action::StartRename(row.id));
         }
         // A Depth-sorted Group orders its own Stamps; they can still be dragged to another Group.
-        if response.dragged() {
+        // While a search filters the rows, a drop between them would be ambiguous: no dragging.
+        if response.dragged() && !filtering {
             response.dnd_set_drag_payload(row.id);
         }
         if is_depth_sorted_stamp(map, row.id) {
