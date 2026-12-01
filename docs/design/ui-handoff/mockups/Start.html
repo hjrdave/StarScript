@@ -11,32 +11,32 @@
 <style>
 body{margin:0;background:#0B0C0E}
 a{color:#E3B85A;text-decoration:none}a:hover{color:#F0CF7A}
-.w{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,sans-serif;font-size:12px;line-height:16px;color:#ECE6D8;-webkit-font-smoothing:antialiased}
+.w{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,sans-serif;font-size:12px;line-height:16px;color:#F8FAFC;-webkit-font-smoothing:antialiased}
 .win{position:relative;width:1440px;height:900px;box-sizing:border-box;background:#14161A;border:1px solid #30353D;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
 .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .sm{width:14px;height:14px}
-.btn{height:26px;padding:0 10px;border-radius:6px;border:1px solid #3B414B;background:#262A31;color:#ECE6D8;font:inherit;font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;white-space:nowrap}
+.btn{height:26px;padding:0 10px;border-radius:6px;border:1px solid #3B414B;background:#262A31;color:#F8FAFC;font:inherit;font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;white-space:nowrap}
 .btn.pri{background:#D4A84A;border-color:#D4A84A;color:#1A1406;font-weight:600}
 .rail{width:232px;flex:none;background:#1B1E23;border-right:1px solid #272B32;display:flex;flex-direction:column;padding:14px 8px;box-sizing:border-box;gap:2px}
-.nav{height:30px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:6px;color:#B4AE9F}
+.nav{height:30px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:6px;color:#A1A1AA}
 .nav.on{background:#3A311C;color:#F0CF7A;box-shadow:inset 0 0 0 1px #6E5626}
-.nav .c{margin-left:auto;font-size:11px;color:#9D9788;font-variant-numeric:tabular-nums}
-.navh{font-size:11px;font-weight:600;color:#9D9788;letter-spacing:.4px;text-transform:uppercase;padding:14px 10px 6px}
-.card{display:flex;flex-direction:column;gap:8px;border-radius:10px;padding:8px;text-decoration:none;color:#ECE6D8;position:relative}
+.nav .c{margin-left:auto;font-size:11px;color:#93939C;font-variant-numeric:tabular-nums}
+.navh{font-size:11px;font-weight:600;color:#93939C;letter-spacing:.4px;text-transform:uppercase;padding:14px 10px 6px}
+.card{display:flex;flex-direction:column;gap:8px;border-radius:10px;padding:8px;text-decoration:none;color:#F8FAFC;position:relative}
 .prev{height:160px;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px #2E333B;position:relative}
-.meta{font-size:11px;color:#9D9788;font-variant-numeric:tabular-nums}
+.meta{font-size:11px;color:#93939C;font-variant-numeric:tabular-nums}
 .open{position:absolute;left:8px;top:8px;font-size:11px;line-height:18px;padding:0 7px;border-radius:9px;background:rgba(20,22,26,.88);color:#D9D3C4;display:flex;align-items:center;gap:5px}
-.search{height:28px;width:260px;display:flex;align-items:center;gap:6px;background:#111317;border:1px solid #3B414B;border-radius:6px;padding:0 8px;color:#9D9788;box-sizing:border-box}
+.search{height:28px;width:260px;display:flex;align-items:center;gap:6px;background:#111317;border:1px solid #3B414B;border-radius:6px;padding:0 8px;color:#93939C;box-sizing:border-box}
 .titlebar{height:38px;flex:none;display:flex;align-items:stretch;background:#17191E;border-bottom:1px solid #272B32}
 .lights{display:flex;align-items:center;gap:8px;width:84px;padding-left:16px;box-sizing:border-box;flex:none}
 .lights span{width:12px;height:12px;border-radius:50%;display:block}
 .tabs{display:flex;align-items:stretch;flex:1;min-width:0}
-.tab{display:flex;align-items:center;gap:8px;width:220px;padding:0 10px 0 14px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#9D9788;font:inherit;box-sizing:border-box}
+.tab{display:flex;align-items:center;gap:8px;width:220px;padding:0 10px 0 14px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#93939C;font:inherit;box-sizing:border-box}
 .tab .tn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
-.tab.on{background:#23272E;color:#ECE6D8;font-weight:500;box-shadow:inset 0 -2px 0 #D4A84A}
+.tab.on{background:#23272E;color:#F8FAFC;font-weight:500;box-shadow:inset 0 -2px 0 #D4A84A}
 .tab.home{width:44px;padding:0;justify-content:center}
 .tab .tdot{width:7px;height:7px;border-radius:50%;background:#E3B85A;margin-right:5px}
-.ntab{width:40px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#9D9788;display:flex;align-items:center;justify-content:center;padding:0}
+.ntab{width:40px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#93939C;display:flex;align-items:center;justify-content:center;padding:0}
 </style>
 </helmet>
 <div class="w win">
@@ -59,7 +59,7 @@ a{color:#E3B85A;text-decoration:none}a:hover{color:#F0CF7A}
       <div class="navh">Folders</div>
       <a class="nav" href="#f1"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h4l1.5 1.5H14v6.5H2Z"/></svg>~/Documents/Maps<span class="c">6</span></a>
       <a class="nav" href="#f2"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h4l1.5 1.5H14v6.5H2Z"/></svg>Campaigns<span class="c">2</span></a>
-      <a class="nav" href="#addfolder" style="color:#9D9788"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Add folder…</a>
+      <a class="nav" href="#addfolder" style="color:#93939C"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Add folder…</a>
       <div class="navh">Library</div>
       <a class="nav" href="#packs"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 13 6 5l2.5 4 2-2.5 4 6.5Z"/></svg>Asset packs<span class="c">6</span></a>
       <a class="nav" href="#credits"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5"/></svg>Credits &amp; licences</a>
@@ -78,7 +78,7 @@ a{color:#E3B85A;text-decoration:none}a:hover{color:#F0CF7A}
       </div>
       <div style="padding:16px 24px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">
         <a class="card" href="NewMap.dc.html" aria-label="New Map">
-          <div class="prev" style="box-shadow:none;border:1px dashed #4A505B;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#B4AE9F;box-sizing:border-box">
+          <div class="prev" style="box-shadow:none;border:1px dashed #4A505B;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#A1A1AA;box-sizing:border-box">
             <svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:24px;height:24px;color:#E3B85A"><path d="M8 3v10M3 8h10"/></svg>New Map
           </div>
           <div style="padding:0 2px"><div style="font-weight:600;font-size:13px">Blank or from template</div><div class="meta">⌘N</div></div>
@@ -107,7 +107,7 @@ a{color:#E3B85A;text-decoration:none}a:hover{color:#F0CF7A}
         <svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:20px;height:20px;color:#E3B85A"><path d="M13.5 8A5.5 5.5 0 1 1 11.8 4M13.5 2v3h-3"/></svg>
         <div style="flex:1">
           <div style="font-weight:600;font-size:13px">Check for updates automatically?</div>
-          <div style="color:#B4AE9F;margin-top:2px">Once a day. Only the app version and platform are sent — never your maps. Change this any time in Settings.</div>
+          <div style="color:#A1A1AA;margin-top:2px">Once a day. Only the app version and platform are sent — never your maps. Change this any time in Settings.</div>
         </div>
         <button class="btn">Not now</button>
         <button class="btn pri">Check automatically</button>
