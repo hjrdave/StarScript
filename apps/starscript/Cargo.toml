@@ -78,7 +78,7 @@ icons = [
   "packaging/icons/128x128.png",
   "packaging/icons/256x256.png",
   "packaging/icons/512x512.png",
-  "packaging/icons/1024x1024.png",
+  "packaging/icons/512x512@2x.png",
   "packaging/icons/icon.ico",
 ]
 # Built-in Asset packs and fonts, read-only inside the install. `ssmap_core::asset::assets_dir`

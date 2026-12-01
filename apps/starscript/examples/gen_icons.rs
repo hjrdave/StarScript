@@ -32,9 +32,11 @@ fn png(side: u32) -> Vec<u8> {
 
 fn main() {
     let dir = std::env::args().nth(1).unwrap();
-    for s in [32, 128, 256, 512, 1024] {
+    for s in [32, 128, 256, 512] {
         std::fs::write(format!("{dir}/{s}x{s}.png"), png(s)).unwrap();
     }
+    // cargo-packager only maps a 1024 px PNG to a macOS icon type when it is named @2x.
+    std::fs::write(format!("{dir}/512x512@2x.png"), png(1024)).unwrap();
     let sizes = [16u32, 32, 48, 64, 128, 256];
     let imgs: Vec<_> = sizes.iter().map(|&s| png(s)).collect();
     let mut ico = vec![0, 0, 1, 0, sizes.len() as u8, 0];
