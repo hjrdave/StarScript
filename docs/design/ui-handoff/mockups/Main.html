@@ -12,65 +12,65 @@
 <style>
 body{margin:0;background:#0B0C0E}
 a{color:#E3B85A}a:hover{color:#F0CF7A}
-.w{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,sans-serif;font-size:12px;line-height:16px;color:#ECE6D8;-webkit-font-smoothing:antialiased}
+.w{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,sans-serif;font-size:12px;line-height:16px;color:#F8FAFC;-webkit-font-smoothing:antialiased}
 .win{position:relative;width:1440px;height:900px;box-sizing:border-box;background:#14161A;border:1px solid #30353D;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
 .tools{position:absolute;left:692px;bottom:40px;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:2px;padding:4px;background:#1B1E23;border:1px solid #3B414B;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .tsep{width:1px;height:20px;background:#2E333B;margin:0 3px}
-.tool{width:32px;height:30px;border:0;border-radius:6px;background:transparent;color:#B4AE9F;display:flex;align-items:center;justify-content:center;padding:0;position:relative;font:inherit}
-.tool.hov{background:#262A31;color:#ECE6D8}
+.tool{width:32px;height:30px;border:0;border-radius:6px;background:transparent;color:#A1A1AA;display:flex;align-items:center;justify-content:center;padding:0;position:relative;font:inherit}
+.tool.hov{background:#262A31;color:#F8FAFC}
 .tool.on{background:#3A311C;color:#F0CF7A;box-shadow:inset 0 0 0 1px #8A6C2C}
 .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .sm{width:14px;height:14px}
-.tip{position:absolute;bottom:42px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#2A2E36;border:1px solid #3B414B;border-radius:6px;padding:4px 6px 4px 8px;font-size:11px;color:#ECE6D8;display:flex;gap:8px;align-items:center;box-shadow:0 4px 12px rgba(0,0,0,.45);z-index:5}
+.tip{position:absolute;bottom:42px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#2A2E36;border:1px solid #3B414B;border-radius:6px;padding:4px 6px 4px 8px;font-size:11px;color:#F8FAFC;display:flex;gap:8px;align-items:center;box-shadow:0 4px 12px rgba(0,0,0,.45);z-index:5}
 .kbd{font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:11px;color:#C9C2B2;background:#1B1E23;border:1px solid #3B414B;border-radius:4px;padding:0 4px;line-height:15px}
-.btn{height:26px;padding:0 10px;border-radius:6px;border:1px solid #3B414B;background:#262A31;color:#ECE6D8;font:inherit;font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box}
+.btn{height:26px;padding:0 10px;border-radius:6px;border:1px solid #3B414B;background:#262A31;color:#F8FAFC;font:inherit;font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box}
 .seg{display:flex;background:#111317;border:1px solid #2E333B;border-radius:6px;padding:2px;gap:2px}
-.seg span{padding:1px 9px;border-radius:4px;color:#B4AE9F;line-height:16px;display:flex;align-items:center;justify-content:center;gap:5px;flex:1}
-.seg span.on{background:#33383F;color:#ECE6D8}
-.num{display:inline-flex;align-items:center;height:22px;background:#111317;border:1px solid #2E333B;border-radius:4px;padding:0 6px;gap:6px;font-variant-numeric:tabular-nums;color:#ECE6D8;box-sizing:border-box;min-width:56px}
+.seg span{padding:1px 9px;border-radius:4px;color:#A1A1AA;line-height:16px;display:flex;align-items:center;justify-content:center;gap:5px;flex:1}
+.seg span.on{background:#33383F;color:#F8FAFC}
+.num{display:inline-flex;align-items:center;height:22px;background:#111317;border:1px solid #2E333B;border-radius:4px;padding:0 6px;gap:6px;font-variant-numeric:tabular-nums;color:#F8FAFC;box-sizing:border-box;min-width:56px}
 .num i{font-style:normal;color:#8F8A7C;font-size:11px}
 .body{flex:1;display:flex;min-height:0}
 .layers{width:232px;flex:none;background:#1B1E23;border-right:1px solid #272B32;display:flex;flex-direction:column;min-height:0}
 .props{width:288px;flex:none;background:#1B1E23;border-left:1px solid #272B32;display:flex;flex-direction:column;overflow:hidden}
 .phead{height:34px;display:flex;align-items:center;gap:2px;padding:0 6px 0 12px;font-weight:600;border-bottom:1px solid #272B32;flex:none}
 .phead .sp{flex:1}
-.ibtn{width:24px;height:24px;border:0;border-radius:5px;background:transparent;color:#B4AE9F;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.ibtn{width:24px;height:24px;border:0;border-radius:5px;background:transparent;color:#A1A1AA;display:inline-flex;align-items:center;justify-content:center;padding:0}
 .tree{padding:6px 0;flex:1;overflow:hidden}
-.row{height:26px;display:flex;align-items:center;gap:5px;padding-right:2px;color:#ECE6D8;border-radius:5px;margin:0 4px 1px}
+.row{height:26px;display:flex;align-items:center;gap:5px;padding-right:2px;color:#F8FAFC;border-radius:5px;margin:0 4px 1px}
 .row .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.row .k{color:#9D9788}
+.row .k{color:#93939C}
 .row.sel{background:#3A311C;box-shadow:inset 0 0 0 1px #6E5626}
 .row.sel .k{color:#F0CF7A}
 .row.hov{background:#23272E}
 .row.dim .nm{color:#8F8A7C;font-style:italic}
-.row.lk .nm{color:#9D9788}
-.row.sum .nm{color:#B4AE9F}
+.row.lk .nm{color:#93939C}
+.row.sum .nm{color:#A1A1AA}
 .tw{width:14px;display:flex;justify-content:center;color:#8F8A7C;flex:none}
 .ra{display:flex;color:#8F8A7C}
 .ra .ibtn{width:20px;height:20px;color:#7F7A6D}
-.ra .ibtn.set{color:#ECE6D8}
-.meta{font-size:11px;color:#9D9788;font-variant-numeric:tabular-nums;white-space:nowrap}
-.chip{font-size:11px;line-height:16px;padding:0 5px;border-radius:4px;background:#262A31;color:#B4AE9F;display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.ra .ibtn.set{color:#F8FAFC}
+.meta{font-size:11px;color:#93939C;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip{font-size:11px;line-height:16px;padding:0 5px;border-radius:4px;background:#262A31;color:#A1A1AA;display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 .chip.gold{background:#3A311C;color:#F0CF7A}
 .canvas{flex:1;position:relative;background:#0F1114;overflow:hidden}
-.status{height:24px;flex:none;display:flex;align-items:center;gap:18px;padding:0 12px;background:#17191E;border-top:1px solid #272B32;font-size:11px;color:#9D9788;font-variant-numeric:tabular-nums}
+.status{height:24px;flex:none;display:flex;align-items:center;gap:18px;padding:0 12px;background:#17191E;border-top:1px solid #272B32;font-size:11px;color:#93939C;font-variant-numeric:tabular-nums}
 .status b{color:#D9D3C4;font-weight:500}
 .sec{border-bottom:1px solid #272B32;padding:6px 12px 10px}
 .sec.tool{background:#1F1D17}
-.sech{display:flex;align-items:center;gap:6px;height:28px;font-weight:600;color:#ECE6D8}
+.sech{display:flex;align-items:center;gap:6px;height:28px;font-weight:600;color:#F8FAFC}
 .sech .sp{flex:1}
 .sech .tw{width:12px}
 .fld{display:flex;align-items:center;gap:8px;min-height:28px}
-.fld>label{width:78px;color:#B4AE9F;flex:none;display:flex;align-items:center;gap:5px}
+.fld>label{width:78px;color:#A1A1AA;flex:none;display:flex;align-items:center;gap:5px}
 .fld .grow{flex:1;display:flex;align-items:center;gap:8px;min-width:0}
-.inh{color:#9D9788;font-style:italic}
+.inh{color:#93939C;font-style:italic}
 .ovr{width:6px;height:6px;border-radius:50%;background:#E3B85A;flex:none}
 .sw{width:18px;height:18px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);flex:none}
 .slider{flex:1;height:4px;background:#2E333B;border-radius:2px;position:relative}
 .slider b{position:absolute;left:0;top:0;bottom:0;background:#C99D42;border-radius:2px}
-.slider i{position:absolute;top:-5px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#ECE6D8;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.slider i{position:absolute;top:-5px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#F8FAFC;box-shadow:0 1px 3px rgba(0,0,0,.5)}
 .txt{height:24px;flex:1;display:flex;align-items:center;background:#111317;border:1px solid #2E333B;border-radius:4px;padding:0 8px;box-sizing:border-box;min-width:0}
-.crumb{display:flex;align-items:center;gap:4px;padding:8px 12px 0;font-size:11px;color:#9D9788}
+.crumb{display:flex;align-items:center;gap:4px;padding:8px 12px 0;font-size:11px;color:#93939C}
 .tips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:2px 0 6px}
 .tp{height:36px;background:#23272E;border:1px solid #2E333B;border-radius:5px;display:flex;align-items:center;justify-content:center}
 .tp.on{background:#2E2816;box-shadow:0 0 0 2px #D4A84A}
@@ -78,14 +78,14 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
 .lights{display:flex;align-items:center;gap:8px;width:84px;padding-left:16px;box-sizing:border-box;flex:none}
 .lights span{width:12px;height:12px;border-radius:50%;display:block}
 .tabs{display:flex;align-items:stretch;flex:1;min-width:0}
-.tab{display:flex;align-items:center;gap:8px;width:220px;padding:0 10px 0 14px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#9D9788;font:inherit;box-sizing:border-box}
+.tab{display:flex;align-items:center;gap:8px;width:220px;padding:0 10px 0 14px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#93939C;font:inherit;box-sizing:border-box}
 .tab .tn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
-.tab.on{background:#23272E;color:#ECE6D8;font-weight:500;box-shadow:inset 0 -2px 0 #D4A84A}
+.tab.on{background:#23272E;color:#F8FAFC;font-weight:500;box-shadow:inset 0 -2px 0 #D4A84A}
 .tab.hov{background:#1D2025;color:#D9D3C4}
 .tab.home{width:44px;padding:0;justify-content:center}
-.tab .tx{width:18px;height:18px;display:flex;align-items:center;justify-content:center;border-radius:4px;color:#B4AE9F}
+.tab .tx{width:18px;height:18px;display:flex;align-items:center;justify-content:center;border-radius:4px;color:#A1A1AA}
 .tab .tdot{width:7px;height:7px;border-radius:50%;background:#E3B85A;margin-right:5px}
-.ntab{width:40px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#9D9788;display:flex;align-items:center;justify-content:center;padding:0}
+.ntab{width:40px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#93939C;display:flex;align-items:center;justify-content:center;padding:0}
 </style>
 </helmet>
 <div class="w win">
@@ -128,11 +128,11 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
         <div class="row"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4.5 10 8l-3.5 3.5"/></svg></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 5.5 8 8.5 2 5.5ZM2 8.5l6 3 6-3"/></svg><span class="nm">Labels</span><span class="meta">14</span></div>
         <div class="row"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 5.5 8 8.5 2 5.5ZM2 8.5l6 3 6-3"/></svg><span class="nm">Vegetation</span>
           <span title="Clipped to Landmass" aria-label="Clipped to Landmass" style="color:#7FB6E6;display:flex"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v7a2 2 0 0 0 2 2h7.5M11 9l2.5 2.5L11 14"/></svg></span>
-          <span title="Depth-sorted" aria-label="Depth-sorted" style="color:#B4AE9F;display:flex"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M3 11l2 2 2-2M11 13V3M9 5l2-2 2 2"/></svg></span>
+          <span title="Depth-sorted" aria-label="Depth-sorted" style="color:#A1A1AA;display:flex"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M3 11l2 2 2-2M11 13V3M9 5l2-2 2 2"/></svg></span>
           <span class="meta">80%</span></div>
         <div class="row sum" style="padding-left:16px"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4.5 10 8l-3.5 3.5"/></svg></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 13 6 5l2.5 4 2-2.5 4 6.5Z"/></svg><span class="nm">Forests</span><span class="meta">1,284</span></div>
         <div class="row sum" style="padding-left:16px"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4.5 10 8l-3.5 3.5"/></svg></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 13 6 5l2.5 4 2-2.5 4 6.5Z"/></svg><span class="nm">Grasslands</span><span class="meta">402</span></div>
-        <div class="row"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4.5 10 8l-3.5 3.5"/></svg></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 5.5 8 8.5 2 5.5ZM2 8.5l6 3 6-3"/></svg><span class="nm">Mountains</span><span title="Depth-sorted" aria-label="Depth-sorted" style="color:#B4AE9F;display:flex"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M3 11l2 2 2-2M11 13V3M9 5l2-2 2 2"/></svg></span><span class="meta">46</span></div>
+        <div class="row"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4.5 10 8l-3.5 3.5"/></svg></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 5.5 8 8.5 2 5.5ZM2 8.5l6 3 6-3"/></svg><span class="nm">Mountains</span><span title="Depth-sorted" aria-label="Depth-sorted" style="color:#A1A1AA;display:flex"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M3 11l2 2 2-2M11 13V3M9 5l2-2 2 2"/></svg></span><span class="meta">46</span></div>
         <div class="row"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 5.5 8 8.5 2 5.5ZM2 8.5l6 3 6-3"/></svg><span class="nm">Land &amp; Water</span><svg class="ic sm" viewBox="0 0 16 16" aria-label="Active layer" role="img" style="color:#E3B85A"><circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="1.5" style="fill:currentColor"/></svg></div>
         <div class="row sel" style="padding-left:16px"><span class="tw"></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6c0-2.5 3-3.5 5-2.5 2-1.5 5.5 0 5 3 1.5 2 0 5.5-3 5.5-2 1.8-6 1-6.5-1.5C2 9.5 2 7.5 3 6Z"/></svg><span class="nm">Valdren mainland</span><span class="ra"><button class="ibtn set" aria-label="Hide"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8C3 5 5.3 3.5 8 3.5S13 5 14.5 8C13 11 10.7 12.5 8 12.5S3 11 1.5 8Z"/><circle cx="8" cy="8" r="2"/></svg></button></span></div>
         <div class="row hov" style="padding-left:16px"><span class="tw"></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6c0-2.5 3-3.5 5-2.5 2-1.5 5.5 0 5 3 1.5 2 0 5.5-3 5.5-2 1.8-6 1-6.5-1.5C2 9.5 2 7.5 3 6Z"/></svg><span class="nm">Isle of Mor</span><span class="ra"><button class="ibtn" aria-label="Hide"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8C3 5 5.3 3.5 8 3.5S13 5 14.5 8C13 11 10.7 12.5 8 12.5S3 11 1.5 8Z"/><circle cx="8" cy="8" r="2"/></svg></button><button class="ibtn" aria-label="Lock"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 7.5h8v6H4ZM5.5 7.5v-2a2.5 2.5 0 0 1 5 0"/></svg></button></span></div>
@@ -142,7 +142,7 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
         <div class="row lk" style="padding-left:16px"><span class="tw"></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/></svg><span class="nm">Parchment</span><span class="ra"><span class="ibtn" title="Locked by parent" aria-label="Locked by parent"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true" style="stroke-dasharray:1.6 1.6"><path d="M4 7.5h8v6H4ZM5.5 7.5v-2a2.5 2.5 0 0 1 5 0v2"/></svg></span></span></div>
         <div class="row lk" style="padding-left:16px"><span class="tw"></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6c2-1.5 4 1.5 6 0s4 1.5 6 0M2 10c2-1.5 4 1.5 6 0s4 1.5 6 0"/></svg><span class="nm">Sea texture</span><span class="ra"><span class="ibtn" title="Locked by parent" aria-label="Locked by parent"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true" style="stroke-dasharray:1.6 1.6"><path d="M4 7.5h8v6H4ZM5.5 7.5v-2a2.5 2.5 0 0 1 5 0v2"/></svg></span></span></div>
       </div>
-      <div style="border-top:1px solid #272B32;padding:8px 12px;font-size:11px;color:#9D9788">1,746 Objects · 9 Layers</div>
+      <div style="border-top:1px solid #272B32;padding:8px 12px;font-size:11px;color:#93939C">1,746 Objects · 9 Layers</div>
     </div>
 
     <!-- Canvas -->
@@ -192,11 +192,11 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
           <path d="M608 352h8M612 348v8" stroke="#FFFFFF" stroke-width="1.2"/>
         </svg>
       </div>
-      <div style="position:absolute;left:722px;top:482px;display:flex;align-items:center;gap:8px;background:rgba(20,22,26,.92);border:1px solid #3B414B;border-radius:6px;padding:4px 8px;font-size:11px;color:#ECE6D8;box-shadow:0 4px 12px rgba(0,0,0,.4);white-space:nowrap">
-        <span style="color:#F0CF7A;font-weight:600">Paint</span><span style="color:#9D9788">48 px</span><span style="color:#9D9788">→ Valdren mainland</span>
+      <div style="position:absolute;left:722px;top:482px;display:flex;align-items:center;gap:8px;background:rgba(20,22,26,.92);border:1px solid #3B414B;border-radius:6px;padding:4px 8px;font-size:11px;color:#F8FAFC;box-shadow:0 4px 12px rgba(0,0,0,.4);white-space:nowrap">
+        <span style="color:#F0CF7A;font-weight:600">Paint</span><span style="color:#93939C">48 px</span><span style="color:#93939C">→ Valdren mainland</span>
       </div>
       <div role="listbox" aria-label="Zoom level" style="position:absolute;right:12px;bottom:46px;width:196px;background:#24282F;border:1px solid #3B414B;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.5);padding:5px;font-size:12px;z-index:7">
-        <div style="display:flex;align-items:center;gap:6px;padding:2px 2px 6px"><span class="num" style="flex:1;border-color:#D4A84A;box-shadow:0 0 0 3px rgba(212,168,74,.22)">84<span style="width:1px;height:12px;background:#ECE6D8"></span><span style="flex:1"></span><i>%</i></span></div>
+        <div style="display:flex;align-items:center;gap:6px;padding:2px 2px 6px"><span class="num" style="flex:1;border-color:#D4A84A;box-shadow:0 0 0 3px rgba(212,168,74,.22)">84<span style="width:1px;height:12px;background:#F8FAFC"></span><span style="flex:1"></span><i>%</i></span></div>
         <div style="height:1px;background:#3B414B;margin:0 4px 4px"></div>
         <div role="option" style="height:24px;display:flex;align-items:center;padding:0 8px;border-radius:4px;background:#3A311C;color:#F0CF7A">Zoom to Fit<span style="margin-left:auto;font-size:11px;opacity:.8">⇧1</span></div>
         <div role="option" style="height:24px;display:flex;align-items:center;padding:0 8px;border-radius:4px">Zoom to Selection<span class="meta" style="margin-left:auto">⇧2</span></div>
@@ -210,7 +210,7 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
       </div>
       <div style="position:absolute;right:12px;bottom:12px;display:flex;gap:2px;background:#1B1E23;border:1px solid #2E333B;border-radius:6px;padding:2px">
         <button class="ibtn" aria-label="Zoom out"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg></button>
-        <button class="ibtn" style="width:auto;padding:0 4px 0 8px;gap:4px;font:inherit;font-size:11px;color:#ECE6D8;background:#2E333B;font-variant-numeric:tabular-nums" aria-haspopup="listbox" aria-expanded="true" aria-label="Zoom level">84%<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:12px;height:12px"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></button>
+        <button class="ibtn" style="width:auto;padding:0 4px 0 8px;gap:4px;font:inherit;font-size:11px;color:#F8FAFC;background:#2E333B;font-variant-numeric:tabular-nums" aria-haspopup="listbox" aria-expanded="true" aria-label="Zoom level">84%<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:12px;height:12px"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></button>
         <button class="ibtn" aria-label="Zoom in"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
       </div>
     </div>

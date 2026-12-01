@@ -80,9 +80,24 @@ mod tests {
     }
 
     #[test]
-    fn logo_raster_is_as_tall_as_asked_and_narrower() {
+    fn logo_raster_is_as_tall_as_asked_and_square() {
         let r = raster(64).unwrap();
         assert_eq!(r.height, 64);
-        assert!(r.width < r.height);
+        assert_eq!(r.width, r.height);
+    }
+
+    /// The logo's purple comes from `<style>` classes and gradients that inherit their stops
+    /// through `xlink:href`, which resvg has to follow (#791).
+    #[test]
+    fn logo_draws_its_purple_gradient() {
+        let r = raster(128).unwrap();
+        let purple = r.pixels.chunks_exact(4).filter(|p| {
+            let [red, green, blue, alpha] = [p[0], p[1], p[2], p[3]];
+            alpha == 255 && blue > green + 30 && red > green
+        });
+        assert!(
+            purple.count() > 500,
+            "the mark is drawn in its purple gradient"
+        );
     }
 }

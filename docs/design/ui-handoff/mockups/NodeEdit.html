@@ -11,9 +11,9 @@
 <style>
 body{margin:0;background:#0B0C0E}
 a{color:#E3B85A}a:hover{color:#F0CF7A}
-.w{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,sans-serif;font-size:12px;line-height:16px;color:#ECE6D8;-webkit-font-smoothing:antialiased}
+.w{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,sans-serif;font-size:12px;line-height:16px;color:#F8FAFC;-webkit-font-smoothing:antialiased}
 .desk{width:1440px;height:932px;background:#1E2530;position:relative;overflow:hidden}
-.mbar{height:24px;display:flex;align-items:center;gap:18px;padding:0 14px;background:rgba(30,33,40,.96);font-size:13px;color:#ECE6D8}
+.mbar{height:24px;display:flex;align-items:center;gap:18px;padding:0 14px;background:rgba(30,33,40,.96);font-size:13px;color:#F8FAFC}
 .mbar b{font-weight:700}
 .mbar .open{background:#3A6FD8;color:#FFFFFF;border-radius:4px;padding:1px 8px;margin:0 -8px}
 .menu{position:absolute;left:150px;top:24px;width:300px;background:#2A2D33;border:1px solid #474B53;border-radius:8px;box-shadow:0 16px 40px rgba(0,0,0,.55);padding:5px;z-index:9;font-size:13px}
@@ -27,42 +27,42 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
 .win{position:absolute;left:0;top:32px;width:1440px;height:900px;box-sizing:border-box;background:#14161A;border:1px solid #30353D;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
 .tools{position:absolute;left:692px;bottom:40px;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:2px;padding:4px;background:#1B1E23;border:1px solid #3B414B;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .tsep{width:1px;height:20px;background:#2E333B;margin:0 3px}
-.tool{width:32px;height:30px;border:0;border-radius:6px;background:transparent;color:#B4AE9F;display:flex;align-items:center;justify-content:center;padding:0;font:inherit}
+.tool{width:32px;height:30px;border:0;border-radius:6px;background:transparent;color:#A1A1AA;display:flex;align-items:center;justify-content:center;padding:0;font:inherit}
 .tool.on{background:#3A311C;color:#F0CF7A;box-shadow:inset 0 0 0 1px #8A6C2C}
 .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .sm{width:14px;height:14px}
 .kbd{font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:11px;color:#C9C2B2;background:#1B1E23;border:1px solid #3B414B;border-radius:4px;padding:0 4px;line-height:15px}
-.btn{height:26px;padding:0 10px;border-radius:6px;border:1px solid #3B414B;background:#262A31;color:#ECE6D8;font:inherit;font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;white-space:nowrap}
+.btn{height:26px;padding:0 10px;border-radius:6px;border:1px solid #3B414B;background:#262A31;color:#F8FAFC;font:inherit;font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;white-space:nowrap}
 .btn.pri{background:#D4A84A;border-color:#D4A84A;color:#1A1406;font-weight:600}
 .btn.dng{color:#F2A093;border-color:#6A3A33}
-.num{display:inline-flex;align-items:center;height:22px;background:#111317;border:1px solid #2E333B;border-radius:4px;padding:0 6px;gap:6px;font-variant-numeric:tabular-nums;color:#ECE6D8;box-sizing:border-box;min-width:56px}
+.num{display:inline-flex;align-items:center;height:22px;background:#111317;border:1px solid #2E333B;border-radius:4px;padding:0 6px;gap:6px;font-variant-numeric:tabular-nums;color:#F8FAFC;box-sizing:border-box;min-width:56px}
 .num i{font-style:normal;color:#8F8A7C;font-size:11px}
-.num.mix{color:#9D9788;font-style:italic}
+.num.mix{color:#93939C;font-style:italic}
 .body{flex:1;display:flex;min-height:0}
 .side{width:232px;flex:none;background:#1B1E23;border-right:1px solid #272B32;display:flex;flex-direction:column}
 .insp{width:288px;flex:none;background:#1B1E23;border-left:1px solid #272B32;display:flex;flex-direction:column}
 .phead{height:34px;display:flex;align-items:center;gap:2px;padding:0 6px 0 12px;font-weight:600;border-bottom:1px solid #272B32;flex:none}
 .phead .sp{flex:1}
-.ibtn{width:24px;height:24px;border:0;border-radius:5px;background:transparent;color:#B4AE9F;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.ibtn{width:24px;height:24px;border:0;border-radius:5px;background:transparent;color:#A1A1AA;display:inline-flex;align-items:center;justify-content:center;padding:0}
 .tree{padding:6px 0}
 .row{height:26px;display:flex;align-items:center;gap:6px;padding-right:4px;border-radius:5px;margin:0 6px 1px}
 .row .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row .k{color:#9D9788}
+.row .k{color:#93939C}
 .row.sel{background:#3A311C;box-shadow:inset 0 0 0 1px #6E5626}
 .tw{width:14px;display:flex;justify-content:center;color:#8F8A7C;flex:none}
-.meta{font-size:11px;color:#9D9788;font-variant-numeric:tabular-nums}
+.meta{font-size:11px;color:#93939C;font-variant-numeric:tabular-nums}
 .canvas{flex:1;position:relative;background:#0F1114;overflow:hidden}
-.status{height:24px;flex:none;display:flex;align-items:center;gap:18px;padding:0 12px;background:#17191E;border-top:1px solid #272B32;font-size:11px;color:#9D9788;font-variant-numeric:tabular-nums}
+.status{height:24px;flex:none;display:flex;align-items:center;gap:18px;padding:0 12px;background:#17191E;border-top:1px solid #272B32;font-size:11px;color:#93939C;font-variant-numeric:tabular-nums}
 .status b{color:#D9D3C4;font-weight:500}
 .sec{border-bottom:1px solid #272B32;padding:6px 12px 12px}
 .sech{display:flex;align-items:center;gap:6px;height:28px;font-weight:600}
 .fld{display:flex;align-items:center;gap:8px;min-height:28px}
-.fld>label{width:84px;color:#B4AE9F;flex:none}
+.fld>label{width:84px;color:#A1A1AA;flex:none}
 .fld .grow{flex:1;display:flex;align-items:center;gap:6px}
 .tog{width:28px;height:16px;border-radius:8px;background:#C99D42;position:relative;flex:none}
 .tog::after{content:"";position:absolute;right:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#1A1406}
 .tog.off{background:#33383F}
-.tog.off::after{left:2px;right:auto;background:#B4AE9F}
+.tog.off::after{left:2px;right:auto;background:#A1A1AA}
 .hist{position:absolute;left:12px;bottom:12px;width:236px;background:#1B1E23;border:1px solid #2E333B;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.45);overflow:hidden}
 .hr{height:24px;display:flex;align-items:center;gap:8px;padding:0 10px;font-size:12px}
 .hr .n{font-size:11px;color:#8F8A7C;width:16px;text-align:right;font-variant-numeric:tabular-nums}
@@ -72,12 +72,12 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
 .lights{display:flex;align-items:center;gap:8px;width:84px;padding-left:16px;box-sizing:border-box;flex:none}
 .lights span{width:12px;height:12px;border-radius:50%;display:block}
 .tabs{display:flex;align-items:stretch;flex:1;min-width:0}
-.tab{display:flex;align-items:center;gap:8px;width:220px;padding:0 10px 0 14px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#9D9788;font:inherit;box-sizing:border-box}
+.tab{display:flex;align-items:center;gap:8px;width:220px;padding:0 10px 0 14px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#93939C;font:inherit;box-sizing:border-box}
 .tab .tn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
-.tab.on{background:#23272E;color:#ECE6D8;font-weight:500;box-shadow:inset 0 -2px 0 #D4A84A}
+.tab.on{background:#23272E;color:#F8FAFC;font-weight:500;box-shadow:inset 0 -2px 0 #D4A84A}
 .tab.home{width:44px;padding:0;justify-content:center}
 .tab .tdot{width:7px;height:7px;border-radius:50%;background:#E3B85A;margin-right:5px}
-.ntab{width:40px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#9D9788;display:flex;align-items:center;justify-content:center;padding:0}
+.ntab{width:40px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#93939C;display:flex;align-items:center;justify-content:center;padding:0}
 </style>
 </helmet>
 <div class="w desk">
@@ -141,7 +141,7 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
           <div class="row sel" style="padding-left:20px"><span class="tw"></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true" style="color:#F0CF7A"><path d="M3 6c0-2.5 3-3.5 5-2.5 2-1.5 5.5 0 5 3 1.5 2 0 5.5-3 5.5-2 1.8-6 1-6.5-1.5C2 9.5 2 7.5 3 6Z"/></svg><span class="nm">Valdren mainland</span><span class="meta" style="color:#7FC0F0">nodes</span></div>
           <div class="row" style="padding-left:20px"><span class="tw"></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6c0-2.5 3-3.5 5-2.5 2-1.5 5.5 0 5 3 1.5 2 0 5.5-3 5.5-2 1.8-6 1-6.5-1.5C2 9.5 2 7.5 3 6Z"/></svg><span class="nm">Isle of Mor</span></div>
           <div class="row" style="padding-left:20px"><span class="tw"></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6c2-1.5 4 1.5 6 0s4 1.5 6 0M2 10c2-1.5 4 1.5 6 0s4 1.5 6 0"/></svg><span class="nm">Mere of Ash</span></div>
-          <div class="row"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4.5 10 8l-3.5 3.5"/></svg></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 5.5 8 8.5 2 5.5ZM2 8.5l6 3 6-3"/></svg><span class="nm" style="color:#9D9788">Background</span></div>
+          <div class="row"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4.5 10 8l-3.5 3.5"/></svg></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 5.5 8 8.5 2 5.5ZM2 8.5l6 3 6-3"/></svg><span class="nm" style="color:#93939C">Background</span></div>
         </div>
       </div>
 
@@ -177,7 +177,7 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
           <circle cx="528" cy="223" r="1.3" fill="#14161A" stroke="#E3B85A" stroke-width=".3"/>
           <path d="M527.3 223h1.4M528 222.3v1.4" stroke="#E3B85A" stroke-width=".25"/>
         </svg>
-        <div style="position:absolute;left:326px;top:206px;background:#24282F;border:1px solid #3B414B;border-radius:6px;padding:3px 8px;font-size:11px;color:#ECE6D8;box-shadow:0 4px 12px rgba(0,0,0,.4)">Double-click to add node</div>
+        <div style="position:absolute;left:326px;top:206px;background:#24282F;border:1px solid #3B414B;border-radius:6px;padding:3px 8px;font-size:11px;color:#F8FAFC;box-shadow:0 4px 12px rgba(0,0,0,.4)">Double-click to add node</div>
         <div style="position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:#1B2836;border:1px solid #2F5576;border-radius:8px;padding:6px 6px 6px 12px;box-shadow:0 8px 24px rgba(0,0,0,.45);white-space:nowrap">
           <span style="color:#9CCDF2;font-weight:600">Editing nodes</span><span style="color:#B9C6D2">3 of 142 selected</span>
           <button class="btn" style="height:24px">Cancel</button><button class="btn pri" style="height:24px">Done</button>
