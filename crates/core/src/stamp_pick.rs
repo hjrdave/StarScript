@@ -125,7 +125,7 @@ impl StampIndex {
     /// [`Stamp::art_coords`]); `inside` is the Silhouette test.
     pub fn pick(&self, point: Point, inside: impl Fn(&AssetRef, [f64; 2]) -> bool) -> Option<Id> {
         self.tree
-            .locate_all_at_point(&point)
+            .locate_all_at_point(point)
             .filter(|candidate| {
                 let entry = &candidate.data;
                 !entry.locked
@@ -142,7 +142,7 @@ impl StampIndex {
     pub fn intersecting(&self, rect: &Rect) -> Vec<Id> {
         let mut found: Vec<&Entry> = self
             .tree
-            .locate_in_envelope_intersecting(&AABB::from_corners(rect.min, rect.max))
+            .locate_in_envelope_intersecting(AABB::from_corners(rect.min, rect.max))
             .map(|candidate| &candidate.data)
             .collect();
         found.sort_by_key(|entry| entry.rank);

@@ -67,7 +67,7 @@ impl PickIndex {
     /// a click in a hole finds whatever lies beneath.
     pub fn pick(&self, point: Point) -> Option<Id> {
         self.tree
-            .locate_all_at_point(&point)
+            .locate_all_at_point(point)
             .filter(|candidate| !candidate.data.locked && candidate.data.outline.contains(point))
             .max_by_key(|candidate| candidate.data.rank)
             .map(|candidate| candidate.data.id)
@@ -77,7 +77,7 @@ impl PickIndex {
     pub fn intersecting(&self, rect: &Rect) -> Vec<Id> {
         let mut found: Vec<&Entry> = self
             .tree
-            .locate_in_envelope_intersecting(&AABB::from_corners(rect.min, rect.max))
+            .locate_in_envelope_intersecting(AABB::from_corners(rect.min, rect.max))
             .map(|candidate| &candidate.data)
             .collect();
         found.sort_by_key(|entry| entry.rank);
