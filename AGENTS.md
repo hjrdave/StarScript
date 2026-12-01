@@ -38,17 +38,63 @@ wherever the file lives. A new module goes in its group's `mod.rs` and gets a re
 
 ## Claiming an issue
 
-Several agent sessions and the cloud bot (`claude-implement.yml`) take issues from the same list.
-An issue with an assignee is taken: leave it alone.
+GitHub Issues are the work queue. Several local agent sessions and the cloud bot
+(`claude-implement.yml`, fed by `agent-dispatcher.yml`) take issues from it, so every agent
+follows these rules.
 
-1. **Claim it before any work:** `scripts/claim-issue.sh claim <n> "<session name>"`. It refuses an issue that has an assignee, an open PR or a `claude/issue-<n>` branch. Otherwise it assigns @me and comments "Claimed by <session name>." Every session runs as the same GitHub user, so the comment says which one took it.
-2. **Giving it up:** `scripts/claim-issue.sh release <n> "<why>"`.
+### States
+
+| Label | Meaning | Set by |
+| --- | --- | --- |
+| `ready-for-agent` | Queued: specified well enough to implement, nobody on it | the owner |
+| `agent:claude` | Reserved for the cloud bot. Adding it by hand starts Claude Implement at once | dispatcher, owner |
+| `agent:in-progress` | Claimed: an agent is working on it | the claiming agent |
+| `agent:pr-open` | The agent's PR is open, waiting on review and merge | the claiming agent |
+| `needs-info` | Questions asked on the issue; waiting on the author | any agent |
+| `ready-for-human` | Not suitable for an agent, or an agent gave up | any agent, dispatcher |
+
+`ready-for-agent` → `agent:in-progress` → `agent:pr-open` → closed by the PR. To put an issue
+back in the queue after `needs-info` or `ready-for-human`, remove that label, unassign it and add
+`ready-for-agent`. `claude-skip` keeps the bot off an issue; `needs-human` is the PR-level stop
+label used by the review workflows.
+
+### Rules
+
+1. **One owner per issue.** Never start work on an issue that has an assignee, or any of
+   `agent:in-progress`, `agent:pr-open` or `agent:claude`. Leave it alone.
+2. **Claim before any work:** `scripts/claim-issue.sh claim <n> "<session name>"`, or
+   `scripts/claim-issue.sh next "<session name>"` to take the next queued issue (it prints the
+   number). The script refuses a taken issue (assignee, state label, open PR or a
+   `claude/issue-<n>` branch); otherwise it runs the claim
+   `gh issue edit <n> --add-assignee @me --add-label agent:in-progress --remove-label ready-for-agent`,
+   comments "Claimed by <session name>." and records the claim. Every session runs as the same
+   GitHub user, so the comment says which one took it. An agent without the script checks the
+   same things, then runs that `gh issue edit` itself.
+3. **If the claim fails or the issue is already claimed, pick another issue.** Don't wait for it.
+4. **Work only on your own branch** (a worktree, see below) and open a PR. Never push to
+   `master`. The PR body starts with `Closes #<n>`.
+5. **When the PR is open:** `scripts/claim-issue.sh done <n> <pr>`. It swaps
+   `agent:in-progress` for `agent:pr-open` and comments a link to the PR.
+6. **Giving it up:** `scripts/claim-issue.sh release <n> "<why>"`. It unassigns, removes
+   `agent:in-progress` and puts the issue back in the queue if it came from there. If the issue
+   can't be done by an agent, label it `needs-info` (with questions) or `ready-for-human` instead.
+7. **Stay busy.** When you finish a task, run `scripts/claim-issue.sh next "<session name>"` at
+   once and start on what it gives you. Stop only when it says the queue is empty (exit 3).
 
 The script records each claim, with the session's id and process, in the git common dir, which
 every worktree shares. `scripts/claim-issue.sh sweep` releases the claims of sessions that have
 exited. A released issue may still have an open PR, and the release comment lists it.
 
-The bot assigns the repo owner and comments "Claimed by claude[bot]" when it starts an issue.
+### The cloud bot
+
+Every 20 minutes `agent-dispatcher.yml` takes the oldest free `ready-for-agent` issue
+(`blocker` / `priority:high` first, `post-v1` / `priority:low` last), adds `agent:claude` and
+starts Claude Implement for it, unless `AGENT_MAX_ACTIVE` runs (repo variable, default 1) are
+already going. Claude Implement only takes issues authored by `ISSUE_OWNER`. It assigns the
+repo owner (a GitHub App can't be an assignee), adds `agent:in-progress`, comments
+"Claimed by claude[bot]", works on `claude/issue-<n>`, and at the end sets `agent:pr-open`,
+`needs-info` or `ready-for-human`. Every agent workflow shares the concurrency group
+`agent-<issue or PR number>`, so only one bot run touches an issue or PR at a time.
 
 ## Worktrees
 
@@ -63,6 +109,15 @@ As soon as your PR merges or closes, remove its worktree and its local branch
 Each worktree's `target/` grows to about 12 GB, and many sessions share this machine, so
 leftover worktrees fill the disk and every command fails with ENOSPC. Remove only worktrees your
 own session created, and ask before deleting one that has uncommitted changes.
+
+Never work in the main checkout: another session may be using it. The cloud bot always works on
+its own `claude/issue-<n>` branch.
+
+## Merging
+
+`master` is protected by the "Require CI on master" ruleset. With several agent PRs open at
+once, each merge can leave the others stale; a merge queue on `master` (Settings → Rules) would
+rebase and re-test them in order instead of making each agent catch up by hand.
 
 ## Before you call work done
 
