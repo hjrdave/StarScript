@@ -232,6 +232,11 @@ const RAIL_SLOT_HEIGHT: f32 = RAIL_TILE_TOP + RAIL_TILE.y + 18.0;
 /// The click area: the rail less a margin each side, wide enough for the longest caption.
 const RAIL_SLOT: egui::Vec2 = egui::vec2(metrics::LAYERS_PANEL_RAIL - 8.0, RAIL_SLOT_HEIGHT);
 
+/// Height of the cap at the top of the sidebar rail that holds the logo, above the section icons.
+const RAIL_LOGO_CAP: f32 = 56.0;
+/// Height the logo is drawn at in the rail's cap.
+const RAIL_LOGO: f32 = 32.0;
+
 /// How a rail slot looks.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum RailState {
@@ -250,6 +255,11 @@ impl RailState {
             Self::Idle
         }
     }
+}
+
+/// The cap at the top of the rail that holds the logo.
+fn rail_logo_cap(rail: egui::Rect) -> egui::Rect {
+    egui::Rect::from_min_size(rail.min, egui::vec2(rail.width(), RAIL_LOGO_CAP))
 }
 
 /// The tile behind a slot's icon.
@@ -309,14 +319,25 @@ fn paint_rail_slot(ui: &egui::Ui, slot: egui::Rect, icon: Icon, caption: &str, s
     );
 }
 
-/// The rail of the left sidebar, always on screen: the section icons, with the open section's
-/// on a gold tile. Returns the section whose icon was clicked.
+/// The rail of the left sidebar, always on screen: the logo in a cap at the top, then the section
+/// icons, with the open section's on a gold tile. Returns the section whose icon was clicked.
 pub fn layers_rail(ui: &mut egui::Ui, shell: &Shell) -> Option<SidebarSection> {
     let current = shell.sidebar_section();
     let rect = ui.max_rect();
+    let cap = rail_logo_cap(rect);
+    crate::logo::paint(
+        ui,
+        egui::Rect::from_center_size(cap.center(), egui::Vec2::splat(RAIL_LOGO)),
+    );
+    let palette = theme::palette(ui.ctx());
+    ui.painter().hline(
+        rect.x_range(),
+        cap.bottom() - 0.5,
+        egui::Stroke::new(1.0, palette.border_subtle),
+    );
     let mut clicked = None;
     let step = RAIL_SLOT_HEIGHT + theme::SPACING[1];
-    let layers_y = rect.top() + metrics::PANEL_HEADER / 2.0 + RAIL_SLOT_HEIGHT / 2.0 - 12.0;
+    let layers_y = cap.bottom() + theme::SPACING[3] + RAIL_SLOT_HEIGHT / 2.0;
     let mut count = 0.0;
     for section in SidebarSection::ALL {
         let slot = egui::Rect::from_center_size(
@@ -391,5 +412,17 @@ mod rail_tests {
         assert!(slot.contains_rect(tile));
         assert_eq!(tile.size(), RAIL_TILE);
         assert!(slot.bottom() - tile.bottom() >= 14.0);
+    }
+
+    #[test]
+    fn logo_fits_in_the_cap_at_the_top_of_the_rail() {
+        let rail = egui::Rect::from_min_size(
+            egui::pos2(0.0, 40.0),
+            egui::vec2(metrics::LAYERS_PANEL_RAIL, 600.0),
+        );
+        let cap = rail_logo_cap(rail);
+        assert_eq!(cap.top(), rail.top());
+        assert_eq!(cap.width(), rail.width());
+        assert!(cap.height() > RAIL_LOGO && cap.width() > RAIL_LOGO);
     }
 }

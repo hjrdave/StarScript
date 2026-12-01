@@ -1,4 +1,5 @@
-//! The StarScript logo (`packaging/StarScript_Logo.svg`), shown on Home and the Credits screen,
+//! The StarScript logo (`packaging/StarScript_Logo.svg`), shown on Home, the Credits screen and
+//! the top of the sidebar rail,
 //! and the window icon, which is the app icon tile (`packaging/StarScript_AppIcon.svg`). Rasterised with resvg on first use, like the UI icons.
 
 use eframe::egui;
@@ -33,30 +34,45 @@ pub(crate) fn window_icon() -> Option<egui::IconData> {
 
 /// Draws the logo `height` points tall, at the current pixel density.
 pub(crate) fn show(ui: &mut egui::Ui, height: f32) -> egui::Response {
-    let ctx = ui.ctx();
-    let id = egui::Id::unique("ssmap-logo");
+    let texture = texture(ui.ctx(), height);
+    let size = texture.size_vec2() / ui.ctx().pixels_per_point();
+    ui.add(egui::Image::new((texture.id(), size)))
+}
+
+/// Paints the logo centred in `rect`, as tall as `rect` is high, without taking layout space.
+pub(crate) fn paint(ui: &egui::Ui, rect: egui::Rect) {
+    let texture = texture(ui.ctx(), rect.height());
+    let size = texture.size_vec2() / ui.ctx().pixels_per_point();
+    let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+    ui.painter().image(
+        texture.id(),
+        egui::Rect::from_center_size(rect.center(), size),
+        uv,
+        egui::Color32::WHITE,
+    );
+}
+
+/// The logo's texture, `height` points tall at the current pixel density. Kept per size, so the
+/// Home logo and the rail logo don't rasterise each other's size every frame.
+fn texture(ctx: &egui::Context, height: f32) -> egui::TextureHandle {
     let ppp = ctx.pixels_per_point();
     let pixels = (height * ppp).round().max(1.0) as u32;
-    let cached = ctx.data(|d| d.get_temp::<(u32, egui::TextureHandle)>(id));
-    let texture = match cached {
-        Some((cached_pixels, texture)) if cached_pixels == pixels => texture,
-        _ => {
-            let image = raster(pixels).map_or_else(
-                || egui::ColorImage::filled([1, 1], egui::Color32::TRANSPARENT),
-                |r| {
-                    egui::ColorImage::from_rgba_premultiplied(
-                        [r.width as usize, r.height as usize],
-                        &r.pixels,
-                    )
-                },
-            );
-            let texture = ctx.load_texture("logo", image, egui::TextureOptions::LINEAR);
-            ctx.data_mut(|d| d.insert_temp(id, (pixels, texture.clone())));
-            texture
-        }
-    };
-    let size = texture.size_vec2() / ppp;
-    ui.add(egui::Image::new((texture.id(), size)))
+    let id = egui::Id::unique("ssmap-logo").with(pixels);
+    if let Some(texture) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id)) {
+        return texture;
+    }
+    let image = raster(pixels).map_or_else(
+        || egui::ColorImage::filled([1, 1], egui::Color32::TRANSPARENT),
+        |r| {
+            egui::ColorImage::from_rgba_premultiplied(
+                [r.width as usize, r.height as usize],
+                &r.pixels,
+            )
+        },
+    );
+    let texture = ctx.load_texture("logo", image, egui::TextureOptions::LINEAR);
+    ctx.data_mut(|d| d.insert_temp(id, texture.clone()));
+    texture
 }
 
 #[cfg(test)]
