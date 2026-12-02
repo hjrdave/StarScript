@@ -1,5 +1,5 @@
-//! Managing installed packs: installing a pack folder, deleting a user pack, and counting how
-//! many Stamps in a Map use a pack. Built-in packs are protected here, not only in the UI.
+//! Managing installed packs: installing a pack folder, replacing or deleting a user pack, and
+//! counting how many Stamps in a Map use a pack. Built-in packs are protected here, not only in the UI.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -46,6 +46,12 @@ pub enum InstallError {
     /// The pack folder holds more than [`MAX_PACK_FILES`] files to copy.
     #[error("the pack has more than {MAX_PACK_FILES} files")]
     TooManyFiles,
+    /// The pack to replace is built in, or lives outside the user packs folder.
+    #[error("`{0}` is built into the app and cannot be replaced")]
+    BuiltIn(String),
+    /// Moving the pack being replaced to the Trash failed. It is still installed, unchanged.
+    #[error("cannot move the installed pack to the Trash: {0}")]
+    Trash(TrashError),
     /// Copying failed. Nothing is left half-installed.
     #[error("cannot install the pack: {0}")]
     Io(#[from] std::io::Error),
@@ -149,41 +155,58 @@ impl PackLibrary {
                 existing: target,
             });
         }
-        let files = pack_files(source, &candidate)?;
-        if files.len() > MAX_PACK_FILES {
-            return Err(InstallError::TooManyFiles);
-        }
-        let total = files.iter().map(|(_, size)| size).sum();
-        if total > MAX_PACK_BYTES {
-            return Err(InstallError::TooLarge { bytes: total });
-        }
-        let mut state = InstallProgress { copied: 0, total };
-        progress(state);
+        let staging = copy_to_staging(source, &candidate, user_root, &mut progress)?;
+        let installed = move_into_place(&staging, &target)?;
+        self.add_installed(installed.clone());
+        Ok(installed)
+    }
 
-        // Copy beside the target, then rename, so a failure never leaves a half-installed pack.
-        let staging = user_root.join(format!(".installing-{}", candidate.id));
-        let _ = std::fs::remove_dir_all(&staging);
-        let copied = (|| {
-            std::fs::create_dir_all(&staging)?;
-            for (relative, size) in &files {
-                let to = staging.join(relative);
-                if let Some(parent) = to.parent() {
-                    std::fs::create_dir_all(parent)?;
-                }
-                std::fs::copy(source.join(relative), &to)?;
-                state.copied += size;
-                progress(state);
-            }
-            std::fs::rename(&staging, &target)
-        })();
-        if let Err(err) = copied {
-            let _ = std::fs::remove_dir_all(&staging);
-            return Err(err.into());
+    /// Installs the pack folder `source` in place of the installed user pack with the same id,
+    /// whose folder is handed to `trash` (which should move it to the Trash) once the new copy
+    /// is ready beside it. Stamps keep referring to the pack by its id. With no pack of that id
+    /// installed, it installs as [`install_pack`](Self::install_pack) does. Refuses to replace a
+    /// built-in pack. If it fails before the old pack is trashed, nothing changes; after, the old
+    /// pack is in the Trash and no longer in the library.
+    pub fn replace_pack(
+        &mut self,
+        source: &Path,
+        roots: &PackRoots,
+        trash: impl FnOnce(&Path) -> Result<(), TrashError>,
+        mut progress: impl FnMut(InstallProgress),
+    ) -> Result<Pack, InstallError> {
+        let user_root = roots.user.as_deref().ok_or(InstallError::NoUserFolder)?;
+        if !source.is_dir() {
+            return Err(InstallError::UnsupportedFormat(source.to_path_buf()));
         }
-        let installed = read_pack(&target, PackSource::User).map_err(|errors| {
-            let _ = std::fs::remove_dir_all(&target);
-            InstallError::InvalidManifest(errors)
-        })?;
+        if !source.join(PACK_MANIFEST).is_file() {
+            return Err(InstallError::MissingManifest(source.to_path_buf()));
+        }
+        let candidate =
+            read_pack(source, PackSource::User).map_err(InstallError::InvalidManifest)?;
+        let Some(existing) = self.pack(&candidate.id) else {
+            return self.install_pack(source, roots, progress);
+        };
+        if !deletable(existing, roots) {
+            return Err(InstallError::BuiltIn(candidate.id));
+        }
+        let old_dir = existing.dir.clone();
+        let target = user_root.join(&candidate.id);
+        let staging = copy_to_staging(source, &candidate, user_root, &mut progress)?;
+        if let Err(err) = trash(&old_dir) {
+            let _ = std::fs::remove_dir_all(&staging);
+            return Err(InstallError::Trash(err));
+        }
+        self.remove(&candidate.id);
+        // The old folder may have had another name; whatever holds the id's folder now is not
+        // a loaded pack, and is left alone.
+        if target.exists() {
+            let _ = std::fs::remove_dir_all(&staging);
+            return Err(InstallError::DuplicateId {
+                id: candidate.id,
+                existing: target,
+            });
+        }
+        let installed = move_into_place(&staging, &target)?;
         self.add_installed(installed.clone());
         Ok(installed)
     }
@@ -229,6 +252,59 @@ fn deletable(pack: &Pack, roots: &PackRoots) -> bool {
         Ok(built_in) => !dir.starts_with(built_in),
         Err(_) => true,
     }
+}
+
+/// Copies the files of `pack` from `source` into a staging folder in `user_root`, beside where
+/// it will go, so the final rename can't leave a half-installed pack. Removed again on failure.
+fn copy_to_staging(
+    source: &Path,
+    pack: &Pack,
+    user_root: &Path,
+    progress: &mut impl FnMut(InstallProgress),
+) -> Result<PathBuf, InstallError> {
+    let files = pack_files(source, pack)?;
+    if files.len() > MAX_PACK_FILES {
+        return Err(InstallError::TooManyFiles);
+    }
+    let total = files.iter().map(|(_, size)| size).sum();
+    if total > MAX_PACK_BYTES {
+        return Err(InstallError::TooLarge { bytes: total });
+    }
+    let mut state = InstallProgress { copied: 0, total };
+    progress(state);
+
+    let staging = user_root.join(format!(".installing-{}", pack.id));
+    let _ = std::fs::remove_dir_all(&staging);
+    let copied = (|| {
+        std::fs::create_dir_all(&staging)?;
+        for (relative, size) in &files {
+            let to = staging.join(relative);
+            if let Some(parent) = to.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::copy(source.join(relative), &to)?;
+            state.copied += size;
+            progress(state);
+        }
+        Ok::<_, std::io::Error>(())
+    })();
+    if let Err(err) = copied {
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err(err.into());
+    }
+    Ok(staging)
+}
+
+/// Renames the copied pack `staging` to `target` and reads it back.
+fn move_into_place(staging: &Path, target: &Path) -> Result<Pack, InstallError> {
+    if let Err(err) = std::fs::rename(staging, target) {
+        let _ = std::fs::remove_dir_all(staging);
+        return Err(err.into());
+    }
+    read_pack(target, PackSource::User).map_err(|errors| {
+        let _ = std::fs::remove_dir_all(target);
+        InstallError::InvalidManifest(errors)
+    })
 }
 
 fn stamp_refs(map: &Map) -> Vec<&AssetRef> {

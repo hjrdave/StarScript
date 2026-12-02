@@ -70,6 +70,19 @@ pub(crate) fn stamp_usage_label(stamps: usize) -> String {
     }
 }
 
+/// What the replace confirmation says about the Stamps that use the pack. The import keeps
+/// every Asset's id, so they find the fresh copy.
+pub(crate) fn replace_usage_label(stamps: usize) -> String {
+    match stamps {
+        0 => "No Stamps in the open Maps use it.".into(),
+        1 => "1 Stamp in the open Maps uses it; it stays where it is, drawn from the new copy."
+            .into(),
+        n => format!(
+            "{n} Stamps in the open Maps use it; they stay where they are, drawn from the new copy."
+        ),
+    }
+}
+
 /// Why a card's Delete is unavailable, or `None` when the pack can be deleted.
 fn delete_blocked_reason(pack: &Pack) -> Option<&'static str> {
     pack.is_built_in()
@@ -733,6 +746,13 @@ mod tests {
         assert!(stamp_usage_label(0).starts_with("No Stamps"));
         assert!(stamp_usage_label(1).starts_with("1 Stamp "));
         assert!(stamp_usage_label(3).starts_with("3 Stamps"));
+    }
+
+    #[test]
+    fn the_replace_confirmation_counts_stamps() {
+        assert_eq!(replace_usage_label(0), "No Stamps in the open Maps use it.");
+        assert!(replace_usage_label(1).starts_with("1 Stamp in the open Maps uses it;"));
+        assert!(replace_usage_label(3).starts_with("3 Stamps in the open Maps use it;"));
     }
 
     #[test]

@@ -6,6 +6,10 @@
 //! there, and that folder is then installed like any other. What the importer could not carry
 //! over, such as the licence, is listed in the result for the user to fill in by hand.
 //!
+//! Importing a Wonderdraft pack that is already installed replaces it, once the user has
+//! confirmed ([`installed_import`] tells the app when to ask): the fresh import goes in under the
+//! same id, so Stamps keep finding their Assets, and the old folder goes to the Trash.
+//!
 //! The thread works on a copy of the library; the app reloads the packs from disk once the
 //! install has succeeded, which is what the picker and open Maps see (via the sprite store).
 
@@ -17,8 +21,8 @@ use std::thread;
 
 use eframe::egui;
 use ssmap_core::asset::{
-    InstallError, InstallProgress, PACK_MANIFEST, Pack, PackLibrary, PackRoots, WonderdraftError,
-    WonderdraftImport, plan_import,
+    InstallError, InstallProgress, PACK_MANIFEST, Pack, PackLibrary, PackRoots, TrashError,
+    WonderdraftError, WonderdraftImport, plan_import, wonderdraft_pack_id,
 };
 use ssmap_render::pack_silhouettes;
 
@@ -33,7 +37,7 @@ pub enum Status {
     },
     /// The pack was added.
     Done(String),
-    /// A Wonderdraft pack was imported and added.
+    /// A Wonderdraft pack was imported and added, or imported again in place of its old copy.
     Imported {
         message: String,
         /// The new pack's `pack.toml`, where the user fills in what is missing.
@@ -71,11 +75,16 @@ impl Step {
 struct Installed {
     pack: Pack,
     warnings: Option<Vec<String>>,
+    /// Whether it replaced an installed copy.
+    replaced: bool,
 }
+
+/// Moves a pack folder to the Trash.
+pub type Trash = fn(&Path) -> Result<(), TrashError>;
 
 enum Message {
     Progress(Step, Option<InstallProgress>),
-    Finished(Result<Installed, String>),
+    Finished(Result<Box<Installed>, String>),
 }
 
 /// An install in progress, or the message about the last one.
@@ -103,13 +112,15 @@ impl PackInstall {
     }
 
     /// Starts installing the folder `source`, unless an install is already running. A
-    /// Wonderdraft pack is imported first. The window repaints as the work advances.
+    /// Wonderdraft pack is imported first; with `replace`, an installed copy of it is replaced
+    /// and handed to `replace` for the Trash. The window repaints as the work advances.
     pub fn start(
         &mut self,
         ctx: &egui::Context,
         source: PathBuf,
         library: Arc<PackLibrary>,
         roots: PackRoots,
+        replace: Option<Trash>,
     ) {
         if self.is_running() {
             return;
@@ -121,11 +132,11 @@ impl PackInstall {
             .name("pack-install".into())
             .spawn(move || {
                 let mut library = (*library).clone();
-                let result = add(&source, &mut library, &roots, |step, progress| {
+                let result = add(&source, &mut library, &roots, replace, |step, progress| {
                     let _ = sender.send(Message::Progress(step, progress));
                     ctx.request_repaint();
                 });
-                let _ = sender.send(Message::Finished(result));
+                let _ = sender.send(Message::Finished(result.map(Box::new)));
                 ctx.request_repaint();
             });
         if spawned.is_ok() {
@@ -157,8 +168,13 @@ impl PackInstall {
                 Ok(Message::Finished(result)) => {
                     self.job = None;
                     self.status = Some(match result {
-                        Ok(Installed { pack, warnings }) => {
-                            let status = finished_status(&pack, warnings);
+                        Ok(installed_pack) => {
+                            let Installed {
+                                pack,
+                                warnings,
+                                replaced,
+                            } = *installed_pack;
+                            let status = finished_status(&pack, warnings, replaced);
                             installed = Some(pack);
                             status
                         }
@@ -182,7 +198,7 @@ impl PackInstall {
 }
 
 /// What the page says about the installed `pack`; `warnings` are there for an imported one.
-fn finished_status(pack: &Pack, warnings: Option<Vec<String>>) -> Status {
+fn finished_status(pack: &Pack, warnings: Option<Vec<String>>, replaced: bool) -> Status {
     let assets = match pack.asset_count() {
         1 => "1 Asset".to_owned(),
         n => format!("{n} Assets"),
@@ -191,8 +207,12 @@ fn finished_status(pack: &Pack, warnings: Option<Vec<String>>) -> Status {
         None => Status::Done(format!("Added “{}” with {assets}", pack.name)),
         Some(warnings) => Status::Imported {
             message: format!(
-                "Imported the Wonderdraft pack “{}” with {assets}. What it couldn’t carry \
-                 over:",
+                "{} the Wonderdraft pack “{}” with {assets}. What it couldn’t carry over:",
+                if replaced {
+                    "Imported again, in place of the old copy,"
+                } else {
+                    "Imported"
+                },
                 pack.name
             ),
             manifest: pack.dir.join(PACK_MANIFEST),
@@ -207,6 +227,7 @@ fn add(
     source: &Path,
     library: &mut PackLibrary,
     roots: &PackRoots,
+    replace: Option<Trash>,
     mut progress: impl FnMut(Step, Option<InstallProgress>),
 ) -> Result<Installed, String> {
     match wonderdraft_plan(source) {
@@ -214,10 +235,12 @@ fn add(
             progress(Step::Importing, None);
             let plan =
                 plan.map_err(|err| format!("Couldn’t import the Wonderdraft pack: {err}"))?;
-            import(&plan, library, roots, progress)
+            let replaced = replace.is_some() && library.pack(&plan.pack_id).is_some();
+            import(&plan, library, roots, replace, progress)
                 .map(|pack| Installed {
                     pack,
                     warnings: Some(plan.warnings.clone()),
+                    replaced,
                 })
                 .map_err(|err| format!("Couldn’t import the Wonderdraft pack: {err}"))
         }
@@ -228,6 +251,7 @@ fn add(
             .map(|pack| Installed {
                 pack,
                 warnings: None,
+                replaced: false,
             })
             .map_err(|err| format!("Couldn’t add the pack: {err}")),
     }
@@ -246,15 +270,30 @@ fn wonderdraft_plan(source: &Path) -> Option<Result<WonderdraftImport, Wonderdra
     }
 }
 
-/// Writes `plan` to a temporary folder, generates its Silhouettes there, and installs it.
+/// The id of the Wonderdraft pack in `source` if that pack is installed and adding `source`
+/// again would replace it: the app asks first. `None` for an Asset pack folder, a pack that is
+/// not installed, or one built into the app (which is refused as a duplicate instead).
+pub fn installed_import(source: &Path, library: &PackLibrary, roots: &PackRoots) -> Option<String> {
+    if !source.is_dir() || source.join(PACK_MANIFEST).is_file() {
+        return None;
+    }
+    let id = wonderdraft_pack_id(source).ok()?;
+    library.can_delete(&id, roots).then_some(id)
+}
+
+/// Writes `plan` to a temporary folder, generates its Silhouettes there, and installs it, in
+/// place of an installed copy with `replace`.
 fn import(
     plan: &WonderdraftImport,
     library: &mut PackLibrary,
     roots: &PackRoots,
+    replace: Option<Trash>,
     mut progress: impl FnMut(Step, Option<InstallProgress>),
 ) -> Result<Pack, String> {
-    // Refuse a pack that is already in before doing the work.
-    if let Some(existing) = library.pack(&plan.pack_id) {
+    // Refuse a pack that is already in before doing the work, unless it is to be replaced.
+    if replace.is_none()
+        && let Some(existing) = library.pack(&plan.pack_id)
+    {
         return Err(InstallError::DuplicateId {
             id: plan.pack_id.clone(),
             existing: existing.dir.clone(),
@@ -284,11 +323,12 @@ fn import(
         },
     )
     .map_err(|err| format!("its Silhouettes could not be made: {err}"))?;
-    library
-        .install_pack(&staging.0, roots, |copied| {
-            progress(Step::Copying, Some(copied));
-        })
-        .map_err(|err| err.to_string())
+    let copying = |copied| progress(Step::Copying, Some(copied));
+    match replace {
+        Some(trash) => library.replace_pack(&staging.0, roots, trash, copying),
+        None => library.install_pack(&staging.0, roots, copying),
+    }
+    .map_err(|err| err.to_string())
 }
 
 /// A temporary folder an imported pack is written to before it is installed, removed when

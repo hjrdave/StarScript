@@ -182,14 +182,7 @@ struct AssetSection {
 /// holding `sprites`), or a folder holding exactly one, such as an unzipped `assets/`.
 pub fn plan_import(src: &Path) -> Result<WonderdraftImport, WonderdraftError> {
     let root = pack_root(src)?;
-    let name = root
-        .file_name()
-        .map(|n| n.to_string_lossy().trim().to_owned())
-        .unwrap_or_default();
-    let pack_id = slug(&name);
-    if !is_valid_id(&pack_id) {
-        return Err(WonderdraftError::NoId { name });
-    }
+    let (pack_id, name) = id_and_name(&root)?;
     let mut warnings = vec![format!(
         "Wonderdraft packs have no licence: `licence` and `author` are \"{TODO_LICENCE}\". \
          Check the pack's licence before using or sharing it, then fill in `licence`, \
@@ -286,6 +279,25 @@ pub fn plan_import(src: &Path) -> Result<WonderdraftImport, WonderdraftError> {
         files,
         warnings,
     })
+}
+
+/// The id [`plan_import`] gives the Wonderdraft pack in `src`, found without reading its art,
+/// so the app can tell before importing whether the pack is already installed.
+pub fn pack_id(src: &Path) -> Result<String, WonderdraftError> {
+    id_and_name(&pack_root(src)?).map(|(id, _)| id)
+}
+
+/// The new pack's id and the Wonderdraft pack's name, both from the pack folder `root`'s name.
+fn id_and_name(root: &Path) -> Result<(String, String), WonderdraftError> {
+    let name = root
+        .file_name()
+        .map(|n| n.to_string_lossy().trim().to_owned())
+        .unwrap_or_default();
+    let pack_id = slug(&name);
+    if !is_valid_id(&pack_id) {
+        return Err(WonderdraftError::NoId { name });
+    }
+    Ok((pack_id, name))
 }
 
 /// The pack folder: `src` if it holds `sprites`, or the one folder under `src` (or under its

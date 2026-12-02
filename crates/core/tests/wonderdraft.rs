@@ -8,7 +8,9 @@
 use std::fs;
 use std::path::Path;
 
-use ssmap_core::asset::{PackSource, TODO_LICENCE, WonderdraftError, plan_import, read_pack};
+use ssmap_core::asset::{
+    PackSource, TODO_LICENCE, WonderdraftError, plan_import, read_pack, wonderdraft_pack_id,
+};
 
 /// The start of a PNG `width` by `height`: enough for the importer, which reads only the
 /// header. The tests' own art, not a real pack's.
@@ -118,6 +120,20 @@ fn what_is_not_carried_over_is_warned_about() {
         "{warnings}"
     );
     assert!(warnings.contains("`textures` was skipped"), "{warnings}");
+}
+
+#[test]
+fn the_pack_id_is_known_without_planning_the_import() {
+    let src = tempfile::tempdir().unwrap();
+    let pack = wonderdraft_pack(src.path());
+    for folder in [src.path().to_path_buf(), pack, src.path().join("assets")] {
+        assert_eq!(wonderdraft_pack_id(&folder).unwrap(), "test-pack-1");
+    }
+    let empty = tempfile::tempdir().unwrap();
+    assert!(matches!(
+        wonderdraft_pack_id(empty.path()),
+        Err(WonderdraftError::NotAPack { .. })
+    ));
 }
 
 #[test]
