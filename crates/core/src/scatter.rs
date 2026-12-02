@@ -285,19 +285,28 @@ pub fn scatter_command(
     Some(Command::PlaceStamps { parent, stamps })
 }
 
-/// The Command for a Stamp eraser stroke: removes Stamps directly inside `group` (`None` for the
-/// top level) whose Anchor is within `radius` of `stroke`. Stamps in other Groups, and locked
-/// ones, stay. `None` when the stroke touches none.
+/// The Command for a Stamp eraser stroke: removes Stamps inside `group`, or in Groups nested in
+/// it, whose Anchor is within `radius` of `stroke`, so it reaches the Group each scatter stroke
+/// makes (ADR 0022). With no `group` it acts on the top level only, never inside a Group.
+/// Stamps in other Groups, and locked ones, stay. `None` when the stroke touches none.
 pub fn erase_command(
     map: &Map,
     group: Option<Id>,
     stroke: &[Point],
     radius: f64,
 ) -> Option<Command> {
-    let ids: Vec<Id> = map
-        .children(group)
-        .iter()
-        .copied()
+    let mut nodes = map.children(group).to_vec();
+    if group.is_some() {
+        let mut i = 0;
+        while let Some(&id) = nodes.get(i) {
+            if matches!(map.node(id), Some(Node::Group(_))) {
+                nodes.extend_from_slice(map.children(Some(id)));
+            }
+            i += 1;
+        }
+    }
+    let ids: Vec<Id> = nodes
+        .into_iter()
         .filter(|&id| !map.is_locked(id))
         .filter(|&id| match map.node(id) {
             Some(Node::Object(Object {

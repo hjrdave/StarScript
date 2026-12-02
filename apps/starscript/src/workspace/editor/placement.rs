@@ -159,9 +159,11 @@ impl Editor {
         Some(id)
     }
 
-    /// Finishes a scatter brush stroke: scatters Stamps of the selected Asset along `points` in
-    /// where new Objects go ([`Self::placement_parent`]) as one Undo step ([`scatter::scatter_command`]). Does nothing, with a
-    /// message, when no Asset is chosen, and leaves no Undo step when nothing could be placed.
+    /// Finishes a scatter brush stroke: scatters Stamps of the selected Asset along `points` into
+    /// a new Group named [`stroke_group_name`], made where new Objects go
+    /// ([`Self::placement_parent`]), as one Undo step ([`scatter::scatter_command`], ADR 0022).
+    /// Does nothing, with a message, when no Asset is chosen, and leaves no Undo step (and no
+    /// Group) when nothing could be placed.
     pub fn scatter_stamps(&mut self, points: &[Point]) -> bool {
         let Some(selected) = self.selected_asset.clone() else {
             self.error("Choose an Asset in the Asset browser first");
@@ -173,11 +175,22 @@ impl Editor {
             Vec::new()
         };
         let terrain = Terrain::of(&self.map, self.caches.roughness());
+        let group_name = stroke_group_name(&self.asset_card(&selected).0, random_seed());
         self.end_open_gesture();
         let brush = self.scatter.clone();
         let radius = self.brush_size / 2.0;
         let placed = self.in_gesture("Scatter Stamps", |g| {
-            let parent = g.editor.placement_parent(Placing::Stamp);
+            let group = Id::new();
+            let created = g.run(Command::CreateEmptyGroup {
+                id: group,
+                parent: g.editor.placement_parent(Placing::Stamp),
+                index: None,
+                name: group_name,
+            });
+            if !created {
+                return Err(());
+            }
+            let parent = Some(group);
             let base = Stamp::new(selected, [0.0, 0.0]);
             let command = scatter::scatter_command(
                 &brush,
@@ -198,7 +211,7 @@ impl Editor {
         matches!(placed, Some(Ok(())))
     }
 
-    /// Finishes a Stamp eraser stroke: removes the Stamps directly in the active Group (at the
+    /// Finishes a Stamp eraser stroke: removes the Stamps in the active Group and the Groups in it (at the
     /// top level when no Group is active) whose Anchor is inside the brush, as one Undo step.
     /// Stamps in other Groups are never touched.
     pub fn erase_stamps(&mut self, points: &[Point]) -> bool {
@@ -295,11 +308,17 @@ impl Editor {
     }
 
     /// The Group new Objects go into: the active Group, else the template's Group for
-    /// `placing`. `None` puts them at the top level; tools never create a Group (#640). Groups
+    /// `placing`. `None` puts them at the top level; tools never create a Group (#640), except a scatter stroke (ADR 0022). Groups
     /// are not categorised (ADR 0014), so what is being placed does not pick the Group.
     pub(super) fn placement_parent(&self, placing: Placing) -> Option<Id> {
         self.active_group
             .filter(|&id| self.map.contains(id))
             .or_else(|| self.default_group(placing))
     }
+}
+
+/// The name of the Group a scatter stroke's Stamps go into: `group-<Stamp name>-<number>`, the
+/// number a random one from 1000 to 9999 taken from `seed` (ADR 0022).
+pub(super) fn stroke_group_name(stamp_name: &str, seed: u64) -> String {
+    format!("group-{stamp_name}-{}", 1000 + seed % 9000)
 }

@@ -397,6 +397,33 @@ fn the_eraser_removes_stamps_in_the_active_group_only() {
 }
 
 #[test]
+fn the_eraser_reaches_stamps_in_groups_nested_in_the_active_group() {
+    let (mut map, _, _, mountains) = island();
+    let stroke_group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: stroke_group,
+        parent: Some(mountains),
+        index: None,
+        name: "group-Peak-1234".into(),
+    })
+    .unwrap();
+    for x in [10.0, 300.0] {
+        map.execute(&Command::CreateStamp {
+            id: Id::new(),
+            parent: Some(stroke_group),
+            index: None,
+            stamp: Box::new(Stamp::new(asset("peak-1"), [x, 20.0])),
+        })
+        .unwrap();
+    }
+    let command = erase_command(&map, Some(mountains), &[[0.0, 20.0], [60.0, 20.0]], 15.0).unwrap();
+    map.execute(&command).unwrap();
+    let left: Vec<f64> = positions(&map, stroke_group).iter().map(|p| p[0]).collect();
+    assert_eq!(left, vec![300.0]);
+    assert!(map.contains(stroke_group), "the Group itself stays");
+}
+
+#[test]
 fn with_no_group_the_eraser_removes_top_level_stamps_only() {
     let (mut map, _, _, mountains) = island();
     for parent in [None, Some(mountains)] {

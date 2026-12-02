@@ -881,13 +881,74 @@ fn editor_with_island() -> (Editor, Id) {
     (editor, group)
 }
 
+/// The Stamps directly in `group` and in the Groups inside it, where scatter strokes put them.
 fn stamps_in(editor: &Editor, group: Id) -> Vec<Stamp> {
     editor
         .map
         .children(Some(group))
         .iter()
-        .filter_map(|&id| editor.stamp(id).cloned())
+        .flat_map(|&id| match editor.map.node(id) {
+            Some(Node::Group(_)) => stamps_in(editor, id),
+            _ => editor.stamp(id).cloned().into_iter().collect(),
+        })
         .collect()
+}
+
+#[test]
+fn each_scatter_stroke_puts_its_stamps_in_a_new_group_named_after_the_stamp() {
+    let (mut editor, group) = editor_with_island();
+    let before = editor.map.children(Some(group)).len();
+    assert!(editor.scatter_stamps(&[[20.0, 100.0], [180.0, 100.0]]));
+    assert!(editor.scatter_stamps(&[[20.0, 50.0], [180.0, 50.0]]));
+    let children = editor.map.children(Some(group));
+    assert_eq!(children.len(), before + 2);
+    let (name, _) = editor.asset_card(&asset("test-pack/mountain-1"));
+    for &id in &children[before..] {
+        let Some(Node::Group(made)) = editor.map.node(id) else {
+            panic!("a scatter stroke makes a Group");
+        };
+        let number = made
+            .name
+            .strip_prefix(&format!("group-{name}-"))
+            .unwrap_or_else(|| panic!("{}", made.name));
+        assert!((1000..=9999).contains(&number.parse::<u32>().unwrap()));
+        let inside = editor.map.children(Some(id));
+        assert!(!inside.is_empty());
+        assert!(inside.iter().all(|&stamp| editor.stamp(stamp).is_some()));
+    }
+    editor.undo();
+    assert_eq!(editor.map.children(Some(group)).len(), before + 1);
+}
+
+#[test]
+fn a_scatter_stroke_that_places_nothing_leaves_no_group() {
+    let (mut editor, group) = editor_with_island();
+    editor.scatter.placement = ssmap_core::scatter::Placement::Water;
+    editor.brush_size = 10.0;
+    let before = editor.map.children(Some(group)).len();
+    let undo_steps = editor.history.undo_len();
+    assert!(
+        !editor.scatter_stamps(&[[40.0, 40.0]]),
+        "all land, no water"
+    );
+    assert_eq!(editor.map.children(Some(group)).len(), before);
+    assert_eq!(editor.history.undo_len(), undo_steps);
+}
+
+#[test]
+fn the_stroke_group_name_has_a_four_digit_number() {
+    assert_eq!(
+        super::placement::stroke_group_name("Tree", 0),
+        "group-Tree-1000"
+    );
+    assert_eq!(
+        super::placement::stroke_group_name("Tree", 8999),
+        "group-Tree-9999"
+    );
+    assert_eq!(
+        super::placement::stroke_group_name("Tree", 9000),
+        "group-Tree-1000"
+    );
 }
 
 #[test]
