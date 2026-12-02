@@ -32,6 +32,8 @@ pub struct Sprite {
     /// Opaque inside the art's outline, transparent outside.
     pub silhouette: Raster,
     pub shape: SpriteShape,
+    /// Whether a Stamp multiplies the art by its fill colour (the Asset's `tint_from_fill`).
+    pub tint_from_fill: bool,
 }
 
 impl Sprite {
@@ -600,6 +602,7 @@ pub fn placeholder() -> Sprite {
             size: PLACEHOLDER_SIZE,
             anchor: [0.5, 0.5],
         },
+        tint_from_fill: false,
     }
 }
 
@@ -616,7 +619,9 @@ fn load_installed(library: &PackLibrary, asset: &AssetRef) -> Result<Sprite, Spr
         Some(file) => Some(Art::load(&pack.path(file)).map_err(failed)?),
         None => None,
     };
-    Ok(build(&art, outline.as_ref(), entry.width, entry.anchor))
+    let mut sprite = build(&art, outline.as_ref(), entry.width, entry.anchor);
+    sprite.tint_from_fill = entry.tint_from_fill;
+    Ok(sprite)
 }
 
 /// A job over copies of the Asset's record and files.
@@ -639,7 +644,9 @@ fn embedded_job(embedded: &Embedded, asset: &AssetRef) -> Job {
             Some(blob) => Some(Art::from_bytes(blob).map_err(failed)?),
             None => None,
         };
-        Ok(build(&art, outline.as_ref(), record.width, record.anchor))
+        let mut sprite = build(&art, outline.as_ref(), record.width, record.anchor);
+        sprite.tint_from_fill = record.tint_from_fill;
+        Ok(sprite)
     })
 }
 
@@ -658,5 +665,6 @@ fn build(art: &Art, outline: Option<&Art>, width: f64, anchor: [f64; 2]) -> Spri
         },
         art: raster,
         silhouette,
+        tint_from_fill: false,
     }
 }

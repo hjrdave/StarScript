@@ -193,6 +193,10 @@ pub struct EmbeddedAsset {
     pub width: f64,
     /// The Variant group the Asset belongs to, if any.
     pub variant_group: Option<String>,
+    /// Multiplies the art by the Stamp's fill colour. Files embedded before it existed read
+    /// `false`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tint_from_fill: bool,
     /// Who made the Asset.
     pub author: String,
     /// Where the Asset came from, if it says.
@@ -335,6 +339,7 @@ impl EmbedAsset {
             anchor: asset.anchor,
             width: asset.width,
             variant_group: asset.variant_group.clone(),
+            tint_from_fill: asset.tint_from_fill,
             author: asset.author.clone(),
             source_url: asset.source_url.clone(),
             licence: asset.licence.clone(),

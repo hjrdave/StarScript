@@ -407,3 +407,24 @@ fn the_view_round_trips_the_embedded_state_through_json() {
     let view = serde_json::from_str(&json).unwrap();
     assert_eq!(Map::from_view(view).unwrap().embedded(), map.embedded());
 }
+
+#[test]
+fn an_embedded_asset_keeps_tint_from_fill() {
+    let dir = tempfile::tempdir().unwrap();
+    let pack_dir = install_pack(dir.path());
+    let manifest = pack_dir.join("pack.toml");
+    let text = std::fs::read_to_string(&manifest)
+        .unwrap()
+        .replace("width = 24.0\n", "width = 24.0\ntint_from_fill = true\n");
+    std::fs::write(&manifest, text).unwrap();
+    let [tree, well] = <[EmbedAsset; 2]>::try_from(embeds(&pack_dir, &["tree", "well"])).unwrap();
+    assert!(tree.record.tint_from_fill);
+    assert!(!well.record.tint_from_fill);
+
+    // Written only when set, so records embedded before it existed read the same.
+    let json = serde_json::to_value(&well.record).unwrap();
+    assert!(json.get("tint_from_fill").is_none(), "{json}");
+    let json = serde_json::to_string(&tree.record).unwrap();
+    let back: ssmap_core::EmbeddedAsset = serde_json::from_str(&json).unwrap();
+    assert_eq!(back, tree.record);
+}

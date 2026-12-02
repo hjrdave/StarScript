@@ -50,6 +50,10 @@ fn the_test_pack_loads() {
     assert_eq!(mountain.licence, "CC0-1.0");
     assert_eq!(mountain.modified, "2026-10-13");
     assert_eq!(mountain.source_url, None);
+    assert!(
+        !mountain.tint_from_fill,
+        "art keeps its colours unless the manifest says"
+    );
     assert!(pack.path(&mountain.file).is_file());
 
     let well = pack.asset("well").unwrap();
@@ -363,11 +367,32 @@ anchor = [1.5, 0.5]
 width = "wide"
 tags = ["a", 2]
 variant_group = "Peaks"
+tint_from_fill = "yes"
 source_url = "ftp://example.com"
 silhouette = "sil.jpg"
 anchr = [0, 0]
 "#
     )));
+}
+
+#[test]
+fn an_asset_can_take_its_colour_from_the_fill() {
+    let text = format!(
+        r#"{VALID_PACK}
+[[asset]]
+id = "peak"
+name = "Peak"
+category = "mountains"
+file = "peak.png"
+anchor = [0.5, 1]
+width = 40
+tint_from_fill = true
+author = "Me"
+modified = "2026-01-01"
+"#
+    );
+    let pack = parse_manifest(Path::new("p/pack.toml"), &text, PackSource::User).unwrap();
+    assert!(pack.asset("peak").unwrap().tint_from_fill);
 }
 
 #[test]

@@ -93,6 +93,10 @@ fn a_pack_becomes_an_asset_pack_that_loads() {
     assert_eq!(pack.variant_group("oak-trees").count(), 3);
     let birch = pack.asset("birch1").unwrap();
     assert_eq!(birch.variant_group.as_deref(), Some("birch-trees-autumn"));
+    // `sample_color` sets take the map's colour; `normal` ones keep the art's.
+    assert!(oak.tint_from_fill);
+    assert!(!birch.tint_from_fill);
+    assert!(!pack.asset("mountain1").unwrap().tint_from_fill);
     assert_eq!(pack.asset("mountain1").unwrap().category, "mountains");
     // The art was copied as it is.
     for asset in &pack.assets {
@@ -107,12 +111,8 @@ fn what_is_not_carried_over_is_warned_about() {
     wonderdraft_pack(src.path());
     let warnings = plan_import(src.path()).unwrap().warnings.join("\n");
     assert!(warnings.contains("no licence"), "{warnings}");
-    let colourable = warnings
-        .lines()
-        .find(|line| line.starts_with("Colourable"))
-        .expect("a colourable warning");
-    assert!(colourable.contains("`trees/Oak Trees`"), "{colourable}");
-    assert!(!colourable.contains("High Mountains"), "{colourable}");
+    // `sample_color` is carried over as `tint_from_fill`, so it is not warned about.
+    assert!(!warnings.contains("Oak Trees"), "{warnings}");
     assert!(
         warnings.contains("`trees/Birch Trees (Autumn)` [0.0, -23.0]"),
         "{warnings}"
