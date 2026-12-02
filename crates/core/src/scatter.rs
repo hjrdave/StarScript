@@ -182,8 +182,9 @@ pub struct ScatterStroke<'a> {
     pub variants: &'a [AssetRef],
 }
 
-/// The Command for one finished scatter stroke, or `None` when nothing could be placed. Each
-/// new Stamp takes its id from `new_id`.
+/// The Command for one finished scatter stroke, or `None` when nothing could be placed. The
+/// Stamps come in the order the brush passed over them, so each draws above the ones laid
+/// earlier in the stroke. Each new Stamp takes its id from `new_id`, in that order.
 pub fn scatter_command(
     brush: &ScatterBrush,
     stroke: ScatterStroke<'_>,
@@ -223,10 +224,12 @@ pub fn scatter_command(
         0.0
     };
 
-    let mut placed: Vec<PlacedStamp> = Vec::new();
+    // Each Stamp with how far along the stroke its disc's centre lies, from 0 to 1.
+    let mut placed: Vec<(f64, Stamp)> = Vec::new();
     for _ in 0..attempts {
         // A point of the stroke, then a point of the disc around it.
-        let centre = point_along(stroke, &lengths, total, rng.unit());
+        let along = rng.unit();
+        let centre = point_along(stroke, &lengths, total, along);
         let angle = rng.unit() * std::f64::consts::TAU;
         let reach = radius * rng.unit().sqrt();
         let position = [
@@ -251,13 +254,13 @@ pub fn scatter_command(
         }
         if placed
             .iter()
-            .any(|other| distance(other.stamp.position, position) < spacing)
+            .any(|(_, other)| distance(other.position, position) < spacing)
         {
             continue;
         }
-        placed.push(PlacedStamp {
-            id: new_id(),
-            stamp: Stamp {
+        placed.push((
+            along,
+            Stamp {
                 asset,
                 position,
                 scale: base.scale * size,
@@ -265,16 +268,21 @@ pub fn scatter_command(
                 flip,
                 ..base.clone()
             },
-        });
+        ));
     }
     if placed.is_empty() {
-        None
-    } else {
-        Some(Command::PlaceStamps {
-            parent,
-            stamps: placed,
-        })
+        return None;
     }
+    // Stroke order, so the last Stamp laid is in front, as when stamping by hand.
+    placed.sort_by(|(a, _), (b, _)| a.total_cmp(b));
+    let stamps = placed
+        .into_iter()
+        .map(|(_, stamp)| PlacedStamp {
+            id: new_id(),
+            stamp,
+        })
+        .collect();
+    Some(Command::PlaceStamps { parent, stamps })
 }
 
 /// The Command for a Stamp eraser stroke: removes Stamps directly inside `group` (`None` for the
