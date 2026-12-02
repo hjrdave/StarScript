@@ -15,7 +15,7 @@
 <style>
   /* App tokens, dark palette. Body 12, caption 11, heading 13, title 15; field 22; label column 80;
      gutter 8; radius field 4, button 6, chip 3; item spacing 8 x 6. */
-  :root{color-scheme:dark;--bg:#14161A;--panel:#1B1E23;--raised:#262A31;--line:#272B32;--strong:#3B414B;--text:#A1A1AA;--hi:#F8FAFC;--dim:#93939C;--gold:#D4A84A;--goldtext:#F0CF7A;--sel:#3A311C;--field:#111317}
+  :root{color-scheme:dark;--bg:#14161A;--panel:#1B1E23;--raised:#262A31;--line:#272B32;--strong:#3B414B;--text:#A1A1AA;--hi:#F8FAFC;--dim:#93939C;--gold:#A687BE;--goldtext:#CDB6E6;--sel:#2D2638;--field:#111317}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font:12px/1.3 Inter,system-ui,sans-serif;padding:24px 16px 90px}
   .wrap{display:flex;gap:28px;justify-content:center;flex-wrap:wrap;align-items:flex-start}
@@ -44,7 +44,7 @@
   .val{color:var(--text);min-width:0;overflow-wrap:anywhere}
   .anchor{display:grid;grid-template-columns:repeat(3,22px);gap:2px}
   .anchor button{width:22px;height:22px;border-radius:4px;border:1px solid var(--line);background:var(--raised);color:var(--gold);cursor:pointer;padding:0;font-size:11px;line-height:1}
-  .anchor button.on{background:var(--sel);border-color:#8A6C2C}.anchor button:hover{background:#30353D}
+  .anchor button.on{background:var(--sel);border-color:#6D57A5}.anchor button:hover{background:#30353D}
   .hint{font-size:11px;color:var(--dim);margin-top:4px}
   .cs{display:flex;align-items:center;gap:6px;height:22px;min-width:0}
   .cs .chip{width:44px;height:22px;border-radius:3px;border:1px solid var(--line);flex:none;position:relative;overflow:hidden}
@@ -74,7 +74,7 @@
   .chips{margin:0 8px;display:flex;flex-wrap:wrap;gap:4px}
   .chips .c{height:22px;padding:0 8px;border-radius:3px;border:1px solid var(--line);background:var(--raised);color:var(--text);display:flex;align-items:center;gap:4px;cursor:pointer;max-width:100%}
   .chips .c span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .chips .c.on{background:var(--sel);border-color:#8A6C2C;color:var(--goldtext)}
+  .chips .c.on{background:var(--sel);border-color:#6D57A5;color:var(--goldtext)}
   .chips .c svg{width:12px;height:12px;flex:none}
   .side{width:300px;font-size:13px;color:var(--dim)}
   .side h3{margin:0 0 6px;color:var(--hi);font-size:15px}

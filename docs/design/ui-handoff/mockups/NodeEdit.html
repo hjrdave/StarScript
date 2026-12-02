@@ -10,7 +10,7 @@
 <helmet>
 <style>
 body{margin:0;background:#0B0C0E}
-a{color:#E3B85A}a:hover{color:#F0CF7A}
+a{color:#B79BD0}a:hover{color:#CDB6E6}
 .w{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,sans-serif;font-size:12px;line-height:16px;color:#F8FAFC;-webkit-font-smoothing:antialiased}
 .desk{width:1440px;height:932px;background:#1E2530;position:relative;overflow:hidden}
 .mbar{height:24px;display:flex;align-items:center;gap:18px;padding:0 14px;background:rgba(30,33,40,.96);font-size:13px;color:#F8FAFC}
@@ -28,12 +28,12 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
 .tools{position:absolute;left:692px;bottom:40px;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:2px;padding:4px;background:#1B1E23;border:1px solid #3B414B;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .tsep{width:1px;height:20px;background:#2E333B;margin:0 3px}
 .tool{width:32px;height:30px;border:0;border-radius:6px;background:transparent;color:#A1A1AA;display:flex;align-items:center;justify-content:center;padding:0;font:inherit}
-.tool.on{background:#3A311C;color:#F0CF7A;box-shadow:inset 0 0 0 1px #8A6C2C}
+.tool.on{background:#2D2638;color:#CDB6E6;box-shadow:inset 0 0 0 1px #6D57A5}
 .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .sm{width:14px;height:14px}
 .kbd{font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:11px;color:#C9C2B2;background:#1B1E23;border:1px solid #3B414B;border-radius:4px;padding:0 4px;line-height:15px}
 .btn{height:26px;padding:0 10px;border-radius:6px;border:1px solid #3B414B;background:#262A31;color:#F8FAFC;font:inherit;font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;white-space:nowrap}
-.btn.pri{background:#D4A84A;border-color:#D4A84A;color:#1A1406;font-weight:600}
+.btn.pri{background:#A687BE;border-color:#A687BE;color:#1A1406;font-weight:600}
 .btn.dng{color:#F2A093;border-color:#6A3A33}
 .num{display:inline-flex;align-items:center;height:22px;background:#111317;border:1px solid #2E333B;border-radius:4px;padding:0 6px;gap:6px;font-variant-numeric:tabular-nums;color:#F8FAFC;box-sizing:border-box;min-width:56px}
 .num i{font-style:normal;color:#8F8A7C;font-size:11px}
@@ -48,7 +48,7 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
 .row{height:26px;display:flex;align-items:center;gap:6px;padding-right:4px;border-radius:5px;margin:0 6px 1px}
 .row .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .k{color:#93939C}
-.row.sel{background:#3A311C;box-shadow:inset 0 0 0 1px #6E5626}
+.row.sel{background:#2D2638;box-shadow:inset 0 0 0 1px #6E5626}
 .tw{width:14px;display:flex;justify-content:center;color:#8F8A7C;flex:none}
 .meta{font-size:11px;color:#93939C;font-variant-numeric:tabular-nums}
 .canvas{flex:1;position:relative;background:#0F1114;overflow:hidden}
@@ -66,7 +66,7 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
 .hist{position:absolute;left:12px;bottom:12px;width:236px;background:#1B1E23;border:1px solid #2E333B;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.45);overflow:hidden}
 .hr{height:24px;display:flex;align-items:center;gap:8px;padding:0 10px;font-size:12px}
 .hr .n{font-size:11px;color:#8F8A7C;width:16px;text-align:right;font-variant-numeric:tabular-nums}
-.hr.cur{background:#3A311C;color:#F0CF7A}
+.hr.cur{background:#2D2638;color:#CDB6E6}
 .hr.fut{color:#8F8A7C;font-style:italic}
 .titlebar{height:38px;flex:none;display:flex;align-items:stretch;background:#17191E;border-bottom:1px solid #272B32}
 .lights{display:flex;align-items:center;gap:8px;width:84px;padding-left:16px;box-sizing:border-box;flex:none}
@@ -74,9 +74,9 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
 .tabs{display:flex;align-items:stretch;flex:1;min-width:0}
 .tab{display:flex;align-items:center;gap:8px;width:220px;padding:0 10px 0 14px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#93939C;font:inherit;box-sizing:border-box}
 .tab .tn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
-.tab.on{background:#23272E;color:#F8FAFC;font-weight:500;box-shadow:inset 0 -2px 0 #D4A84A}
+.tab.on{background:#23272E;color:#F8FAFC;font-weight:500;box-shadow:inset 0 -2px 0 #A687BE}
 .tab.home{width:44px;padding:0;justify-content:center}
-.tab .tdot{width:7px;height:7px;border-radius:50%;background:#E3B85A;margin-right:5px}
+.tab .tdot{width:7px;height:7px;border-radius:50%;background:#B79BD0;margin-right:5px}
 .ntab{width:40px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#93939C;display:flex;align-items:center;justify-content:center;padding:0}
 </style>
 </helmet>
@@ -138,7 +138,7 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
           <div class="row"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4.5 10 8l-3.5 3.5"/></svg></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 5.5 8 8.5 2 5.5ZM2 8.5l6 3 6-3"/></svg><span class="nm">Vegetation</span><span class="meta">1,898</span></div>
           <div class="row"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4.5 10 8l-3.5 3.5"/></svg></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 5.5 8 8.5 2 5.5ZM2 8.5l6 3 6-3"/></svg><span class="nm">Mountains</span><span class="meta">46</span></div>
           <div class="row"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 5.5 8 8.5 2 5.5ZM2 8.5l6 3 6-3"/></svg><span class="nm">Land &amp; Water</span></div>
-          <div class="row sel" style="padding-left:20px"><span class="tw"></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true" style="color:#F0CF7A"><path d="M3 6c0-2.5 3-3.5 5-2.5 2-1.5 5.5 0 5 3 1.5 2 0 5.5-3 5.5-2 1.8-6 1-6.5-1.5C2 9.5 2 7.5 3 6Z"/></svg><span class="nm">Valdren mainland</span><span class="meta" style="color:#7FC0F0">nodes</span></div>
+          <div class="row sel" style="padding-left:20px"><span class="tw"></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true" style="color:#CDB6E6"><path d="M3 6c0-2.5 3-3.5 5-2.5 2-1.5 5.5 0 5 3 1.5 2 0 5.5-3 5.5-2 1.8-6 1-6.5-1.5C2 9.5 2 7.5 3 6Z"/></svg><span class="nm">Valdren mainland</span><span class="meta" style="color:#7FC0F0">nodes</span></div>
           <div class="row" style="padding-left:20px"><span class="tw"></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6c0-2.5 3-3.5 5-2.5 2-1.5 5.5 0 5 3 1.5 2 0 5.5-3 5.5-2 1.8-6 1-6.5-1.5C2 9.5 2 7.5 3 6Z"/></svg><span class="nm">Isle of Mor</span></div>
           <div class="row" style="padding-left:20px"><span class="tw"></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6c2-1.5 4 1.5 6 0s4 1.5 6 0M2 10c2-1.5 4 1.5 6 0s4 1.5 6 0"/></svg><span class="nm">Mere of Ash</span></div>
           <div class="row"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4.5 10 8l-3.5 3.5"/></svg></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 5.5 8 8.5 2 5.5ZM2 8.5l6 3 6-3"/></svg><span class="nm" style="color:#93939C">Background</span></div>
@@ -174,8 +174,8 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
             <rect x="581.1" y="299.1" width="1.8" height="1.8"/>
           </g>
           <!-- add-node ghost on hovered edge -->
-          <circle cx="528" cy="223" r="1.3" fill="#14161A" stroke="#E3B85A" stroke-width=".3"/>
-          <path d="M527.3 223h1.4M528 222.3v1.4" stroke="#E3B85A" stroke-width=".25"/>
+          <circle cx="528" cy="223" r="1.3" fill="#14161A" stroke="#B79BD0" stroke-width=".3"/>
+          <path d="M527.3 223h1.4M528 222.3v1.4" stroke="#B79BD0" stroke-width=".25"/>
         </svg>
         <div style="position:absolute;left:326px;top:206px;background:#24282F;border:1px solid #3B414B;border-radius:6px;padding:3px 8px;font-size:11px;color:#F8FAFC;box-shadow:0 4px 12px rgba(0,0,0,.4)">Double-click to add node</div>
         <div style="position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:#1B2836;border:1px solid #2F5576;border-radius:8px;padding:6px 6px 6px 12px;box-shadow:0 8px 24px rgba(0,0,0,.45);white-space:nowrap">

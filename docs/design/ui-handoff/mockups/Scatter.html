@@ -11,13 +11,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&amp;family=IM+Fell+Double+Pica:ital@0;1&amp;display=swap" rel="stylesheet">
 <style>
 body{margin:0;background:#0B0C0E}
-a{color:#E3B85A}a:hover{color:#F0CF7A}
+a{color:#B79BD0}a:hover{color:#CDB6E6}
 .w{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,sans-serif;font-size:12px;line-height:16px;color:#F8FAFC;-webkit-font-smoothing:antialiased}
 .win{position:relative;width:1440px;height:900px;box-sizing:border-box;background:#14161A;border:1px solid #30353D;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
 .tools{position:absolute;left:692px;bottom:40px;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:2px;padding:4px;background:#1B1E23;border:1px solid #3B414B;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .tsep{width:1px;height:20px;background:#2E333B;margin:0 3px}
 .tool{width:32px;height:30px;border:0;border-radius:6px;background:transparent;color:#A1A1AA;display:flex;align-items:center;justify-content:center;padding:0;position:relative;font:inherit}
-.tool.on{background:#3A311C;color:#F0CF7A;box-shadow:inset 0 0 0 1px #8A6C2C}
+.tool.on{background:#2D2638;color:#CDB6E6;box-shadow:inset 0 0 0 1px #6D57A5}
 .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .sm{width:14px;height:14px}
 .kbd{font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:11px;color:#C9C2B2;background:#1B1E23;border:1px solid #3B414B;border-radius:4px;padding:0 4px;line-height:15px}
@@ -37,16 +37,16 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
 .row{height:26px;display:flex;align-items:center;gap:5px;padding-right:2px;color:#F8FAFC;border-radius:5px;margin:0 4px 1px}
 .row .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .row .k{color:#93939C}
-.row.sel{background:#3A311C;box-shadow:inset 0 0 0 1px #6E5626}
+.row.sel{background:#2D2638;box-shadow:inset 0 0 0 1px #6E5626}
 .row.sum .nm{color:#A1A1AA}
-.row.more .nm{color:#E3B85A}
+.row.more .nm{color:#B79BD0}
 .tw{width:14px;display:flex;justify-content:center;color:#8F8A7C;flex:none}
 .meta{font-size:11px;color:#93939C;font-variant-numeric:tabular-nums;white-space:nowrap}
 .canvas{flex:1;position:relative;background:#0F1114;overflow:hidden}
 .status{height:24px;flex:none;display:flex;align-items:center;gap:18px;padding:0 12px;background:#17191E;border-top:1px solid #272B32;font-size:11px;color:#93939C;font-variant-numeric:tabular-nums}
 .status b{color:#D9D3C4;font-weight:500}
 .sec{border-bottom:1px solid #272B32;padding:6px 12px 10px}
-.sec.tool{background:#1F1D17}
+.sec.tool{background:#1E1C24}
 .sech{display:flex;align-items:center;gap:6px;height:28px;font-weight:600;color:#F8FAFC}
 .sech .sp{flex:1}
 .sech .tw{width:12px}
@@ -62,7 +62,7 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 .th{background:#23272E;border-radius:5px;height:52px;position:relative;display:flex;align-items:center;justify-content:center;border:1px solid #2E333B}
 .vb{position:absolute;right:2px;bottom:2px;font-size:11px;line-height:13px;padding:0 3px;border-radius:3px;background:#14161A;color:#D9D3C4}
-.ab{position:absolute;left:3px;top:3px;width:7px;height:7px;border-radius:50%;background:#E3B85A;box-shadow:0 0 0 2px #14161A}
+.ab{position:absolute;left:3px;top:3px;width:7px;height:7px;border-radius:50%;background:#B79BD0;box-shadow:0 0 0 2px #14161A}
 .crumb{display:flex;align-items:center;gap:4px;padding:8px 12px 0;font-size:11px;color:#93939C}
 .titlebar{height:38px;flex:none;display:flex;align-items:stretch;background:#17191E;border-bottom:1px solid #272B32}
 .lights{display:flex;align-items:center;gap:8px;width:84px;padding-left:16px;box-sizing:border-box;flex:none}
@@ -70,9 +70,9 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
 .tabs{display:flex;align-items:stretch;flex:1;min-width:0}
 .tab{display:flex;align-items:center;gap:8px;width:220px;padding:0 10px 0 14px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#93939C;font:inherit;box-sizing:border-box}
 .tab .tn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
-.tab.on{background:#23272E;color:#F8FAFC;font-weight:500;box-shadow:inset 0 -2px 0 #D4A84A}
+.tab.on{background:#23272E;color:#F8FAFC;font-weight:500;box-shadow:inset 0 -2px 0 #A687BE}
 .tab.home{width:44px;padding:0;justify-content:center}
-.tab .tdot{width:7px;height:7px;border-radius:50%;background:#E3B85A;margin-right:5px}
+.tab .tdot{width:7px;height:7px;border-radius:50%;background:#B79BD0;margin-right:5px}
 .ntab{width:40px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#93939C;display:flex;align-items:center;justify-content:center;padding:0}
 </style>
 </helmet>
@@ -113,7 +113,7 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
       <div class="tree">
         <div class="row"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4.5 10 8l-3.5 3.5"/></svg></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 5.5 8 8.5 2 5.5ZM2 8.5l6 3 6-3"/></svg><span class="nm">Labels</span><span class="meta">14</span></div>
         <div class="row"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 5.5 8 8.5 2 5.5ZM2 8.5l6 3 6-3"/></svg><span class="nm">Vegetation</span><span style="color:#7FB6E6;display:flex" title="Clipped to Landmass" aria-label="Clipped to Landmass"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v7a2 2 0 0 0 2 2h7.5M11 9l2.5 2.5L11 14"/></svg></span></div>
-        <div class="row sel" style="padding-left:16px"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></span><svg class="ic sm" viewBox="0 0 16 16" aria-label="Active layer" role="img" style="color:#E3B85A"><circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="1.5" style="fill:currentColor"/></svg><span class="nm">Forests</span><span class="meta">1,496</span></div>
+        <div class="row sel" style="padding-left:16px"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></span><svg class="ic sm" viewBox="0 0 16 16" aria-label="Active layer" role="img" style="color:#B79BD0"><circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="1.5" style="fill:currentColor"/></svg><span class="nm">Forests</span><span class="meta">1,496</span></div>
         <div class="row sum" style="padding-left:34px"><svg class="ic k sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 13 6 5l2.5 4 2-2.5 4 6.5Z"/></svg><span class="nm">Pine cluster</span><span class="meta">× 822</span></div>
         <div class="row sum" style="padding-left:34px"><svg class="ic k sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 13 6 5l2.5 4 2-2.5 4 6.5Z"/></svg><span class="nm">Oak</span><span class="meta">× 402</span></div>
         <div class="row sum" style="padding-left:34px"><svg class="ic k sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 13 6 5l2.5 4 2-2.5 4 6.5Z"/></svg><span class="nm">Birch</span><span class="meta">× 272</span></div>
@@ -153,12 +153,12 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
         <circle cx="330" cy="382" r="4.5" fill="#3B2F20" stroke="#EADCB3" stroke-width="1.5"/>
         <text x="330" y="402" text-anchor="middle" font-family="Cinzel, serif" font-weight="600" font-size="11" letter-spacing="2" fill="#3B2F20">CORVALE</text>
         <text x="255" y="292" text-anchor="middle" font-family="'IM Fell Double Pica', serif" font-style="italic" font-size="12" fill="#3B2F20">Mere of Ash</text>
-        <circle cx="378" cy="278" r="30" fill="#E3B85A" fill-opacity=".08" stroke="#111" stroke-width="2.6" stroke-opacity=".45"/>
+        <circle cx="378" cy="278" r="30" fill="#B79BD0" fill-opacity=".08" stroke="#111" stroke-width="2.6" stroke-opacity=".45"/>
         <circle cx="378" cy="278" r="30" fill="none" stroke="#FFFFFF" stroke-width="1"/>
-        <circle cx="378" cy="278" r="30" fill="none" stroke="#E3B85A" stroke-width="1" stroke-dasharray="3 4"/>
+        <circle cx="378" cy="278" r="30" fill="none" stroke="#B79BD0" stroke-width="1" stroke-dasharray="3 4"/>
       </svg>
       <div style="position:absolute;left:508px;top:441px;display:flex;align-items:center;gap:8px;background:rgba(20,22,26,.92);border:1px solid #3B414B;border-radius:6px;padding:4px 8px;font-size:11px;color:#F8FAFC;box-shadow:0 4px 12px rgba(0,0,0,.4);white-space:nowrap">
-        <span style="color:#F0CF7A;font-weight:600">Scatter</span><span style="color:#A1A1AA">Pine cluster · Land only</span><span style="color:#93939C">+212 this stroke</span>
+        <span style="color:#CDB6E6;font-weight:600">Scatter</span><span style="color:#A1A1AA">Pine cluster · Land only</span><span style="color:#93939C">+212 this stroke</span>
       </div>
     </div>
 
@@ -166,7 +166,7 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
     <div class="props">
       <div class="phead">Properties<span class="sp"></span><span class="meta" style="margin-right:6px">Nothing selected</span></div>
       <div class="sec tool">
-        <div class="sech"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="color:#F0CF7A"><path d="M3 4h.01M7.5 2.5h.01M12 4.5h.01M4.5 8h.01M9 7.5h.01M13 9h.01M3 12h.01M7.5 12.5h.01M11.5 13h.01" style="stroke-width:2.6"/></svg>Scatter Brush<span class="sp"></span><span class="kbd">⇧S</span></div>
+        <div class="sech"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="color:#CDB6E6"><path d="M3 4h.01M7.5 2.5h.01M12 4.5h.01M4.5 8h.01M9 7.5h.01M13 9h.01M3 12h.01M7.5 12.5h.01M11.5 13h.01" style="stroke-width:2.6"/></svg>Scatter Brush<span class="sp"></span><span class="kbd">⇧S</span></div>
         <div style="display:flex;gap:6px;margin-bottom:6px">
           <label class="search" style="flex:1"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true" style="color:#93939C"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><span style="flex:1">pine</span><span class="meta">9</span></label>
           <button class="btn" style="height:26px;padding:0 8px;font-weight:400">Trees <svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></button>
@@ -183,7 +183,7 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
         <div style="margin:8px 0 4px;display:flex;flex-direction:column;gap:3px">
           <div style="display:flex;align-items:center;gap:6px"><b style="font-weight:600">Pine cluster</b><span class="meta">4 variants</span></div>
           <div class="meta" style="color:#A1A1AA">Northern Woods · [AUTHOR] · CC BY 4.0</div>
-          <div style="display:flex;gap:5px;align-items:center;font-size:11px;color:#F0CF7A"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:12px;height:12px"><path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5"/></svg>Needs attribution — credited on export</div>
+          <div style="display:flex;gap:5px;align-items:center;font-size:11px;color:#CDB6E6"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:12px;height:12px"><path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5"/></svg>Needs attribution — credited on export</div>
         </div>
         <div class="fld"><label>Place on</label><div class="seg" role="radiogroup" aria-label="Placement constraint" style="flex:1"><span class="on">Land</span><span>Water</span><span>Any</span></div></div>
         <div class="fld"><label>Density</label><div class="grow"><div class="slider"><b style="width:45%"></b><i style="left:45%"></i></div><span class="num" style="min-width:44px">18</span></div></div>
@@ -193,9 +193,9 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
         <div class="fld"><label>Random flip</label><div class="grow"><span class="tog" role="switch" aria-checked="true" aria-label="Random flip"></span></div></div>
         <div class="fld"><label>Variant</label><div class="seg" role="radiogroup" aria-label="Variant" style="flex:1"><span class="on">Random</span><span>Cycle</span><span>Fixed</span></div></div>
       </div>
-      <div class="crumb">Vegetation <svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:10px;height:10px"><path d="M6.5 4.5 10 8l-3.5 3.5"/></svg> <span style="color:#D9D3C4">Forests</span><span class="meta" style="margin-left:auto;color:#E3B85A">● Active Layer</span></div>
+      <div class="crumb">Vegetation <svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:10px;height:10px"><path d="M6.5 4.5 10 8l-3.5 3.5"/></svg> <span style="color:#D9D3C4">Forests</span><span class="meta" style="margin-left:auto;color:#B79BD0">● Active Layer</span></div>
       <div class="sec">
-        <div class="sech"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true" style="color:#F0CF7A"><path d="M8 2.5 14 5.5 8 8.5 2 5.5ZM2 8.5l6 3 6-3"/></svg>Layer</div>
+        <div class="sech"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true" style="color:#CDB6E6"><path d="M8 2.5 14 5.5 8 8.5 2 5.5ZM2 8.5l6 3 6-3"/></svg>Layer</div>
         <div class="fld"><label>Opacity</label><div class="grow"><div class="slider"><b style="width:100%"></b><i style="left:100%"></i></div><span class="num" style="min-width:48px">100<i>%</i></span></div></div>
         <div class="fld"><label><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true" style="color:#7FB6E6"><path d="M4 2.5v7a2 2 0 0 0 2 2h7.5M11 9l2.5 2.5L11 14"/></svg>Clip</label><div class="grow"><span class="tog" role="switch" aria-checked="true" aria-label="Clip to Landmass"></span><span class="meta">to Landmass</span></div></div>
         <div class="fld"><label><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M3 11l2 2 2-2M11 13V3M9 5l2-2 2 2"/></svg>Depth-sort</label><div class="grow"><span class="tog" role="switch" aria-checked="true" aria-label="Depth-sort"></span></div></div>
@@ -219,7 +219,7 @@ class Component extends DCLogic {
     var cl2 = 'M27 12l6 9h-3l4 6h-5v4h-4v-4h-5l4-6h-3Z';
     var tall = 'M20 4l7 10h-3l5 8h-4l5 7h-7v5h-6v-5H10l5-7h-4l5-8h-3Z';
     var none = 'M0 0';
-    var sel = 'box-shadow:0 0 0 2px #D4A84A;background:#2E2816';
+    var sel = 'box-shadow:0 0 0 2px #A687BE;background:#2E2816';
     return { assets: [
       { name: 'Pine cluster', d: cl1, d2: cl2, fill: '#6F8A5A', v: 4, attr: true, ring: sel },
       { name: 'Lone pine', d: pine, d2: none, fill: '#6F8A5A', v: 3, attr: true, ring: '' },
