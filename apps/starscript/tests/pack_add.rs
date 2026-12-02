@@ -16,6 +16,7 @@ use egui_kittest::kittest::Queryable;
 use ssmap_app::MapMakerApp;
 use ssmap_app::pack_install::Status;
 use ssmap_core::asset::{PackRoots, TODO_LICENCE};
+use ssmap_core::{Canvas, Command, DistanceUnit, Id, Scale, Stamp};
 use tempfile::TempDir;
 
 /// A dropped file, as winit hands one to egui.
@@ -279,25 +280,126 @@ fn a_wonderdraft_pack_is_imported_with_its_silhouettes() {
     f.harness.get_by_label_contains(TODO_LICENCE);
 }
 
-#[test]
-fn a_wonderdraft_pack_that_is_already_installed_is_refused() {
-    let mut f = fixture();
-    let source = wonderdraft_pack(f.user.parent().unwrap(), "Test Pack 2");
+/// Stands in for the Trash: moves the folder to `trash/` beside the user packs folder.
+fn test_trash(dir: &Path) -> Result<(), ssmap_core::asset::TrashError> {
+    let bin = dir.parent().unwrap().parent().unwrap().join("trash");
+    fs::create_dir_all(&bin)?;
+    fs::rename(dir, bin.join(dir.file_name().unwrap()))?;
+    Ok(())
+}
+
+/// Imports the Wonderdraft pack `name` as a build from before `tint_from_fill` did: the
+/// installed manifest has none. Returns the Wonderdraft folder.
+fn import_old_style(f: &mut Fixture, name: &str) -> PathBuf {
+    let source = wonderdraft_pack(f.user.parent().unwrap(), name);
     f.drop_folder(&source);
     assert!(matches!(f.finish(), Status::Imported { .. }));
     f.harness.get_by_label("Dismiss").click();
     f.harness.run();
-    f.drop_folder(&source);
+    let id = ssmap_core::asset::wonderdraft_pack_id(&source).unwrap();
+    let manifest = f.user.join(&id).join("pack.toml");
+    let text = fs::read_to_string(&manifest).unwrap();
+    fs::write(&manifest, text.replace("tint_from_fill = true\n", "")).unwrap();
+    let roots = PackRoots {
+        built_in: f.user.parent().unwrap().join("no-built-in-packs"),
+        user: Some(f.user.clone()),
+    };
+    f.harness.state_mut().reload_packs(&roots);
+    f.harness.state_mut().set_pack_trash(test_trash);
+    assert!(
+        !f.harness
+            .state()
+            .sprites()
+            .library()
+            .pack(&id)
+            .unwrap()
+            .assets[0]
+            .tint_from_fill
+    );
+    source
+}
+
+/// Whether the active Map's embedded copy of `asset` takes its colour from the fill.
+fn embedded_tint(f: &mut Fixture, asset: &str) -> bool {
+    let editor = f.harness.state_mut().active_editor_mut().unwrap();
+    editor.map().embedded().assets[&asset.parse().unwrap()].tint_from_fill
+}
+
+#[test]
+fn importing_an_installed_wonderdraft_pack_again_replaces_it_and_updates_open_maps() {
+    let mut f = fixture();
+    let source = import_old_style(&mut f, "Test Pack 2");
+    // An open Map places one of its Assets and keeps its own copy, from the old import.
+    let state = f.harness.state_mut();
+    state.new_map(Canvas::new(100, 100, Scale::new(1.0, DistanceUnit::Miles)));
+    let store = state.sprites().clone();
+    let editor = state.active_editor_mut().unwrap();
+    editor.set_sprites(store);
+    editor
+        .run(Command::CreateStamp {
+            id: Id::new(),
+            parent: None,
+            index: None,
+            stamp: Box::new(Stamp::new(
+                "test-pack-2/oak1".parse().unwrap(),
+                [50.0, 50.0],
+            )),
+        })
+        .unwrap();
+    assert!(editor.embed_used_assets());
+    assert!(!embedded_tint(&mut f, "test-pack-2/oak1"));
+
+    // Adding it again asks first, and nothing is installed yet.
+    let ctx = f.harness.ctx.clone();
+    f.harness.state_mut().add_pack(&ctx, source);
+    f.harness.run();
+    assert!(f.harness.state().pack_replace_prompt_open());
+    assert!(f.harness.state().pack_install_status().is_none());
+    f.harness.get_by_label_contains("Replace “Test Pack 2”?");
+    f.harness
+        .get_by_label_contains("1 Stamp in the open Maps uses it");
+    // Updating the open Map is offered, and on.
+    f.harness.get_by_label_contains("Also update the open Map");
+    f.harness.get_by_label("Replace").click();
+    f.harness.step();
+    assert!(!f.harness.state().pack_replace_prompt_open());
     match f.finish() {
-        Status::Failed(message) => {
-            assert!(
-                message.starts_with("Couldn’t import the Wonderdraft pack"),
-                "{message}"
-            );
-            assert!(message.contains("already installed"), "{message}");
+        Status::Imported { message, .. } => {
+            assert!(message.contains("Imported again"), "{message}");
         }
         other => panic!("unexpected {other:?}"),
     }
+
+    // The fresh import is in, under the same id; the old one went to the Trash.
+    let library = f.harness.state().sprites().library();
+    let pack = library.pack("test-pack-2").expect("still installed");
+    assert!(pack.assets.iter().all(|asset| asset.tint_from_fill));
+    let bin = f.user.parent().unwrap().join("trash/test-pack-2/pack.toml");
+    assert!(!fs::read_to_string(bin).unwrap().contains("tint_from_fill"));
+    let entries: Vec<_> = fs::read_dir(&f.user).unwrap().collect();
+    assert_eq!(entries.len(), 1, "no staging folder is left");
+
+    // The open Map took the new copy, as one Undo step.
+    assert!(embedded_tint(&mut f, "test-pack-2/oak1"));
+    f.harness.state_mut().active_editor_mut().unwrap().undo();
+    assert!(!embedded_tint(&mut f, "test-pack-2/oak1"));
+}
+
+#[test]
+fn cancelling_the_replace_leaves_the_installed_pack_alone() {
+    let mut f = fixture();
+    let source = import_old_style(&mut f, "Test Pack 3");
+    let before = fs::read_to_string(f.user.join("test-pack-3/pack.toml")).unwrap();
+    f.drop_folder(&source);
+    f.harness.run();
+    assert!(f.harness.state().pack_replace_prompt_open());
+    f.harness.get_by_label("Cancel").click();
+    f.harness.run();
+    assert!(!f.harness.state().pack_replace_prompt_open());
+    assert!(f.harness.state().pack_install_status().is_none());
+    let after = fs::read_to_string(f.user.join("test-pack-3/pack.toml")).unwrap();
+    assert_eq!(before, after);
+    assert!(!f.user.parent().unwrap().join("trash").exists());
 }
 
 #[test]

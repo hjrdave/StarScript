@@ -1,7 +1,26 @@
 //! Asset packs: loading, adding and deleting them, and the art the open Maps draw from.
 
 use super::*;
-use crate::{dialog, pack_page};
+use crate::{dialog, pack_install, pack_page};
+
+/// A Wonderdraft pack the user added again while it is installed, waiting for them to confirm
+/// replacing it.
+pub(super) struct ReplacePrompt {
+    /// The Wonderdraft pack folder.
+    folder: PathBuf,
+    /// The installed pack it would replace.
+    id: String,
+    /// Whether to update the open Maps' own copies of its art afterwards.
+    update_maps: bool,
+}
+
+/// The replace confirmation's offer to update the `maps` open Maps that keep their own copy.
+fn update_maps_label(maps: usize) -> String {
+    match maps {
+        1 => "Also update the open Map that keeps its own copy of this pack’s art".to_owned(),
+        n => format!("Also update the {n} open Maps that keep their own copy of this pack’s art"),
+    }
+}
 
 /// What the user is told about a pack that could not be loaded.
 pub(super) fn problem_notice(problem: &ssmap_core::asset::LoadProblem) -> String {
@@ -27,23 +46,130 @@ impl MapMakerApp {
     }
 
     /// Starts adding the pack folder `folder` in the background. The Asset packs page shows
-    /// the progress and the result; the picker and open Maps see the pack once it is in.
+    /// the progress and the result; the picker and open Maps see the pack once it is in. A
+    /// Wonderdraft pack that is already installed is not touched until the user confirms
+    /// replacing it.
     pub fn add_pack(&mut self, ctx: &egui::Context, folder: PathBuf) {
-        self.win.pack_install.start(
-            ctx,
-            folder,
-            self.app.sprites.library(),
-            self.app.pack_roots.clone(),
-        );
+        if self.win.pack_install.is_running() {
+            return;
+        }
+        let library = self.app.sprites.library();
+        if let Some(id) = pack_install::installed_import(&folder, &library, &self.app.pack_roots) {
+            self.win.pack_replace_prompt = Some(ReplacePrompt {
+                folder,
+                id,
+                update_maps: true,
+            });
+            return;
+        }
+        self.win
+            .pack_install
+            .start(ctx, folder, library, self.app.pack_roots.clone(), None);
     }
 
-    /// Takes in a finished install: reloads the packs so every view sees the new one.
+    /// Takes in a finished install: reloads the packs so every view sees the new one, then
+    /// updates the open Maps' copies of a replaced pack's art if the user asked for it.
     pub(super) fn finish_pack_install(&mut self) {
-        if self.win.pack_install.poll().is_some() {
-            let roots = self.app.pack_roots.clone();
-            let problems = self.reload_packs(&roots);
-            self.notify_pack_problems(problems);
+        let Some(pack) = self.win.pack_install.poll() else {
+            return;
+        };
+        let roots = self.app.pack_roots.clone();
+        let problems = self.reload_packs(&roots);
+        self.notify_pack_problems(problems);
+        if self.win.pack_update_after.take().as_deref() == Some(pack.id.as_str()) {
+            self.update_maps_from(&pack);
         }
+    }
+
+    /// Updates every open Map's copies of `pack`'s Assets from the newly installed pack, one
+    /// Undo step on each, with an Undo on the toast.
+    fn update_maps_from(&mut self, pack: &ssmap_core::asset::Pack) {
+        for tab in &mut self.win.tabs {
+            if tab.editor.update_from_pack(Some(&pack.id)) {
+                tab.editor
+                    .info_with_undo(format!("Updated the art from “{}”", pack.name));
+            }
+        }
+    }
+
+    /// The open Maps that keep their own copy of Assets of pack `id`.
+    fn maps_embedding(&self, id: &str) -> usize {
+        self.win
+            .tabs
+            .iter()
+            .filter(|tab| tab.editor.embeds_pack(id))
+            .count()
+    }
+
+    /// Confirms importing again a Wonderdraft pack that is already installed. Cancel is the
+    /// default: Enter and Esc cancel.
+    pub(super) fn pack_replace_dialog(&mut self, ctx: &egui::Context) {
+        let Some(id) = self.win.pack_replace_prompt.as_ref().map(|p| p.id.clone()) else {
+            return;
+        };
+        let library = self.app.sprites.library();
+        let name = library
+            .pack(&id)
+            .map_or_else(|| id.clone(), |pack| pack.name.clone());
+        let stamps = self.pack_stamp_count(&id);
+        let maps = self.maps_embedding(&id);
+        let Some(prompt) = self.win.pack_replace_prompt.as_mut() else {
+            return;
+        };
+        let mut replace = false;
+        let mut cancel = false;
+        let shown = dialog::show(
+            ctx,
+            "replace_pack",
+            &format!("Replace “{name}”?"),
+            400.0,
+            |ui| {
+                ui.label(format!(
+                    "It is already installed. Importing it again replaces it with a fresh \
+                     import, and moves the installed copy to the {}, with any changes made to \
+                     its pack.toml.",
+                    file_actions::TRASH_NAME
+                ));
+                ui.add_space(6.0);
+                ui.label(pack_page::replace_usage_label(stamps));
+                if maps > 0 {
+                    ui.add_space(6.0);
+                    ui.checkbox(&mut prompt.update_maps, update_maps_label(maps));
+                }
+                dialog::buttons(ui, |ui| {
+                    let button = egui::Button::new(egui::RichText::new("Replace").strong());
+                    if ui.add(button).clicked() {
+                        replace = true;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        cancel = true;
+                    }
+                });
+            },
+        );
+        if shown.cancelled || dialog::enter_confirms(ctx) {
+            cancel = true;
+        }
+        if replace {
+            let Some(prompt) = self.win.pack_replace_prompt.take() else {
+                return;
+            };
+            self.win.pack_update_after = (prompt.update_maps && maps > 0).then_some(prompt.id);
+            self.win.pack_install.start(
+                ctx,
+                prompt.folder,
+                library,
+                self.app.pack_roots.clone(),
+                Some(self.win.pack_trash),
+            );
+        } else if cancel {
+            self.win.pack_replace_prompt = None;
+        }
+    }
+
+    /// Whether the replace-pack confirmation is showing, for tests.
+    pub fn pack_replace_prompt_open(&self) -> bool {
+        self.win.pack_replace_prompt.is_some()
     }
 
     /// Sets where packs are loaded from and added to, for tests.

@@ -140,6 +140,7 @@ impl MapMakerApp {
             || self.win.delete_prompt.is_some()
             || self.win.delete_board_prompt.is_some()
             || self.win.pack_delete_prompt.is_some()
+            || self.win.pack_replace_prompt.is_some()
             || self.win.template_prompt.is_some()
             || self.win.paste_prompt.is_some()
             || self.win.asset_picker

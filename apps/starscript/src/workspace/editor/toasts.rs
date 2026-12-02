@@ -41,7 +41,7 @@ impl Editor {
     }
 
     /// Tells the user about a Command they might regret, with an Undo on the toast.
-    pub(super) fn info_with_undo(&mut self, text: impl Into<String>) {
+    pub(crate) fn info_with_undo(&mut self, text: impl Into<String>) {
         let action = ToastAction::Undo {
             steps: self.history.undo_len(),
         };

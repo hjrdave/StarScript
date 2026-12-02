@@ -714,6 +714,20 @@ impl Editor {
     /// Re-pulls the art of every embedded Asset that an installed pack now provides differently,
     /// as one Undo step ("Update from pack"). Returns whether anything changed.
     pub fn update_from_packs(&mut self) -> bool {
+        self.update_from_pack(None)
+    }
+
+    /// Whether the Map keeps its own copy of any Asset of pack `id`.
+    pub fn embeds_pack(&self, id: &str) -> bool {
+        self.map
+            .embedded()
+            .assets
+            .keys()
+            .any(|reference| reference.pack == id)
+    }
+
+    /// [`update_from_packs`](Self::update_from_packs), for the Assets of pack `only` when given.
+    pub fn update_from_pack(&mut self, only: Option<&str>) -> bool {
         let Some(library) = self
             .caches
             .sprites()
@@ -724,6 +738,9 @@ impl Editor {
         let mut assets = Vec::new();
         let mut errors = Vec::new();
         for (reference, current) in &self.map.embedded().assets {
+            if only.is_some_and(|id| reference.pack != id) {
+                continue;
+            }
             let Some((pack, asset)) = library.asset(reference) else {
                 continue;
             };

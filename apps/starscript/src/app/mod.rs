@@ -130,6 +130,10 @@ struct WindowState {
     delete_board_prompt: Option<ssmap_core::Id>,
     /// The id of the Asset pack a card's Delete asked about; the dialog confirms first.
     pack_delete_prompt: Option<String>,
+    /// The Wonderdraft pack added again while installed; the dialog confirms replacing it.
+    pack_replace_prompt: Option<packs::ReplacePrompt>,
+    /// The pack whose open Maps' copies of its art are updated once its replacement is in.
+    pack_update_after: Option<String>,
     /// Moves a pack folder to the Trash; tests swap it for one that touches nothing.
     pack_trash: fn(&Path) -> Result<(), TrashError>,
     /// The name being typed in the Save as Template dialog, while it is open.
@@ -268,6 +272,8 @@ impl MapMakerApp {
             delete_prompt: None,
             delete_board_prompt: None,
             pack_delete_prompt: None,
+            pack_replace_prompt: None,
+            pack_update_after: None,
             pack_trash: file_actions::move_to_trash,
             template_prompt: None,
             paste_prompt: None,

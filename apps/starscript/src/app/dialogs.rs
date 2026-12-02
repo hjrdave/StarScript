@@ -56,6 +56,7 @@ impl MapMakerApp {
         self.delete_dialog(ctx);
         self.delete_board_dialog(ctx);
         self.pack_delete_dialog(ctx);
+        self.pack_replace_dialog(ctx);
         self.template_dialog(ctx);
         self.paste_dialog(ctx);
         self.asset_picker_dialog(ctx);

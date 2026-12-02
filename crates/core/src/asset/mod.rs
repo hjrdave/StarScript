@@ -73,7 +73,9 @@ pub use manage::{
     DeleteError, InstallError, InstallProgress, MAX_PACK_BYTES, MAX_PACK_FILES, TrashError,
 };
 pub use manifest::{ManifestError, ManifestErrors, parse_manifest, read_pack};
-pub use wonderdraft::{TODO_LICENCE, WonderdraftError, WonderdraftImport, plan_import};
+pub use wonderdraft::{
+    TODO_LICENCE, WonderdraftError, WonderdraftImport, pack_id as wonderdraft_pack_id, plan_import,
+};
 
 /// One Asset pack, as read from its manifest.
 #[derive(Clone, PartialEq, Debug)]

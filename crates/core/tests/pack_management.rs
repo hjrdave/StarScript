@@ -296,3 +296,113 @@ fn a_pack_with_too_many_files_is_refused() {
         Err(InstallError::TooManyFiles)
     ));
 }
+
+/// A trash that moves the folder into `bin`.
+fn trash_into(bin: &Path) -> impl FnOnce(&Path) -> Result<(), ssmap_core::asset::TrashError> + '_ {
+    move |dir: &Path| {
+        std::fs::create_dir_all(bin)?;
+        std::fs::rename(dir, bin.join(dir.file_name().unwrap()))?;
+        Ok(())
+    }
+}
+
+#[test]
+fn replacing_a_user_pack_installs_the_new_copy_and_trashes_the_old() {
+    let (s, mut library) = setup();
+    write_pack(&s.incoming, "mine");
+    library.install_pack(&s.incoming, &s.roots, |_| {}).unwrap();
+    let user = s.roots.user.clone().unwrap();
+    // The user edited the installed copy; the new one has another Asset name.
+    std::fs::write(user.join("mine/notes.txt"), "mine").unwrap();
+    let manifest = std::fs::read_to_string(s.incoming.join("pack.toml")).unwrap();
+    std::fs::write(
+        s.incoming.join("pack.toml"),
+        manifest.replace("name = \"One\"", "name = \"Uno\""),
+    )
+    .unwrap();
+
+    let bin = s.incoming.parent().unwrap().join("bin");
+    let pack = library
+        .replace_pack(&s.incoming, &s.roots, trash_into(&bin), |_| {})
+        .unwrap();
+    assert_eq!(pack.asset("one").unwrap().name, "Uno");
+    assert_eq!(
+        library.pack("mine").unwrap().asset("one").unwrap().name,
+        "Uno"
+    );
+    assert!(user.join("mine/art/one.svg").is_file());
+    assert!(
+        !user.join("mine/notes.txt").exists(),
+        "the old folder is gone"
+    );
+    assert!(bin.join("mine/notes.txt").is_file(), "into the Trash");
+    let names: Vec<_> = std::fs::read_dir(&user)
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(names, ["mine"], "no staging folder is left");
+    let (reloaded, problems) = PackLibrary::load(&s.roots);
+    assert_eq!(problems, []);
+    assert_eq!(
+        reloaded.pack("mine").unwrap().asset("one").unwrap().name,
+        "Uno"
+    );
+}
+
+#[test]
+fn replacing_a_pack_that_is_not_installed_installs_it() {
+    let (s, mut library) = setup();
+    write_pack(&s.incoming, "mine");
+    let pack = library
+        .replace_pack(
+            &s.incoming,
+            &s.roots,
+            |_: &Path| panic!("nothing to trash"),
+            |_| {},
+        )
+        .unwrap();
+    assert_eq!(pack.id, "mine");
+    assert!(library.pack("mine").is_some());
+}
+
+#[test]
+fn a_built_in_pack_is_never_replaced() {
+    let (s, mut library) = setup();
+    write_pack(&s.incoming, "core");
+    let err = library
+        .replace_pack(
+            &s.incoming,
+            &s.roots,
+            |_: &Path| panic!("never trashed"),
+            |_| {},
+        )
+        .unwrap_err();
+    assert!(
+        matches!(err, InstallError::BuiltIn(ref id) if id == "core"),
+        "{err}"
+    );
+    assert!(library.pack("core").unwrap().is_built_in());
+}
+
+#[test]
+fn when_the_old_pack_cannot_be_trashed_nothing_changes() {
+    let (s, mut library) = setup();
+    write_pack(&s.incoming, "mine");
+    library.install_pack(&s.incoming, &s.roots, |_| {}).unwrap();
+    let err = library
+        .replace_pack(
+            &s.incoming,
+            &s.roots,
+            |_: &Path| Err("no Trash".into()),
+            |_| {},
+        )
+        .unwrap_err();
+    assert!(matches!(err, InstallError::Trash(_)), "{err}");
+    let user = s.roots.user.clone().unwrap();
+    assert!(library.pack("mine").is_some());
+    let names: Vec<_> = std::fs::read_dir(&user)
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(names, ["mine"], "the staging copy is removed");
+}
