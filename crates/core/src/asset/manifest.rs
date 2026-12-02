@@ -287,6 +287,7 @@ const ASSET_FIELDS: &[&str] = &[
     "width",
     "silhouette",
     "variant_group",
+    "tint_from_fill",
     "author",
     "source_url",
     "licence",
@@ -361,6 +362,9 @@ fn read_asset(
     let width = section.required(errors, "width", Section::positive);
     let silhouette = section.optional(errors, "silhouette", Section::art_path);
     let variant_group = section.optional(errors, "variant_group", Section::id);
+    let tint_from_fill = section
+        .optional(errors, "tint_from_fill", Section::boolean)
+        .unwrap_or(false);
     let author = section.inherited(errors, "author", Section::string, &defaults.author);
     let source_url = section
         .optional(errors, "source_url", Section::url)
@@ -388,6 +392,7 @@ fn read_asset(
         width: width?,
         silhouette: silhouette.map(|(path, _)| path),
         variant_group,
+        tint_from_fill,
         author: author?,
         source_url,
         licence: licence?,

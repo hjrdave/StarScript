@@ -694,6 +694,7 @@ mod tests {
             width: 64.0,
             silhouette: None,
             variant_group: None,
+            tint_from_fill: false,
             author: author.into(),
             source_url: None,
             licence: "CC0-1.0".into(),

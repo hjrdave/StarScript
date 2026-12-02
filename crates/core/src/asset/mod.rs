@@ -27,6 +27,7 @@
 //! width = 64.0                       # default width in Canvas units; height follows the art
 //! silhouette = "silhouettes/mountain-1.png"  # optional
 //! variant_group = "mountains"        # optional
+//! tint_from_fill = false             # optional; true multiplies the art by the Stamp's fill
 //! author = "Kenney"                  # these four fall back to the [pack] values
 //! source_url = "https://kenney.nl/assets/cartography-pack"
 //! licence = "CC0-1.0"
@@ -157,6 +158,9 @@ pub struct Asset {
     pub silhouette: Option<PathBuf>,
     /// The Variant group the Asset belongs to, if any.
     pub variant_group: Option<String>,
+    /// Multiplies the art by the Stamp's fill colour, so white art takes the land colour and
+    /// black lines stay black, as Wonderdraft's `sample_color` symbols draw.
+    pub tint_from_fill: bool,
     /// Who made the Asset.
     pub author: String,
     /// Where the Asset came from, if it says.

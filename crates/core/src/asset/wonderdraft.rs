@@ -13,12 +13,13 @@
 //!
 //! `.wonderdraft_symbols` is a small JSON file: the set's `name`, its `radius`, `offset_x` and
 //! `offset_y`, and a `draw_mode`, where `sample_color` means Wonderdraft colours the art from
-//! the map. A pack has no licence or credit file. The `radius` (how far apart Wonderdraft
+//! the map: its Assets are imported with `tint_from_fill`, so a Stamp multiplies the art by
+//! its fill colour. A pack has no licence or credit file. The `radius` (how far apart Wonderdraft
 //! scatters the set) has no Asset equivalent and is not read.
 //!
 //! [`plan_import`] reads such a folder and works out the `pack.toml` and the files to copy;
 //! [`WonderdraftImport::write`] writes them. Each PNG becomes one Asset, and each symbol set a
-//! Variant group. What can't be carried over (the licence, colouring, other folders) is listed
+//! Variant group. What can't be carried over (the licence, offsets, other folders) is listed
 //! in [`WonderdraftImport::warnings`] for the author to finish by hand.
 
 use std::collections::BTreeMap;
@@ -173,6 +174,8 @@ struct AssetSection {
     anchor: [f64; 2],
     width: f64,
     variant_group: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    tint_from_fill: bool,
 }
 
 /// Works out the Asset pack for the Wonderdraft pack in `src`: the pack folder itself (the one
@@ -215,23 +218,13 @@ pub fn plan_import(src: &Path) -> Result<WonderdraftImport, WonderdraftError> {
             sets.insert(piece.set.clone(), set);
         }
     }
-    let mut colourable = Vec::new();
     let mut offsets = Vec::new();
     for (folder, set) in &sets {
         let shown = folder.display();
-        if set.draw_mode.as_deref() == Some("sample_color") {
-            colourable.push(format!("`{shown}`"));
-        }
         let offset = [set.offset_x.unwrap_or(0.0), set.offset_y.unwrap_or(0.0)];
         if offset != [0.0, 0.0] {
             offsets.push(format!("`{shown}` {offset:?}"));
         }
-    }
-    if !colourable.is_empty() {
-        warnings.push(format!(
-            "Colourable in Wonderdraft, imported as plain PNGs without their colouring: {}.",
-            colourable.join(", ")
-        ));
     }
     if !offsets.is_empty() {
         warnings.push(format!(
@@ -267,6 +260,7 @@ pub fn plan_import(src: &Path) -> Result<WonderdraftImport, WonderdraftError> {
             anchor: [0.5, 1.0],
             width,
             variant_group: group,
+            tint_from_fill: set.draw_mode.as_deref() == Some("sample_color"),
         });
         files.push((piece.from.clone(), PathBuf::from(file)));
     }

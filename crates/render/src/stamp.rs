@@ -92,6 +92,7 @@ struct Uploaded {
     silhouette: AtlasEntry,
     size: [f64; 2],
     anchor: [f64; 2],
+    tint_from_fill: bool,
 }
 
 /// What the last [`StampRenderer::prepare`] built, kept so that the next can update only the
@@ -163,14 +164,32 @@ fn instance(draw: &StampDraw, uploaded: &Uploaded, page_size: u32) -> (Instance,
         rect_size,
         art_uv: uploaded.art.uv(page_size),
         silhouette_uv: uploaded.silhouette.uv(page_size),
-        tint: draw
-            .tint
-            .map_or([1.0; 4], |tint| tint.to_linear_premultiplied()),
+        tint: tint(draw, uploaded.tint_from_fill),
         fill: draw.fill.to_linear_premultiplied(),
         opacity: draw.opacity,
         _pad: [0.0; 3],
     };
     (instance, bounds)
+}
+
+/// The colour the Stamp's art is multiplied by, linear and premultiplied: its tint, and for an
+/// Asset that takes its colour from the fill, the fill's colour too, so white art turns the
+/// fill colour and black lines stay black.
+fn tint(draw: &StampDraw, tint_from_fill: bool) -> [f32; 4] {
+    let mut tint = draw
+        .tint
+        .map_or([1.0; 4], |tint| tint.to_linear_premultiplied());
+    if tint_from_fill {
+        let fill = Color {
+            a: 255,
+            ..draw.fill
+        }
+        .to_linear_premultiplied();
+        for (channel, fill) in tint.iter_mut().zip(fill).take(3) {
+            *channel *= fill;
+        }
+    }
+    tint
 }
 
 /// Instances drawn with the same pair of atlas pages.
@@ -690,6 +709,7 @@ impl StampRenderer {
                     silhouette: self.atlas.insert(device, queue, &sprite.silhouette).ok()?,
                     size: sprite.shape.size,
                     anchor: sprite.shape.anchor,
+                    tint_from_fill: sprite.tint_from_fill,
                 })
             })(),
             Some(SpriteState::Pending) => {
@@ -719,6 +739,7 @@ impl StampRenderer {
                     silhouette: self.atlas.insert(device, queue, &sprite.silhouette).ok()?,
                     size: sprite.shape.size,
                     anchor: sprite.shape.anchor,
+                    tint_from_fill: sprite.tint_from_fill,
                 })
             })());
         }
@@ -992,5 +1013,35 @@ mod tests {
         assert_eq!(renderer.stamps_kept(), 5);
         assert_eq!(image.pixels, fresh(&headless, &map).pixels);
         assert_eq!(renderer.stamp_patches(), 0);
+    }
+
+    fn stamp_draw(tint: Option<ssmap_core::Color>) -> super::StampDraw {
+        super::StampDraw {
+            asset: "p/a".parse().unwrap(),
+            position: [0.0, 0.0],
+            scale: 1.0,
+            rotation: 0.0,
+            flip: false,
+            tint,
+            fill: ssmap_core::Color::rgb(255, 0, 0),
+            opacity: 1.0,
+        }
+    }
+
+    #[test]
+    fn art_that_takes_its_colour_from_the_fill_is_multiplied_by_it() {
+        use ssmap_core::Color;
+        // Plain art keeps its colours.
+        assert_eq!(super::tint(&stamp_draw(None), false), [1.0; 4]);
+        // White art turns the fill's colour, which a half-transparent fill doesn't fade.
+        let mut draw = stamp_draw(None);
+        assert_eq!(super::tint(&draw, true), [1.0, 0.0, 0.0, 1.0]);
+        draw.fill.a = 128;
+        assert_eq!(super::tint(&draw, true), [1.0, 0.0, 0.0, 1.0]);
+        // A tint multiplies on top.
+        let draw = stamp_draw(Some(Color::rgb(255, 255, 0)));
+        assert_eq!(super::tint(&draw, true), [1.0, 0.0, 0.0, 1.0]);
+        let draw = stamp_draw(Some(Color::rgb(0, 255, 255)));
+        assert_eq!(super::tint(&draw, true), [0.0, 0.0, 0.0, 1.0]);
     }
 }

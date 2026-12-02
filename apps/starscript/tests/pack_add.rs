@@ -236,9 +236,9 @@ fn a_wonderdraft_pack_is_imported_with_its_silhouettes() {
                 warnings.iter().any(|w| w.contains(TODO_LICENCE)),
                 "{warnings:?}"
             );
-            // Colouring is not carried over, and the user is told.
+            // `sample_color` colouring is carried over, so it is not warned about.
             assert!(
-                warnings.iter().any(|w| w.contains("Oak Trees")),
+                !warnings.iter().any(|w| w.contains("Oak Trees")),
                 "{warnings:?}"
             );
             manifest
@@ -257,6 +257,11 @@ fn a_wonderdraft_pack_is_imported_with_its_silhouettes() {
             .as_ref()
             .expect("every Asset has a Silhouette");
         assert!(pack.dir.join(silhouette).is_file(), "{}", asset.id);
+        assert!(
+            asset.tint_from_fill,
+            "{} takes its colour from the fill",
+            asset.id
+        );
     }
     // The temporary folder it was made in is gone, and the user packs folder holds only it.
     let prefix = format!("starscript-import-{}-", std::process::id());
