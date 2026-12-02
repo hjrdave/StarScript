@@ -240,6 +240,46 @@ fn a_stroke_is_one_command_with_varied_stamps() {
     }
 }
 
+/// Later in the stroke draws in front: the Stamps go in in the order the brush passed over
+/// them, so the end of a range overlaps its start.
+#[test]
+fn a_stroke_places_its_stamps_from_start_to_end() {
+    let (map, _, _, mountains) = island();
+    let terrain = Terrain::of(&map, &mut RoughnessCache::new());
+    let base = Stamp::new(asset("peak-1"), [0.0, 0.0]);
+    let radius = 10.0;
+    let points = [[20.0, 300.0], [380.0, 300.0]];
+    let command = scatter_command(
+        &brush(Placement::Land),
+        ScatterStroke {
+            points: &points,
+            radius,
+            parent: Some(mountains),
+            base: &base,
+            variants: &[],
+        },
+        &terrain,
+        3,
+        sequential_ids(),
+    )
+    .unwrap();
+    let stamps = placed(&command);
+    assert!(stamps.len() > 10);
+    // Two discs' centres in stroke order are at most a disc's width out of order.
+    for pair in stamps.windows(2) {
+        assert!(
+            pair[1].position[0] >= pair[0].position[0] - 2.0 * radius,
+            "{:?} before {:?}",
+            pair[0].position,
+            pair[1].position
+        );
+    }
+    let Command::PlaceStamps { stamps, .. } = &command else {
+        unreachable!()
+    };
+    assert!(stamps.windows(2).all(|pair| pair[0].id < pair[1].id));
+}
+
 #[test]
 fn land_only_never_places_on_water_or_in_a_lake() {
     let (map, _, _, mountains) = island();
