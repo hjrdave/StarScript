@@ -41,7 +41,7 @@ the number, and never a literal colour.
 | Primary text | `palette.text_primary` | #F8FAFC |
 | Labels | `palette.text_secondary` | #A1A1AA |
 | Captions | `palette.text_tertiary` | #93939C |
-| Selected card ring, tab underline | `palette.gold` | #D4A84A |
+| Selected card ring, tab underline | `palette.gold` | #A687BE |
 
 ## Layout, top to bottom
 

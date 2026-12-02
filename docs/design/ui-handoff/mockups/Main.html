@@ -11,14 +11,14 @@
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&amp;family=IM+Fell+Double+Pica:ital@0;1&amp;display=swap" rel="stylesheet">
 <style>
 body{margin:0;background:#0B0C0E}
-a{color:#E3B85A}a:hover{color:#F0CF7A}
+a{color:#B79BD0}a:hover{color:#CDB6E6}
 .w{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,sans-serif;font-size:12px;line-height:16px;color:#F8FAFC;-webkit-font-smoothing:antialiased}
 .win{position:relative;width:1440px;height:900px;box-sizing:border-box;background:#14161A;border:1px solid #30353D;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
 .tools{position:absolute;left:692px;bottom:40px;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:2px;padding:4px;background:#1B1E23;border:1px solid #3B414B;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .tsep{width:1px;height:20px;background:#2E333B;margin:0 3px}
 .tool{width:32px;height:30px;border:0;border-radius:6px;background:transparent;color:#A1A1AA;display:flex;align-items:center;justify-content:center;padding:0;position:relative;font:inherit}
 .tool.hov{background:#262A31;color:#F8FAFC}
-.tool.on{background:#3A311C;color:#F0CF7A;box-shadow:inset 0 0 0 1px #8A6C2C}
+.tool.on{background:#2D2638;color:#CDB6E6;box-shadow:inset 0 0 0 1px #6D57A5}
 .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .sm{width:14px;height:14px}
 .tip{position:absolute;bottom:42px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#2A2E36;border:1px solid #3B414B;border-radius:6px;padding:4px 6px 4px 8px;font-size:11px;color:#F8FAFC;display:flex;gap:8px;align-items:center;box-shadow:0 4px 12px rgba(0,0,0,.45);z-index:5}
@@ -39,8 +39,8 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
 .row{height:26px;display:flex;align-items:center;gap:5px;padding-right:2px;color:#F8FAFC;border-radius:5px;margin:0 4px 1px}
 .row .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .row .k{color:#93939C}
-.row.sel{background:#3A311C;box-shadow:inset 0 0 0 1px #6E5626}
-.row.sel .k{color:#F0CF7A}
+.row.sel{background:#2D2638;box-shadow:inset 0 0 0 1px #6E5626}
+.row.sel .k{color:#CDB6E6}
 .row.hov{background:#23272E}
 .row.dim .nm{color:#8F8A7C;font-style:italic}
 .row.lk .nm{color:#93939C}
@@ -51,12 +51,12 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
 .ra .ibtn.set{color:#F8FAFC}
 .meta{font-size:11px;color:#93939C;font-variant-numeric:tabular-nums;white-space:nowrap}
 .chip{font-size:11px;line-height:16px;padding:0 5px;border-radius:4px;background:#262A31;color:#A1A1AA;display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
-.chip.gold{background:#3A311C;color:#F0CF7A}
+.chip.gold{background:#2D2638;color:#CDB6E6}
 .canvas{flex:1;position:relative;background:#0F1114;overflow:hidden}
 .status{height:24px;flex:none;display:flex;align-items:center;gap:18px;padding:0 12px;background:#17191E;border-top:1px solid #272B32;font-size:11px;color:#93939C;font-variant-numeric:tabular-nums}
 .status b{color:#D9D3C4;font-weight:500}
 .sec{border-bottom:1px solid #272B32;padding:6px 12px 10px}
-.sec.tool{background:#1F1D17}
+.sec.tool{background:#1E1C24}
 .sech{display:flex;align-items:center;gap:6px;height:28px;font-weight:600;color:#F8FAFC}
 .sech .sp{flex:1}
 .sech .tw{width:12px}
@@ -64,7 +64,7 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
 .fld>label{width:78px;color:#A1A1AA;flex:none;display:flex;align-items:center;gap:5px}
 .fld .grow{flex:1;display:flex;align-items:center;gap:8px;min-width:0}
 .inh{color:#93939C;font-style:italic}
-.ovr{width:6px;height:6px;border-radius:50%;background:#E3B85A;flex:none}
+.ovr{width:6px;height:6px;border-radius:50%;background:#B79BD0;flex:none}
 .sw{width:18px;height:18px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);flex:none}
 .slider{flex:1;height:4px;background:#2E333B;border-radius:2px;position:relative}
 .slider b{position:absolute;left:0;top:0;bottom:0;background:#C99D42;border-radius:2px}
@@ -73,18 +73,18 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
 .crumb{display:flex;align-items:center;gap:4px;padding:8px 12px 0;font-size:11px;color:#93939C}
 .tips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:2px 0 6px}
 .tp{height:36px;background:#23272E;border:1px solid #2E333B;border-radius:5px;display:flex;align-items:center;justify-content:center}
-.tp.on{background:#2E2816;box-shadow:0 0 0 2px #D4A84A}
+.tp.on{background:#2E2816;box-shadow:0 0 0 2px #A687BE}
 .titlebar{height:38px;flex:none;display:flex;align-items:stretch;background:#17191E;border-bottom:1px solid #272B32}
 .lights{display:flex;align-items:center;gap:8px;width:84px;padding-left:16px;box-sizing:border-box;flex:none}
 .lights span{width:12px;height:12px;border-radius:50%;display:block}
 .tabs{display:flex;align-items:stretch;flex:1;min-width:0}
 .tab{display:flex;align-items:center;gap:8px;width:220px;padding:0 10px 0 14px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#93939C;font:inherit;box-sizing:border-box}
 .tab .tn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
-.tab.on{background:#23272E;color:#F8FAFC;font-weight:500;box-shadow:inset 0 -2px 0 #D4A84A}
+.tab.on{background:#23272E;color:#F8FAFC;font-weight:500;box-shadow:inset 0 -2px 0 #A687BE}
 .tab.hov{background:#1D2025;color:#D9D3C4}
 .tab.home{width:44px;padding:0;justify-content:center}
 .tab .tx{width:18px;height:18px;display:flex;align-items:center;justify-content:center;border-radius:4px;color:#A1A1AA}
-.tab .tdot{width:7px;height:7px;border-radius:50%;background:#E3B85A;margin-right:5px}
+.tab .tdot{width:7px;height:7px;border-radius:50%;background:#B79BD0;margin-right:5px}
 .ntab{width:40px;border:0;border-left:1px solid #2A2E35;background:transparent;color:#93939C;display:flex;align-items:center;justify-content:center;padding:0}
 </style>
 </helmet>
@@ -133,7 +133,7 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
         <div class="row sum" style="padding-left:16px"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4.5 10 8l-3.5 3.5"/></svg></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 13 6 5l2.5 4 2-2.5 4 6.5Z"/></svg><span class="nm">Forests</span><span class="meta">1,284</span></div>
         <div class="row sum" style="padding-left:16px"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4.5 10 8l-3.5 3.5"/></svg></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 13 6 5l2.5 4 2-2.5 4 6.5Z"/></svg><span class="nm">Grasslands</span><span class="meta">402</span></div>
         <div class="row"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4.5 10 8l-3.5 3.5"/></svg></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 5.5 8 8.5 2 5.5ZM2 8.5l6 3 6-3"/></svg><span class="nm">Mountains</span><span title="Depth-sorted" aria-label="Depth-sorted" style="color:#A1A1AA;display:flex"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M3 11l2 2 2-2M11 13V3M9 5l2-2 2 2"/></svg></span><span class="meta">46</span></div>
-        <div class="row"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 5.5 8 8.5 2 5.5ZM2 8.5l6 3 6-3"/></svg><span class="nm">Land &amp; Water</span><svg class="ic sm" viewBox="0 0 16 16" aria-label="Active layer" role="img" style="color:#E3B85A"><circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="1.5" style="fill:currentColor"/></svg></div>
+        <div class="row"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 5.5 8 8.5 2 5.5ZM2 8.5l6 3 6-3"/></svg><span class="nm">Land &amp; Water</span><svg class="ic sm" viewBox="0 0 16 16" aria-label="Active layer" role="img" style="color:#B79BD0"><circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="1.5" style="fill:currentColor"/></svg></div>
         <div class="row sel" style="padding-left:16px"><span class="tw"></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6c0-2.5 3-3.5 5-2.5 2-1.5 5.5 0 5 3 1.5 2 0 5.5-3 5.5-2 1.8-6 1-6.5-1.5C2 9.5 2 7.5 3 6Z"/></svg><span class="nm">Valdren mainland</span><span class="ra"><button class="ibtn set" aria-label="Hide"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8C3 5 5.3 3.5 8 3.5S13 5 14.5 8C13 11 10.7 12.5 8 12.5S3 11 1.5 8Z"/><circle cx="8" cy="8" r="2"/></svg></button></span></div>
         <div class="row hov" style="padding-left:16px"><span class="tw"></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6c0-2.5 3-3.5 5-2.5 2-1.5 5.5 0 5 3 1.5 2 0 5.5-3 5.5-2 1.8-6 1-6.5-1.5C2 9.5 2 7.5 3 6Z"/></svg><span class="nm">Isle of Mor</span><span class="ra"><button class="ibtn" aria-label="Hide"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8C3 5 5.3 3.5 8 3.5S13 5 14.5 8C13 11 10.7 12.5 8 12.5S3 11 1.5 8Z"/><circle cx="8" cy="8" r="2"/></svg></button><button class="ibtn" aria-label="Lock"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 7.5h8v6H4ZM5.5 7.5v-2a2.5 2.5 0 0 1 5 0"/></svg></button></span></div>
         <div class="row dim" style="padding-left:16px"><span class="tw"></span><svg class="ic k" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6c0-2.5 3-3.5 5-2.5 2-1.5 5.5 0 5 3 1.5 2 0 5.5-3 5.5-2 1.8-6 1-6.5-1.5C2 9.5 2 7.5 3 6Z"/></svg><span class="nm">Southern skerries</span><span class="ra"><button class="ibtn set" aria-label="Show (hidden)"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8C3 5 5.3 3.5 8 3.5S13 5 14.5 8C13 11 10.7 12.5 8 12.5S3 11 1.5 8ZM2.5 2.5l11 11"/></svg></button></span></div>
@@ -186,19 +186,19 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
           <rect x="8" y="8" width="744" height="524" fill="none" stroke="#3B2F20" stroke-width="1.6"/>
           <rect x="13" y="13" width="734" height="514" fill="none" stroke="#3B2F20" stroke-width=".6"/>
           <rect x="110" y="78" width="504" height="374" fill="none" stroke="#4FA3E0" stroke-width="1" stroke-dasharray="4 3"/>
-          <path d="M566 316 C596 312 624 336 614 366 C606 390 578 394 560 380" fill="none" stroke="#E3B85A" stroke-width="1.5" stroke-dasharray="5 4"/>
+          <path d="M566 316 C596 312 624 336 614 366 C606 390 578 394 560 380" fill="none" stroke="#B79BD0" stroke-width="1.5" stroke-dasharray="5 4"/>
           <circle cx="612" cy="352" r="24" fill="none" stroke="#111" stroke-width="3" opacity=".5"/>
           <circle cx="612" cy="352" r="24" fill="none" stroke="#FFFFFF" stroke-width="1.3"/>
           <path d="M608 352h8M612 348v8" stroke="#FFFFFF" stroke-width="1.2"/>
         </svg>
       </div>
       <div style="position:absolute;left:722px;top:482px;display:flex;align-items:center;gap:8px;background:rgba(20,22,26,.92);border:1px solid #3B414B;border-radius:6px;padding:4px 8px;font-size:11px;color:#F8FAFC;box-shadow:0 4px 12px rgba(0,0,0,.4);white-space:nowrap">
-        <span style="color:#F0CF7A;font-weight:600">Paint</span><span style="color:#93939C">48 px</span><span style="color:#93939C">→ Valdren mainland</span>
+        <span style="color:#CDB6E6;font-weight:600">Paint</span><span style="color:#93939C">48 px</span><span style="color:#93939C">→ Valdren mainland</span>
       </div>
       <div role="listbox" aria-label="Zoom level" style="position:absolute;right:12px;bottom:46px;width:196px;background:#24282F;border:1px solid #3B414B;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.5);padding:5px;font-size:12px;z-index:7">
-        <div style="display:flex;align-items:center;gap:6px;padding:2px 2px 6px"><span class="num" style="flex:1;border-color:#D4A84A;box-shadow:0 0 0 3px rgba(212,168,74,.22)">84<span style="width:1px;height:12px;background:#F8FAFC"></span><span style="flex:1"></span><i>%</i></span></div>
+        <div style="display:flex;align-items:center;gap:6px;padding:2px 2px 6px"><span class="num" style="flex:1;border-color:#A687BE;box-shadow:0 0 0 3px rgba(166,135,190,.22)">84<span style="width:1px;height:12px;background:#F8FAFC"></span><span style="flex:1"></span><i>%</i></span></div>
         <div style="height:1px;background:#3B414B;margin:0 4px 4px"></div>
-        <div role="option" style="height:24px;display:flex;align-items:center;padding:0 8px;border-radius:4px;background:#3A311C;color:#F0CF7A">Zoom to Fit<span style="margin-left:auto;font-size:11px;opacity:.8">⇧1</span></div>
+        <div role="option" style="height:24px;display:flex;align-items:center;padding:0 8px;border-radius:4px;background:#2D2638;color:#CDB6E6">Zoom to Fit<span style="margin-left:auto;font-size:11px;opacity:.8">⇧1</span></div>
         <div role="option" style="height:24px;display:flex;align-items:center;padding:0 8px;border-radius:4px">Zoom to Selection<span class="meta" style="margin-left:auto">⇧2</span></div>
         <div style="height:1px;background:#3B414B;margin:4px"></div>
         <div role="option" style="height:24px;display:flex;align-items:center;padding:0 8px;border-radius:4px">25%</div>
@@ -219,7 +219,7 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
     <div class="props">
       <div class="phead">Properties<span class="sp"></span><span class="meta" style="margin-right:6px">1 Landmass</span></div>
       <div class="sec tool">
-        <div class="sech"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="color:#F0CF7A"><path d="M11.5 2 14 4.5 8 10.5 5.5 8Z"/><path d="M5.5 8C3.5 8.3 3 10 2.5 13.5 6 13 7.7 12.5 8 10.5"/></svg>Land Brush<span class="sp"></span><span class="kbd">B</span></div>
+        <div class="sech"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="color:#CDB6E6"><path d="M11.5 2 14 4.5 8 10.5 5.5 8Z"/><path d="M5.5 8C3.5 8.3 3 10 2.5 13.5 6 13 7.7 12.5 8 10.5"/></svg>Land Brush<span class="sp"></span><span class="kbd">B</span></div>
         <div class="tips" role="radiogroup" aria-label="Brush tip">
           <div class="tp" title="Round"><svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><circle cx="16" cy="16" r="11" fill="#EADCB3" stroke="#3B2F20" stroke-width="1.5"/></svg></div>
           <div class="tp on" title="Rough"><svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><path d="M16 5l4 3 5 0 1 5 3 3-2 5 1 4-5 1-3 3-4-2-5 1-2-4-4-2 2-5-2-4 4-2 2-4Z" fill="#EADCB3" stroke="#3B2F20" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
@@ -235,7 +235,7 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
       </div>
       <div class="crumb">Land &amp; Water <svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:10px;height:10px"><path d="M6.5 4.5 10 8l-3.5 3.5"/></svg> <span style="color:#D9D3C4">Valdren mainland</span></div>
       <div class="sec">
-        <div class="sech"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true" style="color:#F0CF7A"><path d="M3 6c0-2.5 3-3.5 5-2.5 2-1.5 5.5 0 5 3 1.5 2 0 5.5-3 5.5-2 1.8-6 1-6.5-1.5C2 9.5 2 7.5 3 6Z"/></svg>Landmass</div>
+        <div class="sech"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true" style="color:#CDB6E6"><path d="M3 6c0-2.5 3-3.5 5-2.5 2-1.5 5.5 0 5 3 1.5 2 0 5.5-3 5.5-2 1.8-6 1-6.5-1.5C2 9.5 2 7.5 3 6Z"/></svg>Landmass</div>
         <div class="fld"><label>Name</label><div class="txt">Valdren mainland</div></div>
         <div class="fld"><label>Fill</label><div class="grow"><span class="sw" style="background:#EADCB3"></span><span class="num" style="flex:1">EADCB3</span><span class="num" style="min-width:52px">100 <i>%</i></span></div></div>
       </div>
@@ -248,7 +248,7 @@ a{color:#E3B85A}a:hover{color:#F0CF7A}
       <div class="sec">
         <div class="sech"><span class="tw"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></span>Shore style<span class="sp"></span><span class="chip gold"><span class="ovr"></span>1 override</span></div>
         <div class="fld"><label>Outline</label><div class="grow"><span class="inh" style="flex:1">Map default · 1.8 px</span><svg class="ic sm" viewBox="0 0 16 16" aria-label="Inherited" role="img" style="color:#8F8A7C"><path d="M6 10 10 6M5 7.5 3.8 8.7a2.3 2.3 0 0 0 3.3 3.3L8.3 11M7.7 5l1.2-1.2a2.3 2.3 0 0 1 3.3 3.3L11 8.3"/></svg></div></div>
-        <div class="fld"><label style="color:#F0CF7A"><span class="ovr"></span>Ripples</label><div class="grow"><span class="num" style="flex:1;border-color:#6E5626">3 <i>lines</i></span><span class="num" style="flex:1;border-color:#6E5626">5 <i>px</i></span><button class="ibtn" aria-label="Reset to Map default" style="color:#E3B85A"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6H10a3 3 0 0 1 0 6H7M6 3.5 3.5 6 6 8.5"/></svg></button></div></div>
+        <div class="fld"><label style="color:#CDB6E6"><span class="ovr"></span>Ripples</label><div class="grow"><span class="num" style="flex:1;border-color:#6E5626">3 <i>lines</i></span><span class="num" style="flex:1;border-color:#6E5626">5 <i>px</i></span><button class="ibtn" aria-label="Reset to Map default" style="color:#B79BD0"><svg class="ic sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6H10a3 3 0 0 1 0 6H7M6 3.5 3.5 6 6 8.5"/></svg></button></div></div>
         <div class="fld"><label>Inner shade</label><div class="grow"><span class="inh" style="flex:1">Map default · 12 px</span><svg class="ic sm" viewBox="0 0 16 16" aria-label="Inherited" role="img" style="color:#8F8A7C"><path d="M6 10 10 6M5 7.5 3.8 8.7a2.3 2.3 0 0 0 3.3 3.3L8.3 11M7.7 5l1.2-1.2a2.3 2.3 0 0 1 3.3 3.3L11 8.3"/></svg></div></div>
       </div>
       <div class="sec" style="padding-bottom:2px">
