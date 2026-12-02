@@ -33,7 +33,7 @@ One row in the Layers panel. Every Landmass, Lake, River, Stamp and Label is its
 _Avoid_: Container, frame
 
 **Group**:
-A container in the Map's ordered tree that holds Objects and other Groups, and has a name, visibility, lock and opacity. It shows as a folder in the Layers panel. Groups exist only when the user makes one; tools never create a Group.
+A container in the Map's ordered tree that holds Objects and other Groups, and has a name, visibility, lock and opacity. It shows as a folder in the Layers panel. Groups exist only when the user makes one; tools never create a Group, except that each scatter stroke puts its Stamps in a new Group (ADR 0022).
 _Avoid_: Folder, collection, Layer (for the container)
 
 **Link**:
