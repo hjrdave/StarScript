@@ -283,6 +283,28 @@ impl Editor {
         }
     }
 
+    /// The Stamp tool's settings with every one of them at its default: the scatter size and
+    /// the scatter brush's. Where it places Stamps (Place on) is kept.
+    fn default_stamp_settings(&self) -> (f64, ScatterBrush) {
+        let scatter = ScatterBrush {
+            placement: self.scatter.placement,
+            ..ScatterBrush::default()
+        };
+        (DEFAULT_BRUSH_SIZE, scatter)
+    }
+
+    /// Whether every Stamp tool setting is at its default.
+    pub fn stamp_settings_are_default(&self) -> bool {
+        let (size, scatter) = self.default_stamp_settings();
+        self.brush_size == size && self.scatter == scatter
+    }
+
+    /// Puts every Stamp tool setting back to its default. Tool settings are not Map edits, so
+    /// this makes no Undo step; the selected Asset and Place on stay as they are.
+    pub fn reset_stamp_settings(&mut self) {
+        (self.brush_size, self.scatter) = self.default_stamp_settings();
+    }
+
     /// The Land Brush's mode: the draw mode and the erase default as one of three.
     pub fn land_mode(&self) -> LandMode {
         match (self.draw_mode, self.erase_default) {

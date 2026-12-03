@@ -86,6 +86,21 @@ impl Colouring {
     }
 }
 
+/// `stamp` with its Scale, Rotation, flip, Colour and Opacity back to their defaults. Its
+/// position, Asset (the Variant placed included) and the rest are kept.
+fn reset(stamp: &Stamp) -> Stamp {
+    let defaults = Stamp::default();
+    Stamp {
+        scale: defaults.scale,
+        rotation: defaults.rotation,
+        flip: defaults.flip,
+        tint: defaults.tint,
+        fill: defaults.fill,
+        opacity: defaults.opacity,
+        ..stamp.clone()
+    }
+}
+
 /// Mirrors the art top to bottom about the Anchor: a left-right flip turned half a turn.
 fn flip_vertical(stamp: &mut Stamp) {
     stamp.flip = !stamp.flip;
@@ -120,7 +135,30 @@ impl PropertiesPanel {
             [single] => (node_name(editor.map(), single.id), "Stamp"),
             _ => (format!("{} Stamps", members.len()), "Stamps"),
         };
-        self.object_header(ui, editor, &ids, &title, noun);
+        // A locked Stamp refuses every Command, so the Reset waits for it to be unlocked.
+        let locked = ids.iter().any(|&id| editor.map().is_locked(id));
+        let resettable = members.iter().any(|m| reset(&m.stamp) != m.stamp);
+        let mut clicked = false;
+        self.object_header(ui, editor, &ids, &title, noun, |ui| {
+            clicked = ui
+                .add_enabled_ui(resettable && !locked, |ui| {
+                    icons::icon_button(ui, Icon::Reset, &format!("Reset {noun}"))
+                })
+                .inner
+                .clicked();
+        });
+        if clicked {
+            let commands = members
+                .iter()
+                .map(|m| Command::SetStamp {
+                    id: m.id,
+                    stamp: Box::new(reset(&m.stamp)),
+                })
+                .collect();
+            self.live
+                .apply_all(editor, Edit::instant(), "Reset Stamp", || commands);
+            return;
+        }
         if let [single] = members {
             self.asset_card(ui, editor, &single.stamp.asset);
         }
@@ -368,6 +406,29 @@ mod tests {
         assert_eq!((stamp.tint, stamp.fill), (None, None));
         Colouring::Tint.apply(&mut stamp);
         assert_eq!(stamp.tint, Some(DEFAULT_TINT));
+    }
+
+    #[test]
+    fn a_reset_keeps_where_the_stamp_is_and_what_it_shows() {
+        let stamp = Stamp {
+            asset: "pack/tree-2".parse().unwrap(),
+            position: [12.0, -3.0],
+            scale: 2.5,
+            rotation: 40.0,
+            flip: true,
+            tint: Some(DEFAULT_TINT),
+            opacity: 0.4,
+            ..Stamp::default()
+        };
+        let reset = reset(&stamp);
+        assert_eq!(
+            reset,
+            Stamp {
+                asset: stamp.asset.clone(),
+                position: stamp.position,
+                ..Stamp::default()
+            }
+        );
     }
 
     #[test]
