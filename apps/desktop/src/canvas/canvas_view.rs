@@ -574,6 +574,10 @@ impl CanvasView {
                 editor.group_selection();
                 ui.close();
             }
+            if editor.can_select_same_asset() && ui.button("Select Same Asset").clicked() {
+                editor.select_same_asset();
+                ui.close();
+            }
             ui.separator();
             for (label, how) in ARRANGE_ITEMS {
                 if ui

@@ -64,6 +64,7 @@ impl DesktopApp {
         state.multiple_boards = editor.map().boards().len() > 1;
         state.can_paste = self.app.clipboard.is_some() || editor.has_clipboard();
         state.can_select_all = !editor.active_group_objects().is_empty();
+        state.can_select_same_asset = editor.can_select_same_asset();
         state.has_active_group = editor
             .active_group()
             .is_some_and(|id| editor.map().contains(id));
@@ -270,6 +271,9 @@ impl DesktopApp {
                 editor.duplicate_selection();
             }
             C::SelectAll => editor.select_all(),
+            C::SelectSameAsset => {
+                editor.select_same_asset();
+            }
             C::Deselect => editor.deselect(),
             C::DeleteNodes => editor.delete_selected_nodes(),
             C::FinishNodeEdit => editor.leave_node_edit(),

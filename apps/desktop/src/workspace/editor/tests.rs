@@ -1673,3 +1673,78 @@ fn arrange_leaves_locked_nodes_alone() {
     editor.select(vec![s[1]]);
     assert!(!editor.can_arrange(Arrange::Back));
 }
+
+/// Places one Stamp of `reference` exactly, with no random Variant.
+fn place_fixed(editor: &mut Editor, reference: &str, at: [f64; 2]) -> Id {
+    editor.scatter.variant = VariantMode::Fixed;
+    editor.selected_asset = Some(asset(reference));
+    editor.place_stamp(at).unwrap()
+}
+
+#[test]
+fn select_same_asset_selects_the_variant_group_and_nothing_else() {
+    let mut editor = editor_with_assets();
+    let a = place_fixed(&mut editor, "test-pack/mountain-1", [0.0, 0.0]);
+    let b = place_fixed(&mut editor, "test-pack/mountain-1", [100.0, 0.0]);
+    let variant = place_fixed(&mut editor, "test-pack/mountain-2", [200.0, 0.0]);
+    let castle = place_fixed(&mut editor, "test-pack/castle", [300.0, 0.0]);
+    let (label, gesture) = editor.place_label([400.0, 0.0]).unwrap();
+    editor.end_gesture(gesture);
+    let steps = editor.undo_label().map(str::to_owned);
+
+    editor.select(vec![b, label]);
+    assert!(editor.can_select_same_asset());
+    assert!(editor.select_same_asset());
+    let mut selected = editor.selection().to_vec();
+    selected.sort();
+    let mut expected = vec![a, b, variant];
+    expected.sort();
+    assert_eq!(
+        selected, expected,
+        "the Label is dropped, the castle left out"
+    );
+    assert!(!selected.contains(&castle));
+    assert_eq!(
+        editor.undo_label().map(str::to_owned),
+        steps,
+        "no Undo step"
+    );
+}
+
+#[test]
+fn select_same_asset_leaves_out_hidden_and_locked_stamps() {
+    let mut editor = editor_with_assets();
+    let shown = place_fixed(&mut editor, "test-pack/mountain-1", [0.0, 0.0]);
+    let hidden = place_fixed(&mut editor, "test-pack/mountain-1", [100.0, 0.0]);
+    let grouped = place_fixed(&mut editor, "test-pack/mountain-2", [200.0, 0.0]);
+    editor
+        .run(Command::SetVisible {
+            id: hidden,
+            visible: false,
+        })
+        .unwrap();
+    editor.select(vec![grouped]);
+    let group = editor.group_selection().unwrap();
+    editor
+        .run(Command::SetLocked {
+            id: group,
+            locked: true,
+        })
+        .unwrap();
+
+    editor.select(vec![shown]);
+    assert!(editor.select_same_asset());
+    assert_eq!(editor.selection(), [shown]);
+}
+
+#[test]
+fn select_same_asset_needs_a_stamp_in_the_selection() {
+    let mut editor = editor_with_assets();
+    place_fixed(&mut editor, "test-pack/mountain-1", [0.0, 0.0]);
+    let (label, gesture) = editor.place_label([400.0, 0.0]).unwrap();
+    editor.end_gesture(gesture);
+    editor.select(vec![label]);
+    assert!(!editor.can_select_same_asset());
+    assert!(!editor.select_same_asset());
+    assert_eq!(editor.selection(), [label]);
+}

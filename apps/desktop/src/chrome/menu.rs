@@ -26,6 +26,8 @@ pub enum Command {
     Paste,
     Duplicate,
     SelectAll,
+    /// Selects every Stamp of the selected Stamps' Assets and their Variant groups.
+    SelectSameAsset,
     Deselect,
     DeleteNodes,
     FinishNodeEdit,
@@ -263,6 +265,8 @@ pub struct State {
     pub can_paste: bool,
     /// The active Group has Objects to select.
     pub can_select_all: bool,
+    /// The Selection holds a Stamp, so Select Same Asset has something to match.
+    pub can_select_same_asset: bool,
     pub has_active_group: bool,
     pub can_combine: bool,
     pub can_split: bool,
@@ -419,6 +423,11 @@ pub fn menus(state: &State) -> Vec<Menu> {
         item(Duplicate, "Duplicate", acts),
         item(Delete, "Delete", acts),
         item(SelectAll, "Select All", map && state.can_select_all),
+        item(
+            SelectSameAsset,
+            "Select Same Asset",
+            map && state.can_select_same_asset,
+        ),
         item(Deselect, "Deselect", map && state.has_selection),
     ];
     if map && state.node_edit {
@@ -597,6 +606,7 @@ mod tests {
             ("Edit", Command::Redo),
             ("Edit", Command::Delete),
             ("Edit", Command::SelectAll),
+            ("Edit", Command::SelectSameAsset),
             ("Edit", Command::Deselect),
             ("View", Command::ZoomSelection),
             ("Layer", Command::DeleteGroup),
@@ -618,6 +628,7 @@ mod tests {
             has_selection: true,
             can_paste: true,
             can_select_all: true,
+            can_select_same_asset: true,
             has_active_group: true,
             can_combine: true,
             can_split: true,
@@ -629,6 +640,7 @@ mod tests {
         for (title, command) in [
             ("Edit", Command::Delete),
             ("Edit", Command::SelectAll),
+            ("Edit", Command::SelectSameAsset),
             ("Edit", Command::Deselect),
             ("View", Command::ZoomSelection),
             ("Layer", Command::DeleteGroup),

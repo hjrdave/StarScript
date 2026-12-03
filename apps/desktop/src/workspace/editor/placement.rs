@@ -236,6 +236,44 @@ impl Editor {
         self.selection.iter().any(|&id| self.stamp(id).is_some())
     }
 
+    /// Whether the Selection holds a Stamp, so Select Same Asset has something to match.
+    pub fn can_select_same_asset(&self) -> bool {
+        self.selection.iter().any(|&id| self.stamp(id).is_some())
+    }
+
+    /// Select Same Asset: selects every Stamp on the Map whose Asset is one of the selected
+    /// Stamps' Assets or in the same Variant group. Stamps that are hidden or locked, or in a
+    /// hidden or locked Group, are left out, as a click on the Canvas would. Other selected
+    /// Objects are dropped. Not a Map edit, so no Undo step.
+    pub fn select_same_asset(&mut self) -> bool {
+        let library = self.caches.sprites().map(SpriteStore::library);
+        let mut wanted = std::collections::HashSet::new();
+        for &id in &self.selection {
+            let Some(stamp) = self.stamp(id) else {
+                continue;
+            };
+            if let Some(library) = &library {
+                wanted.extend(group_of(library, &stamp.asset));
+            }
+            wanted.insert(stamp.asset.clone());
+        }
+        if wanted.is_empty() {
+            return false;
+        }
+        let matching: Vec<Id> = self
+            .map
+            .draw_order()
+            .into_iter()
+            .filter(|&id| !self.map.is_hidden(id) && !self.map.is_locked(id))
+            .filter(|&id| {
+                self.stamp(id)
+                    .is_some_and(|stamp| wanted.contains(&stamp.asset))
+            })
+            .collect();
+        self.select(matching);
+        true
+    }
+
     /// Shuffle variant: each selected Stamp takes a random Asset from its own Variant group,
     /// all as one Undo step.
     pub fn shuffle_variants(&mut self) -> bool {
