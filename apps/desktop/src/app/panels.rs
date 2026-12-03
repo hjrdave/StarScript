@@ -59,6 +59,12 @@ impl DesktopApp {
                 tab_strip::Action::Close(index) => self.close_tab(index),
                 tab_strip::Action::CloseOthers(index) => self.close_other_tabs(index),
                 tab_strip::Action::CloseToTheRight(index) => self.close_tabs_to_the_right(index),
+                tab_strip::Action::Reveal(index) => {
+                    if let Some(path) = self.win.tabs.get(index).and_then(|t| t.document.path()) {
+                        let path = path.to_path_buf();
+                        self.reveal_file(&path);
+                    }
+                }
                 tab_strip::Action::NewMap => self.new_blank_tab(),
             }
         }
@@ -152,11 +158,7 @@ impl DesktopApp {
                     self.app.recent.remove(&path);
                     self.win.home.forget(&path);
                 }
-                home::Action::Reveal(path) => {
-                    if let Err(err) = file_actions::reveal(&path) {
-                        self.notify_error(format!("Couldn’t show the file: {err}"));
-                    }
-                }
+                home::Action::Reveal(path) => self.reveal_file(&path),
                 home::Action::AddFolder => {
                     self.win
                         .folder_dialog

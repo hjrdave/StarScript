@@ -8,6 +8,7 @@ use eframe::egui::{self, Color32, Rect, Sense, vec2};
 
 use crate::icons::{self, Icon};
 use crate::theme::{self, Palette, metrics as layout};
+use crate::{file_actions, menu};
 
 /// Width of one scroll chevron.
 const CHEVRON: f32 = 24.0;
@@ -158,6 +159,8 @@ pub(crate) enum Action {
     CloseOthers(usize),
     /// Close the Map tabs after this one.
     CloseToTheRight(usize),
+    /// Show Map tab `n`'s file in the system file manager.
+    Reveal(usize),
     NewMap,
     /// Tab `n` was dragged and let go with the pointer at `at`, in this window's points.
     Dropped {
@@ -522,6 +525,17 @@ fn paint_tab(ui: &mut egui::Ui, tab: &TabDraw<'_>, actions: &mut Vec<Action>) {
         );
         if right.clicked() {
             actions.push(Action::CloseToTheRight(index));
+            ui.close();
+        }
+        ui.separator();
+        let reveal = ui
+            .add_enabled(
+                info.path.is_some(),
+                egui::Button::new(file_actions::REVEAL_LABEL),
+            )
+            .on_disabled_hover_text(menu::SAVE_FIRST);
+        if reveal.clicked() {
+            actions.push(Action::Reveal(index));
             ui.close();
         }
     });
