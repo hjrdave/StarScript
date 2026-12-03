@@ -181,6 +181,7 @@ impl DesktopApp {
                 }
                 home::Action::AddPackFolder(folder) => self.add_pack(&ctx, folder),
                 home::Action::DeletePack(id) => self.win.pack_delete_prompt = Some(id),
+                home::Action::EditPackDetails(id) => self.open_pack_details(&id),
                 home::Action::DismissPackStatus => self.win.pack_install.dismiss(),
                 home::Action::DismissNotices => self.win.notices.clear(),
             }

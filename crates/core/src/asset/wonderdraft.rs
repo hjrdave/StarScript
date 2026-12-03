@@ -228,8 +228,8 @@ fn plan_within(src: &Path, limits: Limits) -> Result<WonderdraftImport, Wonderdr
     let (pack_id, name) = id_and_name(&root)?;
     let mut warnings = vec![format!(
         "Wonderdraft packs have no licence: `licence` and `author` are \"{TODO_LICENCE}\". \
-         Check the pack's licence before using or sharing it, then fill in `licence`, \
-         `author` and `credits`."
+         Check the pack's licence before using or sharing it, then fill in its licence, \
+         author and credits with Edit details on its card."
     )];
     for entry in sorted_entries(&root)? {
         let folder = entry.file_name().map(|n| n.to_string_lossy().into_owned());

@@ -71,7 +71,8 @@ pub(crate) use install::user_data_dir;
 pub use install::{PACK_MANIFEST, assets_dir};
 pub use library::{LoadProblem, PackLibrary, PackRoots};
 pub use manage::{
-    DeleteError, InstallError, InstallProgress, MAX_PACK_BYTES, MAX_PACK_FILES, TrashError,
+    DeleteError, EditError, InstallError, InstallProgress, MAX_PACK_BYTES, MAX_PACK_FILES,
+    PackDetails, TrashError,
 };
 pub use manifest::{ManifestError, ManifestErrors, parse_manifest, read_pack};
 pub use unzip::{UnzipError, is_zip, unzip_pack};
@@ -94,6 +95,8 @@ pub struct Pack {
     pub licence_url: Option<String>,
     /// Free-form credits text shown wherever the pack is credited.
     pub credits: String,
+    /// The author `[pack]` gives, which every Asset without its own takes.
+    pub author: Option<String>,
     /// Whether a Map using this pack's Assets must credit it on export.
     pub attribution_required: bool,
     /// Whether the Asset browser selects this pack. At most one pack should be flagged.

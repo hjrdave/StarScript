@@ -1,4 +1,5 @@
-//! Asset packs: loading, adding and deleting them, and the art the open Maps draw from.
+//! Asset packs: loading, adding, deleting and editing them, and the art the open Maps draw
+//! from.
 
 use super::*;
 use starscript_core::asset::is_zip;
@@ -14,6 +15,19 @@ pub(super) struct ReplacePrompt {
     id: String,
     /// Whether to update the open Maps' own copies of its art afterwards.
     update_maps: bool,
+}
+
+/// The Edit details dialog for a user pack: its licence, author and credits as typed so far,
+/// and why the last Save failed.
+pub(super) struct DetailsPrompt {
+    /// The pack being edited.
+    id: String,
+    /// Its name, for the title.
+    name: String,
+    /// The fields as typed.
+    details: PackDetails,
+    /// Why the last Save failed, shown until the next one.
+    error: Option<String>,
 }
 
 /// The replace confirmation's offer to update the `maps` open Maps that keep their own copy.
@@ -286,6 +300,114 @@ impl DesktopApp {
         } else if cancel {
             self.win.pack_delete_prompt = None;
         }
+    }
+
+    /// Opens Edit details for the user pack `id`, filled in with its licence, author and
+    /// credits. Does nothing for a built-in pack or one that is gone.
+    pub(super) fn open_pack_details(&mut self, id: &str) {
+        let library = self.app.sprites.library();
+        let Some(pack) = library
+            .pack(id)
+            .filter(|pack| pack_page::can_edit_details(pack))
+        else {
+            return;
+        };
+        self.win.pack_details_prompt = Some(DetailsPrompt {
+            id: pack.id.clone(),
+            name: pack.name.clone(),
+            details: pack.details(),
+            error: None,
+        });
+    }
+
+    /// Edit details: the licence, author and credits of a user pack, saved into its
+    /// `pack.toml`. Esc and Cancel close it unsaved; a failed Save keeps it open and says why.
+    pub(super) fn pack_details_dialog(&mut self, ctx: &egui::Context) {
+        let Some(mut prompt) = self.win.pack_details_prompt.take() else {
+            return;
+        };
+        let (mut save, mut cancel) = (false, false);
+        let title = format!("Edit details of “{}”", prompt.name);
+        let shown = dialog::show(ctx, "pack_details", &title, 420.0, |ui| {
+            let p = theme::palette(ui.ctx());
+            let details = &mut prompt.details;
+            egui::Grid::new("pack details fields")
+                .num_columns(2)
+                .spacing([8.0, 6.0])
+                .show(ui, |ui| {
+                    let label = ui.label("Licence");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut details.licence)
+                            .hint_text("CC-BY-4.0")
+                            .desired_width(f32::INFINITY),
+                    )
+                    .labelled_by(label.id);
+                    ui.end_row();
+                    let label = ui.label("Author");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut details.author)
+                            .hint_text("Who made the art")
+                            .desired_width(f32::INFINITY),
+                    )
+                    .labelled_by(label.id);
+                    ui.end_row();
+                    let label = ui.label("Credits");
+                    ui.add(
+                        egui::TextEdit::multiline(&mut details.credits)
+                            .hint_text("Shown wherever the pack is credited")
+                            .desired_rows(3)
+                            .desired_width(f32::INFINITY),
+                    )
+                    .labelled_by(label.id);
+                    ui.end_row();
+                });
+            ui.add_space(6.0);
+            ui.label(
+                egui::RichText::new(
+                    "Saved into the pack’s pack.toml. Maps that keep their own copy of its                      art keep the credits they have.",
+                )
+                .size(theme::CAPTION)
+                .color(p.text_tertiary),
+            );
+            if let Some(error) = &prompt.error {
+                ui.add_space(6.0);
+                ui.label(egui::RichText::new(error).color(p.gold_text));
+            }
+            let enabled = !details.licence.trim().is_empty() && !details.credits.trim().is_empty();
+            dialog::buttons(ui, |ui| {
+                if dialog::primary_button(ui, enabled, "Save").clicked() {
+                    save = true;
+                }
+                if ui.button("Cancel").clicked() {
+                    cancel = true;
+                }
+            });
+        });
+        if shown.cancelled {
+            cancel = true;
+        }
+        if save {
+            let roots = self.app.pack_roots.clone();
+            // The library refuses built-in packs and anything outside the user packs folder.
+            let mut library = PackLibrary::clone(&self.app.sprites.library());
+            match library.edit_pack_details(&prompt.id, &prompt.details, &roots) {
+                Ok(_) => {
+                    let problems = self.reload_packs(&roots);
+                    self.notify_pack_problems(problems);
+                }
+                Err(err) => {
+                    prompt.error = Some(format!("Couldn’t save: {err}"));
+                    self.win.pack_details_prompt = Some(prompt);
+                }
+            }
+        } else if !cancel {
+            self.win.pack_details_prompt = Some(prompt);
+        }
+    }
+
+    /// Whether the Edit details dialog is showing, for tests.
+    pub fn pack_details_prompt_open(&self) -> bool {
+        self.win.pack_details_prompt.is_some()
     }
 
     /// Sets what moves a pack to the Trash, for tests.

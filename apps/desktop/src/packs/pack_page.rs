@@ -38,6 +38,8 @@ pub(crate) enum Action {
     AddFolder(PathBuf),
     /// Ask to move the pack with this id to the Trash.
     Delete(String),
+    /// Open the Edit details dialog for the user pack with this id.
+    EditDetails(String),
     /// Show this file, an imported pack's `pack.toml`, in the system file manager.
     Reveal(PathBuf),
     /// Close the message about the last install.
@@ -88,6 +90,20 @@ fn delete_blocked_reason(pack: &Pack) -> Option<&'static str> {
     pack.is_built_in()
         .then_some("Built-in packs ship with the app and can’t be deleted")
 }
+
+/// Whether the page offers Edit details for `pack`: user packs only, since built-in ones
+/// install read-only inside the app. The library checks again when saving.
+pub(crate) fn can_edit_details(pack: &Pack) -> bool {
+    !pack.is_built_in()
+}
+
+/// The warning on a user pack whose licence or author is still the import's "TODO", or `None`.
+pub(crate) fn details_warning(pack: &Pack) -> Option<&'static str> {
+    (can_edit_details(pack) && pack.needs_details()).then_some("Licence or author is still “TODO”")
+}
+
+/// The accessible name of a card's warning chip, which opens Edit details.
+const DETAILS_CHIP_LABEL: &str = "Needs details: edit details";
 
 /// The authors of a pack's Assets, sorted and without repeats: "A", "A and B" or "A, B and 3
 /// more". "Unknown author" when none is given.
@@ -356,7 +372,11 @@ impl PackPage {
             theme::CAPTION,
             p.text_secondary,
         );
-        paint_badges(ui, pack, egui::pos2(left, top + 54.0));
+        let badges_end = paint_badges(ui, pack, egui::pos2(left, top + 54.0));
+        let warning = details_chip(ui, response.id, pack, egui::pos2(badges_end, top + 54.0));
+        if warning.as_ref().is_some_and(egui::Response::clicked) {
+            actions.push(Action::EditDetails(pack.id.clone()));
+        }
         // The "…" button, shown while the card is hovered or its menu is open.
         let more_id = response.id.with("more");
         let button = Rect::from_center_size(
@@ -373,7 +393,8 @@ impl PackPage {
             icons::paint(ui, button, Icon::More, 16.0, p.text_secondary);
         }
         pack_menu(&more, more_id, pack, actions);
-        response.clicked() && !more.clicked()
+        let warning_clicked = warning.is_some_and(|warning| warning.clicked());
+        response.clicked() && !more.clicked() && !warning_clicked
     }
 
     /// Paints a few of the pack's Assets side by side in the card's `preview` area.
@@ -443,6 +464,20 @@ impl PackPage {
                     .size(theme::BODY)
                     .color(p.text_secondary),
                 );
+                if can_edit_details(pack) {
+                    ui.horizontal(|ui| {
+                        if let Some(warning) = details_warning(pack) {
+                            ui.label(
+                                egui::RichText::new(format!("{warning}."))
+                                    .size(theme::CAPTION)
+                                    .color(p.gold_text),
+                            );
+                        }
+                        if ui.button("Edit details…").clicked() {
+                            actions.push(Action::EditDetails(pack.id.clone()));
+                        }
+                    });
+                }
                 if pack.attribution_required {
                     ui.horizontal(|ui| {
                         ui.label(
@@ -617,8 +652,8 @@ fn status_banner(ui: &mut egui::Ui, status: &Status, actions: &mut Vec<Action>) 
 }
 
 /// Paints the chips under a pack card's text, starting at `origin`: where the pack came from,
-/// and whether it must be credited.
-fn paint_badges(ui: &egui::Ui, pack: &Pack, origin: egui::Pos2) {
+/// and whether it must be credited. Returns where the next chip would start.
+fn paint_badges(ui: &egui::Ui, pack: &Pack, origin: egui::Pos2) -> f32 {
     let p = theme::palette(ui.ctx());
     let painter = ui.painter().clone();
     let mut badge_x = origin.x;
@@ -641,6 +676,38 @@ fn paint_badges(ui: &egui::Ui, pack: &Pack, origin: egui::Pos2) {
         painter.galley(chip.min + vec2(5.0, 2.0), galley, color);
         badge_x = chip.max.x + 6.0;
     }
+    badge_x
+}
+
+/// The "Needs details" chip on the card of a pack with a [`details_warning`], at `at`. It is a
+/// link to Edit details; `None` when the pack needs none.
+fn details_chip(
+    ui: &egui::Ui,
+    card: egui::Id,
+    pack: &Pack,
+    at: egui::Pos2,
+) -> Option<egui::Response> {
+    let warning = details_warning(pack)?;
+    let p = theme::palette(ui.ctx());
+    let painter = ui.painter().clone();
+    let galley = painter.layout_no_wrap(
+        "⚠ Needs details".to_owned(),
+        egui::FontId::new(theme::CAPTION, theme::ui_family()),
+        p.gold_text,
+    );
+    let chip = Rect::from_min_size(at, galley.size() + vec2(10.0, 4.0));
+    let response = ui
+        .interact(chip, card.with("details"), egui::Sense::click())
+        .on_hover_text(format!("{warning}. Click to edit the pack’s details."));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, DETAILS_CHIP_LABEL));
+    let fill = if response.hovered() {
+        p.hover_fill
+    } else {
+        p.bg_panel
+    };
+    painter.rect_filled(chip, theme::RADIUS_CHIP, fill);
+    painter.galley(chip.min + vec2(5.0, 2.0), galley, p.gold_text);
+    Some(response)
 }
 
 /// The pack card's "…" menu, which offers Delete unless something blocks it.
@@ -660,6 +727,10 @@ fn pack_menu(more: &egui::Response, more_id: egui::Id, pack: &Pack, actions: &mu
             };
             if item.clicked() {
                 actions.push(Action::Delete(pack.id.clone()));
+                ui.close();
+            }
+            if can_edit_details(pack) && ui.button("Edit details…").clicked() {
+                actions.push(Action::EditDetails(pack.id.clone()));
                 ui.close();
             }
         });
@@ -739,6 +810,24 @@ mod tests {
     fn only_user_packs_can_be_deleted() {
         assert!(delete_blocked_reason(&pack(PackSource::BuiltIn, vec![])).is_some());
         assert!(delete_blocked_reason(&pack(PackSource::User, vec![])).is_none());
+    }
+
+    #[test]
+    fn only_user_packs_offer_edit_details_and_a_todo_one_is_flagged() {
+        assert!(!can_edit_details(&pack(PackSource::BuiltIn, vec![])));
+        assert!(can_edit_details(&pack(PackSource::User, vec![])));
+        assert_eq!(details_warning(&pack(PackSource::User, vec![])), None);
+        let todo = |source| {
+            let mut pack = pack(source, vec![]);
+            pack.licence = "TODO".into();
+            pack
+        };
+        assert!(details_warning(&todo(PackSource::User)).is_some());
+        // A built-in pack can't be edited, so it is never flagged.
+        assert_eq!(details_warning(&todo(PackSource::BuiltIn)), None);
+        let mut author = pack(PackSource::User, vec![]);
+        author.author = Some("TODO".into());
+        assert!(details_warning(&author).is_some());
     }
 
     #[test]

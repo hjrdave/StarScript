@@ -16,7 +16,7 @@ mod unsaved_offer;
 
 use eframe::{egui, egui_wgpu};
 use native_dialog::{Pick, Polled};
-use starscript_core::asset::{PackLibrary, PackRoots, TrashError};
+use starscript_core::asset::{PackDetails, PackLibrary, PackRoots, TrashError};
 use starscript_core::file::{JournalBase, MapFile, PREVIEW_SIZE, remove_journal};
 use starscript_core::{CREDITS_CHUNK_KEYWORD, Canvas, Map, MapTemplate, TemplateError};
 use starscript_render::{ExportJob, PngMeta, SpriteStore, TessellationCache};
@@ -144,6 +144,8 @@ struct WindowState {
     pack_delete_prompt: Option<String>,
     /// The Wonderdraft pack added again while installed; the dialog confirms replacing it.
     pack_replace_prompt: Option<packs::ReplacePrompt>,
+    /// The user pack whose licence, author and credits are being edited.
+    pack_details_prompt: Option<packs::DetailsPrompt>,
     /// The pack whose open Maps' copies of its art are updated once its replacement is in.
     pack_update_after: Option<String>,
     /// Moves a pack folder to the Trash; tests swap it for one that touches nothing.
@@ -292,6 +294,7 @@ impl DesktopApp {
             delete_board_prompt: None,
             pack_delete_prompt: None,
             pack_replace_prompt: None,
+            pack_details_prompt: None,
             pack_update_after: None,
             pack_trash: file_actions::move_to_trash,
             reveal: file_actions::reveal,

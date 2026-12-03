@@ -207,6 +207,7 @@ pub fn parse_manifest(file: &Path, text: &str, source: PackSource) -> Result<Pac
         textures.extend(texture);
     }
 
+    let author = defaults.author;
     // Each of these is `None` only if an error says why.
     let (Some(id), Some(name), Some(licence), Some(credits), true) =
         (id, name, licence, credits, errors.list.is_empty())
@@ -220,6 +221,7 @@ pub fn parse_manifest(file: &Path, text: &str, source: PackSource) -> Result<Pac
         licence,
         licence_url,
         credits,
+        author,
         attribution_required,
         default,
         source,
