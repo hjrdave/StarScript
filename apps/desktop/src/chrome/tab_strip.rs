@@ -154,6 +154,10 @@ pub(crate) struct TabInfo {
 pub(crate) enum Action {
     Show(Slot),
     Close(usize),
+    /// Close every Map tab but this one.
+    CloseOthers(usize),
+    /// Close the Map tabs after this one.
+    CloseToTheRight(usize),
     NewMap,
     /// Tab `n` was dragged and let go with the pointer at `at`, in this window's points.
     Dropped {
@@ -294,6 +298,7 @@ pub(crate) fn show(
             let tab = TabDraw {
                 info,
                 index,
+                count: tabs.len(),
                 rect,
                 viewport,
                 width,
@@ -390,6 +395,8 @@ fn paint_home(ui: &mut egui::Ui, home: Rect, home_active: bool, actions: &mut Ve
 struct TabDraw<'a> {
     info: &'a TabInfo,
     index: usize,
+    /// How many Map tabs the strip has.
+    count: usize,
     rect: Rect,
     /// The visible part of the strip, which clips the tab.
     viewport: Rect,
@@ -502,6 +509,19 @@ fn paint_tab(ui: &mut egui::Ui, tab: &TabDraw<'_>, actions: &mut Vec<Action>) {
     body.context_menu(|ui| {
         if ui.button("Close Tab").clicked() {
             actions.push(Action::Close(index));
+            ui.close();
+        }
+        let others = ui.add_enabled(tab.count > 1, egui::Button::new("Close Other Tabs"));
+        if others.clicked() {
+            actions.push(Action::CloseOthers(index));
+            ui.close();
+        }
+        let right = ui.add_enabled(
+            index + 1 < tab.count,
+            egui::Button::new("Close Tabs to the Right"),
+        );
+        if right.clicked() {
+            actions.push(Action::CloseToTheRight(index));
             ui.close();
         }
     });

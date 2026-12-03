@@ -57,6 +57,8 @@ impl DesktopApp {
                 tab_strip::Action::Dropped { index, at } => self.drop_tab(index, at),
                 tab_strip::Action::Show(slot) => self.show_slot(slot),
                 tab_strip::Action::Close(index) => self.close_tab(index),
+                tab_strip::Action::CloseOthers(index) => self.close_other_tabs(index),
+                tab_strip::Action::CloseToTheRight(index) => self.close_tabs_to_the_right(index),
                 tab_strip::Action::NewMap => self.new_blank_tab(),
             }
         }

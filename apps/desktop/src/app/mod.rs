@@ -51,6 +51,7 @@ use self::close_flow::{CloseFlow, Leaving, QuitState};
 use self::export_flow::ExportFlow;
 use self::files::after_trash;
 use self::panels::layers_panel;
+use self::tabs::ClosedTabs;
 use self::unsaved_offer::UnsavedOffer;
 
 /// What is not tied to the window's Maps: settings, recent Maps, the installed Asset packs,
@@ -110,6 +111,8 @@ struct WindowState {
     /// Problems to tell the user about while no Map is open to show them on; Home lists them
     /// until dismissed.
     notices: Vec<String>,
+    /// The saved Maps closed this session, for Reopen Closed Tab.
+    closed: ClosedTabs,
     /// Whether the Home tab shows instead of the active tab's Map. Always the case while no
     /// Map is open.
     home_active: bool,
@@ -279,6 +282,7 @@ impl DesktopApp {
             tabs,
             active: 0,
             notices,
+            closed: ClosedTabs::default(),
             strip: tab_strip::State::default(),
             home: home::Home::default(),
             delete_prompt: None,

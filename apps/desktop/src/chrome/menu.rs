@@ -13,6 +13,8 @@ pub enum Command {
     NewTab,
     Open,
     CloseTab,
+    /// Reopens the saved Map closed most recently.
+    ReopenClosedTab,
     Save,
     SaveAs,
     SaveAsTemplate,
@@ -209,6 +211,7 @@ pub fn shortcut(command: Command) -> Option<Shortcut> {
     Some(match command {
         NewMap => Shortcut::new(c, !s, !a, Key::N),
         NewTab => Shortcut::new(c, !s, !a, Key::T),
+        ReopenClosedTab => Shortcut::new(c, s, !a, Key::T),
         Open => Shortcut::new(c, !s, !a, Key::O),
         CloseTab => Shortcut::new(c, !s, !a, Key::W),
         Save => Shortcut::new(c, !s, !a, Key::S),
@@ -301,6 +304,8 @@ pub struct State {
     pub can_re_export: bool,
     /// The Map has a file and unsaved changes, so Revert to Saved has something to undo.
     pub can_revert: bool,
+    /// Reopen Closed Tab has a saved Map to reopen.
+    pub can_reopen_tab: bool,
     /// Open Maps, in tab order.
     pub tabs: Vec<TabState>,
     pub updates_at_startup: bool,
@@ -437,6 +442,7 @@ pub fn menus(state: &State) -> Vec<Menu> {
         Entry::OpenRecent,
         Separator,
         item(CloseTab, "Close Tab", map),
+        item(ReopenClosedTab, "Reopen Closed Tab", state.can_reopen_tab),
         item(Save, "Save", map),
         item(SaveAs, "Save As…", map),
         item(RevertToSaved, "Revert to Saved", map && state.can_revert),
@@ -624,6 +630,23 @@ mod tests {
         ] {
             assert!(!find(&menus, title, command).enabled, "{command:?}");
         }
+    }
+
+    #[test]
+    fn reopen_closed_tab_needs_a_closed_map_even_on_home() {
+        let item = |can_reopen_tab| {
+            let state = State {
+                can_reopen_tab,
+                ..State::default()
+            };
+            find(&menus(&state), "File", Command::ReopenClosedTab)
+        };
+        assert!(!item(false).enabled);
+        assert!(item(true).enabled);
+        assert_ne!(
+            shortcut(Command::ReopenClosedTab),
+            shortcut(Command::NewTab)
+        );
     }
 
     /// Every Object is a Layer now (ADR 0018), so the Layer menu's Delete names what it

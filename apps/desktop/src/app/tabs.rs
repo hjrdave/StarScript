@@ -82,9 +82,81 @@ impl DesktopApp {
         }
     }
 
-    /// Drops tab `index` and its Recovery journal, keeping the same Map active if it can.
+    /// Closes every Map tab but `index`, and shows it.
+    pub fn close_other_tabs(&mut self, index: usize) {
+        if index >= self.win.tabs.len() {
+            return;
+        }
+        self.win.active = index;
+        self.win.home_active = false;
+        let others = (0..self.win.tabs.len()).filter(|&other| other != index);
+        self.close_tabs(others.collect());
+    }
+
+    /// Closes the Map tabs after `index`.
+    pub fn close_tabs_to_the_right(&mut self, index: usize) {
+        self.close_tabs((index + 1..self.win.tabs.len()).collect());
+    }
+
+    /// Closes the tabs at `indices` in order, each as Close Tab does: a tab with unsaved changes
+    /// asks first, and cancelling that question leaves it and the rest open.
+    fn close_tabs(&mut self, indices: Vec<usize>) {
+        for index in indices {
+            if let Some(tab) = self.win.tabs.get_mut(index) {
+                tab.close_queued = true;
+            }
+        }
+        self.close_queued_tabs();
+    }
+
+    /// Closes the queued tabs in order, until one has unsaved changes: that one asks, and the
+    /// answer goes on with the rest ([`Self::finish`]) or stops them ([`Self::cancel_quit`]).
+    pub(super) fn close_queued_tabs(&mut self) {
+        while let Some(index) = self.win.tabs.iter().position(|tab| tab.close_queued) {
+            let tab = &mut self.win.tabs[index];
+            tab.close_queued = false;
+            if tab.has_unsaved_changes() {
+                tab.pending = Some(Pending::CloseTab);
+                self.win.active = index;
+                self.win.home_active = false;
+                return;
+            }
+            self.remove_tab(index);
+        }
+    }
+
+    /// Reopens the saved Map closed most recently, where its tab was if it can. A file that
+    /// is gone is skipped for the one closed before it; one that fails to open says why.
+    pub fn reopen_closed_tab(&mut self) {
+        while let Some(closed) = self.win.closed.pop() {
+            if !closed.path.exists() {
+                continue;
+            }
+            let count = self.win.tabs.len();
+            // A tab added at the end goes back to its place; one that took a start page's
+            // place, or that was already open, stays.
+            if self.open_path(&closed.path) && self.win.tabs.len() == count + 1 {
+                let to = closed.index.min(count);
+                let tab = self.win.tabs.remove(count);
+                self.win.tabs.insert(to, tab);
+                self.win.active = to;
+            }
+            return;
+        }
+    }
+
+    /// Whether Reopen Closed Tab has a Map to reopen.
+    pub(super) fn can_reopen_tab(&self) -> bool {
+        !self.win.closed.is_empty()
+    }
+
+    /// Drops tab `index` and its Recovery journal, keeping the same Map active if it can. A
+    /// saved Map is remembered for Reopen Closed Tab.
     pub(super) fn remove_tab(&mut self, index: usize) {
         let mut tab = self.win.tabs.remove(index);
+        if let Some(path) = tab.document.path().filter(|_| !tab.is_blank()) {
+            self.win.closed.remember(path.to_path_buf(), index);
+        }
         let deleted = tab.recovery.reset();
         if index < self.win.active || self.win.active >= self.win.tabs.len() {
             self.win.active = self.win.active.saturating_sub(1);
@@ -189,5 +261,61 @@ impl DesktopApp {
     /// The window title, as last sent to the window.
     pub fn title(&self) -> &str {
         &self.win.title
+    }
+}
+
+/// The saved Maps closed this session, for Reopen Closed Tab: the newest last.
+#[derive(Default)]
+pub(super) struct ClosedTabs(Vec<ClosedTab>);
+
+/// A saved Map whose tab was closed.
+pub(super) struct ClosedTab {
+    pub(super) path: PathBuf,
+    /// Where its tab was in the row.
+    pub(super) index: usize,
+}
+
+impl ClosedTabs {
+    /// How many closed Maps are remembered; the oldest is forgotten past this.
+    const MAX: usize = 10;
+
+    fn remember(&mut self, path: PathBuf, index: usize) {
+        self.0.retain(|closed| closed.path != path);
+        self.0.push(ClosedTab { path, index });
+        if self.0.len() > Self::MAX {
+            self.0.remove(0);
+        }
+    }
+
+    /// Takes the Map closed most recently.
+    fn pop(&mut self) -> Option<ClosedTab> {
+        self.0.pop()
+    }
+
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn closed_tabs_keep_the_newest_ten_once_each() {
+        let mut closed = ClosedTabs::default();
+        for n in 0..12 {
+            closed.remember(PathBuf::from(format!("/maps/{n}.ssmap")), n);
+        }
+        closed.remember(PathBuf::from("/maps/5.ssmap"), 1);
+        let mut order = Vec::new();
+        while let Some(tab) = closed.pop() {
+            order.push(tab.path);
+        }
+        let want: Vec<_> = [5, 11, 10, 9, 8, 7, 6, 4, 3, 2]
+            .iter()
+            .map(|n| PathBuf::from(format!("/maps/{n}.ssmap")))
+            .collect();
+        assert_eq!(order, want);
     }
 }
