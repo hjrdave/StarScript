@@ -1757,3 +1757,43 @@ fn select_same_asset_needs_a_stamp_in_the_selection() {
     assert!(!editor.select_same_asset());
     assert_eq!(editor.selection(), [label]);
 }
+
+#[test]
+fn select_inverse_swaps_what_is_selected_in_the_active_group() {
+    let mut editor = editor_with_assets();
+    editor.selected_asset = Some(asset("test-pack/castle"));
+    let group = editor.new_empty_group().unwrap();
+    let ids: Vec<Id> = (0..3)
+        .map(|i| editor.place_stamp([f64::from(i) * 100.0, 0.0]).unwrap())
+        .collect();
+    assert!(ids.iter().all(|&id| editor.map.parent(id) == Some(group)));
+    let steps = editor.undo_label().map(str::to_owned);
+
+    editor.select(vec![ids[1]]);
+    editor.select_inverse();
+    assert_eq!(editor.selection(), [ids[0], ids[2]]);
+
+    editor.select_all();
+    editor.select_inverse();
+    assert!(editor.selection().is_empty());
+    editor.select_inverse();
+    assert_eq!(editor.selection(), ids.as_slice());
+    assert_eq!(
+        editor.undo_label().map(str::to_owned),
+        steps,
+        "no Undo step"
+    );
+}
+
+#[test]
+fn select_inverse_drops_what_is_outside_the_active_group() {
+    let mut editor = editor_with_assets();
+    editor.selected_asset = Some(asset("test-pack/castle"));
+    let top = editor.place_stamp([0.0, 0.0]).unwrap();
+    let group = editor.new_empty_group().unwrap();
+    let inside = editor.place_stamp([100.0, 0.0]).unwrap();
+    editor.selection = vec![top];
+    editor.active_group = Some(group);
+    editor.select_inverse();
+    assert_eq!(editor.selection(), [inside]);
+}

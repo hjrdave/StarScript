@@ -368,3 +368,25 @@ fn the_menu_arranges_the_selection_in_the_stacking_order() {
     assert_eq!(harness.state().editor().undo_label(), Some("Send to Back"));
     assert_eq!(selection(&harness), vec![c]);
 }
+
+#[test]
+fn shift_command_i_selects_the_inverse() {
+    let (mut harness, [a, b, c]) = app();
+    harness
+        .state_mut()
+        .active_editor_mut()
+        .unwrap()
+        .select(vec![b]);
+    harness.run();
+    harness.key_press_modifiers(
+        egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+        egui::Key::I,
+    );
+    harness.run();
+    assert_eq!(selection(&harness), sorted(vec![a, c]));
+    assert_eq!(
+        harness.state().editor().undo_label(),
+        Some("Add Label"),
+        "no Undo step"
+    );
+}
