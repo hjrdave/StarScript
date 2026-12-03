@@ -1,5 +1,5 @@
-//! The modal dialogs: Esc cancels each, New Map shows its coverage line, and Export disables
-//! sizes over the cap (no window needed).
+//! The modal dialogs: Esc cancels each, New Map shows its coverage line and sets its size from
+//! presets, and Export disables sizes over the cap (no window needed).
 
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -132,6 +132,46 @@ fn new_map_shows_the_real_world_coverage() {
     );
     harness.run();
     harness.get_by_label("1,024 × 768 mi");
+}
+
+#[test]
+fn new_map_presets_and_orientation_set_the_size() {
+    let mut dialog = NewMapDialog::default();
+    dialog.open = true;
+    let mut harness = dialog_harness(
+        |ui, dialog: &mut NewMapDialog| {
+            dialog.show(ui.ctx());
+        },
+        dialog,
+    );
+    harness.run();
+    assert_eq!(preset_shown(&harness), "Standard · 4096 × 3072");
+    harness.get_by_label("About 48 MB in memory");
+
+    harness.get_by_label("Portrait").click();
+    harness.run();
+    assert_eq!(harness.state().size(), (3072, 4096));
+
+    assert_eq!(preset_shown(&harness), "Standard · 3072 × 4096");
+    harness.get_by_label("Preset").click();
+    harness.run();
+    harness.get_by_label("HD · 1920 × 1080").click();
+    harness.run();
+    // Portrait is kept.
+    assert_eq!(harness.state().size(), (1080, 1920));
+
+    harness.get_by_label("Square").click();
+    harness.run();
+    assert_eq!(harness.state().size(), (1080, 1080));
+    assert_eq!(preset_shown(&harness), "Custom");
+}
+
+/// What the Preset menu shows as chosen.
+fn preset_shown(harness: &Harness<'_, NewMapDialog>) -> String {
+    let preset = harness.get_by_label("Preset");
+    preset
+        .value()
+        .unwrap_or_else(|| panic!("the Preset menu has no value: {preset:?}"))
 }
 
 fn template_dialog() -> Harness<'static, NewMapDialog> {
