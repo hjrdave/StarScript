@@ -1339,8 +1339,8 @@ fn line_groups(
         return;
     }
     let found = land::shore_lines(outline, lines.spacing, lines.length);
-    if lines.taper > 0.0 || lines.variation > 0.0 {
-        let drawn = land::hand_drawn(&found, lines.variation, lines.seed);
+    if lines.taper > 0.0 || lines.variation > 0.0 || lines.length_spread > 0.0 {
+        let drawn = land::hand_drawn(&found, lines.variation, lines.length_spread, lines.seed);
         hand_drawn_groups(&drawn, lines, opacity, groups);
         return;
     }
@@ -2300,7 +2300,9 @@ mod tests {
             .collect();
         assert_eq!(strokes, expected);
 
-        let hand = ShoreStyle::hand_drawn();
+        // Opaque ink, so the fade alone sets each slice's alpha.
+        let mut hand = ShoreStyle::hand_drawn();
+        hand.lines.color.a = 255;
         let slices = line_colors(&hand);
         assert_eq!(slices.len(), HAND_SLICES);
         assert!(

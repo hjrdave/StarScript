@@ -20,20 +20,39 @@ pub struct DrawnLine {
     pub weight: f64,
 }
 
+/// How much of its length a water line can lose at full `variation` and no length spread.
+const VARIATION_CUT: f64 = 0.7;
+
+/// How much of its length a water line can lose at full length spread: down to a tenth.
+const SPREAD_CUT: f64 = 0.9;
+
 /// Makes `lines` look hand drawn: with `variation` above 0, some are left out, and the rest
-/// are shorter and lighter by different amounts. What happens to a line depends only on `seed`
-/// and where the line is on the Canvas, so Canvas, export and tiled export agree (ADR 0007).
-/// A variation of 0 returns every line whole at full weight.
-pub fn hand_drawn(lines: &[ShoreLine], variation: f64, seed: u32) -> Vec<DrawnLine> {
-    let variation = if variation.is_finite() {
-        variation.clamp(0.0, 1.0)
-    } else {
-        0.0
+/// are shorter and lighter by different amounts. `length_spread` above 0 lets lines get
+/// shorter still, down to a tenth of their length, and makes most of them short. What happens
+/// to a line depends only on `seed` and where the line is on the Canvas, so Canvas, export and
+/// tiled export agree (ADR 0007). A variation and length spread of 0 return every line whole
+/// at full weight.
+pub fn hand_drawn(
+    lines: &[ShoreLine],
+    variation: f64,
+    length_spread: f64,
+    seed: u32,
+) -> Vec<DrawnLine> {
+    let unit_range = |value: f64| {
+        if value.is_finite() {
+            value.clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
     };
+    let (variation, spread) = (unit_range(variation), unit_range(length_spread));
+    // How much shorter than full the shortest line can be.
+    let cut = variation * VARIATION_CUT;
+    let cut = cut + spread * (SPREAD_CUT - cut).max(0.0);
     lines
         .iter()
         .filter_map(|&[from, to]| {
-            if variation == 0.0 {
+            if variation == 0.0 && spread == 0.0 {
                 return Some(DrawnLine {
                     from,
                     to,
@@ -45,7 +64,7 @@ pub fn hand_drawn(lines: &[ShoreLine], variation: f64, seed: u32) -> Vec<DrawnLi
             if unit() < variation * 0.4 {
                 return None;
             }
-            let length = 1.0 - variation * 0.7 * unit();
+            let length = 1.0 - cut * towards_short(unit(), spread);
             let weight = 1.0 - variation * 0.6 * unit();
             Some(DrawnLine {
                 from,
@@ -54,6 +73,16 @@ pub fn hand_drawn(lines: &[ShoreLine], variation: f64, seed: u32) -> Vec<DrawnLi
             })
         })
         .collect()
+}
+
+/// Bends an even `u` in `[0, 1)` towards 1 by `spread`, so more lines are cut short. A spread
+/// of 0 returns `u` as it is, so lines without a length spread keep their old lengths.
+fn towards_short(u: f64, spread: f64) -> f64 {
+    if spread == 0.0 {
+        u
+    } else {
+        1.0 - (1.0 - u).powf(1.0 + spread)
+    }
 }
 
 /// A stream of numbers in `[0, 1)` fixed by `seed` and a Canvas position. The position is
@@ -169,7 +198,7 @@ mod tests {
     #[test]
     fn no_variation_keeps_every_line_whole() {
         let lines = some_lines();
-        let drawn = hand_drawn(&lines, 0.0, 7);
+        let drawn = hand_drawn(&lines, 0.0, 0.0, 7);
         assert_eq!(drawn.len(), lines.len());
         assert!(drawn.iter().zip(&lines).all(|(d, l)| {
             d.from == l[0] && d.to == l[1] && (d.weight - 1.0).abs() < f64::EPSILON
@@ -179,7 +208,7 @@ mod tests {
     #[test]
     fn variation_leaves_gaps_and_shortens_and_lightens_lines() {
         let lines = some_lines();
-        let drawn = hand_drawn(&lines, 0.8, 7);
+        let drawn = hand_drawn(&lines, 0.8, 0.0, 7);
         assert!(drawn.len() < lines.len() && drawn.len() > lines.len() / 2);
         assert!(
             drawn.iter().all(|d| {
@@ -191,18 +220,81 @@ mod tests {
         assert!(drawn.windows(2).any(|w| w[0].weight != w[1].weight));
     }
 
+    /// The lengths of the drawn lines, as shares of the full 30.
+    fn shares(drawn: &[DrawnLine]) -> Vec<f64> {
+        drawn
+            .iter()
+            .map(|d| (d.to[0] - d.from[0]).abs() / 30.0)
+            .collect()
+    }
+
+    #[test]
+    fn no_length_spread_keeps_the_old_lengths_exactly() {
+        let lines = some_lines();
+        // The lengths before length spread existed: 1 - 0.7 × variation × the second draw.
+        let old: Vec<DrawnLine> = lines
+            .iter()
+            .filter_map(|&[from, to]| {
+                let mut unit = unit_stream(5, from);
+                if unit() < 0.6 * 0.4 {
+                    return None;
+                }
+                let length = 1.0 - 0.6 * 0.7 * unit();
+                let weight = 1.0 - 0.6 * 0.6 * unit();
+                Some(DrawnLine {
+                    from,
+                    to: [from[0] + (to[0] - from[0]) * length, to[1]],
+                    weight,
+                })
+            })
+            .collect();
+        assert_eq!(hand_drawn(&lines, 0.6, 0.0, 5), old);
+    }
+
+    #[test]
+    fn length_spread_makes_most_lines_short_down_to_a_tenth() {
+        let lines = some_lines();
+        let even = shares(&hand_drawn(&lines, 0.5, 0.0, 7));
+        let spread = shares(&hand_drawn(&lines, 0.5, 1.0, 7));
+        // The same lines are kept, since the spread doesn't change the gaps.
+        assert_eq!(even.len(), spread.len());
+        let shortest = |s: &[f64]| s.iter().copied().fold(f64::INFINITY, f64::min);
+        let mean = |s: &[f64]| s.iter().sum::<f64>() / s.len() as f64;
+        assert!(shortest(&even) >= 0.65 - 1e-9, "{}", shortest(&even));
+        assert!(shortest(&spread) >= 0.1 - 1e-9 && shortest(&spread) < 0.2);
+        assert!(spread.iter().all(|&s| s <= 1.0));
+        assert!(mean(&spread) < 0.45, "mostly short: {}", mean(&spread));
+        assert!(spread.iter().any(|&s| s > 0.8), "a few still long");
+    }
+
+    #[test]
+    fn length_spread_alone_shortens_lines_without_gaps_or_lighter_ink() {
+        let lines = some_lines();
+        let drawn = hand_drawn(&lines, 0.0, 0.5, 3);
+        assert_eq!(drawn.len(), lines.len());
+        assert!(drawn.iter().all(|d| d.weight == 1.0));
+        assert!(shares(&drawn).iter().any(|&s| s < 0.7));
+        assert!(shares(&drawn).iter().all(|&s| s >= 0.55 - 1e-9));
+    }
+
     #[test]
     fn the_same_seed_gives_the_same_lines_and_another_seed_other_ones() {
         let lines = some_lines();
-        assert_eq!(hand_drawn(&lines, 0.5, 3), hand_drawn(&lines, 0.5, 3));
-        assert_ne!(hand_drawn(&lines, 0.5, 3), hand_drawn(&lines, 0.5, 4));
+        assert_eq!(
+            hand_drawn(&lines, 0.5, 0.0, 3),
+            hand_drawn(&lines, 0.5, 0.0, 3)
+        );
+        assert_ne!(
+            hand_drawn(&lines, 0.5, 0.0, 3),
+            hand_drawn(&lines, 0.5, 0.0, 4)
+        );
     }
 
     #[test]
     fn a_line_is_drawn_the_same_whatever_else_is_drawn_with_it() {
         let lines = some_lines();
-        let whole = hand_drawn(&lines, 0.6, 9);
-        let part = hand_drawn(&lines[50..100], 0.6, 9);
+        let whole = hand_drawn(&lines, 0.6, 0.0, 9);
+        let part = hand_drawn(&lines[50..100], 0.6, 0.0, 9);
         assert!(part.iter().all(|d| whole.contains(d)));
     }
 

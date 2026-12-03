@@ -92,6 +92,11 @@ pub struct ShoreLines {
     /// same) to 1 (very hand-drawn). Files saved before it existed have 0.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub variation: f64,
+    /// How far the lines' lengths spread below `length`, from 0 (as `variation` leaves them)
+    /// to 1 (from a tenth of `length` up, most of them short), like short hatching strokes.
+    /// Files saved before it existed have 0.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub length_spread: f64,
     /// Picks which lines are uneven and how. The same seed gives the same lines.
     #[serde(default, skip_serializing_if = "is_zero_seed")]
     pub seed: u32,
@@ -115,6 +120,7 @@ impl Default for ShoreLines {
             color: Color::rgba(0x86, 0xb8, 0xb4, 0xa0),
             taper: 0.0,
             variation: 0.0,
+            length_spread: 0.0,
             seed: 0,
         }
     }
@@ -326,32 +332,37 @@ impl ShoreStyle {
         }
     }
 
-    /// A hand-drawn look for Landmasses: a thick dark outline, thick tapered and uneven water
-    /// lines, and no glow, ripples or wave marks. Its wave marks are off but keep a matching
-    /// colour and size, for when someone turns them on.
+    /// A hand-drawn look for Landmasses, like pen hatching: a thin dark outline, many thin
+    /// short water lines close together that taper and fade, a narrow faint teal glow and a
+    /// soft warm inner shade. No ripples or wave marks; its wave marks are off but keep a
+    /// matching colour and size, for when someone turns them on.
     pub fn hand_drawn() -> Self {
         let base = Self::landmass_default();
         Self {
             outline: ShoreOutline {
-                width: 3.0,
-                color: Color::rgb(0x2e, 0x24, 0x1a),
+                width: 1.25,
+                color: Color::rgb(0x1e, 0x18, 0x12),
             },
             ripples: ShoreRipples {
                 count: 0,
                 ..base.ripples
             },
             shading: ShoreShading {
-                width: 0.0,
-                ..base.shading
+                width: 16.0,
+                color: Color::rgba(0x8a, 0x6a, 0x38, 0x60),
             },
-            glow: ShoreGlow::default(),
+            glow: ShoreGlow {
+                width: 9.0,
+                color: Color::rgba(0x3c, 0x96, 0x8c, 0x80),
+            },
             lines: ShoreLines {
-                spacing: 10.0,
+                spacing: 3.0,
                 length: 40.0,
-                width: 6.0,
-                color: Color::rgb(0x2a, 0x20, 0x16),
-                taper: 0.9,
-                variation: 0.7,
+                width: 1.0,
+                color: Color::rgba(0x2a, 0x20, 0x16, 0xe0),
+                taper: 0.8,
+                variation: 0.4,
+                length_spread: 0.95,
                 seed: 1,
             },
             waves: ShoreWaves {
@@ -480,6 +491,7 @@ impl ShoreLines {
             .or_else(|| reach("width", self.width, 50.0))
             .or_else(|| unit("taper", self.taper))
             .or_else(|| unit("variation", self.variation))
+            .or_else(|| unit("length spread", self.length_spread))
             .or_else(|| {
                 (!(self.spacing.is_finite()
                     && (MIN_LINE_SPACING..=MAX_REACH).contains(&self.spacing)))
