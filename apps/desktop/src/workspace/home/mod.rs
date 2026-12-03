@@ -7,7 +7,8 @@
 //!
 //! Each Map's preview, Canvas size and modified time are read on a worker thread and cached,
 //! so a long list does not stall the first frame. The Canvas size comes from
-//! [`starscript_core::file::read_canvas`], which does not open the Map.
+//! [`starscript_core::file::read_canvas`], which does not open the Map. The added folders are
+//! scanned for Map files on another worker thread, so a huge folder doesn't stall it either.
 
 mod cards;
 mod entries;
@@ -20,14 +21,15 @@ use std::time::SystemTime;
 
 use eframe::egui::{self, vec2};
 
+use crate::folders::{self, Scan};
 use crate::pack_page::{self, PackPage};
 use crate::theme;
 use crate::update::UpdateCheck;
-use cards::{map_card, new_map_card, rail_row, section_label};
+use cards::{folder_row, map_card, new_map_card, rail_row, section_label};
 
 pub(crate) use entries::{
-    Counts, Entry, Info, OpenTab, Sort, View, counts, edited_ago, known_entries, open_entries,
-    read_info, select, size_label, time_ago,
+    Counts, Entry, Folder, Info, Lists, OpenTab, Sort, View, all_entries, edited_ago,
+    folder_entries, known_entries, open_entries, read_info, select, size_label, time_ago,
 };
 
 /// What the user did on Home this frame.
@@ -42,8 +44,12 @@ pub(crate) enum Action {
     Focus(usize),
     /// Forget a missing file.
     Remove(PathBuf),
-    /// Show the file in the system file manager.
+    /// Show the file or folder in the system file manager.
     Reveal(PathBuf),
+    /// The folder dialog for a folder of Maps to add.
+    AddFolder,
+    /// Stop listing this folder; the folder itself is not touched.
+    RemoveFolder(PathBuf),
     /// Ask to move the file to the Trash.
     Delete(PathBuf),
     Credits,
@@ -67,8 +73,13 @@ pub(crate) enum Action {
 
 /// What the screen draws besides its own state.
 pub(crate) struct Data<'a> {
+    /// The recently opened Maps.
     pub known: &'a [Entry],
+    /// Every Map file the app knows of, the folders' included (see [`all_entries`]).
+    pub all: &'a [Entry],
     pub open: &'a [Entry],
+    /// The added folders, in the order added.
+    pub folders: &'a [Folder],
     /// The installed Asset pack count.
     pub packs: usize,
     /// The Asset packs' art, for the Asset packs page.
@@ -79,10 +90,80 @@ pub(crate) struct Data<'a> {
     pub notices: &'a [String],
 }
 
+impl<'a> Data<'a> {
+    fn lists(&self) -> Lists<'a> {
+        Lists {
+            recent: self.known,
+            all: self.all,
+            open: self.open,
+            folders: self.folders,
+        }
+    }
+}
+
 struct Loaded {
     path: PathBuf,
     info: Info,
     image: Option<egui::ColorImage>,
+}
+
+/// The folder scans: what each folder's last scan found, and the worker that scans them.
+#[derive(Default)]
+struct Scans {
+    found: HashMap<PathBuf, Scan>,
+    /// The folders asked for since Home was last shown.
+    requested: HashSet<PathBuf>,
+    outstanding: usize,
+    requests: Option<Sender<PathBuf>>,
+    results: Option<Receiver<(PathBuf, Scan)>>,
+}
+
+impl Scans {
+    fn request(&mut self, folder: &Path) {
+        if !self.requested.insert(folder.to_path_buf()) {
+            return;
+        }
+        if self.requests.is_none() {
+            let (request_tx, request_rx) = channel::<PathBuf>();
+            let (result_tx, result_rx) = channel();
+            let spawned = std::thread::Builder::new()
+                .name("home-folders".into())
+                .spawn(move || {
+                    // Ends when the screen is dropped and the request channel closes.
+                    for folder in request_rx {
+                        let scan = folders::scan(&folder);
+                        if result_tx.send((folder, scan)).is_err() {
+                            break;
+                        }
+                    }
+                });
+            if spawned.is_ok() {
+                self.requests = Some(request_tx);
+                self.results = Some(result_rx);
+            }
+        }
+        if let Some(requests) = &self.requests
+            && requests.send(folder.to_path_buf()).is_ok()
+        {
+            self.outstanding += 1;
+        }
+    }
+
+    fn poll(&mut self) -> bool {
+        let Some(results) = &self.results else {
+            return false;
+        };
+        let mut arrived = false;
+        while let Ok((folder, scan)) = results.try_recv() {
+            self.outstanding = self.outstanding.saturating_sub(1);
+            // A folder removed while its scan was running stays forgotten.
+            if self.requested.contains(&folder) {
+                self.found.insert(folder, scan);
+                arrived = true;
+            }
+        }
+        arrived
+    }
 }
 
 /// The Home screen's state: the chosen list, search and sort, and the cache of what was read
@@ -107,6 +188,7 @@ pub(crate) struct Home {
     visible: bool,
     requests: Option<Sender<PathBuf>>,
     results: Option<Receiver<Loaded>>,
+    scans: Scans,
 }
 
 impl Home {
@@ -122,6 +204,43 @@ impl Home {
         self.requested.remove(path);
     }
 
+    /// What the last scan of `folder` found; `None` until the first is back.
+    pub(crate) fn scan(&self, folder: &Path) -> Option<&Scan> {
+        self.scans.found.get(folder)
+    }
+
+    /// Asks the worker to scan each of `folders` not scanned since Home was last shown.
+    pub(crate) fn request_scans<'a>(&mut self, folders: impl IntoIterator<Item = &'a Path>) {
+        for folder in folders {
+            self.scans.request(folder);
+        }
+    }
+
+    /// Scans every folder again at the next request, keeping what was found until then (after
+    /// a Map file was deleted, say).
+    pub(crate) fn rescan(&mut self) {
+        self.scans.requested.clear();
+    }
+
+    /// Shows the folder with this index, just added.
+    pub(crate) fn show_folder(&mut self, index: usize) {
+        self.view = View::Folder(index);
+    }
+
+    /// Drops what was found in the folder that had this index, which the user removed, and
+    /// keeps the view on the same folder, or on All maps if it was that one.
+    pub(crate) fn folder_removed(&mut self, folder: &Path, index: usize) {
+        self.scans.found.remove(folder);
+        self.scans.requested.remove(folder);
+        if let View::Folder(shown) = self.view {
+            self.view = match shown.cmp(&index) {
+                std::cmp::Ordering::Less => View::Folder(shown),
+                std::cmp::Ordering::Equal => View::All,
+                std::cmp::Ordering::Greater => View::Folder(shown - 1),
+            };
+        }
+    }
+
     /// Switches to the Asset packs page.
     pub(crate) fn show_packs(&mut self) {
         self.view = View::Packs;
@@ -134,6 +253,7 @@ impl Home {
         if !self.visible {
             self.visible = true;
             self.requested.clear();
+            self.scans.requested.clear();
         }
     }
 
@@ -182,10 +302,11 @@ impl Home {
 
     /// Takes in what the worker has read. Returns whether anything arrived.
     pub(crate) fn poll(&mut self, ctx: &egui::Context) -> bool {
+        let scanned = self.scans.poll();
         let Some(results) = &self.results else {
-            return false;
+            return scanned;
         };
-        let mut arrived = false;
+        let mut arrived = scanned;
         while let Ok(loaded) = results.try_recv() {
             self.outstanding = self.outstanding.saturating_sub(1);
             // A file forgotten while its read was running is read again.
@@ -213,7 +334,7 @@ impl Home {
 
     /// Whether reads are still outstanding.
     pub(crate) fn loading(&self) -> bool {
-        self.outstanding > 0
+        self.outstanding > 0 || self.scans.outstanding > 0
     }
 
     /// Draws the screen and returns what the user did.
@@ -225,7 +346,7 @@ impl Home {
     ) -> Vec<Action> {
         let mut actions = Vec::new();
         let p = theme::palette(ui.ctx());
-        let counts = counts(data.known, data.open);
+        let counts = data.lists().counts();
 
         egui::Panel::left("home_rail")
             .exact_size(RAIL_WIDTH)
@@ -292,6 +413,17 @@ impl Home {
             }
         }
         ui.add_space(12.0);
+        section_label(ui, "Folders");
+        for (index, folder) in data.folders.iter().enumerate() {
+            let view = View::Folder(index);
+            if folder_row(ui, self.view == view, folder, out).clicked() {
+                self.view = view;
+            }
+        }
+        if rail_row(ui, false, "Add folder…", None).clicked() {
+            out.push(Action::AddFolder);
+        }
+        ui.add_space(12.0);
         section_label(ui, "Asset packs");
         if rail_row(
             ui,
@@ -350,8 +482,15 @@ impl Home {
             })
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
+                    let title = match self.view {
+                        View::Folder(index) => data
+                            .folders
+                            .get(index)
+                            .map_or(self.view.title(), |folder| folder.name.as_str()),
+                        view => view.title(),
+                    };
                     ui.label(
-                        egui::RichText::new(self.view.title())
+                        egui::RichText::new(title)
                             .size(20.0)
                             .color(p.text_primary)
                             .strong(),
@@ -385,7 +524,11 @@ impl Home {
                 });
             });
 
-        let entries = select(self.view, data.known, data.open, &self.query, self.sort);
+        let entries = select(self.view, &data.lists(), &self.query, self.sort);
+        let folder = match self.view {
+            View::Folder(index) => data.folders.get(index),
+            _ => None,
+        };
         let now = SystemTime::now();
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
@@ -418,7 +561,12 @@ impl Home {
                                 }
                             });
                         }
-                        if data.known.is_empty() && data.open.is_empty() {
+                        if let Some(folder) = folder.filter(|folder| {
+                            folder.missing || folder.count().is_none_or(|count| count == 0)
+                        }) {
+                            ui.add_space(8.0);
+                            folder_note(ui, folder, out);
+                        } else if data.all.is_empty() && data.open.is_empty() {
                             ui.add_space(8.0);
                             ui.label(
                                 egui::RichText::new(
@@ -439,6 +587,28 @@ impl Home {
                         }
                     });
             });
+    }
+}
+
+/// What a folder with no Maps to list shows: that it is missing (with Remove from Home), still
+/// being scanned, or has no Map files.
+fn folder_note(ui: &mut egui::Ui, folder: &Folder, out: &mut Vec<Action>) {
+    let p = theme::palette(ui.ctx());
+    let text = if folder.missing {
+        format!("“{}” can’t be found.", folder.path.display())
+    } else if folder.count().is_none() {
+        "Looking for Maps…".to_owned()
+    } else {
+        "No Map files in this folder.".to_owned()
+    };
+    let color = if folder.missing {
+        p.danger
+    } else {
+        p.text_secondary
+    };
+    ui.label(egui::RichText::new(text).color(color));
+    if folder.missing && ui.button("Remove from Home").clicked() {
+        out.push(Action::RemoveFolder(folder.path.clone()));
     }
 }
 

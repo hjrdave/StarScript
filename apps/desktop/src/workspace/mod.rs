@@ -3,6 +3,7 @@ pub(crate) mod credits;
 pub(crate) mod document;
 pub mod editor;
 pub(crate) mod file_actions;
+pub(crate) mod folders;
 pub(crate) mod home;
 pub mod open_tabs;
 pub(crate) mod recent;

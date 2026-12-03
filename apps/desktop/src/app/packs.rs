@@ -193,6 +193,11 @@ impl DesktopApp {
         self.win.pack_install.status()
     }
 
+    /// Whether Home's Add folder dialog is showing, for tests.
+    pub fn folder_dialog_open(&self) -> bool {
+        self.win.folder_dialog.is_open()
+    }
+
     /// Whether the Add pack folder dialog is showing, for tests.
     pub fn pack_dialog_open(&self) -> bool {
         self.win.pack_dialog.is_open()

@@ -1,21 +1,26 @@
 //! The Maps Home lists: which ones, in what order, with what text beside them. Plain data and
 //! functions, tested without a window.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use eframe::egui;
 
+use crate::folders::Scan;
+
 /// Which Maps the main area lists.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub(crate) enum View {
-    /// Every Map file the app knows of.
+    /// Every Map file the app knows of: the recent ones and those in the added folders.
     #[default]
     All,
-    /// The same list, newest first.
+    /// The recently opened Maps, newest first.
     Recent,
     /// The Maps open in tabs, including those never saved.
     OpenTabs,
+    /// The Map files in the added folder with this index.
+    Folder(usize),
     /// The installed Asset packs, not a list of Maps.
     Packs,
 }
@@ -26,6 +31,7 @@ impl View {
             View::All => "All maps",
             View::Recent => "Recent",
             View::OpenTabs => "Open in tabs",
+            View::Folder(_) => "Folder",
             View::Packs => "Asset packs",
         }
     }
@@ -165,6 +171,94 @@ pub(crate) fn open_entries(tabs: &[OpenTab], info: impl Fn(&Path) -> Info) -> Ve
         .collect()
 }
 
+/// A folder added to Home, with the Map files its last scan found.
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) struct Folder {
+    pub path: PathBuf,
+    /// The folder's own name, as the rail shows it.
+    pub name: String,
+    /// Its Maps, by name; `None` until the first scan is back.
+    pub maps: Option<Vec<Entry>>,
+    /// The folder is gone, or can't be read.
+    pub missing: bool,
+}
+
+impl Folder {
+    /// How many Map files it has, once scanned.
+    pub(crate) fn count(&self) -> Option<usize> {
+        self.maps.as_ref().map(Vec::len)
+    }
+}
+
+/// The folder at `path` as `scan` found it (`None` while it is first being scanned), each of
+/// its Maps with the tab it is open in.
+pub(crate) fn folder_entries(
+    path: &Path,
+    scan: Option<&Scan>,
+    tabs: &[OpenTab],
+    info: impl Fn(&Path) -> Info,
+) -> Folder {
+    let name = path.file_name().map_or_else(
+        || path.display().to_string(),
+        |name| name.to_string_lossy().into_owned(),
+    );
+    // A scan gives canonical paths, so each tab's path is made canonical once, not each Map's.
+    let open: Vec<(usize, PathBuf)> = tabs
+        .iter()
+        .enumerate()
+        .filter_map(|(index, tab)| tab.path.as_deref().map(|path| (index, canonical(path))))
+        .collect();
+    let (maps, missing) = match scan {
+        None => (None, false),
+        Some(Scan::Missing) => (Some(Vec::new()), true),
+        Some(Scan::Found(files)) => {
+            let maps = files
+                .iter()
+                .map(|file| {
+                    let info = info(file);
+                    Entry {
+                        path: Some(file.clone()),
+                        name: file_name(file),
+                        modified: info.modified,
+                        canvas: info.canvas,
+                        tab: open
+                            .iter()
+                            .find(|(_, open)| open == file)
+                            .map(|&(index, _)| index),
+                        missing: info.missing,
+                    }
+                })
+                .collect();
+            (Some(maps), false)
+        }
+    };
+    Folder {
+        path: path.to_path_buf(),
+        name,
+        maps,
+        missing,
+    }
+}
+
+/// Every Map file the app knows of: the recent ones (`known`), then those in each folder that
+/// no earlier list has, so a Map that is both recent and in a folder is listed once.
+pub(crate) fn all_entries(known: &[Entry], folders: &[Folder]) -> Vec<Entry> {
+    let mut seen: HashSet<PathBuf> = known
+        .iter()
+        .filter_map(|entry| entry.path.as_deref())
+        .flat_map(|path| [path.to_path_buf(), canonical(path)])
+        .collect();
+    let mut all = known.to_vec();
+    for entry in folders.iter().filter_map(|f| f.maps.as_ref()).flatten() {
+        if let Some(path) = &entry.path
+            && seen.insert(path.clone())
+        {
+            all.push(entry.clone());
+        }
+    }
+    all
+}
+
 fn canonical(path: &Path) -> PathBuf {
     std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
@@ -194,26 +288,40 @@ pub(crate) struct Counts {
     pub open: usize,
 }
 
-pub(crate) fn counts(known: &[Entry], open: &[Entry]) -> Counts {
-    Counts {
-        all: known.len(),
-        recent: known.len(),
-        open: open.len(),
+/// The lists of Maps the views choose from.
+#[derive(Clone, Copy)]
+pub(crate) struct Lists<'a> {
+    /// The recently opened Maps, in the app's order.
+    pub recent: &'a [Entry],
+    /// Every Map file the app knows of (see [`all_entries`]).
+    pub all: &'a [Entry],
+    /// One per tab.
+    pub open: &'a [Entry],
+    pub folders: &'a [Folder],
+}
+
+impl Lists<'_> {
+    pub(crate) fn counts(&self) -> Counts {
+        Counts {
+            all: self.all.len(),
+            recent: self.recent.len(),
+            open: self.open.len(),
+        }
     }
 }
 
 /// The entries `view` lists, whose name contains `query` (ignoring case), in `sort` order.
 /// Recent keeps the app's own order, newest first.
-pub(crate) fn select<'a>(
-    view: View,
-    known: &'a [Entry],
-    open: &'a [Entry],
-    query: &str,
-    sort: Sort,
-) -> Vec<&'a Entry> {
-    let source = match view {
-        View::OpenTabs => open,
-        View::All | View::Recent => known,
+pub(crate) fn select<'a>(view: View, lists: &Lists<'a>, query: &str, sort: Sort) -> Vec<&'a Entry> {
+    let source: &[Entry] = match view {
+        View::OpenTabs => lists.open,
+        View::All => lists.all,
+        View::Recent => lists.recent,
+        View::Folder(index) => lists
+            .folders
+            .get(index)
+            .and_then(|folder| folder.maps.as_deref())
+            .unwrap_or_default(),
         View::Packs => &[],
     };
     let query = query.trim().to_lowercase();
@@ -280,6 +388,16 @@ mod tests {
         }
     }
 
+    /// `known` as both the recent and the All list, with no folders.
+    fn lists<'a>(known: &'a [Entry], open: &'a [Entry]) -> Lists<'a> {
+        Lists {
+            recent: known,
+            all: known,
+            open,
+            folders: &[],
+        }
+    }
+
     fn names(entries: &[&Entry]) -> Vec<String> {
         entries.iter().map(|e| e.name.clone()).collect()
     }
@@ -296,25 +414,25 @@ mod tests {
     #[test]
     fn last_edited_lists_the_newest_file_first_and_name_ignores_case() {
         let known = known();
-        let by_time = select(View::All, &known, &[], "", Sort::LastEdited);
+        let by_time = select(View::All, &lists(&known, &[]), "", Sort::LastEdited);
         assert_eq!(names(&by_time), ["alpha", "Delta", "Charlie"]);
-        let by_name = select(View::All, &known, &[], "", Sort::Name);
+        let by_name = select(View::All, &lists(&known, &[]), "", Sort::Name);
         assert_eq!(names(&by_name), ["alpha", "Charlie", "Delta"]);
     }
 
     #[test]
     fn recent_keeps_the_apps_order_whatever_the_sort() {
         let known = known();
-        let recent = select(View::Recent, &known, &[], "", Sort::Name);
+        let recent = select(View::Recent, &lists(&known, &[]), "", Sort::Name);
         assert_eq!(names(&recent), ["Delta", "alpha", "Charlie"]);
     }
 
     #[test]
     fn search_filters_by_name_ignoring_case_and_spaces_around() {
         let known = known();
-        let found = select(View::All, &known, &[], "  AL ", Sort::Name);
+        let found = select(View::All, &lists(&known, &[]), "  AL ", Sort::Name);
         assert_eq!(names(&found), ["alpha"]);
-        assert!(select(View::All, &known, &[], "zzz", Sort::Name).is_empty());
+        assert!(select(View::All, &lists(&known, &[]), "zzz", Sort::Name).is_empty());
     }
 
     #[test]
@@ -324,7 +442,7 @@ mod tests {
             entry("Isle", Some(5), Some(0)),
         ];
         open[0].path = None;
-        let listed = select(View::OpenTabs, &[], &open, "", Sort::LastEdited);
+        let listed = select(View::OpenTabs, &lists(&[], &open), "", Sort::LastEdited);
         assert_eq!(names(&listed), ["Isle", "Untitled"]);
     }
 
@@ -346,7 +464,7 @@ mod tests {
             },
         ];
         let open = open_entries(&tabs, |_| Info::default());
-        let counts = counts(&known, &open);
+        let counts = lists(&known, &open).counts();
         assert_eq!((counts.all, counts.recent, counts.open), (3, 3, 2));
         assert_eq!(open[0].name, "Untitled");
         assert_eq!(open[0].canvas, Some((256, 256)));
@@ -438,5 +556,99 @@ mod tests {
         let (gone, _) = read_info(&dir.path().join("gone.ssmap"));
         assert!(gone.missing);
         assert_eq!(gone.canvas, None);
+    }
+
+    /// A folder with two Map files and another file, scanned the way Home scans it.
+    fn folder_with_two_maps(dir: &Path) -> (PathBuf, Scan) {
+        let folder = dir.join("Maps");
+        std::fs::create_dir(&folder).unwrap();
+        let canvas = Canvas::new(64, 64, Scale::new(1.0, DistanceUnit::Miles));
+        for name in ["Isle.ssmap", "Coast.ssmap"] {
+            MapFile::create(folder.join(name), &Map::new(canvas.clone()), None).unwrap();
+        }
+        std::fs::write(folder.join("notes.txt"), b"not a Map").unwrap();
+        let scan = crate::folders::scan(&folder);
+        (folder, scan)
+    }
+
+    #[test]
+    fn a_folder_lists_its_two_map_files_and_counts_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, scan) = folder_with_two_maps(dir.path());
+        let folder = folder_entries(&path, Some(&scan), &[], |_| Info::default());
+        assert_eq!(folder.name, "Maps");
+        assert_eq!(folder.count(), Some(2));
+        assert!(!folder.missing);
+        let folders = [folder];
+        let lists = Lists {
+            recent: &[],
+            all: &[],
+            open: &[],
+            folders: &folders,
+        };
+        let listed = select(View::Folder(0), &lists, "", Sort::Name);
+        assert_eq!(names(&listed), ["Coast", "Isle"]);
+        // Search works there as anywhere.
+        let found = select(View::Folder(0), &lists, "isl", Sort::Name);
+        assert_eq!(names(&found), ["Isle"]);
+        // A folder that isn't there lists nothing.
+        assert!(select(View::Folder(5), &lists, "", Sort::Name).is_empty());
+    }
+
+    #[test]
+    fn a_folder_still_being_scanned_has_no_count_and_a_gone_one_is_missing() {
+        let pending = folder_entries(Path::new("/maps"), None, &[], |_| Info::default());
+        assert_eq!(pending.count(), None);
+        assert!(!pending.missing);
+        let gone = folder_entries(Path::new("/maps"), Some(&Scan::Missing), &[], |_| {
+            Info::default()
+        });
+        assert!(gone.missing);
+        assert_eq!(gone.count(), Some(0));
+    }
+
+    #[test]
+    fn all_maps_lists_a_map_both_recent_and_in_a_folder_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, scan) = folder_with_two_maps(dir.path());
+        // Recent holds Isle by the path it was opened with, not the scan's canonical one.
+        let recent = [
+            path.join("Isle.ssmap"),
+            PathBuf::from("/elsewhere/Far.ssmap"),
+        ];
+        let known = known_entries(&recent, &[], |_| Info::default());
+        let folders = [folder_entries(&path, Some(&scan), &[], |_| Info::default())];
+        let all = all_entries(&known, &folders);
+        let lists = Lists {
+            recent: &known,
+            all: &all,
+            open: &[],
+            folders: &folders,
+        };
+        let listed = select(View::All, &lists, "", Sort::Name);
+        assert_eq!(names(&listed), ["Coast", "Far", "Isle"]);
+        assert_eq!(lists.counts().all, 3);
+        assert_eq!(lists.counts().recent, 2);
+        // The same folder added twice still lists each Map once.
+        let twice = [folders[0].clone(), folders[0].clone()];
+        assert_eq!(all_entries(&known, &twice).len(), 3);
+    }
+
+    #[test]
+    fn a_folders_map_open_in_a_tab_is_marked_with_its_tab() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, scan) = folder_with_two_maps(dir.path());
+        let tabs = [OpenTab {
+            path: Some(path.join("Isle.ssmap")),
+            name: "Isle.ssmap".into(),
+            canvas: (64, 64),
+            blank: false,
+        }];
+        let folder = folder_entries(&path, Some(&scan), &tabs, |_| Info::default());
+        let maps = folder.maps.unwrap();
+        let isle = maps.iter().find(|entry| entry.name == "Isle").unwrap();
+        assert_eq!(isle.tab, Some(0));
+        let coast = maps.iter().find(|entry| entry.name == "Coast").unwrap();
+        assert_eq!(coast.tab, None);
     }
 }

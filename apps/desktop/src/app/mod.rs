@@ -30,6 +30,7 @@ use crate::document::Document;
 use crate::editor::Editor;
 use crate::export_dialog::DialogAction;
 use crate::export_run::{ExportRun, Outcome};
+use crate::folders::MapFolders;
 use crate::new_map::NewMapDialog;
 use crate::properties;
 use crate::recent::RecentFiles;
@@ -66,6 +67,8 @@ struct AppState {
     /// Where packs are loaded from and added to.
     pack_roots: PackRoots,
     recent: RecentFiles,
+    /// The folders of Map files added to Home.
+    folders: MapFolders,
     /// The tabs open when the app last quit, until [`DesktopApp::restore_last_tabs`] takes them.
     last_tabs: Option<crate::open_tabs::OpenTabs>,
     updates: UpdateCheck,
@@ -124,6 +127,8 @@ struct WindowState {
     save_dialog: Pick,
     /// The folder dialog of Add pack….
     pack_dialog: Pick,
+    /// The folder dialog of Home's Add folder….
+    folder_dialog: Pick,
     /// The pack being added, or the message about the last one.
     pack_install: pack_install::PackInstall,
     /// The Map file a Home card's Delete asked about; the dialog confirms before it is trashed.
@@ -247,6 +252,7 @@ impl DesktopApp {
             shortcuts: Shortcuts::default(),
             pack_roots: PackRoots::installed(),
             recent: RecentFiles::load(cc.storage),
+            folders: MapFolders::load(cc.storage),
             last_tabs: crate::open_tabs::OpenTabs::load(cc.storage),
             // The native menu owns the ⌘ keys; the egui handler leaves them alone.
             shortcuts_off: if native_menu.is_some() {
@@ -289,6 +295,7 @@ impl DesktopApp {
             open_dialog: Pick::new(launch_dialog),
             save_dialog: Pick::new(launch_dialog),
             pack_dialog: Pick::new(launch_dialog),
+            folder_dialog: Pick::new(launch_dialog),
             pack_install: pack_install::PackInstall::default(),
             close: CloseFlow::new(Leaving::Quit),
             window_hidden: false,
@@ -395,6 +402,7 @@ impl DesktopApp {
 impl eframe::App for DesktopApp {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         self.app.recent.store(storage);
+        self.app.folders.store(storage);
         self.open_tabs().store(storage);
         self.win.shell.store(storage);
         self.app.updates.store(storage);
