@@ -568,8 +568,9 @@ mod tests {
         Arc::new(roughen(&square, &Roughness::new(8.0, 16.0, seed)))
     }
 
+    /// The Classic look: its ripples and narrow shade give the ring keys below.
     fn shore() -> ShoreStyle {
-        ShoreStyle::landmass_default()
+        ShoreStyle::landmass_classic()
     }
 
     fn keys() -> Vec<RingKey> {
@@ -582,7 +583,7 @@ mod tests {
         back: 0.0,
     };
 
-    /// The default's shading opened by its gap.
+    /// The Classic shading opened by its gap.
     const SHADE: RingKey = RingKey {
         distance: -3.0,
         back: 3.0,
@@ -700,7 +701,7 @@ mod tests {
         let river = shading_rings(&style, false);
         assert_eq!(river.len(), SHADING_BANDS as usize);
         assert!(river.iter().all(|key| key.back == 0.0));
-        assert!(glow_rings(&ShoreStyle::landmass_default()).is_empty());
+        assert!(glow_rings(&ShoreStyle::landmass_classic()).is_empty());
     }
 
     #[test]

@@ -50,7 +50,7 @@ fn texture(asset: &str, amount: f64, scale: f64) -> FillStyle {
 }
 
 /// A 1000-unit Canvas with one Landmass over most of it, filled in a mid colour, with a smooth
-/// coast and no Shore effects.
+/// coast, no Shore effects and a flat default Fill style.
 fn map_with(style: Option<FillStyle>) -> Map {
     let mut map = Map::new(Canvas::new(
         1000,
@@ -70,6 +70,13 @@ fn map_with(style: Option<FillStyle>) -> Map {
             },
         );
     }
+    // Flat unless the test gives a style, so it is the baseline the textures are compared to.
+    run(
+        &mut map,
+        Command::SetDefaultFillStyle {
+            style: FillStyle::FLAT,
+        },
+    );
     let group = Id::new();
     run(
         &mut map,

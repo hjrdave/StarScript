@@ -169,6 +169,23 @@ impl FillStyle {
         texture: None,
     };
 
+    /// The Fill style new Maps give their Landmasses (issue 860): large, cloudy, slightly
+    /// darker patches and a light grain over the parchment
+    /// [`Landmass::DEFAULT_FILL`](crate::Landmass::DEFAULT_FILL).
+    pub const LANDMASS_DEFAULT: FillStyle = FillStyle {
+        grain: Some(Grain {
+            amount: 0.08,
+            size: 1.5,
+        }),
+        mottle: Some(Mottle {
+            color: Color::rgb(0xdc, 0xc6, 0x9c),
+            scale: 400.0,
+            contrast: 0.3,
+            seed: 1,
+        }),
+        texture: None,
+    };
+
     /// Whether this is the plain colour. Flat is the default, so it is left out of the file.
     pub fn is_flat(&self) -> bool {
         self.grain.is_none() && self.mottle.is_none() && self.texture.is_none()

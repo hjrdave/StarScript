@@ -47,7 +47,7 @@ fn shore_json(style: &ShoreStyle) -> serde_json::Value {
 #[test]
 fn the_existing_styles_have_neither_glow_nor_lines() {
     for style in [
-        ShoreStyle::landmass_default(),
+        ShoreStyle::landmass_classic(),
         ShoreStyle::lake_default(),
         ShoreStyle::plain(),
     ] {
@@ -66,7 +66,7 @@ fn the_soft_glow_preset_has_both_and_is_valid() {
 
 #[test]
 fn an_off_glow_and_off_lines_are_left_out_of_the_file() {
-    let json = shore_json(&ShoreStyle::landmass_default());
+    let json = shore_json(&ShoreStyle::landmass_classic());
     assert!(json.get("glow").is_none() && json.get("lines").is_none());
     let json = shore_json(&ShoreStyle::soft_glow());
     assert!(json.get("glow").is_some() && json.get("lines").is_some());
@@ -76,10 +76,10 @@ fn an_off_glow_and_off_lines_are_left_out_of_the_file() {
 
 #[test]
 fn a_shore_style_from_before_glow_and_lines_reads_as_having_neither() {
-    let mut json = shore_json(&ShoreStyle::landmass_default());
+    let mut json = shore_json(&ShoreStyle::landmass_classic());
     json.as_object_mut().unwrap().remove("glow");
     let style: ShoreStyle = serde_json::from_value(json).unwrap();
-    assert_eq!(style, ShoreStyle::landmass_default());
+    assert_eq!(style, ShoreStyle::landmass_classic());
 }
 
 #[test]
@@ -183,8 +183,14 @@ fn every_preset_is_valid_and_named_once_and_lakes_have_no_water_lines() {
         assert!(!presets.is_empty());
         for (i, (name, style)) in presets.iter().enumerate() {
             assert_eq!(style.problem(), None, "{name}");
-            assert_eq!(style.preset_name(kind), Some(*name));
-            assert!(presets[..i].iter().all(|(n, s)| n != name && s != style));
+            let picked = ShoreStyle::picked(kind, name).unwrap();
+            assert_eq!(picked.preset_name(kind), Some(*name));
+            // "Gradient" is the Default look under its own name; no other two look the same.
+            assert!(
+                presets[..i]
+                    .iter()
+                    .all(|(n, s)| n != name && (s != style || *name == "Gradient"))
+            );
         }
     }
     assert!(
@@ -196,7 +202,56 @@ fn every_preset_is_valid_and_named_once_and_lakes_have_no_water_lines() {
         .into_iter()
         .map(|(n, _)| n)
         .collect();
-    assert_eq!(names, ["Default", "Soft glow", "Hand drawn"]);
+    assert_eq!(
+        names,
+        ["Default", "Gradient", "Classic", "Soft glow", "Hand drawn"]
+    );
+}
+
+#[test]
+fn the_landmass_default_is_the_gradient_look() {
+    let style = ShoreStyle::landmass_default();
+    // A wide soft inner shade and a wide soft dark glow; no ripples, water lines or marks.
+    assert!((25.0..=35.0).contains(&style.shading.width));
+    assert!((30.0..=40.0).contains(&style.glow.width));
+    assert!(style.shading.falloff > 0.5 && style.glow.falloff > 0.5);
+    assert!((1.0..=1.5).contains(&style.outline.width));
+    assert_eq!(style.ripples.count, 0);
+    assert_eq!(style.lines.length, 0.0);
+    assert_eq!(style.waves.density, 0.0);
+    assert_eq!(style.problem(), None);
+    // Written to the file whole, so a Map keeps it if the default changes again.
+    let json = shore_json(&style);
+    assert!(json.get("glow").is_some());
+    assert_eq!(json["shading"]["falloff"], 0.8);
+}
+
+#[test]
+fn gradient_and_classic_are_named_and_picked() {
+    let kind = ShoreKind::Landmass;
+    // The default is listed as "Default"; picking "Gradient" gives the same look by that name.
+    assert_eq!(
+        ShoreStyle::landmass_default().preset_name(kind),
+        Some("Default")
+    );
+    let gradient = ShoreStyle::picked(kind, "Gradient").unwrap();
+    assert!(gradient.same_look(&ShoreStyle::landmass_default()));
+    assert_eq!(gradient.preset.as_deref(), Some("Gradient"));
+    assert_eq!(gradient.preset_name(kind), Some("Gradient"));
+    assert_eq!(gradient.changed_from_preset(kind), None);
+    // The default before issue 860 reads as "Classic", picked or not.
+    let classic = ShoreStyle::picked(kind, "Classic").unwrap();
+    assert!(classic.same_look(&ShoreStyle::landmass_classic()));
+    assert_eq!(classic.preset_name(kind), Some("Classic"));
+    assert_eq!(
+        ShoreStyle::landmass_classic().preset_name(kind),
+        Some("Classic")
+    );
+    assert_eq!(ShoreStyle::landmass_classic().ripples.count, 3);
+    // A preset name that no longer looks like its preset falls back to the one it looks like.
+    let mut named_gradient = ShoreStyle::landmass_classic();
+    named_gradient.preset = Some("Gradient".into());
+    assert_eq!(named_gradient.preset_name(kind), Some("Classic"));
 }
 
 #[test]

@@ -5,8 +5,8 @@ use std::path::Path;
 use starscript_core::asset::{PackLibrary, PackSource, parse_manifest};
 use starscript_core::file::MapFile;
 use starscript_core::{
-    Canvas, Color, Command, DistanceUnit, Id, LabelStyles, Landmass, MapTemplate, MultiPolygon,
-    Node, Scale, ShoreStyle, TemplateError,
+    Canvas, Color, Command, DistanceUnit, FillStyle, Id, LabelStyles, Landmass, MapTemplate,
+    MultiPolygon, Node, Scale, ShoreStyle, TemplateError,
 };
 
 fn canvas() -> Canvas {
@@ -39,6 +39,7 @@ fn the_starter_template_sets_the_map_wide_defaults() {
     let map = MapTemplate::starter().unwrap().new_map(canvas());
     let defaults = map.defaults();
     assert_eq!(defaults.land_fill, Landmass::DEFAULT_FILL);
+    assert_eq!(defaults.fill_style, FillStyle::LANDMASS_DEFAULT);
     assert_eq!(defaults.shore, ShoreStyle::landmass_default());
     assert_eq!(defaults.lake_shore, ShoreStyle::lake_default());
     assert_eq!(defaults.roughness, Default::default());
@@ -84,7 +85,7 @@ fn a_template_can_set_the_land_colour() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/templates/starter.json"),
     )
     .unwrap()
-    .replace("#d8c49a", "#102030");
+    .replace("#ecd9b4", "#102030");
     let map = MapTemplate::parse(&text).unwrap().new_map(canvas());
     assert_eq!(map.defaults().land_fill, Color::rgb(0x10, 0x20, 0x30));
 }
@@ -215,12 +216,12 @@ fn bad_templates_are_refused() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/templates/starter.json"),
     )
     .unwrap();
-    let newer = starter.replace("\"1.3\"", "\"2.0\"");
+    let newer = starter.replace("\"1.26\"", "\"2.0\"");
     assert!(matches!(
         MapTemplate::parse(&newer),
         Err(TemplateError::UnsupportedVersion { .. })
     ));
-    let garbled = starter.replace("\"1.3\"", "\"one\"");
+    let garbled = starter.replace("\"1.26\"", "\"one\"");
     assert!(matches!(
         MapTemplate::parse(&garbled),
         Err(TemplateError::BadVersion(_))

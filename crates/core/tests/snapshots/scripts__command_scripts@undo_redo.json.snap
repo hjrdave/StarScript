@@ -102,6 +102,18 @@ input_file: crates/core/tests/scripts/undo_redo.json
             "width": 1000
           },
           "defaults": {
+            "fill_style": {
+              "grain": {
+                "amount": 0.08,
+                "size": 1.5
+              },
+              "mottle": {
+                "color": "#dcc69c",
+                "contrast": 0.3,
+                "scale": 400.0,
+                "seed": 1
+              }
+            },
             "label_styles": [
               {
                 "all_caps": false,
@@ -147,20 +159,26 @@ input_file: crates/core/tests/scripts/undo_redo.json
               "seed": 0
             },
             "shore": {
+              "glow": {
+                "color": "#1e323ab0",
+                "falloff": 0.8,
+                "width": 36.0
+              },
               "outline": {
-                "color": "#5a4628",
-                "width": 1.5
+                "color": "#3e362e",
+                "width": 1.2
               },
               "ripples": {
                 "color": "#ffffff90",
-                "count": 3,
+                "count": 0,
                 "fade": 0.6,
                 "spacing": 12.0,
                 "width": 1.5
               },
               "shading": {
-                "color": "#8a6a3870",
-                "width": 18.0
+                "color": "#8a643880",
+                "falloff": 0.8,
+                "width": 30.0
               }
             }
           },
@@ -266,6 +284,18 @@ input_file: crates/core/tests/scripts/undo_redo.json
             "width": 1000
           },
           "defaults": {
+            "fill_style": {
+              "grain": {
+                "amount": 0.08,
+                "size": 1.5
+              },
+              "mottle": {
+                "color": "#dcc69c",
+                "contrast": 0.3,
+                "scale": 400.0,
+                "seed": 1
+              }
+            },
             "label_styles": [
               {
                 "all_caps": false,
@@ -311,20 +341,26 @@ input_file: crates/core/tests/scripts/undo_redo.json
               "seed": 0
             },
             "shore": {
+              "glow": {
+                "color": "#1e323ab0",
+                "falloff": 0.8,
+                "width": 36.0
+              },
               "outline": {
-                "color": "#5a4628",
-                "width": 1.5
+                "color": "#3e362e",
+                "width": 1.2
               },
               "ripples": {
                 "color": "#ffffff90",
-                "count": 3,
+                "count": 0,
                 "fade": 0.6,
                 "spacing": 12.0,
                 "width": 1.5
               },
               "shading": {
-                "color": "#8a6a3870",
-                "width": 18.0
+                "color": "#8a643880",
+                "falloff": 0.8,
+                "width": 30.0
               }
             }
           },
@@ -375,6 +411,18 @@ input_file: crates/core/tests/scripts/undo_redo.json
             "width": 1000
           },
           "defaults": {
+            "fill_style": {
+              "grain": {
+                "amount": 0.08,
+                "size": 1.5
+              },
+              "mottle": {
+                "color": "#dcc69c",
+                "contrast": 0.3,
+                "scale": 400.0,
+                "seed": 1
+              }
+            },
             "label_styles": [
               {
                 "all_caps": false,
@@ -420,20 +468,26 @@ input_file: crates/core/tests/scripts/undo_redo.json
               "seed": 0
             },
             "shore": {
+              "glow": {
+                "color": "#1e323ab0",
+                "falloff": 0.8,
+                "width": 36.0
+              },
               "outline": {
-                "color": "#5a4628",
-                "width": 1.5
+                "color": "#3e362e",
+                "width": 1.2
               },
               "ripples": {
                 "color": "#ffffff90",
-                "count": 3,
+                "count": 0,
                 "fade": 0.6,
                 "spacing": 12.0,
                 "width": 1.5
               },
               "shading": {
-                "color": "#8a6a3870",
-                "width": 18.0
+                "color": "#8a643880",
+                "falloff": 0.8,
+                "width": 30.0
               }
             }
           },
@@ -548,6 +602,18 @@ input_file: crates/core/tests/scripts/undo_redo.json
       "width": 1000
     },
     "defaults": {
+      "fill_style": {
+        "grain": {
+          "amount": 0.08,
+          "size": 1.5
+        },
+        "mottle": {
+          "color": "#dcc69c",
+          "contrast": 0.3,
+          "scale": 400.0,
+          "seed": 1
+        }
+      },
       "label_styles": [
         {
           "all_caps": false,
@@ -593,20 +659,26 @@ input_file: crates/core/tests/scripts/undo_redo.json
         "seed": 0
       },
       "shore": {
+        "glow": {
+          "color": "#1e323ab0",
+          "falloff": 0.8,
+          "width": 36.0
+        },
         "outline": {
-          "color": "#5a4628",
-          "width": 1.5
+          "color": "#3e362e",
+          "width": 1.2
         },
         "ripples": {
           "color": "#ffffff90",
-          "count": 3,
+          "count": 0,
           "fade": 0.6,
           "spacing": 12.0,
           "width": 1.5
         },
         "shading": {
-          "color": "#8a6a3870",
-          "width": 18.0
+          "color": "#8a643880",
+          "falloff": 0.8,
+          "width": 30.0
         }
       }
     },

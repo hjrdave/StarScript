@@ -2107,9 +2107,19 @@ mod tests {
         }])
     }
 
-    /// Stamps under, three Landmasses in the middle and Stamps above with a Label.
+    /// Stamps under, three Landmasses in the middle and Stamps above with a Label, in the
+    /// Classic Shore look and a flat fill these tests were written for.
     fn map_with_land() -> (Map, Vec<Id>) {
         let mut map = Map::new(Canvas::new(800, 600, Scale::new(1.0, DistanceUnit::Miles)));
+        map.execute(&Command::SetDefaultShore {
+            kind: starscript_core::ShoreKind::Landmass,
+            shore: ShoreStyle::landmass_classic(),
+        })
+        .unwrap();
+        map.execute(&Command::SetDefaultFillStyle {
+            style: starscript_core::FillStyle::FLAT,
+        })
+        .unwrap();
         let layer = |map: &mut Map, name: &str| {
             let id = Id::new();
             map.execute(&Command::CreateEmptyGroup {
@@ -2341,7 +2351,7 @@ mod tests {
                 && matches!(g.shapes[0].paint, Paint::Shaded(_))
         }));
         // The styles from before glow and lines draw neither.
-        let plain = ShoreStyle::landmass_default();
+        let plain = ShoreStyle::landmass_classic();
         assert!(glow_rings(&plain).is_empty());
     }
 

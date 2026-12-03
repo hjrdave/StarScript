@@ -111,9 +111,10 @@ fn set_default(map: &mut Map, style: FillStyle) -> Result<Vec<starscript_core::O
 }
 
 #[test]
-fn the_map_default_is_flat_and_new_landmasses_follow_it() {
+fn the_map_default_is_parchment_and_new_landmasses_follow_it() {
     let (mut map, land, lake) = map_with_land_and_lake();
-    assert_eq!(map.defaults().fill_style, FillStyle::FLAT);
+    assert_eq!(map.defaults().fill_style, FillStyle::LANDMASS_DEFAULT);
+    assert_eq!(style_of(&map, land), FillStyle::LANDMASS_DEFAULT);
     assert_eq!(own_style_of(&map, land), None);
     set_default(&mut map, both()).unwrap();
     assert_eq!(style_of(&map, land), both());
@@ -162,7 +163,7 @@ fn the_default_can_be_undone_and_refuses_bad_values() {
     let inverses = set_default(&mut map, mottled()).unwrap();
     assert_eq!(style_of(&map, land), mottled());
     map.revert(inverses);
-    assert_eq!(map.defaults().fill_style, FillStyle::FLAT);
+    assert_eq!(map.defaults().fill_style, FillStyle::LANDMASS_DEFAULT);
     let bad = FillStyle {
         grain: Some(Grain {
             amount: 2.0,
@@ -187,6 +188,9 @@ fn the_default_can_be_undone_and_refuses_bad_values() {
 fn the_default_is_left_out_of_the_file_when_flat_and_survives_saving() {
     let (mut map, land, _) = map_with_land_and_lake();
     let defaults_json = |map: &Map| serde_json::to_value(map.defaults()).unwrap();
+    // A new Map's parchment default is written, so it doesn't read back as flat.
+    assert!(defaults_json(&map).get("fill_style").is_some());
+    set_default(&mut map, FillStyle::FLAT).unwrap();
     assert!(defaults_json(&map).get("fill_style").is_none());
     set_default(&mut map, both()).unwrap();
     assert!(defaults_json(&map).get("fill_style").is_some());
@@ -207,9 +211,9 @@ fn defaults_from_before_the_fill_style_default_read_as_flat() {
 }
 
 #[test]
-fn a_new_landmass_is_flat() {
+fn a_new_landmass_follows_the_parchment_default() {
     let (map, land, lake) = map_with_land_and_lake();
-    assert_eq!(style_of(&map, land), FillStyle::FLAT);
+    assert_eq!(style_of(&map, land), FillStyle::LANDMASS_DEFAULT);
     assert_eq!(style_of(&map, lake), FillStyle::FLAT);
 }
 
@@ -238,7 +242,7 @@ fn each_style_can_be_set_and_undone() {
         let inverses = set(&mut map, vec![land], style.clone()).unwrap();
         assert_eq!(style_of(&map, land), style);
         map.revert(inverses);
-        assert_eq!(style_of(&map, land), FillStyle::FLAT);
+        assert_eq!(style_of(&map, land), FillStyle::LANDMASS_DEFAULT);
     }
 }
 
@@ -287,7 +291,7 @@ fn only_landmasses_have_a_fill_style() {
     );
     // Nothing changed, not even for the Landmass listed beside the Lake.
     assert!(set(&mut map, vec![land, lake], both()).is_err());
-    assert_eq!(style_of(&map, land), FillStyle::FLAT);
+    assert_eq!(style_of(&map, land), FillStyle::LANDMASS_DEFAULT);
 }
 
 #[test]
@@ -335,7 +339,7 @@ fn values_out_of_range_are_refused() {
             "{style:?}"
         );
     }
-    assert_eq!(style_of(&map, land), FillStyle::FLAT);
+    assert_eq!(style_of(&map, land), FillStyle::LANDMASS_DEFAULT);
 }
 
 #[test]
@@ -347,7 +351,7 @@ fn a_locked_landmass_refuses_the_change() {
     })
     .unwrap();
     assert!(set(&mut map, vec![land], both()).is_err());
-    assert_eq!(style_of(&map, land), FillStyle::FLAT);
+    assert_eq!(style_of(&map, land), FillStyle::LANDMASS_DEFAULT);
 }
 
 #[test]
@@ -431,7 +435,7 @@ fn setting_a_textured_style_is_one_undoable_command() {
     assert_eq!(style_of(&map, land), grained());
     let inverses = set_default(&mut map, textured()).unwrap();
     map.revert(inverses);
-    assert_eq!(map.defaults().fill_style, FillStyle::FLAT);
+    assert_eq!(map.defaults().fill_style, FillStyle::LANDMASS_DEFAULT);
 }
 
 /// Issue #712: a freshly picked texture starts at a middling strength with tiles 256 Canvas

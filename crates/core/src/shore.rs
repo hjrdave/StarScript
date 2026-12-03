@@ -249,9 +249,40 @@ fn is_default_waves(waves: &ShoreWaves) -> bool {
 }
 
 impl ShoreStyle {
-    /// The Map-wide default for Landmasses: a thin outline, three soft ripples and a warm
-    /// inner glow.
+    /// The Map-wide default for Landmasses, in the classic Wonderdraft style (issue 860): a
+    /// thin dark outline, a wide soft warm shade that darkens the land toward the coast and a
+    /// wide soft dark blue-grey glow fading out over the water. No ripples, water lines or
+    /// wave marks. It is also the "Gradient" preset.
     pub fn landmass_default() -> Self {
+        let classic = Self::landmass_classic();
+        Self {
+            outline: ShoreOutline {
+                // One decimal, as the panel shows it, so editing it loses nothing.
+                width: 1.2,
+                color: Color::rgb(0x3e, 0x36, 0x2e),
+            },
+            ripples: ShoreRipples {
+                count: 0,
+                ..classic.ripples
+            },
+            shading: ShoreShading {
+                width: 30.0,
+                color: Color::rgba(0x8a, 0x64, 0x38, 0x80),
+                falloff: 0.8,
+            },
+            glow: ShoreGlow {
+                width: 36.0,
+                color: Color::rgba(0x1e, 0x32, 0x3a, 0xb0),
+                falloff: 0.8,
+            },
+            ..classic
+        }
+    }
+
+    /// The Landmass default before issue 860: a thin outline, three soft ripples and a warm
+    /// inner glow. Maps saved with it keep it as their Landmass default, and it reads as the
+    /// "Classic" preset.
+    pub fn landmass_classic() -> Self {
         Self {
             outline: ShoreOutline {
                 width: 1.5,
@@ -288,7 +319,7 @@ impl ShoreStyle {
             },
             ripples: ShoreRipples {
                 count: 0,
-                ..Self::landmass_default().ripples
+                ..Self::landmass_classic().ripples
             },
             shading: ShoreShading {
                 width: 24.0,
@@ -318,7 +349,7 @@ impl ShoreStyle {
 
     /// No effects at all: a bare fill.
     pub fn plain() -> Self {
-        let none = Self::landmass_default();
+        let none = Self::landmass_classic();
         Self {
             outline: ShoreOutline {
                 width: 0.0,
@@ -343,7 +374,7 @@ impl ShoreStyle {
     /// A soft look for Landmasses: a thin dark outline, a pale glow over the water and short
     /// horizontal lines beside the coast, with no ripples and a little inner shade.
     pub fn soft_glow() -> Self {
-        let base = Self::landmass_default();
+        let base = Self::landmass_classic();
         Self {
             outline: ShoreOutline {
                 width: 1.0,
@@ -377,7 +408,7 @@ impl ShoreStyle {
     /// soft warm inner shade. No ripples or wave marks; its wave marks are off but keep a
     /// matching colour and size, for when someone turns them on.
     pub fn hand_drawn() -> Self {
-        let base = Self::landmass_default();
+        let base = Self::landmass_classic();
         Self {
             outline: ShoreOutline {
                 width: 1.25,
@@ -424,6 +455,8 @@ impl ShoreStyle {
         match kind {
             ShoreKind::Landmass => vec![
                 ("Default", Self::landmass_default()),
+                ("Gradient", Self::landmass_default()),
+                ("Classic", Self::landmass_classic()),
                 ("Soft glow", Self::soft_glow()),
                 ("Hand drawn", Self::hand_drawn()),
             ],
@@ -434,12 +467,19 @@ impl ShoreStyle {
         }
     }
 
-    /// The name of the preset for `kind` whose fields equal this style's, if any. The name of
-    /// the preset last picked and fields from a newer file format are not compared.
+    /// The name of the preset for `kind` whose fields equal this style's, if any: the preset
+    /// last picked if it still looks like it, since two presets can look the same ("Default"
+    /// and "Gradient"), or else the first in the list. Fields from a newer file format are not
+    /// compared.
     pub fn preset_name(&self, kind: ShoreKind) -> Option<&'static str> {
-        Self::presets(kind)
-            .into_iter()
-            .find_map(|(name, preset)| preset.same_look(self).then_some(name))
+        let presets = Self::presets(kind);
+        let looks_like =
+            |(name, preset): &(&'static str, Self)| preset.same_look(self).then_some(*name);
+        presets
+            .iter()
+            .filter(|(name, _)| self.preset.as_deref() == Some(*name))
+            .find_map(looks_like)
+            .or_else(|| presets.iter().find_map(looks_like))
     }
 
     /// The preset for `kind` called `name`, with `preset` set to that name: the style a pick
