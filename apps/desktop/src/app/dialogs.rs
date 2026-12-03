@@ -57,6 +57,7 @@ impl DesktopApp {
         self.recovery_dialog(ctx);
         self.unsaved_dialog(ctx);
         self.delete_dialog(ctx);
+        self.revert_dialog(ctx);
         self.delete_board_dialog(ctx);
         self.pack_delete_dialog(ctx);
         self.pack_replace_dialog(ctx);
@@ -232,6 +233,49 @@ impl DesktopApp {
             }
         } else if cancel {
             self.win.delete_prompt = None;
+        }
+    }
+
+    /// Asks before Revert to Saved throws away the active tab's unsaved changes.
+    fn revert_dialog(&mut self, ctx: &egui::Context) {
+        if !self.win.revert_prompt {
+            return;
+        }
+        let Some(tab) = self.tab() else {
+            self.win.revert_prompt = false;
+            return;
+        };
+        let name = tab.document.name();
+        let (mut revert, mut cancel) = (false, false);
+        let shown = dialog::show(
+            ctx,
+            "revert_map",
+            &format!("Revert “{name}” to the last saved version?"),
+            380.0,
+            |ui| {
+                ui.label("Your unsaved changes will be lost.");
+                dialog::buttons(ui, |ui| {
+                    let danger = theme::palette(ui.ctx()).danger;
+                    let button =
+                        egui::Button::new(egui::RichText::new("Revert").strong()).fill(danger);
+                    if ui.add(button).clicked() {
+                        revert = true;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        cancel = true;
+                    }
+                });
+            },
+        );
+        // Enter cancels, as in the Delete dialog: throwing changes away takes a click.
+        if shown.cancelled || dialog::enter_confirms(ctx) {
+            cancel = true;
+        }
+        if revert {
+            self.win.revert_prompt = false;
+            self.revert_to_saved();
+        } else if cancel {
+            self.win.revert_prompt = false;
         }
     }
 

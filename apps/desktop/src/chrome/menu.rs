@@ -16,6 +16,8 @@ pub enum Command {
     Save,
     SaveAs,
     SaveAsTemplate,
+    /// Throws away the unsaved changes and reopens the Map file, after asking.
+    RevertToSaved,
     ExportPng,
     ReExport,
     Undo,
@@ -277,6 +279,8 @@ pub struct State {
     pub can_align: bool,
     pub can_distribute: bool,
     pub can_re_export: bool,
+    /// The Map has a file and unsaved changes, so Revert to Saved has something to undo.
+    pub can_revert: bool,
     /// Open Maps, in tab order.
     pub tabs: Vec<TabState>,
     pub updates_at_startup: bool,
@@ -398,6 +402,7 @@ pub fn menus(state: &State) -> Vec<Menu> {
         item(CloseTab, "Close Tab", map),
         item(Save, "Save", map),
         item(SaveAs, "Save As…", map),
+        item(RevertToSaved, "Revert to Saved", map && state.can_revert),
         item(SaveAsTemplate, "Save as Template…", map),
         Separator,
         item(ExportPng, "Export PNG…", map),
