@@ -59,6 +59,11 @@ pub enum Paint {
     Stroke {
         width: f32,
     },
+    /// A fill like [`Paint::Fill`] whose strength runs evenly between the path's points: each
+    /// point's one attribute, from 0 to 1, scales the shape's colour there. Inner shade and
+    /// Outer glow fill the land or water between two rings so, each ring's points at its
+    /// strength, which makes one smooth gradient (ADR 0023).
+    Shaded(FillRule),
 }
 
 /// One painted path in Canvas units.
@@ -92,14 +97,26 @@ impl VectorShape {
         self.color == other.color
             && self.paint.meshes_like(other.paint)
             && self.style == other.style
-            && (Arc::ptr_eq(&self.path, &other.path) || self.path.iter().eq(other.path.iter()))
+            && self.same_path(other)
+    }
+
+    /// Whether the two shapes have the same path, and for a shaded fill the same strengths.
+    fn same_path(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.path, &other.path)
+            || match self.paint {
+                Paint::Shaded(_) => self
+                    .path
+                    .iter_with_attributes()
+                    .eq(other.path.iter_with_attributes()),
+                _ => self.path.iter().eq(other.path.iter()),
+            }
     }
 
     /// The width it is drawn at, if it is a stroke.
     fn stroke_width(&self) -> Option<f32> {
         match self.paint {
             Paint::Stroke { width } => Some(width),
-            Paint::Fill(_) => None,
+            Paint::Fill(_) | Paint::Shaded(_) => None,
         }
     }
 }
@@ -112,7 +129,7 @@ impl PartialEq for VectorShape {
             // A Path never changes once built, so the same Arc is the same path. Unchanged
             // Objects keep their Arcs between frames, which keeps the tessellation cache's
             // lookup from walking every point of every path (#662).
-            && (Arc::ptr_eq(&self.path, &other.path) || self.path.iter().eq(other.path.iter()))
+            && self.same_path(other)
     }
 }
 

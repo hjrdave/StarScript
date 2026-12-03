@@ -259,7 +259,7 @@ mod tests {
             .iter()
             .map(|s| match s.paint {
                 Paint::Stroke { width } => width,
-                Paint::Fill(_) => 0.0,
+                Paint::Fill(_) | Paint::Shaded(_) => 0.0,
             })
             .collect()
     }

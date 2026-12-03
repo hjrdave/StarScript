@@ -577,6 +577,96 @@ fn hand_drawn_shore() {
     }
 }
 
+/// A wide, soft Outer glow and Inner shade fade smoothly: along a row out from the coast, no
+/// pixel differs much from its neighbour and the strength never dips, at two zooms (issue 859,
+/// ADR 0023). Stepped bands jumped by about 20 levels from one band to the next.
+#[test]
+fn wide_shore_gradients_have_no_steps() {
+    let Some(gpu) = gpu() else { return };
+    let (Gpu::Software(headless) | Gpu::Hardware(headless)) = &gpu;
+    let mut canvas = Canvas::new(1000, 600, Scale::new(1.0, DistanceUnit::Miles));
+    canvas.background.texture.strength = 0.0;
+    let mut map = Map::new(canvas);
+    let group = Id::new();
+    map.execute(&Command::CreateEmptyGroup {
+        id: group,
+        parent: None,
+        index: None,
+        name: "Land".into(),
+    })
+    .expect("a Layer");
+    let (min, max) = ([300.0, 60.0], [1000.0, 540.0]);
+    map.execute(&Command::CreateLandmass {
+        id: Id::new(),
+        parent: Some(group),
+        index: None,
+        geometry: MultiPolygon(vec![Polygon {
+            exterior: vec![min, [max[0], min[1]], max, [min[0], max[1]]],
+            holes: Vec::new(),
+        }]),
+        fill: None,
+    })
+    .expect("a Landmass");
+    let mut shore = ShoreStyle::plain();
+    shore.glow.width = 250.0;
+    shore.glow.color = Color::rgba(0xf0, 0xf8, 0xf0, 0xd0);
+    shore.glow.falloff = 1.0;
+    shore.shading.width = 160.0;
+    shore.shading.color = Color::rgba(0x40, 0x30, 0x20, 0xd0);
+    shore.shading.falloff = 1.0;
+    map.execute(&Command::SetDefaultShore {
+        kind: ShoreKind::Landmass,
+        shore,
+    })
+    .expect("a valid Shore style");
+    let scene = scene_of(&map);
+    for (zoom, from, to) in [(1.0, 0.0, 600.0), (3.0, 150.0, 450.0)] {
+        let view = View {
+            origin: [from, 200.0],
+            zoom,
+            size: [((to - from) * zoom) as u32, 200],
+        };
+        let image = render(headless, &scene, &view);
+        let x_of = |canvas_x: f64| ((canvas_x - from) * zoom) as u32;
+        // Clear of the glow's far edge, the coast and the shade's inner edge by a pixel or two.
+        let spans = [
+            (x_of(55.0f64.max(from)) + 2, x_of(300.0) - 2),
+            (x_of(300.0) + 2, x_of(460.0f64.min(to)) - 2),
+        ];
+        let row = 100;
+        let mut steepest = 0;
+        for (start, end) in spans {
+            for x in start..end {
+                let (a, b) = (pixel(&image, x, row), pixel(&image, x + 1, row));
+                let step = (0..3).map(|c| a[c].abs_diff(b[c])).max().unwrap();
+                steepest = steepest.max(step);
+                // Lighter towards the coast over the water and away from it over the land:
+                // no dips between the rings, beyond a level of rounding.
+                assert!(
+                    b[0] + 1 >= a[0],
+                    "a dip at {x} at zoom {zoom}: {a:?} then {b:?}"
+                );
+            }
+        }
+        eprintln!("zoom {zoom}: steepest step {steepest}");
+        assert!(steepest <= 4, "a step of {steepest} at zoom {zoom}");
+        // The gradient is there: the glow lightens the water near the coast.
+        let water = pixel(&image, 0, row);
+        let near = pixel(&image, x_of(296.0), row);
+        assert!(near[0] > water[0] + 60, "{near:?} against {water:?}");
+    }
+    if let Gpu::Software(_) = gpu
+        && (env_flag("STARSCRIPT_GOLDEN_UPDATE") || golden_path("smooth_shore_gradients").exists())
+    {
+        let view = View {
+            origin: [0.0, 0.0],
+            zoom: 0.5,
+            size: [500, 300],
+        };
+        assert_matches_golden("smooth_shore_gradients", &render(headless, &scene, &view));
+    }
+}
+
 /// Two islands a few ripple-widths apart, in one Group, with ripples but no outline or shading.
 /// Ripples draw beneath every fill of the Group, so neither island's ripples may cover the
 /// other island: every pixel inside either island is the land colour.

@@ -10,7 +10,7 @@ use lyon::math::point;
 use lyon::path::Path;
 use starscript_core::{
     ContentHash, Id, Landmass, Map, Membership, MultiPolygon, Node, ObjectKind, Polygon,
-    ResolvedLabel, RoughnessCache, ShoreStyle, Stamp, land,
+    ResolvedLabel, RoughnessCache, ShoreStyle, Stamp, falloff_strength, land,
 };
 
 use crate::canvas::{ClipScope, Content};
@@ -19,7 +19,7 @@ use crate::color::ColorExt as _;
 use crate::paint::PaintLayer;
 use crate::profile::{self, Stage};
 use crate::shore_rings::{
-    GLOW_BANDS, RingStore, SHADING_BANDS, glow_distances, ripple_distances, shading_distances,
+    GLOW_BANDS, RingKey, RingStore, SHADING_BANDS, glow_rings, ripple_rings, shading_rings,
 };
 use crate::stamp::{PlacedStamp, StampDraw};
 use crate::text::{Fonts, LabelLayout, LayoutKey};
@@ -724,7 +724,8 @@ impl MapScene {
                 dirty.push(id);
                 continue;
             }
-            self.rings.prepare(id, &current, shore, false);
+            self.rings
+                .prepare(id, &current, shore, rounded(map, id), false);
             if self.rings.serial(id) != serial {
                 dirty.push(id);
             }
@@ -931,13 +932,19 @@ impl MapScene {
             return;
         };
         let first = groups.len();
-        self.rings.prepare(sibling, &outline, shore, self.complete);
+        self.rings.prepare(
+            sibling,
+            &outline,
+            shore,
+            rounded(map, sibling),
+            self.complete,
+        );
         let opacity = group_opacity(map, sibling);
         // Only Landmasses have the glow and the water lines, and both lie beneath the ripples.
         if matches!(map.node(sibling), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_)))
         {
             glow_groups(
-                &mut |distance| self.rings.ring(sibling, distance),
+                &mut |key| self.rings.ring(sibling, key),
                 shore,
                 opacity,
                 groups,
@@ -946,7 +953,7 @@ impl MapScene {
             wave_groups(&outline, shore, opacity, groups);
         }
         ripple_groups(
-            &mut |distance| self.rings.ring(sibling, distance),
+            &mut |key| self.rings.ring(sibling, key),
             shore,
             group_opacity(map, sibling),
             groups,
@@ -1047,17 +1054,26 @@ impl MapScene {
                     VectorGroup::fill(path.clone(), color, FillRule::EvenOdd)
                         .with_style(style.clone())
                 }));
+                let land_fills = paths.fills.clone();
                 if let Some(shore) = map.shore(id) {
-                    self.rings.prepare(id, &outline, shore, self.complete);
                     // A River's mouth opens into the water it flows into, so its line and
                     // shading run along the banks only.
                     let river = match kind {
                         ObjectKind::River(river) => Some(river),
                         _ => None,
                     };
+                    self.rings
+                        .prepare(id, &outline, shore, river.is_none(), self.complete);
                     let reach = shore.shading.width / f64::from(SHADING_BANDS);
+                    let land = if river.is_some() {
+                        Vec::new()
+                    } else {
+                        land_fills
+                    };
                     shading_groups(
-                        &mut |distance| self.rings.ring(id, distance),
+                        &mut |key| self.rings.ring(id, key),
+                        river.is_some(),
+                        land,
                         &|ring: &MultiPolygon, distance: f64| match river {
                             Some(river) => {
                                 lines_path(&river.away_from_mouth(ring, distance.abs() + reach))
@@ -1087,6 +1103,11 @@ impl MapScene {
             }
         }
     }
+}
+
+/// Whether `id`'s shading rings are rounded: all but a River's (see [`shading_rings`]).
+fn rounded(map: &Map, id: Id) -> bool {
+    !matches!(map.node(id), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::River(_)))
 }
 
 /// What the Groups above an Object and its membership decide about how it draws.
@@ -1293,34 +1314,82 @@ fn faded(mut color: Color, factor: f64) -> Color {
     color
 }
 
-/// A tinted glow outward from the coast: bands along rings grown from it, each fainter than the
-/// last.
+/// A tinted glow outward from the coast, filled between rings a gap apart, each ring's points
+/// at its strength, so it fades smoothly between them (ADR 0023). It fades from the coast
+/// closed by a gap, whose inlets are filled at the strength at the coast; its land part lies
+/// beneath the land.
 fn glow_groups(
-    ring: &mut impl FnMut(f64) -> Option<Arc<MultiPolygon>>,
+    ring: &mut impl FnMut(RingKey) -> Option<Arc<MultiPolygon>>,
     shore: &ShoreStyle,
     opacity: f32,
     groups: &mut Vec<VectorGroup>,
 ) {
     let glow = &shore.glow;
-    let band = glow.width / f64::from(GLOW_BANDS);
-    for distance in glow_distances(shore) {
-        // A ring still being computed with nothing to stand in for it is left out for now.
-        let Some(ring) = ring(distance) else {
+    let rings: Vec<Option<Arc<MultiPolygon>>> =
+        glow_rings(shore).into_iter().map(&mut *ring).collect();
+    let Some(Some(coast)) = rings.first() else {
+        return;
+    };
+    let color = glow.color.faded(opacity);
+    groups.push(VectorGroup::fill(region_path(coast), color, FillRule::EvenOdd).with_effect());
+    let strength = |k: usize| falloff_strength(glow.falloff, k as f64 / f64::from(GLOW_BANDS));
+    gradient_groups(&rings, strength, color, groups);
+}
+
+/// The fills between each ring of `rings` and the next, the first ring's points at strength
+/// 1, the next ring's at `strength(1)` and so on. A fill next to a ring still being computed,
+/// with nothing to stand in for it, is left out for now.
+fn gradient_groups(
+    rings: &[Option<Arc<MultiPolygon>>],
+    strength: impl Fn(usize) -> f64,
+    color: Color,
+    groups: &mut Vec<VectorGroup>,
+) {
+    for (k, pair) in rings.windows(2).enumerate() {
+        let [Some(near), Some(far)] = pair else {
             continue;
         };
-        // Fainter than linear near the far edge, so the glow melts into the water.
-        let middle = distance / glow.width;
-        let strength = (1.0 - middle).powf(1.5);
+        let path = shaded_path(&[(near, strength(k)), (far, strength(k + 1))]);
         groups.push(
-            stroke(
-                region_path(&ring),
-                faded(glow.color, strength),
-                band as f32,
-                opacity,
-            )
+            VectorGroup {
+                shapes: vec![VectorShape {
+                    path: Arc::new(path),
+                    color,
+                    paint: Paint::Shaded(FillRule::EvenOdd),
+                    style: starscript_core::FillStyle::FLAT,
+                }],
+                effect: false,
+                object: None,
+                placement: Placement::Canvas,
+            }
             .with_effect(),
         );
+        // Land too narrow for the next ring has none further in either.
+        if far.is_empty() {
+            break;
+        }
     }
+}
+
+/// Every ring of the regions as closed subpaths of one path, each point carrying its region's
+/// strength as its one attribute.
+fn shaded_path(regions: &[(&MultiPolygon, f64)]) -> Path {
+    let mut builder = Path::builder_with_attributes(1);
+    for &(region, strength) in regions {
+        let strength = [strength as f32];
+        for ring in region.0.iter().flat_map(Polygon::rings) {
+            let mut points = ring.iter().map(|&[x, y]| point(x as f32, y as f32));
+            let Some(first) = points.next() else {
+                continue;
+            };
+            builder.begin(first, &strength);
+            for p in points {
+                builder.line_to(p, &strength);
+            }
+            builder.end(true);
+        }
+    }
+    builder.build()
 }
 
 /// How strong each stretch of a water line is, from the coast outward: a line is drawn in
@@ -1472,18 +1541,18 @@ fn hand_drawn_groups(
 
 /// Lines stepping outward from the coast, each fainter than the last.
 fn ripple_groups(
-    ring: &mut impl FnMut(f64) -> Option<Arc<MultiPolygon>>,
+    ring: &mut impl FnMut(RingKey) -> Option<Arc<MultiPolygon>>,
     shore: &ShoreStyle,
     opacity: f32,
     groups: &mut Vec<VectorGroup>,
 ) {
     let ripples = &shore.ripples;
-    let distances = ripple_distances(shore);
-    let last = distances.len().saturating_sub(1).max(1);
-    for (k, distance) in distances.into_iter().enumerate() {
+    let keys = ripple_rings(shore);
+    let last = keys.len().saturating_sub(1).max(1);
+    for (k, key) in keys.into_iter().enumerate() {
         let along = k as f64 / last as f64;
         // A ring still being computed with nothing to stand in for it is left out for now.
-        let Some(ring) = ring(distance) else {
+        let Some(ring) = ring(key) else {
             continue;
         };
         groups.push(
@@ -1498,34 +1567,77 @@ fn ripple_groups(
     }
 }
 
-/// A glow inward from the coast: bands along rings inset from it, each fainter than the last.
+/// A glow inward from the coast. A Landmass or Lake's is filled between rings a gap apart, as
+/// the Outer glow is (ADR 0023): it fades from the coast opened by a gap, and the land that
+/// opening leaves out (narrow points and spits, of `land`, the fill paths) is filled at the
+/// strength at the coast. A River's, `river`, is bands along its banks, each fainter than the
+/// last, as before: `path` makes the path along a ring at a distance, and its mouth stays open.
 fn shading_groups(
-    ring: &mut impl FnMut(f64) -> Option<Arc<MultiPolygon>>,
+    ring: &mut impl FnMut(RingKey) -> Option<Arc<MultiPolygon>>,
+    river: bool,
+    land: Vec<Arc<Path>>,
     path: &impl Fn(&MultiPolygon, f64) -> Path,
     shore: &ShoreStyle,
     opacity: f32,
     groups: &mut Vec<VectorGroup>,
 ) {
     let shading = &shore.shading;
-    let band = shading.width / f64::from(SHADING_BANDS);
-    for distance in shading_distances(shore) {
-        let Some(ring) = ring(distance) else {
-            continue;
-        };
-        if ring.is_empty() {
-            break;
-        }
-        let middle = -distance / shading.width;
-        groups.push(
-            stroke(
-                path(&ring, distance),
-                faded(shading.color, 1.0 - middle),
-                band as f32,
-                opacity,
-            )
-            .with_effect(),
-        );
+    let keys = shading_rings(shore, !river);
+    if keys.is_empty() {
+        return;
     }
+    let strength = |k: f64| falloff_strength(shading.falloff, k / f64::from(SHADING_BANDS));
+    let color = shading.color.faded(opacity);
+    if river {
+        let band = shading.width / f64::from(SHADING_BANDS);
+        for (k, key) in keys.into_iter().enumerate() {
+            let Some(ring) = ring(key) else {
+                continue;
+            };
+            if ring.is_empty() {
+                break;
+            }
+            groups.push(
+                strokes(
+                    vec![Arc::new(path(&ring, key.distance))],
+                    faded(shading.color, strength(k as f64 + 0.5)),
+                    band as f32,
+                    opacity,
+                )
+                .with_effect(),
+            );
+        }
+        return;
+    }
+    let rings: Vec<Option<Arc<MultiPolygon>>> = keys.into_iter().map(&mut *ring).collect();
+    let Some(Some(coast)) = rings.first() else {
+        return;
+    };
+    groups.push(beyond(coast, land, color));
+    if coast.is_empty() {
+        return;
+    }
+    gradient_groups(&rings, |k| strength(k as f64), color, groups);
+}
+
+/// The land of `land` (fill paths) outside `ring`, filled with `color`: a group whose first
+/// shape, clear, covers the ring, so each sample of it takes no colour, and whose next shapes
+/// fill the land.
+fn beyond(ring: &MultiPolygon, land: Vec<Arc<Path>>, color: Color) -> VectorGroup {
+    let mut group = VectorGroup::fill(
+        region_path(ring),
+        Color::rgba(0, 0, 0, 0),
+        FillRule::EvenOdd,
+    );
+    group
+        .shapes
+        .extend(land.into_iter().map(|path| VectorShape {
+            path,
+            color,
+            paint: Paint::Fill(FillRule::EvenOdd),
+            style: starscript_core::FillStyle::FLAT,
+        }));
+    group.with_effect()
 }
 
 /// Every ring of a region as closed subpaths of one path.
@@ -1720,7 +1832,7 @@ mod tests {
             .expect("the rings land");
         let after = scene.content(&map, &mut roughness);
         assert!(
-            effects(&after) > 0,
+            effects(&after) > effects(&before),
             "the same Map revision is rebuilt with its rings"
         );
     }
@@ -2215,28 +2327,105 @@ mod tests {
         .unwrap();
         let mut scene = MapScene::new(Fonts::bundled());
         let after = scene.content(&map, &mut RoughnessCache::new());
-        // Inner shade bands, glow bands and the stretches of the lines, and no ripples.
+        // A fill between each Inner shade and glow ring and the next, a fill of the land and
+        // the water each first ring rounds over, and the stretches of the lines, and no ripples.
         let expected =
-            shading_distances(&style).len() + glow_distances(&style).len() + LINE_FADE.len();
+            shading_rings(&style, true).len() + glow_rings(&style).len() + LINE_FADE.len();
         assert_eq!(effects(&after, lands[1]), expected);
         // The others are as they were.
         assert_eq!(effects(&after, lands[0]), effects(&before, lands[0]));
         assert_eq!(effects(&after, lands[2]), effects(&before, lands[2]));
-        // A glow band is as wide as its share of the glow.
-        let band = (style.glow.width / f64::from(GLOW_BANDS)) as f32;
+        // The glow and shade fade in shaded fills.
         assert!(after.groups().iter().any(|g| {
             g.object.is_some_and(|o| o.id == lands[1])
-                && matches!(g.shapes[0].paint, Paint::Stroke { width } if (width - band).abs() < 1e-4)
+                && matches!(g.shapes[0].paint, Paint::Shaded(_))
         }));
         // The styles from before glow and lines draw neither.
         let plain = ShoreStyle::landmass_default();
-        assert!(glow_distances(&plain).is_empty());
+        assert!(glow_rings(&plain).is_empty());
+    }
+
+    /// The strengths at the points of each of `id`'s shaded fills of `color`, in drawing
+    /// order, each fill's as the distinct values it has, nearest the coast (strongest) first.
+    fn gradients(content: &Content, id: Id, color: Color) -> Vec<Vec<f32>> {
+        content
+            .groups()
+            .iter()
+            .filter(|g| g.object.is_some_and(|o| o.id == id) && g.effect)
+            .filter(|g| {
+                let c = g.shapes[0].color;
+                matches!(g.shapes[0].paint, Paint::Shaded(_))
+                    && (c.r, c.g, c.b) == (color.r, color.g, color.b)
+            })
+            .map(|g| {
+                let mut values: Vec<f32> = g.shapes[0]
+                    .path
+                    .iter_with_attributes()
+                    .filter_map(|event| match event {
+                        lyon::path::Event::Begin { at } => Some(at.1[0]),
+                        lyon::path::Event::Line { to, .. } => Some(to.1[0]),
+                        _ => None,
+                    })
+                    .collect();
+                values.sort_by(|a, b| b.total_cmp(a));
+                values.dedup();
+                values
+            })
+            .collect()
+    }
+
+    #[test]
+    fn inner_shade_and_outer_glow_fade_in_fills_between_rings() {
+        let (mut map, lands) = map_with_land();
+        let mut style = ShoreStyle::soft_glow();
+        style.glow.width = 300.0;
+        style.shading.width = 24.0;
+        let mut fills = |style: &ShoreStyle| {
+            map.execute(&Command::SetShore {
+                ids: vec![lands[1]],
+                shore: Some(style.clone()),
+            })
+            .unwrap();
+            let content = MapScene::new(Fonts::bundled()).content(&map, &mut RoughnessCache::new());
+            (
+                gradients(&content, lands[1], style.glow.color),
+                gradients(&content, lands[1], style.shading.color),
+            )
+        };
+        let (glow, shading) = fills(&style);
+        assert_eq!(glow.len(), GLOW_BANDS as usize);
+        assert_eq!(shading.len(), SHADING_BANDS as usize);
+        for fills in [&glow, &shading] {
+            // Full at the coast, nothing at the far edge, and each fill starts where the one
+            // before it ends.
+            assert_eq!(fills[0][0], 1.0);
+            assert_eq!(*fills.last().unwrap().last().unwrap(), 0.0);
+            for fill in fills.iter() {
+                assert_eq!(fill.len(), 2, "two rings, each at one strength: {fill:?}");
+            }
+            for pair in fills.windows(2) {
+                assert_eq!(pair[0][1], pair[1][0]);
+            }
+        }
+
+        // A soft Falloff keeps more of the strength near the coast than a linear one.
+        style.glow.falloff = 0.0;
+        style.shading.falloff = 0.0;
+        let (linear_glow, linear_shading) = fills(&style);
+        style.glow.falloff = 1.0;
+        style.shading.falloff = 1.0;
+        let (soft_glow, soft_shading) = fills(&style);
+        assert!(soft_glow[0][1] > linear_glow[0][1]);
+        assert!(soft_shading[0][1] > linear_shading[0][1]);
     }
 
     #[test]
     fn tapered_irregular_water_lines_are_filled_and_follow_the_seed() {
         let (mut map, lands) = map_with_land();
         let mut style = ShoreStyle::soft_glow();
+        // Without the shade and glow, whose inlets and points are filled too.
+        style.shading.width = 0.0;
+        style.glow.width = 0.0;
         let mut effect_shapes = |style: &ShoreStyle| {
             map.execute(&Command::SetShore {
                 ids: vec![lands[1]],

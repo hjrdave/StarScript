@@ -141,6 +141,7 @@ fn the_map_wide_default_and_a_landmass_override_survive_the_file() {
         glow: ShoreGlow {
             width: 12.0,
             color: Color::rgba(1, 2, 3, 4),
+            falloff: 0.6,
         },
         lines: ShoreLines {
             spacing: 7.0,

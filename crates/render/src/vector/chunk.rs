@@ -279,6 +279,36 @@ fn tessellate(
                 }),
             );
         }
+        Paint::Shaded(rule) => {
+            let options = FillOptions::tolerance(TOLERANCE).with_fill_rule(rule);
+            let mut shaded: VertexBuffers<Vertex, u32> = VertexBuffers::new();
+            let _ = fill.tessellate_path(
+                &*shape.path,
+                &options,
+                &mut BuffersBuilder::new(&mut shaded, |mut vertex: FillVertex| {
+                    let strength = vertex
+                        .interpolated_attributes()
+                        .first()
+                        .copied()
+                        .unwrap_or(1.0)
+                        .clamp(0.0, 1.0);
+                    Vertex {
+                        position: vertex.position().to_array(),
+                        color: color.map(|channel| channel * strength),
+                        look: [0; 4],
+                        tint: [0; 4],
+                        texture: [0; 4],
+                    }
+                }),
+            );
+            let points: Vec<[f32; 2]> = shaded.vertices.iter().map(|v| v.position).collect();
+            delaunay(&points, &mut shaded.indices);
+            let base = geometry.vertices.len() as u32;
+            geometry.vertices.extend(shaded.vertices);
+            geometry
+                .indices
+                .extend(shaded.indices.into_iter().map(|index| index + base));
+        }
         Paint::Stroke { width } => {
             let width = tessellated_width(width);
             let options = StrokeOptions::tolerance(TOLERANCE)
@@ -300,6 +330,92 @@ fn tessellate(
                 }),
             );
         }
+    }
+}
+
+/// Flips the edges `indices` share between two triangles until no triangle's circle holds the
+/// far corner of its neighbour: a Delaunay triangulation of the same region, with the same
+/// outline. A shaded fill (see [`Paint::Shaded`]) runs its strength evenly over each triangle,
+/// and the long thin triangles the sweep tessellator makes along a strip between two rings
+/// join points of one ring far apart, which shows as streaks. Delaunay triangles span the strip.
+/// Bounded at a few flips a triangle, so a degenerate mesh can't keep it busy.
+fn delaunay(points: &[[f32; 2]], indices: &mut [u32]) {
+    const NONE: u32 = u32::MAX;
+    // Half-edge `e` runs from `indices[e]` to the next corner of its triangle; `twin[e]` is the
+    // same edge in the triangle across it, or NONE along the outline.
+    let next = |e: usize| e - e % 3 + (e + 1) % 3;
+    let mut twin = vec![NONE; indices.len()];
+    let mut ends: Vec<(u64, u32)> = (0..indices.len())
+        .map(|e| {
+            let (a, b) = (indices[e], indices[next(e)]);
+            let (lo, hi) = if a < b { (a, b) } else { (b, a) };
+            ((u64::from(lo) << 32) | u64::from(hi), e as u32)
+        })
+        .collect();
+    ends.sort_unstable();
+    for run in ends.chunk_by(|x, y| x.0 == y.0) {
+        if let [(_, e), (_, f)] = run {
+            twin[*e as usize] = *f;
+            twin[*f as usize] = *e;
+        }
+    }
+    let at = |i: u32| {
+        let [x, y] = points[i as usize];
+        [f64::from(x), f64::from(y)]
+    };
+    let cross = |o: [f64; 2], a: [f64; 2], b: [f64; 2]| {
+        (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    };
+    let mut stack: Vec<u32> = (0..indices.len() as u32)
+        .filter(|&e| twin[e as usize] != NONE && e < twin[e as usize])
+        .collect();
+    let mut budget = indices.len() * 3;
+    while let Some(e) = stack.pop() {
+        let e = e as usize;
+        let f = twin[e];
+        if f == NONE {
+            continue;
+        }
+        let f = f as usize;
+        let (e1, f1) = (next(e), next(f));
+        let (e2, f2) = (next(e1), next(f1));
+        let (a, b, c, d) = (indices[e], indices[e1], indices[e2], indices[f2]);
+        let (pa, pb, pc, pd) = (at(a), at(b), at(c), at(d));
+        // Only a convex quad can be flipped: `c` and `d` either side of `ab`, `a` and `b`
+        // either side of `cd`.
+        if cross(pa, pb, pc) * cross(pa, pb, pd) >= 0.0
+            || cross(pc, pd, pa) * cross(pc, pd, pb) >= 0.0
+        {
+            continue;
+        }
+        // Whether `d` is inside the circle through `a`, `b` and `c`, whichever way they wind.
+        let [ax, ay] = [pa[0] - pd[0], pa[1] - pd[1]];
+        let [bx, by] = [pb[0] - pd[0], pb[1] - pd[1]];
+        let [cx, cy] = [pc[0] - pd[0], pc[1] - pd[1]];
+        let det = (ax * ax + ay * ay) * (bx * cy - cx * by)
+            - (bx * bx + by * by) * (ax * cy - cx * ay)
+            + (cx * cx + cy * cy) * (ax * by - bx * ay);
+        if det * cross(pa, pb, pc) <= 1e-9 {
+            continue;
+        }
+        if budget == 0 {
+            break;
+        }
+        budget -= 1;
+        // Triangles a-b-c and b-a-d become c-a-d and d-b-c, joined along c-d.
+        let (t1, t2) = (e - e % 3, f - f % 3);
+        let outer = [twin[e2], twin[f1], twin[f2], twin[e1]];
+        indices[t1..t1 + 3].copy_from_slice(&[c, a, d]);
+        indices[t2..t2 + 3].copy_from_slice(&[d, b, c]);
+        for (edge, across) in [t1, t1 + 1, t2, t2 + 1].into_iter().zip(outer) {
+            twin[edge] = across;
+            if across != NONE {
+                twin[across as usize] = edge as u32;
+            }
+            stack.push(edge as u32);
+        }
+        twin[t1 + 2] = (t2 + 2) as u32;
+        twin[t2 + 2] = (t1 + 2) as u32;
     }
 }
 
@@ -1240,6 +1356,73 @@ mod tests {
             })
             .collect();
         group
+    }
+
+    /// A strip between two circles, the inner one's points at strength 1 and the outer's at 0.
+    fn shaded_ring() -> VectorGroup {
+        let mut builder = Path::builder_with_attributes(1);
+        for (radius, strength) in [(100.0_f32, 1.0_f32), (140.0, 0.0)] {
+            for i in 0..64 {
+                let a = i as f32 / 64.0 * std::f32::consts::TAU;
+                let at = point(radius * a.cos(), radius * a.sin());
+                if i == 0 {
+                    builder.begin(at, &[strength]);
+                } else {
+                    builder.line_to(at, &[strength]);
+                }
+            }
+            builder.end(true);
+        }
+        VectorGroup {
+            shapes: vec![VectorShape {
+                path: Arc::new(builder.build()),
+                color: Color::rgba(0, 0, 0, 255),
+                paint: Paint::Shaded(lyon::tessellation::FillRule::EvenOdd),
+                style: FillStyle::FLAT,
+            }],
+            effect: true,
+            object: None,
+            placement: crate::vector::Placement::Canvas,
+        }
+    }
+
+    #[test]
+    fn a_shaded_fill_takes_each_points_strength_and_its_triangles_span_the_strip() {
+        let mesh = mesh_group(&shaded_ring(), &mut Tessellators::default());
+        let strength = |v: &Vertex| v.color[3];
+        let inner = |v: &Vertex| {
+            let [x, y] = v.position;
+            (x.hypot(y) - 100.0).abs() < 0.5
+        };
+        assert!(!mesh.indices.is_empty());
+        for v in &mesh.vertices {
+            assert!(
+                (strength(v) - if inner(v) { 1.0 } else { 0.0 }).abs() < 1e-6,
+                "at {:?}",
+                v.position
+            );
+        }
+        let mut area = 0.0;
+        for t in mesh.indices.chunks(3) {
+            let [a, b, c] = [0, 1, 2].map(|i| mesh.vertices[t[i] as usize].position);
+            area += ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])).abs() / 2.0;
+            // Each triangle joins the two circles, so its strength runs across the strip
+            // rather than along one circle (the streaks of the sweep's long thin triangles).
+            let on_inner = t
+                .iter()
+                .filter(|&&i| inner(&mesh.vertices[i as usize]))
+                .count();
+            assert!(
+                on_inner == 1 || on_inner == 2,
+                "a triangle along one circle"
+            );
+        }
+        // The flips keep the region: the strip between the two 64-gons.
+        let polygon = |r: f32| 32.0 * r * r * (std::f32::consts::TAU / 64.0).sin();
+        assert!(
+            (area - (polygon(140.0) - polygon(100.0))).abs() < 1.0,
+            "{area}"
+        );
     }
 
     fn same_mesh(a: &GroupMesh, b: &GroupMesh) -> bool {

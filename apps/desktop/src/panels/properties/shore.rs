@@ -237,7 +237,12 @@ fn inner_shade() -> Group {
                 |s, v| s.shading.width = v,
                 500.0,
             ),
-            None,
+            Some(Number::percent(
+                "Shade falloff",
+                "Falloff",
+                |s| s.shading.falloff,
+                |s, v| s.shading.falloff = v,
+            )),
         )],
         colour: Colour {
             label: "Shade colour",
@@ -264,7 +269,12 @@ fn outer_glow() -> Group {
                 |s, v| s.glow.width = v,
                 MAX_REACH,
             ),
-            None,
+            Some(Number::percent(
+                "Glow falloff",
+                "Falloff",
+                |s| s.glow.falloff,
+                |s, v| s.glow.falloff = v,
+            )),
         )],
         colour: Colour {
             label: "Glow colour",

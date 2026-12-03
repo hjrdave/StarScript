@@ -8,74 +8,149 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use starscript_core::{Affine, Id, MultiPolygon, ShoreStyle, land};
 
-/// How many bands approximate the inward glow.
+/// How many stretches the inward glow fades in, one between each ring and the next.
 pub(crate) const SHADING_BANDS: u32 = 6;
 
-/// How many bands approximate the outward glow.
+/// How many stretches the outward glow fades in, one between each ring and the next.
 pub(crate) const GLOW_BANDS: u32 = 10;
 
-/// How far out each ripple line runs, nearest first. Empty when ripples draw nothing.
-pub(crate) fn ripple_distances(shore: &ShoreStyle) -> Vec<f64> {
+/// A ring a Shore effect follows: the outline offset by `distance` (outward when positive),
+/// then offset by `back` the other way. Coming back fills what is narrower than `back` twice
+/// over: offset out then in, the inlets of the water (a closing); in then out, the points and
+/// spits of the land (an opening). The Inner shade and Outer glow fade from such a ring, whose
+/// smooth line the rough coast's detail can't crowd (ADR 0023). A plain ring has a `back` of 0.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) struct RingKey {
+    pub(crate) distance: f64,
+    pub(crate) back: f64,
+}
+
+impl RingKey {
+    pub(crate) fn plain(distance: f64) -> Self {
+        Self {
+            distance,
+            back: 0.0,
+        }
+    }
+
+    fn same(self, other: Self) -> bool {
+        same(self.distance, other.distance) && same(self.back, other.back)
+    }
+}
+
+/// The ring each ripple line runs along, nearest first. Empty when ripples draw nothing.
+pub(crate) fn ripple_rings(shore: &ShoreStyle) -> Vec<RingKey> {
     let ripples = &shore.ripples;
     if ripples.count == 0 || ripples.width <= 0.0 {
         return Vec::new();
     }
     (1..=ripples.count)
-        .map(|k| ripples.spacing * f64::from(k))
+        .map(|k| RingKey::plain(ripples.spacing * f64::from(k)))
         .collect()
 }
 
-/// How far out each band of the glow runs, nearest the coast first. Empty when the glow draws
-/// nothing.
-pub(crate) fn glow_distances(shore: &ShoreStyle) -> Vec<f64> {
+/// The rings of the glow: first the coast closed by a gap, from which it fades, then a ring
+/// every gap out to its reach. Empty when the glow draws nothing.
+pub(crate) fn glow_rings(shore: &ShoreStyle) -> Vec<RingKey> {
     let glow = &shore.glow;
     if glow.width <= 0.0 || glow.color.a == 0 {
         return Vec::new();
     }
-    (0..GLOW_BANDS)
-        .map(|i| (f64::from(i) + 0.5) / f64::from(GLOW_BANDS) * glow.width)
-        .collect()
+    let gap = glow.width / f64::from(GLOW_BANDS);
+    std::iter::once(RingKey {
+        distance: gap,
+        back: -gap,
+    })
+    .chain((1..=GLOW_BANDS).map(|k| RingKey::plain(gap * f64::from(k))))
+    .collect()
 }
 
-/// How far in each shading band runs (negative), nearest the coast first. Empty when shading
-/// draws nothing.
-pub(crate) fn shading_distances(shore: &ShoreStyle) -> Vec<f64> {
+/// The rings of the shading. With `rounded`, as the glow's: first the coast opened by a gap,
+/// then a ring every gap in to its reach. Else, for a River, whose narrow course would vanish
+/// when opened and whose mouth stays open, the plain ring along the middle of each band its
+/// shading is drawn in. Empty when shading draws nothing.
+pub(crate) fn shading_rings(shore: &ShoreStyle, rounded: bool) -> Vec<RingKey> {
     let shading = &shore.shading;
     if shading.width <= 0.0 || shading.color.a == 0 {
         return Vec::new();
     }
-    (0..SHADING_BANDS)
-        .map(|i| -(f64::from(i) + 0.5) / f64::from(SHADING_BANDS) * shading.width)
-        .collect()
+    let gap = shading.width / f64::from(SHADING_BANDS);
+    if !rounded {
+        return (0..SHADING_BANDS)
+            .map(|k| RingKey::plain(-gap * (f64::from(k) + 0.5)))
+            .collect();
+    }
+    std::iter::once(RingKey {
+        distance: -gap,
+        back: gap,
+    })
+    .chain((1..=SHADING_BANDS).map(|k| RingKey::plain(-gap * f64::from(k))))
+    .collect()
 }
 
-/// `outline` offset by `distance`, grown from the furthest of `kept` on the same side that
-/// falls short of it: kept rings are smoother, so far quicker to offset, and growing by `a`
+/// Every ring `shore` draws, its shading's rounded unless it is a River's (see
+/// [`shading_rings`]).
+pub(crate) fn ring_keys(shore: &ShoreStyle, rounded: bool) -> Vec<RingKey> {
+    let mut keys = ripple_rings(shore);
+    keys.extend(shading_rings(shore, rounded));
+    keys.extend(glow_rings(shore));
+    keys
+}
+
+/// `outline` offset by `distance`, grown from the furthest plain ring of `kept` on the same side
+/// that falls short of it: kept rings are smoother, so far quicker to offset, and growing by `a`
 /// then `b` is growing by `a + b`.
 fn grow(outline: &MultiPolygon, kept: &[OffsetRing], distance: f64) -> MultiPolygon {
     let (base, base_distance) = kept
         .iter()
         .filter(|kept| {
-            kept.distance.signum() == distance.signum() && kept.distance.abs() < distance.abs()
+            kept.key.back == 0.0
+                && kept.key.distance.signum() == distance.signum()
+                && kept.key.distance.abs() < distance.abs()
         })
-        .max_by(|a, b| a.distance.abs().total_cmp(&b.distance.abs()))
-        .map_or((outline, 0.0), |kept| (&*kept.ring, kept.distance));
+        .max_by(|a, b| a.key.distance.abs().total_cmp(&b.key.distance.abs()))
+        .map_or((outline, 0.0), |kept| (&*kept.ring, kept.key.distance));
     land::offset(base, distance - base_distance)
 }
 
-/// Every ring of `distances` around `outline`, nearest first on each side so each grows from
-/// the one before.
-fn grow_all(outline: &MultiPolygon, distances: &[f64]) -> Vec<OffsetRing> {
-    let mut order = distances.to_vec();
-    order.sort_by(|a, b| a.abs().total_cmp(&b.abs()));
+/// Every ring of `keys` around `outline` that `kept` lacks, nearest first on each side so each
+/// grows from the one before. The plain rings a rounded ring comes back from are grown along the
+/// way and returned only if asked for.
+fn grow_all(outline: &MultiPolygon, kept: &[OffsetRing], keys: &[RingKey]) -> Vec<OffsetRing> {
+    let mut order = keys.to_vec();
+    order.sort_by(|a, b| a.distance.abs().total_cmp(&b.distance.abs()));
+    let mut plain: Vec<OffsetRing> = kept
+        .iter()
+        .filter(|kept| kept.key.back == 0.0)
+        .cloned()
+        .collect();
     let mut rings: Vec<OffsetRing> = Vec::with_capacity(order.len());
-    for distance in order {
-        if rings.iter().any(|kept| same(kept.distance, distance)) {
+    for key in order {
+        if rings.iter().chain(kept).any(|ring| ring.key.same(key)) {
             continue;
         }
-        let ring = Arc::new(grow(outline, &rings, distance));
+        let base = match plain
+            .iter()
+            .find(|ring| same(ring.key.distance, key.distance))
+        {
+            Some(ring) => ring.ring.clone(),
+            None => {
+                let ring = Arc::new(grow(outline, &plain, key.distance));
+                plain.push(OffsetRing {
+                    key: RingKey::plain(key.distance),
+                    ring: ring.clone(),
+                    used: false,
+                });
+                ring
+            }
+        };
+        let ring = if key.back == 0.0 {
+            base
+        } else {
+            Arc::new(land::offset(&base, key.back))
+        };
         rings.push(OffsetRing {
-            distance,
+            key,
             ring,
             used: false,
         });
@@ -102,7 +177,7 @@ struct ShoreRings {
 
 #[derive(Clone)]
 struct OffsetRing {
-    distance: f64,
+    key: RingKey,
     ring: Arc<MultiPolygon>,
     /// Whether the build in progress has drawn it.
     used: bool,
@@ -144,43 +219,37 @@ impl ShoreRings {
         self.serial += 1;
     }
 
-    fn has_all(&self, distances: &[f64]) -> bool {
-        distances
-            .iter()
-            .all(|&d| self.rings.iter().any(|kept| same(kept.distance, d)))
+    fn has_all(&self, keys: &[RingKey]) -> bool {
+        keys.iter()
+            .all(|&key| self.rings.iter().any(|kept| kept.key.same(key)))
     }
 
     fn install(&mut self, rings: Vec<OffsetRing>) {
         self.serial += 1;
         for ring in rings {
-            if !self
-                .rings
-                .iter()
-                .any(|kept| same(kept.distance, ring.distance))
-            {
+            if !self.rings.iter().any(|kept| kept.key.same(ring.key)) {
                 self.rings.push(ring);
             }
         }
     }
 
-    /// The ring at `distance`: the current one, or while that is being computed the stale ring
-    /// nearest it on the same side. `None` when there is neither.
-    fn ring(&mut self, distance: f64) -> Option<Arc<MultiPolygon>> {
-        if let Some(kept) = self
-            .rings
-            .iter_mut()
-            .find(|kept| same(kept.distance, distance))
-        {
+    /// The ring at `key`: the current one, or while that is being computed the stale ring
+    /// nearest it on the same side, rounded alike. `None` when there is neither.
+    fn ring(&mut self, key: RingKey) -> Option<Arc<MultiPolygon>> {
+        if let Some(kept) = self.rings.iter_mut().find(|kept| kept.key.same(key)) {
             kept.used = true;
             return Some(kept.ring.clone());
         }
         self.stale
             .iter()
-            .filter(|kept| kept.distance.signum() == distance.signum())
+            .filter(|kept| {
+                kept.key.distance.signum() == key.distance.signum()
+                    && (kept.key.back == 0.0) == (key.back == 0.0)
+            })
             .min_by(|a, b| {
-                (a.distance - distance)
+                (a.key.distance - key.distance)
                     .abs()
-                    .total_cmp(&(b.distance - distance).abs())
+                    .total_cmp(&(b.key.distance - key.distance).abs())
             })
             .map(|kept| kept.ring.clone())
     }
@@ -221,7 +290,8 @@ impl RingStore {
         self.worker.as_ref().is_some_and(RingWorker::is_busy)
     }
 
-    /// Makes sure `id` has every ring `shore` draws around `outline`. Without a worker, or when
+    /// Makes sure `id` has every ring `shore` draws around `outline`, its shading's `rounded`
+    /// (see [`ring_keys`]). Without a worker, or when
     /// `complete`, missing rings are computed now; otherwise they are queued, and until they
     /// land the Object draws the rings it had.
     pub(crate) fn prepare(
@@ -229,6 +299,7 @@ impl RingStore {
         id: Id,
         outline: &Arc<MultiPolygon>,
         shore: &ShoreStyle,
+        rounded: bool,
         complete: bool,
     ) {
         let entry = self
@@ -237,17 +308,15 @@ impl RingStore {
             .or_insert_with(|| ShoreRings::new(outline));
         entry.follow(outline);
         entry.drawn = true;
-        let mut distances = ripple_distances(shore);
-        distances.extend(shading_distances(shore));
-        distances.extend(glow_distances(shore));
-        if entry.has_all(&distances) {
+        let keys = ring_keys(shore, rounded);
+        if entry.has_all(&keys) {
             return;
         }
         if let Some(worker) = &self.worker {
             match worker.take(id, outline) {
                 Some(Landed::Current(rings)) => {
                     entry.install(rings);
-                    if entry.has_all(&distances) {
+                    if entry.has_all(&keys) {
                         entry.stale.clear();
                         return;
                     }
@@ -257,31 +326,20 @@ impl RingStore {
                 None => {}
             }
             if !complete {
-                worker.request(id, outline, distances);
+                worker.request(id, outline, keys);
                 return;
             }
         }
-        let missing: Vec<f64> = distances
-            .iter()
-            .copied()
-            .filter(|&d| !entry.rings.iter().any(|kept| same(kept.distance, d)))
-            .collect();
         entry.serial += 1;
-        for distance in missing {
-            let ring = Arc::new(grow(outline, &entry.rings, distance));
-            entry.rings.push(OffsetRing {
-                distance,
-                ring,
-                used: false,
-            });
-        }
+        let grown = grow_all(outline, &entry.rings, &keys);
+        entry.rings.extend(grown);
         entry.stale.clear();
     }
 
-    /// The ring at `distance` around `id`'s outline, after [`RingStore::prepare`]. `None` while
-    /// it is being computed and no earlier ring can stand in.
-    pub(crate) fn ring(&mut self, id: Id, distance: f64) -> Option<Arc<MultiPolygon>> {
-        self.objects.get_mut(&id)?.ring(distance)
+    /// The ring at `key` around `id`'s outline, after [`RingStore::prepare`]. `None` while it
+    /// is being computed and no earlier ring can stand in.
+    pub(crate) fn ring(&mut self, id: Id, key: RingKey) -> Option<Arc<MultiPolygon>> {
+        self.objects.get_mut(&id)?.ring(key)
     }
 
     /// Changes whenever the rings [`RingStore::ring`] returns for `id` do. Rings that landed in
@@ -313,7 +371,7 @@ impl RingStore {
 
 struct Job {
     outline: Arc<MultiPolygon>,
-    distances: Vec<f64>,
+    keys: Vec<RingKey>,
 }
 
 /// Rings the worker finished, for the outline now drawn or an earlier one.
@@ -382,19 +440,19 @@ impl RingWorker {
         !queue.waiting.is_empty() || queue.running.is_some() || !queue.done.is_empty()
     }
 
-    /// Asks for the rings at `distances` around `outline`, unless they are already asked for.
-    fn request(&self, id: Id, outline: &Arc<MultiPolygon>, distances: Vec<f64>) {
+    /// Asks for the rings at `keys` around `outline`, unless they are already asked for.
+    fn request(&self, id: Id, outline: &Arc<MultiPolygon>, keys: Vec<RingKey>) {
         let mut queue = self.shared.queue();
-        let asked = |job_outline: &Arc<MultiPolygon>, job_distances: &[f64]| {
+        let asked = |job_outline: &Arc<MultiPolygon>, job_keys: &[RingKey]| {
             Arc::ptr_eq(job_outline, outline)
-                && distances
+                && keys
                     .iter()
-                    .all(|&d| job_distances.iter().any(|&j| same(j, d)))
+                    .all(|&key| job_keys.iter().any(|&j| j.same(key)))
         };
         if queue
             .waiting
             .get(&id)
-            .is_some_and(|job| asked(&job.outline, &job.distances))
+            .is_some_and(|job| asked(&job.outline, &job.keys))
         {
             return;
         }
@@ -412,7 +470,7 @@ impl RingWorker {
             id,
             Job {
                 outline: outline.clone(),
-                distances,
+                keys,
             },
         );
         self.shared.wake.notify_one();
@@ -474,7 +532,7 @@ fn run(shared: &Shared) {
                     .unwrap_or_else(PoisonError::into_inner);
             }
         };
-        let rings = grow_all(&job.outline, &job.distances);
+        let rings = grow_all(&job.outline, &[], &job.keys);
         {
             let mut queue = shared.queue();
             queue.running = None;
@@ -514,12 +572,21 @@ mod tests {
         ShoreStyle::landmass_default()
     }
 
-    fn distances() -> Vec<f64> {
-        let mut all = ripple_distances(&shore());
-        all.extend(shading_distances(&shore()));
-        all.extend(glow_distances(&shore()));
-        all
+    fn keys() -> Vec<RingKey> {
+        ring_keys(&shore(), true)
     }
+
+    /// The first ripple's ring.
+    const RIPPLE: RingKey = RingKey {
+        distance: 12.0,
+        back: 0.0,
+    };
+
+    /// The default's shading opened by its gap.
+    const SHADE: RingKey = RingKey {
+        distance: -3.0,
+        back: 3.0,
+    };
 
     /// A store computing in the background, and what it sends as rings land.
     fn background() -> (RingStore, mpsc::Receiver<()>) {
@@ -543,16 +610,16 @@ mod tests {
         let mut store = RingStore::default();
         let id = Id::new();
         let outline = rough_island(3);
-        store.prepare(id, &outline, &shore(), false);
-        let ring = store.ring(id, 12.0).expect("computed at once");
-        store.prepare(id, &outline, &shore(), false);
-        assert!(Arc::ptr_eq(&ring, &store.ring(id, 12.0).unwrap()));
+        store.prepare(id, &outline, &shore(), true, false);
+        let ring = store.ring(id, RIPPLE).expect("computed at once");
+        store.prepare(id, &outline, &shore(), true, false);
+        assert!(Arc::ptr_eq(&ring, &store.ring(id, RIPPLE).unwrap()));
 
         let mut reshaped = (*outline).clone();
         reshaped.0[0].exterior[5][1] -= 40.0;
         let reshaped = Arc::new(reshaped);
-        store.prepare(id, &reshaped, &shore(), false);
-        let fresh = store.ring(id, 12.0).unwrap();
+        store.prepare(id, &reshaped, &shore(), true, false);
+        let fresh = store.ring(id, RIPPLE).unwrap();
         assert!(!Arc::ptr_eq(&ring, &fresh));
         assert_eq!(*fresh, land::offset(&reshaped, 12.0));
     }
@@ -562,18 +629,18 @@ mod tests {
         let mut store = RingStore::default();
         let id = Id::new();
         let outline = rough_island(3);
-        store.prepare(id, &outline, &shore(), false);
-        let ring = store.ring(id, -4.5).unwrap();
+        store.prepare(id, &outline, &shore(), true, false);
+        let ring = store.ring(id, SHADE).unwrap();
         let shift = Affine::translate([30.0, -12.5]);
         let moved = Arc::new(outline.transformed(&shift));
-        store.prepare(id, &moved, &shore(), false);
-        assert_eq!(*store.ring(id, -4.5).unwrap(), ring.transformed(&shift));
+        store.prepare(id, &moved, &shore(), true, false);
+        assert_eq!(*store.ring(id, SHADE).unwrap(), ring.transformed(&shift));
     }
 
     #[test]
     fn a_ring_grown_from_a_kept_ring_matches_one_grown_at_once() {
         let outline = rough_island(3);
-        let chained = grow_all(&outline, &[12.0, 24.0]);
+        let chained = grow_all(&outline, &[], &[RingKey::plain(12.0), RingKey::plain(24.0)]);
         let direct = land::offset(&outline, 24.0);
         let (a, b) = (chained[1].ring.bounds().unwrap(), direct.bounds().unwrap());
         for (p, q) in [(a.min, b.min), (a.max, b.max)] {
@@ -582,11 +649,66 @@ mod tests {
     }
 
     #[test]
+    fn a_rounded_ring_comes_back_from_its_plain_ring_which_is_not_kept() {
+        let outline = rough_island(3);
+        let key = RingKey {
+            distance: 30.0,
+            back: -10.0,
+        };
+        let grown = grow_all(&outline, &[], &[key]);
+        assert_eq!(
+            grown.len(),
+            1,
+            "the plain ring it came back from is not returned"
+        );
+        assert!(grown[0].key.same(key));
+        assert_eq!(
+            *grown[0].ring,
+            land::offset(&land::offset(&outline, 30.0), -10.0)
+        );
+        // Asked for as well, the plain ring is grown once and returned.
+        let both = grow_all(&outline, &[], &[key, RingKey::plain(30.0)]);
+        assert_eq!(both.len(), 2);
+        assert_eq!(*both[1].ring, land::offset(&outline, 30.0));
+        // A kept ring is not grown again.
+        assert!(grow_all(&outline, &both, &[key]).is_empty());
+    }
+
+    #[test]
+    fn the_glow_and_shading_fade_from_a_rounded_coast_through_a_ring_every_gap() {
+        let style = ShoreStyle::soft_glow();
+        let gap = style.glow.width / f64::from(GLOW_BANDS);
+        let glow = glow_rings(&style);
+        assert_eq!(glow.len(), GLOW_BANDS as usize + 1);
+        assert!(glow[0].same(RingKey {
+            distance: gap,
+            back: -gap
+        }));
+        for (k, key) in glow[1..].iter().enumerate() {
+            assert!((key.distance - gap * (k + 1) as f64).abs() < 1e-9);
+            assert_eq!(key.back, 0.0);
+        }
+        let shading = shading_rings(&style, true);
+        assert_eq!(shading.len(), SHADING_BANDS as usize + 1);
+        assert!(shading[0].distance < 0.0 && shading[0].back == -shading[0].distance);
+        assert!(
+            shading[1..]
+                .iter()
+                .all(|key| key.distance < 0.0 && key.back == 0.0)
+        );
+        // A River keeps its bands' middles, as before.
+        let river = shading_rings(&style, false);
+        assert_eq!(river.len(), SHADING_BANDS as usize);
+        assert!(river.iter().all(|key| key.back == 0.0));
+        assert!(glow_rings(&ShoreStyle::landmass_default()).is_empty());
+    }
+
+    #[test]
     fn objects_a_build_does_not_draw_are_dropped() {
         let mut store = RingStore::default();
         let id = Id::new();
-        store.prepare(id, &rough_island(3), &shore(), false);
-        store.ring(id, 12.0);
+        store.prepare(id, &rough_island(3), &shore(), true, false);
+        store.ring(id, RIPPLE);
         store.end_build();
         assert_eq!(store.len(), 1);
         assert_eq!(store.objects[&id].rings.len(), 1, "undrawn distances go");
@@ -604,11 +726,11 @@ mod tests {
         assert!(!store.is_busy());
         let id = Id::new();
         let outline = rough_island(3);
-        store.prepare(id, &outline, &shore(), false);
+        store.prepare(id, &outline, &shore(), true, false);
         assert!(store.is_busy(), "queued");
         wait(&landed);
         assert!(store.is_busy(), "landed, not drawn yet");
-        store.prepare(id, &outline, &shore(), false);
+        store.prepare(id, &outline, &shore(), true, false);
         assert!(!store.is_busy());
     }
 
@@ -617,22 +739,22 @@ mod tests {
         let (mut store, landed) = background();
         let id = Id::new();
         let first = rough_island(3);
-        store.prepare(id, &first, &shore(), false);
-        assert!(store.ring(id, 12.0).is_none(), "nothing to draw yet");
+        store.prepare(id, &first, &shore(), true, false);
+        assert!(store.ring(id, RIPPLE).is_none(), "nothing to draw yet");
         wait(&landed);
         assert_eq!(store.generation(), 1);
-        store.prepare(id, &first, &shore(), false);
-        let old = store.ring(id, 12.0).expect("landed");
-        assert!(store.objects[&id].has_all(&distances()));
+        store.prepare(id, &first, &shore(), true, false);
+        let old = store.ring(id, RIPPLE).expect("landed");
+        assert!(store.objects[&id].has_all(&keys()));
 
         // A new outline draws the old rings until its own land.
         let second = rough_island(4);
-        store.prepare(id, &second, &shore(), false);
-        assert!(Arc::ptr_eq(&store.ring(id, 12.0).unwrap(), &old));
+        store.prepare(id, &second, &shore(), true, false);
+        assert!(Arc::ptr_eq(&store.ring(id, RIPPLE).unwrap(), &old));
         wait(&landed);
-        store.prepare(id, &second, &shore(), false);
-        let new = store.ring(id, 12.0).unwrap();
-        assert_eq!(*new, *grow_all(&second, &[12.0])[0].ring);
+        store.prepare(id, &second, &shore(), true, false);
+        let new = store.ring(id, RIPPLE).unwrap();
+        assert_eq!(*new, *grow_all(&second, &[], &[RIPPLE])[0].ring);
         assert!(store.objects[&id].stale.is_empty());
     }
 
@@ -641,8 +763,11 @@ mod tests {
         let (mut store, _landed) = background();
         let id = Id::new();
         let outline = rough_island(3);
-        store.prepare(id, &outline, &shore(), true);
-        assert!(store.objects[&id].has_all(&distances()));
-        assert_eq!(*store.ring(id, 12.0).unwrap(), land::offset(&outline, 12.0));
+        store.prepare(id, &outline, &shore(), true, true);
+        assert!(store.objects[&id].has_all(&keys()));
+        assert_eq!(
+            *store.ring(id, RIPPLE).unwrap(),
+            land::offset(&outline, 12.0)
+        );
     }
 }

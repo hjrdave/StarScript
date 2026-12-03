@@ -471,13 +471,17 @@ fn a_shore_group_turns_on_with_a_width_and_folds_to_one_line_when_off() {
     click(&mut harness, "Outer glow");
     assert!(is_on(&harness, "Outer glow"));
     assert!(shore(&harness).glow.width > 0.0);
-    for label in ["Glow width", "Glow colour", "Glow opacity"] {
+    for label in ["Glow width", "Glow falloff", "Glow colour", "Glow opacity"] {
         harness.get_by_label(label);
     }
     assert_eq!(
         harness.state().editor.undo_label(),
         Some("Change Shore Style")
     );
+    // The Falloff starts at the fade the glow had before it existed, shown as a percentage.
+    assert_eq!(shore(&harness).glow.falloff, 0.25);
+    type_into(&mut harness, "25%", "80");
+    assert!((shore(&harness).glow.falloff - 0.8).abs() < 1e-9);
 
     click(&mut harness, "Outer glow");
     assert!(!is_on(&harness, "Outer glow"));
@@ -486,6 +490,7 @@ fn a_shore_group_turns_on_with_a_width_and_folds_to_one_line_when_off() {
     // Every other group kept its settings.
     let mut expected = starscript_core::ShoreStyle::landmass_default();
     expected.glow.width = 0.0;
+    expected.glow.falloff = 0.8;
     assert!(shore(&harness).same_look(&expected));
 }
 
@@ -2136,7 +2141,7 @@ fn the_background_colour_row_is_in_the_boards_panel_and_a_board_has_no_propertie
     }
 }
 
-const SHORE_FIELDS: [&str; 9] = [
+const SHORE_FIELDS: [&str; 10] = [
     "Outline width",
     "Outline colour",
     "Ripple count",
@@ -2145,6 +2150,7 @@ const SHORE_FIELDS: [&str; 9] = [
     "Ripple fade",
     "Ripple line colour",
     "Shade width",
+    "Shade falloff",
     "Shade colour",
 ];
 
