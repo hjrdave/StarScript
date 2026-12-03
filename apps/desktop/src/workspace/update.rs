@@ -64,6 +64,15 @@ fn is_release_link(url: &str) -> bool {
         .is_some_and(|rest| !rest.is_empty() && !rest.contains(['@', '\\']) && !rest.contains(".."))
 }
 
+/// The release notes of `version` on GitHub Releases: its tag's page, or the Releases page
+/// for a version with a pre-release part or anything else that may have no tag.
+pub(crate) fn notes_url(version: &str) -> String {
+    match parse_version(version) {
+        Some([major, minor, patch]) => format!("{RELEASES_URL}tag/v{major}.{minor}.{patch}"),
+        None => RELEASES_URL.to_owned(),
+    }
+}
+
 /// Fetches and parses the feed at `url`.
 fn fetch(url: &str) -> Result<Feed, String> {
     let roots: Vec<_> = rustls_native_certs::load_native_certs()
@@ -435,5 +444,18 @@ mod tests {
         ] {
             assert!(!is_release_link(url), "{url}");
         }
+    }
+
+    #[test]
+    fn whats_new_links_to_the_versions_release_or_the_releases_page() {
+        assert_eq!(
+            notes_url("1.2.3"),
+            "https://github.com/hjrdave/StarScript/releases/tag/v1.2.3"
+        );
+        assert_eq!(
+            notes_url("0.9.0-dev"),
+            "https://github.com/hjrdave/StarScript/releases/"
+        );
+        assert!(is_release_link(&notes_url("1.2.3")));
     }
 }

@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use starscript_core::file::MapFile;
 use starscript_core::{Canvas, DistanceUnit, Map, Scale};
 use starscript_desktop::DesktopApp;
@@ -315,4 +315,14 @@ fn the_card_menu_offers_show_in_the_file_manager() {
     harness.get_by_label("Open Isle").click_secondary();
     harness.run();
     harness.get_by_label_contains("Show in ");
+}
+
+#[test]
+fn the_version_links_to_whats_new_in_it() {
+    let mut harness = app();
+    settle(&mut harness);
+    let version = env!("CARGO_PKG_VERSION");
+    harness.get_by_label(&format!("Version {version} ·"));
+    let link = harness.get_by_label("What’s new");
+    assert_eq!(link.accesskit_node().role(), egui::accesskit::Role::Link);
 }

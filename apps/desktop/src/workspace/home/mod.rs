@@ -308,11 +308,20 @@ impl Home {
         }
         ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
             ui.add_space(4.0);
-            ui.label(
-                egui::RichText::new(format!("Version {}", env!("CARGO_PKG_VERSION")))
-                    .size(theme::CAPTION)
-                    .color(theme::palette(ui.ctx()).text_tertiary),
-            );
+            let version = env!("CARGO_PKG_VERSION");
+            let tertiary = theme::palette(ui.ctx()).text_tertiary;
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                ui.label(
+                    egui::RichText::new(format!("Version {version} ·"))
+                        .size(theme::CAPTION)
+                        .color(tertiary),
+                );
+                ui.hyperlink_to(
+                    egui::RichText::new("What’s new").size(theme::CAPTION),
+                    crate::update::notes_url(version),
+                );
+            });
         });
     }
 
