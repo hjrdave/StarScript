@@ -1,5 +1,6 @@
-//! Managing installed packs: installing a pack folder, replacing or deleting a user pack, and
-//! counting how many Stamps in a Map use a pack. Built-in packs are protected here, not only in the UI.
+//! Managing installed packs: installing a pack folder, replacing or deleting a user pack,
+//! editing a user pack's licence, author and credits, and counting how many Stamps in a Map
+//! use a pack. Built-in packs are protected here, not only in the UI.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -11,8 +12,8 @@ use crate::node::{Node, ObjectKind};
 
 use super::install::PACK_MANIFEST;
 use super::library::{PackLibrary, PackRoots};
-use super::manifest::{ManifestErrors, read_pack};
-use super::{AssetRef, Pack, PackSource};
+use super::manifest::{ManifestErrors, parse_manifest, read_pack};
+use super::{AssetRef, Pack, PackSource, TODO_LICENCE};
 
 /// Why a pack could not be installed.
 #[derive(Debug, Error)]
@@ -85,6 +86,37 @@ pub enum DeleteError {
     Trash(TrashError),
 }
 
+/// Why a pack's details could not be edited. The pack is left as it was.
+#[derive(Debug, Error)]
+pub enum EditError {
+    /// No loaded pack has this id.
+    #[error("no pack named `{0}` is installed")]
+    NotFound(String),
+    /// The pack ships with the app (or lives outside the user packs folder).
+    #[error("`{0}` is built into the app and cannot be edited")]
+    BuiltIn(String),
+    /// The pack's `pack.toml` can't be edited as TOML.
+    #[error("its {PACK_MANIFEST} is not valid TOML: {0}")]
+    Unreadable(String),
+    /// The edited manifest would not load, for example because a field is empty.
+    #[error("{0}")]
+    Invalid(ManifestErrors),
+    /// Reading or writing `pack.toml` failed.
+    #[error("cannot save the pack: {0}")]
+    Io(#[from] std::io::Error),
+}
+
+/// The fields of a pack's `[pack]` table that the Asset packs page edits.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct PackDetails {
+    /// The pack's licence.
+    pub licence: String,
+    /// The author every Asset without its own takes. Empty leaves it out of `pack.toml`.
+    pub author: String,
+    /// Free-form credits text shown wherever the pack is credited.
+    pub credits: String,
+}
+
 /// What a `trash` closure passed to [`PackLibrary::delete_pack`] returns on failure.
 pub type TrashError = Box<dyn std::error::Error + Send + Sync>;
 
@@ -97,6 +129,22 @@ impl Pack {
     /// How many Assets the pack has.
     pub fn asset_count(&self) -> usize {
         self.assets.len()
+    }
+
+    /// The pack's licence, author and credits, as [`PackLibrary::edit_pack_details`] takes them.
+    pub fn details(&self) -> PackDetails {
+        PackDetails {
+            licence: self.licence.clone(),
+            author: self.author.clone().unwrap_or_default(),
+            credits: self.credits.clone(),
+        }
+    }
+
+    /// Whether the pack's licence or author is still the [`TODO_LICENCE`] placeholder a
+    /// Wonderdraft import writes, for the user to fill in.
+    pub fn needs_details(&self) -> bool {
+        self.licence.trim() == TODO_LICENCE
+            || self.author.as_deref().map(str::trim) == Some(TODO_LICENCE)
     }
 }
 
@@ -230,6 +278,87 @@ impl PackLibrary {
         self.remove(id)
             .ok_or_else(|| DeleteError::NotFound(id.to_owned()))
     }
+}
+
+impl PackLibrary {
+    /// Rewrites the licence, author and credits in the `[pack]` table of user pack `id`'s
+    /// `pack.toml`, keeping everything else in the file as it was (comments and order
+    /// included), and loads the pack again in its place. Values are trimmed; an empty author
+    /// leaves it out. Refuses built-in packs and anything outside the user packs folder, and
+    /// changes nothing if the edited manifest would not load. Maps that embed the pack's
+    /// Assets keep their own credits.
+    pub fn edit_pack_details(
+        &mut self,
+        id: &str,
+        details: &PackDetails,
+        roots: &PackRoots,
+    ) -> Result<Pack, EditError> {
+        let pack = self
+            .pack(id)
+            .ok_or_else(|| EditError::NotFound(id.to_owned()))?;
+        if !deletable(pack, roots) {
+            return Err(EditError::BuiltIn(id.to_owned()));
+        }
+        let file = pack.dir.join(PACK_MANIFEST);
+        let text = std::fs::read_to_string(&file)?;
+        let edited = with_details(&text, details)?;
+        // Check before writing, so a bad edit never reaches the file.
+        parse_manifest(&file, &edited, PackSource::User).map_err(EditError::Invalid)?;
+        let staging = file.with_extension("toml.editing");
+        std::fs::write(&staging, &edited)?;
+        if let Err(err) = std::fs::rename(&staging, &file) {
+            let _ = std::fs::remove_file(&staging);
+            return Err(err.into());
+        }
+        let dir = pack.dir.clone();
+        let reloaded = match read_pack(&dir, PackSource::User) {
+            Ok(reloaded) => reloaded,
+            Err(errors) => {
+                // Put the old manifest back, so the pack still loads as it did.
+                std::fs::write(&file, &text)?;
+                return Err(EditError::Invalid(errors));
+            }
+        };
+        self.replace_loaded(reloaded.clone());
+        Ok(reloaded)
+    }
+}
+
+/// `text`, a `pack.toml`, with `details` written into its `[pack]` table and nothing else
+/// changed.
+fn with_details(text: &str, details: &PackDetails) -> Result<String, EditError> {
+    let mut document: toml_edit::DocumentMut = text
+        .parse()
+        .map_err(|err: toml_edit::TomlError| EditError::Unreadable(err.to_string()))?;
+    let Some(section) = document
+        .get_mut("pack")
+        .and_then(toml_edit::Item::as_table_like_mut)
+    else {
+        return Err(EditError::Unreadable("it has no [pack] table".to_owned()));
+    };
+    let mut set = |key: &str, value: &str| match section.get_mut(key) {
+        // Keep the key where it is, with its comments; only the value changes.
+        Some(item) if item.is_value() => {
+            let decor = item.as_value().map(|old| old.decor().clone());
+            let mut new = toml_edit::Value::from(value);
+            if let Some(decor) = decor {
+                *new.decor_mut() = decor;
+            }
+            *item = toml_edit::Item::Value(new);
+        }
+        _ => {
+            section.insert(key, toml_edit::value(value));
+        }
+    };
+    set("licence", details.licence.trim());
+    set("credits", details.credits.trim());
+    match details.author.trim() {
+        "" => {
+            section.remove("author");
+        }
+        author => set("author", author),
+    }
+    Ok(document.to_string())
 }
 
 /// A pack may be deleted only if it was found in the user packs folder and its folder is a

@@ -111,6 +111,18 @@ impl PackLibrary {
         self.packs.push(pack);
     }
 
+    /// Puts `pack` in place of the loaded pack with the same id, keeping its place in the load
+    /// order. Returns whether there was one to replace.
+    pub(super) fn replace_loaded(&mut self, pack: Pack) -> bool {
+        match self.packs.iter_mut().find(|loaded| loaded.id == pack.id) {
+            Some(loaded) => {
+                *loaded = pack;
+                true
+            }
+            None => false,
+        }
+    }
+
     /// Removes and returns the pack with this id.
     pub(super) fn remove(&mut self, id: &str) -> Option<Pack> {
         let index = self.packs.iter().position(|pack| pack.id == id)?;

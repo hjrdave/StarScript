@@ -59,6 +59,8 @@ pub(crate) enum Action {
     AddPackFolder(PathBuf),
     /// Ask to move the Asset pack with this id to the Trash.
     DeletePack(String),
+    /// Open Edit details for the user pack with this id.
+    EditPackDetails(String),
     /// Close the message about the last Add pack.
     DismissPackStatus,
     /// Close the messages about problems.
@@ -327,6 +329,7 @@ impl Home {
                     pack_page::Action::Reveal(path) => out.push(Action::Reveal(path)),
                     pack_page::Action::AddFolder(path) => out.push(Action::AddPackFolder(path)),
                     pack_page::Action::Delete(id) => out.push(Action::DeletePack(id)),
+                    pack_page::Action::EditDetails(id) => out.push(Action::EditPackDetails(id)),
                     pack_page::Action::DismissStatus => out.push(Action::DismissPackStatus),
                 }
             }
