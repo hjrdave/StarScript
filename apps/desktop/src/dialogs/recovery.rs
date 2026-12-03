@@ -13,6 +13,7 @@ use starscript_core::{Map, Op};
 use uuid::Uuid;
 
 use crate::document::Document;
+use crate::home::time_ago;
 
 /// How long applied Ops may wait before they are written: "within about a second".
 const FLUSH_DELAY: Duration = Duration::from_millis(500);
@@ -37,6 +38,41 @@ pub struct Recovery {
 pub struct Found {
     pub path: PathBuf,
     pub recovered: Recovered,
+    /// When the Map file the journal belongs to was last saved: `None` for a Map never
+    /// saved, or if the file's time can't be read.
+    pub saved: Option<SystemTime>,
+    /// When the journal was last written, if its time can be read.
+    pub autosaved: Option<SystemTime>,
+}
+
+impl Found {
+    /// The line under the Recovery question saying how old the changes are, like "Last saved
+    /// 2 days ago · changes autosaved 5 minutes ago". A time that can't be read is left out;
+    /// `None` if neither can.
+    pub fn times(&self, now: SystemTime) -> Option<String> {
+        times_text(now, self.saved, self.autosaved)
+    }
+}
+
+/// See [`Found::times`].
+fn times_text(
+    now: SystemTime,
+    saved: Option<SystemTime>,
+    autosaved: Option<SystemTime>,
+) -> Option<String> {
+    let saved = saved.map(|then| format!("Last saved {}", time_ago(now, then)));
+    let autosaved = autosaved.map(|then| time_ago(now, then));
+    match (saved, autosaved) {
+        (Some(saved), Some(autosaved)) => Some(format!("{saved} · changes autosaved {autosaved}")),
+        (Some(saved), None) => Some(saved),
+        (None, Some(autosaved)) => Some(format!("Changes autosaved {autosaved}")),
+        (None, None) => None,
+    }
+}
+
+/// The modified time of the file at `path`, if it can be read.
+fn modified(path: &Path) -> Option<SystemTime> {
+    path.metadata().and_then(|meta| meta.modified()).ok()
 }
 
 impl Recovery {
@@ -183,7 +219,12 @@ impl Recovery {
     pub fn find_beside(map_path: &Path) -> Result<Option<Found>, JournalError> {
         let path = recovery_path(map_path);
         match Recovered::read(&path) {
-            Ok(Some(recovered)) => Ok(Some(Found { path, recovered })),
+            Ok(Some(recovered)) => Ok(Some(Found {
+                saved: modified(map_path),
+                autosaved: modified(&path),
+                path,
+                recovered,
+            })),
             Ok(None) | Err(JournalError::InUse) => Ok(None),
             Err(err) => Err(err),
         }
@@ -199,7 +240,7 @@ impl Recovery {
         else {
             return Vec::new();
         };
-        let mut found: Vec<(SystemTime, Found)> = entries
+        let mut found: Vec<Found> = entries
             .filter_map(Result::ok)
             .map(|entry| entry.path())
             .filter(|path| path.extension().is_some_and(|ext| ext == EXTENSION))
@@ -208,15 +249,18 @@ impl Recovery {
                 if !matches!(recovered.base, JournalBase::Unsaved { .. }) {
                     return None;
                 }
-                let modified = path
-                    .metadata()
-                    .and_then(|meta| meta.modified())
-                    .unwrap_or(SystemTime::UNIX_EPOCH);
-                Some((modified, Found { path, recovered }))
+                let autosaved = modified(&path);
+                Some(Found {
+                    path,
+                    recovered,
+                    saved: None,
+                    autosaved,
+                })
             })
             .collect();
-        found.sort_by_key(|(modified, _)| std::cmp::Reverse(*modified));
-        found.into_iter().map(|(_, found)| found).collect()
+        // Unreadable times sort last.
+        found.sort_by_key(|found| std::cmp::Reverse(found.autosaved));
+        found
     }
 }
 
@@ -247,6 +291,52 @@ pub(crate) fn recovered_copy_path(path: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_times_line_says_when_the_file_was_saved_and_the_changes_autosaved() {
+        let now = SystemTime::UNIX_EPOCH + Duration::from_secs(100_000_000);
+        let ago = |s| Some(now - Duration::from_secs(s));
+        assert_eq!(
+            times_text(now, ago(2 * 86_400), ago(5 * 60)).as_deref(),
+            Some("Last saved 2 days ago · changes autosaved 5 minutes ago")
+        );
+        // A Map never saved has only the journal's time.
+        assert_eq!(
+            times_text(now, None, ago(10)).as_deref(),
+            Some("Changes autosaved just now")
+        );
+        // A time that can't be read is left out.
+        assert_eq!(
+            times_text(now, ago(3600), None).as_deref(),
+            Some("Last saved 1 hour ago")
+        );
+        assert_eq!(times_text(now, None, None), None);
+    }
+
+    #[test]
+    fn a_journal_found_beside_a_map_file_has_both_file_times() {
+        let dir = tempfile::tempdir().unwrap();
+        let map_path = dir.path().join("Coast.ssmap");
+        let canvas = starscript_core::Canvas::new(
+            64,
+            64,
+            starscript_core::Scale::new(1.0, starscript_core::DistanceUnit::Miles),
+        );
+        starscript_core::file::MapFile::create(&map_path, &Map::new(canvas), None).unwrap();
+        let base = JournalBase::File {
+            generation: Uuid::nil(),
+        };
+        drop(Journal::create(&recovery_path(&map_path), &base, &[]).unwrap());
+        let found = Recovery::find_beside(&map_path).unwrap().unwrap();
+        assert_eq!(found.saved, modified(&map_path));
+        assert_eq!(found.autosaved, modified(&found.path));
+        assert!(found.saved.is_some() && found.autosaved.is_some());
+        // No Map file to read a time from: only the journal's is given.
+        std::fs::remove_file(&map_path).unwrap();
+        let found = Recovery::find_beside(&map_path).unwrap().unwrap();
+        assert_eq!(found.saved, None);
+        assert!(found.autosaved.is_some());
+    }
 
     #[test]
     fn recovered_copies_take_the_first_free_name() {

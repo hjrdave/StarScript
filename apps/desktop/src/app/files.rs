@@ -1,5 +1,7 @@
 //! Map files: opening, saving, the Recovery journal and what a crash left behind.
 
+use std::time::SystemTime;
+
 use super::*;
 use crate::open_tabs::OpenTabs;
 use crate::{dialog, document, new_map, recovery};
@@ -371,6 +373,8 @@ impl DesktopApp {
             return;
         };
         let name = tab.document.name();
+        let (RecoveryPrompt::Replay(found) | RecoveryPrompt::Copy { found, .. }) = prompt;
+        let times = found.times(SystemTime::now());
         let (text, recover) = match prompt {
             RecoveryPrompt::Replay(_) => (
                 format!(
@@ -388,7 +392,7 @@ impl DesktopApp {
                 "Save Recovered Copy",
             ),
         };
-        let Some(choice) = recovery_modal(ctx, &text, recover) else {
+        let Some(choice) = recovery_modal(ctx, &text, times.as_deref(), recover) else {
             return;
         };
         let Some(prompt) = self.tab_mut().and_then(|tab| tab.recovery_prompt.take()) else {
@@ -419,7 +423,12 @@ impl DesktopApp {
             return;
         }
         let text = "A Map that was never saved wasn’t closed properly. Recover it?";
-        let Some(choice) = recovery_modal(ctx, text, "Recover") else {
+        let times = self
+            .app
+            .unsaved
+            .prompt()
+            .and_then(|found| found.times(SystemTime::now()));
+        let Some(choice) = recovery_modal(ctx, text, times.as_deref(), "Recover") else {
             return;
         };
         let Some(found) = self.app.unsaved.take_prompt() else {
@@ -479,11 +488,22 @@ enum RecoveryChoice {
     Later,
 }
 
-/// Shows the Recovery dialog with `text` and a `recover` button.
-fn recovery_modal(ctx: &egui::Context, text: &str, recover: &str) -> Option<RecoveryChoice> {
+/// Shows the Recovery dialog with `text`, the `times` line under it if there is one, and a
+/// `recover` button.
+fn recovery_modal(
+    ctx: &egui::Context,
+    text: &str,
+    times: Option<&str>,
+    recover: &str,
+) -> Option<RecoveryChoice> {
     let mut choice = None;
     let shown = dialog::show(ctx, "recovery", "Recover unsaved changes", 420.0, |ui| {
         ui.label(text);
+        if let Some(times) = times {
+            ui.add_space(4.0);
+            let secondary = theme::palette(ui.ctx()).text_secondary;
+            ui.label(egui::RichText::new(times).color(secondary));
+        }
         dialog::buttons(ui, |ui| {
             if dialog::primary_button(ui, true, recover).clicked() {
                 choice = Some(RecoveryChoice::Recover);
