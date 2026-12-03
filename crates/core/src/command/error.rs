@@ -148,6 +148,9 @@ pub enum CommandError {
     /// The Label has a value out of range.
     #[error("invalid Label: {0}")]
     InvalidLabel(&'static str),
+    /// The Label overrides nothing of its style, so there is nothing to write into it.
+    #[error("{0} overrides nothing of its Label style")]
+    NoLabelOverrides(Id),
     /// No Label style has this id.
     #[error("no Label style has id {0}")]
     NoLabelStyle(Id),

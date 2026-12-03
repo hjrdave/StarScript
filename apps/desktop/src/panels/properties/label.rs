@@ -40,22 +40,11 @@ impl PropertiesPanel {
         id: Id,
         label: &Label,
     ) {
-        let overrides = [
-            label.font.is_some(),
-            label.size.is_some(),
-            label.letter_spacing.is_some(),
-            label.line_height.is_some(),
-            label.arch.is_some(),
-            label.all_caps.is_some(),
-            label.fill.is_some(),
-            label.opacity.is_some(),
-            label.halo.is_some(),
-        ]
-        .into_iter()
-        .filter(|&overridden| overridden)
-        .count();
+        let overrides = label.has_overrides();
+        let locked = editor.map().is_locked(id);
         let mut restyled = None;
         let mut reset = false;
+        let mut update_style = false;
         prop_widgets::divider_section(
             ui,
             "Text",
@@ -74,8 +63,15 @@ impl PropertiesPanel {
             ui,
             "Typography",
             |ui| {
-                if overrides > 0 {
+                if overrides {
                     reset = icons::icon_button(ui, Icon::Reset, "Reset overrides").clicked();
+                    // Writes the overrides into the style, so it looks like this Label.
+                    ui.add_enabled_ui(!locked, |ui| {
+                        update_style = icons::icon_button(ui, Icon::UpdateStyle, "Update style")
+                            .on_hover_text("Make the Label style look like this Label")
+                            .on_disabled_hover_text("Unlock the Label first to update its style")
+                            .clicked();
+                    });
                 }
             },
             |ui| {
@@ -85,7 +81,7 @@ impl PropertiesPanel {
                 self.label_typography(ui, editor, &ctx, &mut next);
             },
         );
-        if restyled.is_none() && !reset {
+        if restyled.is_none() && !reset && !update_style {
             prop_widgets::divider_section(
                 ui,
                 "Fill",
@@ -119,7 +115,9 @@ impl PropertiesPanel {
                 ..label.clone()
             });
         }
-        if let Some(next) = restyled {
+        if update_style {
+            let _ = editor.run(Command::UpdateLabelStyle { id });
+        } else if let Some(next) = restyled {
             let _ = editor.run(Command::SetLabel {
                 id,
                 label: Box::new(next),

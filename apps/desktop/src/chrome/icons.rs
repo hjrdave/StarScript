@@ -164,6 +164,7 @@ icons! {
     AllCaps, "All caps", "all-caps";
     Shuffle, "Shuffle", "shuffle";
     Replace, "Replace", "replace";
+    UpdateStyle, "Update style", "update-style";
     FlipHorizontal, "Flip horizontal", "flip-horizontal";
     FlipVertical, "Flip vertical", "flip-vertical";
     Rotate, "Rotate", "rotate";

@@ -84,6 +84,32 @@ pub(super) fn set_label_style(map: &Map, style: &LabelStyle) -> Result<Vec<Op>, 
     Ok(vec![set_label_styles(map, list)])
 }
 
+pub(super) fn update_label_style(map: &Map, id: Id) -> Result<Vec<Op>, CommandError> {
+    let Node::Object(Object {
+        kind: ObjectKind::Label(label),
+        ..
+    }) = existing(map, id)?
+    else {
+        return Err(CommandError::NotALabel(id));
+    };
+    unlocked(map, id)?;
+    if !label.has_overrides() {
+        return Err(CommandError::NoLabelOverrides(id));
+    }
+    let mut list = map.label_styles().to_vec();
+    let style = list
+        .iter_mut()
+        .find(|style| style.id == label.style)
+        .ok_or(CommandError::NoLabelStyle(label.style))?;
+    let mut label = label.clone();
+    label.lift_overrides(style);
+    valid_label_style(style)?;
+    Ok(vec![
+        set_label_styles(map, list),
+        set(id, Property::Label(label)),
+    ])
+}
+
 pub(super) fn delete_label_style(map: &Map, id: Id) -> Result<Vec<Op>, CommandError> {
     if id == LabelStyle::DEFAULT_ID {
         return Err(CommandError::DefaultLabelStyle);

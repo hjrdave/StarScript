@@ -395,3 +395,114 @@ fn used_font_families_lists_each_family_once() {
     assert!(used.contains("Test Serif") && used.contains("Test Sans"));
     assert!(used.contains(&default_family));
 }
+
+fn own_label(map: &Map, id: Id) -> Label {
+    match map.node(id) {
+        Some(starscript_core::Node::Object(object)) => match &object.kind {
+            starscript_core::ObjectKind::Label(label) => (**label).clone(),
+            _ => panic!("not a Label"),
+        },
+        _ => panic!("not an Object"),
+    }
+}
+
+#[test]
+fn update_style_writes_a_labels_overrides_into_its_style_as_one_undo_step() {
+    let (mut map, group) = map_with_group();
+    let realm = style("Realm", 80.0);
+    map.execute(&Command::CreateLabelStyle {
+        style: realm.clone(),
+    })
+    .unwrap();
+    let red = Color::rgb(200, 0, 0);
+    let source = place(
+        &mut map,
+        group,
+        Label {
+            style: realm.id,
+            size: Some(120.0),
+            fill: Some(red),
+            ..Label::default()
+        },
+    );
+    let follower = place(
+        &mut map,
+        group,
+        Label {
+            style: realm.id,
+            ..Label::default()
+        },
+    );
+    let own_size = place(
+        &mut map,
+        group,
+        Label {
+            style: realm.id,
+            size: Some(30.0),
+            ..Label::default()
+        },
+    );
+    let before = map.resolved_label(source).unwrap();
+    let style_before = map.label_styles().get(realm.id).unwrap().clone();
+
+    let mut history = History::default();
+    history
+        .execute_step(&mut map, &Command::UpdateLabelStyle { id: source }, vec![])
+        .unwrap();
+    assert_eq!(history.undo_len(), 1);
+    assert_eq!(
+        Command::UpdateLabelStyle { id: source }.label(),
+        "Update Label style"
+    );
+    // The style has the Label's values, and the Label no longer overrides them.
+    let updated = map.label_styles().get(realm.id).unwrap();
+    assert_eq!((updated.size, updated.fill), (120.0, red));
+    assert_eq!(updated.name, "Realm");
+    assert!(!own_label(&map, source).has_overrides());
+    assert_eq!(map.resolved_label(source).unwrap(), before);
+    // Others following the style pick it up; an override of their own still wins.
+    let followed = map.resolved_label(follower).unwrap();
+    assert_eq!((followed.size, followed.fill), (120.0, red));
+    let kept = map.resolved_label(own_size).unwrap();
+    assert_eq!((kept.size, kept.fill), (30.0, red));
+
+    // Undo puts the style and the Label's overrides back together.
+    history.undo(&mut map).unwrap();
+    assert_eq!(map.label_styles().get(realm.id).unwrap(), &style_before);
+    let label = own_label(&map, source);
+    assert_eq!((label.size, label.fill), (Some(120.0), Some(red)));
+    assert_eq!(map.resolved_label(follower).unwrap().size, 80.0);
+}
+
+#[test]
+fn update_style_is_refused_for_a_locked_label_one_with_no_overrides_and_not_a_label() {
+    let (mut map, group) = map_with_group();
+    let plain = place(&mut map, group, Label::default());
+    assert!(matches!(
+        map.execute(&Command::UpdateLabelStyle { id: plain }),
+        Err(starscript_core::CommandError::NoLabelOverrides(id)) if id == plain
+    ));
+    let sized = place(
+        &mut map,
+        group,
+        Label {
+            size: Some(99.0),
+            ..Label::default()
+        },
+    );
+    map.execute(&Command::SetLocked {
+        id: sized,
+        locked: true,
+    })
+    .unwrap();
+    let styles = map.label_styles().clone();
+    assert!(
+        map.execute(&Command::UpdateLabelStyle { id: sized })
+            .is_err()
+    );
+    assert_eq!(map.label_styles(), &styles);
+    assert!(matches!(
+        map.execute(&Command::UpdateLabelStyle { id: group }),
+        Err(starscript_core::CommandError::NotALabel(_))
+    ));
+}

@@ -508,6 +508,13 @@ pub enum Command {
         /// The style as it should be, found by its id.
         style: LabelStyle,
     },
+    /// Writes every setting a Label overrides into its Label style and clears those overrides,
+    /// as one edit: the Label looks the same, and every other Label following the style takes
+    /// the new values unless it overrides the same setting.
+    UpdateLabelStyle {
+        /// The Label whose overrides go into its style.
+        id: Id,
+    },
     /// Deletes a Label style other than the default. Labels that follow it get its values as
     /// overrides and move to the default style, so nothing changes on the Canvas.
     DeleteLabelStyle {
@@ -682,6 +689,7 @@ impl Command {
             Command::CreateLabelStyle { .. } => "Add Label Style",
             Command::RenameLabelStyle { .. } => "Rename Label Style",
             Command::SetLabelStyle { .. } => "Edit Label Style",
+            Command::UpdateLabelStyle { .. } => "Update Label style",
             Command::DeleteLabelStyle { .. } => "Delete Label Style",
             Command::CreateStamp { .. } => "Add Stamp",
             Command::SetStamp { .. } => "Edit Stamp",
@@ -823,17 +831,13 @@ impl Command {
             Command::SetDefaultRoughness { roughness } => {
                 defaults::set_default_roughness(map, roughness)
             }
-            Command::CreateLabel {
-                id,
-                parent,
-                index,
-                label,
-            } => label::create_label(map, *id, *parent, *index, label),
-            Command::SetLabel { id, label } => label::set_label(map, *id, label),
-            Command::CreateLabelStyle { style } => label::create_label_style(map, style),
-            Command::RenameLabelStyle { id, name } => label::rename_label_style(map, *id, name),
-            Command::SetLabelStyle { style } => label::set_label_style(map, style),
-            Command::DeleteLabelStyle { id } => label::delete_label_style(map, *id),
+            Command::CreateLabel { .. }
+            | Command::SetLabel { .. }
+            | Command::CreateLabelStyle { .. }
+            | Command::RenameLabelStyle { .. }
+            | Command::SetLabelStyle { .. }
+            | Command::UpdateLabelStyle { .. }
+            | Command::DeleteLabelStyle { .. } => self.compile_label(map),
             Command::CreateStamp {
                 id,
                 parent,
@@ -844,6 +848,25 @@ impl Command {
             Command::PlaceStamps { parent, stamps } => stamp::place_stamps(map, *parent, stamps),
             Command::EmbedAssets { assets, fonts } => embed::embed_assets(map, assets, fonts),
             Command::UpdateFromPack { assets } => embed::update_from_pack(map, assets),
+        }
+    }
+
+    /// [`Command::compile`] for the Label and Label style Commands.
+    fn compile_label(&self, map: &Map) -> Result<Vec<Op>, CommandError> {
+        match self {
+            Command::CreateLabel {
+                id,
+                parent,
+                index,
+                label,
+            } => label::create_label(map, *id, *parent, *index, label),
+            Command::SetLabel { id, label } => label::set_label(map, *id, label),
+            Command::CreateLabelStyle { style } => label::create_label_style(map, style),
+            Command::RenameLabelStyle { id, name } => label::rename_label_style(map, *id, name),
+            Command::SetLabelStyle { style } => label::set_label_style(map, style),
+            Command::UpdateLabelStyle { id } => label::update_label_style(map, *id),
+            Command::DeleteLabelStyle { id } => label::delete_label_style(map, *id),
+            _ => unreachable!("compile passes only Label Commands here"),
         }
     }
 }
