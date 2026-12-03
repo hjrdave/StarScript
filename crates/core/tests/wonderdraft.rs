@@ -286,3 +286,84 @@ fn it_will_not_write_over_a_folder_that_holds_something() {
     let empty = tempfile::tempdir().unwrap();
     import.write(empty.path()).unwrap();
 }
+
+/// A Wonderdraft folder is as untrusted as a pack folder (#637 finding 12): the import must
+/// not read or copy a file from outside it through a link.
+#[cfg(unix)]
+mod links {
+    use super::*;
+    use std::os::unix::fs::symlink;
+
+    fn refused_as_link(src: &Path) {
+        assert!(
+            matches!(plan_import(src), Err(WonderdraftError::Link { .. })),
+            "{:?}",
+            plan_import(src)
+        );
+    }
+
+    #[test]
+    fn a_linked_png_is_refused() {
+        let src = tempfile::tempdir().unwrap();
+        let pack = wonderdraft_pack(src.path());
+        let outside = tempfile::tempdir().unwrap();
+        put(&outside.path().join("secret.png"), &png(10, 10));
+        symlink(
+            outside.path().join("secret.png"),
+            pack.join("sprites/trees/Oak Trees/oak3.png"),
+        )
+        .unwrap();
+        refused_as_link(src.path());
+    }
+
+    #[test]
+    fn a_linked_folder_is_refused_without_walking_it() {
+        let src = tempfile::tempdir().unwrap();
+        let pack = wonderdraft_pack(src.path());
+        // Two links back up: walking them would branch without end.
+        let sprites = pack.join("sprites");
+        symlink(&sprites, sprites.join("trees/loop-a")).unwrap();
+        symlink(&sprites, sprites.join("trees/loop-b")).unwrap();
+        refused_as_link(src.path());
+    }
+
+    #[test]
+    fn a_sprites_folder_elsewhere_is_refused() {
+        let src = tempfile::tempdir().unwrap();
+        let elsewhere = tempfile::tempdir().unwrap();
+        let real = wonderdraft_pack(elsewhere.path());
+        let pack = src.path().join("Linked Pack");
+        fs::create_dir(&pack).unwrap();
+        symlink(real.join("sprites"), pack.join("sprites")).unwrap();
+        refused_as_link(&pack);
+    }
+
+    #[test]
+    fn a_linked_settings_file_is_refused() {
+        let src = tempfile::tempdir().unwrap();
+        let pack = wonderdraft_pack(src.path());
+        let outside = tempfile::tempdir().unwrap();
+        put(&outside.path().join("x"), b"{}");
+        let symbols = pack.join("sprites/mountains/High Mountains/.wonderdraft_symbols");
+        fs::remove_file(&symbols).unwrap();
+        symlink(outside.path().join("x"), &symbols).unwrap();
+        refused_as_link(src.path());
+    }
+
+    #[test]
+    fn a_png_swapped_for_a_link_after_planning_is_not_copied() {
+        let src = tempfile::tempdir().unwrap();
+        let pack = wonderdraft_pack(src.path());
+        let import = plan_import(src.path()).unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        put(&outside.path().join("secret.png"), &png(10, 10));
+        let oak = pack.join("sprites/trees/Oak Trees/oak1.png");
+        fs::remove_file(&oak).unwrap();
+        symlink(outside.path().join("secret.png"), &oak).unwrap();
+        let dest = tempfile::tempdir().unwrap();
+        assert!(matches!(
+            import.write(dest.path()),
+            Err(WonderdraftError::Link { .. })
+        ));
+    }
+}

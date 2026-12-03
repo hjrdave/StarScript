@@ -21,14 +21,20 @@
 //! [`WonderdraftImport::write`] writes them. Each PNG becomes one Asset, and each symbol set a
 //! Variant group. What can't be carried over (the licence, offsets, other folders) is listed
 //! in [`WonderdraftImport::warnings`] for the author to finish by hand.
+//!
+//! A Wonderdraft folder is as untrusted as a pack folder (#637 finding 12): the import refuses
+//! a link anywhere in it, so it never reads or copies a file from outside the folder, and the
+//! art may be no more than [`MAX_PACK_FILES`] files or [`MAX_PACK_BYTES`] in all.
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use super::manage::{MAX_PACK_BYTES, MAX_PACK_FILES};
 use super::{PACK_MANIFEST, is_valid_id};
 
 /// The licence written for a pack whose licence isn't known, for the author to replace.
@@ -39,6 +45,22 @@ const SYMBOLS_FILE: &str = ".wonderdraft_symbols";
 
 /// The Wonderdraft folder whose art is imported.
 const SPRITES: &str = "sprites";
+
+/// The largest `.wonderdraft_symbols` read. Real ones are a line of JSON; a bigger one is read
+/// as having no settings.
+const MAX_SYMBOLS_BYTES: u64 = 64 * 1024;
+
+/// The most art an import may copy.
+#[derive(Clone, Copy)]
+struct Limits {
+    bytes: u64,
+    files: usize,
+}
+
+const LIMITS: Limits = Limits {
+    bytes: MAX_PACK_BYTES,
+    files: MAX_PACK_FILES,
+};
 
 /// Why a Wonderdraft pack could not be imported.
 #[derive(Debug, Error)]
@@ -75,6 +97,19 @@ pub enum WonderdraftError {
         /// The folder.
         path: PathBuf,
     },
+    /// A file or folder in the pack is a link, or the `sprites` folder is outside the folder
+    /// given. A link could make the import copy a file from anywhere on disk into the pack.
+    #[error("{} is a link; a Wonderdraft pack must hold its files itself", path.display())]
+    Link {
+        /// The link.
+        path: PathBuf,
+    },
+    /// The art is bigger than [`MAX_PACK_BYTES`] in all.
+    #[error("the pack's art is more than {MAX_PACK_BYTES} bytes, the most a pack can be")]
+    TooLarge,
+    /// The pack has more than [`MAX_PACK_FILES`] PNGs.
+    #[error("the pack has more than {MAX_PACK_FILES} PNGs")]
+    TooManyFiles,
     /// The manifest could not be written as TOML.
     #[error("the pack.toml could not be written: {0}")]
     Toml(#[from] toml::ser::Error),
@@ -117,6 +152,10 @@ impl WonderdraftImport {
             }
         }
         for (from, to) in &self.files {
+            // Checked again: the file may have been swapped for a link since the plan.
+            if is_link(from)? {
+                return Err(WonderdraftError::Link { path: from.clone() });
+            }
             let to = dest.join(to);
             if let Some(folder) = to.parent() {
                 fs::create_dir_all(folder).map_err(WonderdraftError::io(folder))?;
@@ -181,6 +220,10 @@ struct AssetSection {
 /// Works out the Asset pack for the Wonderdraft pack in `src`: the pack folder itself (the one
 /// holding `sprites`), or a folder holding exactly one, such as an unzipped `assets/`.
 pub fn plan_import(src: &Path) -> Result<WonderdraftImport, WonderdraftError> {
+    plan_within(src, LIMITS)
+}
+
+fn plan_within(src: &Path, limits: Limits) -> Result<WonderdraftImport, WonderdraftError> {
     let root = pack_root(src)?;
     let (pack_id, name) = id_and_name(&root)?;
     let mut warnings = vec![format!(
@@ -198,8 +241,10 @@ pub fn plan_import(src: &Path) -> Result<WonderdraftImport, WonderdraftError> {
         }
     }
     let sprites = root.join(SPRITES);
+    check_inside(src, &sprites)?;
     let mut art = Vec::new();
-    collect_art(&sprites, &sprites, &mut art)?;
+    let mut bytes = 0;
+    collect_art(&sprites, &sprites, &mut art, &mut bytes, limits)?;
     if art.is_empty() {
         return Err(WonderdraftError::NoArt { path: root });
     }
@@ -362,19 +407,59 @@ fn natural_key(text: &str) -> Vec<(String, u64)> {
     key
 }
 
-/// Every PNG under `folder`, at any depth, with its category and symbol set.
-fn collect_art(sprites: &Path, folder: &Path, art: &mut Vec<Art>) -> Result<(), WonderdraftError> {
+/// Whether `path` is a symbolic link (not following it).
+fn is_link(path: &Path) -> Result<bool, WonderdraftError> {
+    let meta = fs::symlink_metadata(path).map_err(WonderdraftError::io(path))?;
+    Ok(meta.file_type().is_symlink())
+}
+
+/// Refuses `sprites` unless it is a real folder inside `src` once links are resolved, so a
+/// pack folder or `sprites` folder that links elsewhere is not read.
+fn check_inside(src: &Path, sprites: &Path) -> Result<(), WonderdraftError> {
+    let base = src.canonicalize().map_err(WonderdraftError::io(src))?;
+    let real = sprites
+        .canonicalize()
+        .map_err(WonderdraftError::io(sprites))?;
+    if is_link(sprites)? || !real.starts_with(&base) {
+        return Err(WonderdraftError::Link {
+            path: sprites.to_owned(),
+        });
+    }
+    Ok(())
+}
+
+/// Every PNG under `folder`, at any depth, with its category and symbol set. `bytes` adds up
+/// their sizes against `limits`. A link anywhere refuses the import, and a PNG that is not a
+/// plain file (a device or pipe) is skipped.
+fn collect_art(
+    sprites: &Path,
+    folder: &Path,
+    art: &mut Vec<Art>,
+    bytes: &mut u64,
+    limits: Limits,
+) -> Result<(), WonderdraftError> {
     for path in sorted_entries(folder)? {
-        if path.is_dir() {
-            collect_art(sprites, &path, art)?;
+        let meta = fs::symlink_metadata(&path).map_err(WonderdraftError::io(&path))?;
+        if meta.file_type().is_symlink() {
+            return Err(WonderdraftError::Link { path });
+        }
+        if meta.is_dir() {
+            collect_art(sprites, &path, art, bytes, limits)?;
             continue;
         }
         let png = path
             .extension()
             .is_some_and(|ext| ext.eq_ignore_ascii_case("png"));
-        let (Ok(inside), true) = (path.strip_prefix(sprites), png) else {
+        let (Ok(inside), true, true) = (path.strip_prefix(sprites), png, meta.is_file()) else {
             continue;
         };
+        if art.len() == limits.files {
+            return Err(WonderdraftError::TooManyFiles);
+        }
+        *bytes = bytes.saturating_add(meta.len());
+        if *bytes > limits.bytes {
+            return Err(WonderdraftError::TooLarge);
+        }
         let set = inside.parent().map(Path::to_owned).unwrap_or_default();
         let category = inside
             .components()
@@ -400,10 +485,19 @@ fn collect_art(sprites: &Path, folder: &Path, art: &mut Vec<Art>) -> Result<(), 
 /// one.
 fn read_symbol_set(folder: &Path) -> Result<SymbolSet, WonderdraftError> {
     let path = folder.join(SYMBOLS_FILE);
-    if !path.is_file() {
+    let Ok(meta) = fs::symlink_metadata(&path) else {
+        return Ok(SymbolSet::default());
+    };
+    if meta.file_type().is_symlink() {
+        return Err(WonderdraftError::Link { path });
+    }
+    if !meta.is_file() || meta.len() > MAX_SYMBOLS_BYTES {
         return Ok(SymbolSet::default());
     }
-    let text = fs::read_to_string(&path).map_err(WonderdraftError::io(&path))?;
+    let mut text = String::new();
+    fs::File::open(&path)
+        .and_then(|file| file.take(MAX_SYMBOLS_BYTES).read_to_string(&mut text))
+        .map_err(WonderdraftError::io(&path))?;
     Ok(serde_json::from_str(&text).unwrap_or_default())
 }
 
@@ -478,7 +572,11 @@ fn civil_date(days: i64) -> [i64; 3] {
 /// The width of the PNG at `path`, from its header, in Canvas units: Wonderdraft draws a
 /// symbol a pixel to a map pixel, and a Canvas unit is a pixel of the Map at 100%.
 fn png_width(path: &Path) -> Result<f64, WonderdraftError> {
-    let bytes = fs::read(path).map_err(WonderdraftError::io(path))?;
+    // Only the header: the art is copied, not decoded, and may be large.
+    let mut bytes = Vec::with_capacity(24);
+    fs::File::open(path)
+        .and_then(|file| file.take(24).read_to_end(&mut bytes))
+        .map_err(WonderdraftError::io(path))?;
     // The signature, then the IHDR chunk's length and type, then the width.
     let width = bytes
         .get(16..20)
@@ -492,6 +590,65 @@ fn png_width(path: &Path) -> Result<f64, WonderdraftError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A one-set Wonderdraft pack in `root` with `count` PNGs of `size` bytes each.
+    fn pack_of(root: &Path, count: usize, size: usize) -> PathBuf {
+        let pack = root.join("Small Pack");
+        let set = pack.join("sprites/trees/Oak");
+        fs::create_dir_all(&set).unwrap();
+        let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\0\x10\0\0\0\x10".to_vec();
+        png.resize(size.max(png.len()), 0);
+        for i in 0..count {
+            fs::write(set.join(format!("oak{i}.png")), &png).unwrap();
+        }
+        pack
+    }
+
+    #[test]
+    fn the_art_is_capped_by_count_and_by_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let pack = pack_of(dir.path(), 3, 100);
+        let fits = Limits {
+            bytes: 300,
+            files: 3,
+        };
+        assert_eq!(plan_within(&pack, fits).unwrap().files.len(), 3);
+        let few = Limits { files: 2, ..fits };
+        assert!(matches!(
+            plan_within(&pack, few),
+            Err(WonderdraftError::TooManyFiles)
+        ));
+        let small = Limits { bytes: 299, ..fits };
+        assert!(matches!(
+            plan_within(&pack, small),
+            Err(WonderdraftError::TooLarge)
+        ));
+    }
+
+    #[test]
+    fn an_oversized_settings_file_is_read_as_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let pack = pack_of(dir.path(), 1, 30);
+        let mut big = br#"{"name": "Named"}"#.to_vec();
+        big.resize(usize::try_from(MAX_SYMBOLS_BYTES).unwrap() + 1, b' ');
+        let set = pack.join("sprites/trees/Oak");
+        fs::write(set.join(SYMBOLS_FILE), &big).unwrap();
+        assert_eq!(read_symbol_set(&set).unwrap().name, None);
+        big.truncate(usize::try_from(MAX_SYMBOLS_BYTES).unwrap());
+        fs::write(set.join(SYMBOLS_FILE), &big).unwrap();
+        assert_eq!(
+            read_symbol_set(&set).unwrap().name.as_deref(),
+            Some("Named")
+        );
+    }
+
+    #[test]
+    fn the_width_comes_from_the_header_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let pack = pack_of(dir.path(), 1, 4096);
+        let png = pack.join("sprites/trees/Oak/oak0.png");
+        assert_eq!(png_width(&png).unwrap(), 16.0);
+    }
 
     #[test]
     fn slugs_are_valid_ids() {
