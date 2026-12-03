@@ -148,11 +148,13 @@ impl Editor {
     }
 
     /// Places the selected Asset (or a random member of its Variant group) as a Stamp at
-    /// `position` where new Objects go ([`Self::placement_parent`]), as one Undo step, and selects it. Does nothing when no
+    /// `position`, at the Stamp tool's scale ([`Self::stamp_scale`]), where new Objects go
+    /// ([`Self::placement_parent`]), as one Undo step, and selects it. Does nothing when no
     /// Asset is selected. The Stamp is named after the selected Asset ([`Self::stamp_names`]).
     pub fn place_stamp(&mut self, position: [f64; 2]) -> Option<Id> {
         let asset = self.placement_asset()?;
         let name = self.placement_name()?;
+        let scale = self.stamp_scale;
         let id = Id::new();
         self.end_open_gesture();
         self.in_gesture("Add Stamp", |g| {
@@ -160,7 +162,10 @@ impl Editor {
             let mut stamps = vec![PlacedStamp {
                 id,
                 name: None,
-                stamp: Stamp::new(asset, position),
+                stamp: Stamp {
+                    scale,
+                    ..Stamp::new(asset, position)
+                },
             }];
             g.editor.stamp_names(&name, &mut stamps);
             let created = g.run(Command::PlaceStamps { parent, stamps });
@@ -174,7 +179,8 @@ impl Editor {
         Some(id)
     }
 
-    /// Finishes a scatter brush stroke: scatters Stamps of the selected Asset along `points` into
+    /// Finishes a scatter brush stroke: scatters Stamps of the selected Asset, at the Stamp tool's
+    /// scale varied by Size jitter, along `points` into
     /// a new Group, made where new Objects go ([`Self::placement_parent`]), as one Undo step
     /// ([`scatter::scatter_command`], ADR 0022). The Group and each Stamp are named after the
     /// selected Asset, `<Asset name>-<count>`, the Group counted with Groups and the Stamps with
@@ -195,6 +201,7 @@ impl Editor {
         self.end_open_gesture();
         let brush = self.scatter.clone();
         let radius = self.brush_size / 2.0;
+        let scale = self.stamp_scale;
         let placed = self.in_gesture("Scatter Stamps", |g| {
             let group = Id::new();
             let count = g.editor.map.next_count(&name, Counted::Groups);
@@ -208,7 +215,10 @@ impl Editor {
                 return Err(());
             }
             let parent = Some(group);
-            let base = Stamp::new(selected, [0.0, 0.0]);
+            let base = Stamp {
+                scale,
+                ..Stamp::new(selected, [0.0, 0.0])
+            };
             let command = scatter::scatter_command(
                 &brush,
                 ScatterStroke {
