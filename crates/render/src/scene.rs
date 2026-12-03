@@ -2711,6 +2711,30 @@ mod tests {
         assert_same_content(&content, &fresh);
     }
 
+    /// Builds `scene`'s content until no background rings are left to draw, waking when
+    /// `landed` says some landed. Waits on that, not on a time or a count of landings, which a
+    /// busy machine can miss; fails after a minute rather than hang.
+    fn settle(
+        scene: &mut MapScene,
+        map: &Map,
+        roughness: &mut RoughnessCache,
+        landed: &std::sync::mpsc::Receiver<()>,
+    ) -> Content {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        loop {
+            let content = scene.content(map, roughness);
+            if !scene.rings_pending() {
+                return content;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the rings land within a minute"
+            );
+            // A landing wakes the loop; the timeout only covers a wake-up it missed.
+            let _ = landed.recv_timeout(std::time::Duration::from_millis(100));
+        }
+    }
+
     #[test]
     fn rings_that_land_after_an_edit_patch_only_that_landmass() {
         let (mut map, lands) = map_with_land();
@@ -2725,17 +2749,9 @@ mod tests {
             let _ = sender.lock().unwrap().send(());
         });
         let mut roughness = RoughnessCache::new();
-        // Let every Landmass's rings land.
-        for _ in 0..30 {
-            scene.content(&map, &mut roughness);
-            if landed
-                .recv_timeout(std::time::Duration::from_millis(300))
-                .is_err()
-            {
-                break;
-            }
-        }
-        let settled = scene.content(&map, &mut roughness);
+        // Every Landmass's rings land before the edit, so a late one can't pass for the
+        // edited Landmass's.
+        let settled = settle(&mut scene, &map, &mut roughness, &landed);
         let mut shore = map.shore(lands[1]).unwrap().clone();
         shore.ripples.spacing += 7.0;
         map.execute(&Command::SetShore {
@@ -2744,10 +2760,8 @@ mod tests {
         })
         .unwrap();
         scene.content(&map, &mut roughness);
-        landed
-            .recv_timeout(std::time::Duration::from_secs(30))
-            .expect("the moved Landmass's rings land");
-        let after = scene.content(&map, &mut roughness);
+        assert!(scene.rings_pending(), "the edit asks for new rings");
+        let after = settle(&mut scene, &map, &mut roughness, &landed);
         let fresh = MapScene::new(Fonts::bundled()).content(&map, &mut RoughnessCache::new());
         assert_same_content(&after, &fresh);
         let first_path = |content: &Content, id: Id| {
