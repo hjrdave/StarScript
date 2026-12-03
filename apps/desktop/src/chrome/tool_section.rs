@@ -4,7 +4,7 @@
 //! [`tool_sections`] lays them out; the Stamp's chosen Asset is [`ToolSection::stamp_asset`].
 
 use eframe::egui;
-use starscript_core::scatter::Placement;
+use starscript_core::scatter::{Placement, ScatterBrush};
 
 use crate::asset_browser::{self, ThumbArt};
 use crate::editor::{DrawMode, Editor, LandMode};
@@ -133,6 +133,23 @@ impl ToolSection {
         if response.clicked() {
             self.open_assets = true;
         }
+    }
+}
+
+/// The actions at the right end of the active tool's header: the Stamp tool's Reset, which
+/// puts all of its settings back to their defaults ([`Editor::reset_stamp_settings`]).
+pub(crate) fn header_actions(ui: &mut egui::Ui, editor: &mut Editor) {
+    if editor.active_tool != ToolId::Stamp {
+        return;
+    }
+    let reset = ui
+        .add_enabled_ui(!editor.stamp_settings_are_default(), |ui| {
+            icons::icon_button(ui, Icon::Reset, "Reset Stamp tool settings")
+        })
+        .inner
+        .clicked();
+    if reset {
+        editor.reset_stamp_settings();
     }
 }
 
@@ -364,6 +381,7 @@ pub(crate) fn scatter_sections(ui: &mut egui::Ui, editor: &mut Editor) {
         badge: None,
         action: None,
     };
+    let defaults = ScatterBrush::default();
     prop_widgets::section(ui, header("scatter", "Scatter"), |ui| {
         size(ui, editor, false);
         let brush = &mut editor.scatter;
@@ -372,12 +390,12 @@ pub(crate) fn scatter_sections(ui: &mut egui::Ui, editor: &mut Editor) {
             .decimals(1)
             .step(0.1)
             .logarithmic()
-            .default_value(8.0);
+            .default_value(defaults.density);
         prop_widgets::slider(ui, &mut brush.density, &density);
         let spacing = ScrubSpec::new("Spacing")
             .range(0.0, 2000.0)
             .slider_max(200.0)
-            .default_value(10.0);
+            .default_value(defaults.spacing);
         prop_widgets::slider(ui, &mut brush.spacing, &spacing);
         ui.label(
             egui::RichText::new("Click to place · drag to scatter")
@@ -395,14 +413,14 @@ pub(crate) fn scatter_sections(ui: &mut egui::Ui, editor: &mut Editor) {
         let spec = ScrubSpec::new("Size jitter")
             .range(0.0, 90.0)
             .unit("%")
-            .default_value(20.0);
+            .default_value(defaults.size_jitter * 100.0);
         if prop_widgets::slider(ui, &mut jitter, &spec).changed {
             brush.size_jitter = jitter / 100.0;
         }
         let tilt = ScrubSpec::new("Tilt jitter")
             .range(0.0, 180.0)
             .unit("°")
-            .default_value(0.0);
+            .default_value(defaults.rotation_jitter);
         prop_widgets::slider(ui, &mut brush.rotation_jitter, &tilt);
     });
 }

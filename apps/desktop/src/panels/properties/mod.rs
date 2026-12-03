@@ -149,7 +149,7 @@ impl PropertiesPanel {
     /// The panel's header: the active tool's icon and name with its mode chip, while the tool
     /// has settings, is not Select or nothing is selected; with Select and a selection, the
     /// "Select" beside the Select tool's icon (the breadcrumb below names the selection).
-    fn header(&self, ui: &mut egui::Ui, editor: &Editor) {
+    fn header(&self, ui: &mut egui::Ui, editor: &mut Editor) {
         let tool = editor.active_tool;
         let nothing = editor.selection().is_empty() && editor.selected_board().is_none();
         if !(crate::tool_section::has_settings(tool)
@@ -185,6 +185,7 @@ impl PropertiesPanel {
             tint,
             header.name,
             |ui| {
+                crate::tool_section::header_actions(ui, editor);
                 if let Some((text, danger)) = header.chip {
                     crate::shell::mode_chip(ui, text, danger);
                 }
@@ -255,7 +256,7 @@ impl PropertiesPanel {
                             unreachable!("matched above")
                         };
                         let title = node_name(editor.map(), id);
-                        self.object_header(ui, editor, &[id], &title, "Label");
+                        self.object_header(ui, editor, &[id], &title, "Label", |_| {});
                         egui::Frame::NONE
                             .inner_margin(egui::Margin::symmetric(theme::PANEL_INSET_X as i8, 0))
                             .show(ui, |ui| self.label_properties(ui, editor, id, &label));
@@ -273,7 +274,7 @@ impl PropertiesPanel {
                     .iter()
                     .all(|&id| matches!(editor.map().node(id), Some(Node::Object(_))));
                 if all_objects {
-                    self.object_header(ui, editor, &many, &summary, "Objects");
+                    self.object_header(ui, editor, &many, &summary, "Objects", |_| {});
                 } else {
                     heading(ui, &summary);
                 }
@@ -308,7 +309,7 @@ impl PropertiesPanel {
             ObjectKind::River(_) => "River",
             _ => "Landmass",
         };
-        self.object_header(ui, editor, &[id], &title, noun);
+        self.object_header(ui, editor, &[id], &title, noun, |_| {});
         if let ObjectKind::River(river) = &object.kind {
             self.river_section(ui, editor, id, river);
             if let Some(fill) = object.kind.fill() {

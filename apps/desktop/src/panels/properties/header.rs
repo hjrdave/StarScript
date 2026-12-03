@@ -15,7 +15,8 @@ use crate::theme;
 impl PropertiesPanel {
     /// The breadcrumb of the selected Objects `ids` with the lock button, which locks or unlocks
     /// all of them as one Undo step. `title` names them (the Object's own name for one, "3
-    /// Stamps" for several) and `noun` is what the lock button says it locks.
+    /// Stamps" for several) and `noun` is what the lock button says it locks. `actions` adds
+    /// buttons to the left of the pin.
     pub(super) fn object_header(
         &mut self,
         ui: &mut egui::Ui,
@@ -23,6 +24,7 @@ impl PropertiesPanel {
         ids: &[Id],
         title: &str,
         noun: &str,
+        actions: impl FnOnce(&mut egui::Ui),
     ) {
         let palette = theme::palette(ui.ctx());
         let map = editor.map();
@@ -87,6 +89,7 @@ impl PropertiesPanel {
                         .on_disabled_hover_text("Unlock it first to change the pin")
                         .clicked();
                 });
+                actions(ui);
             });
         });
         if toggled {
