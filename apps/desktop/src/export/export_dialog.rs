@@ -71,13 +71,18 @@ const SCALE_PRESETS: [f64; 4] = [1.0, 2.0, 4.0, 8.0];
 /// can't be made.
 pub fn memory_estimate(settings: &ExportSettings, canvas: &Canvas) -> Option<String> {
     let size = settings.output_size(canvas).ok()?;
-    let bytes = u64::from(size.width) * u64::from(size.height) * 4;
+    Some(image_memory(size.width, size.height))
+}
+
+/// What a `width` × `height` image takes in memory at 4 bytes a pixel, as text like "45 MB".
+pub(crate) fn image_memory(width: u32, height: u32) -> String {
+    let bytes = u64::from(width) * u64::from(height) * 4;
     let mib = bytes as f64 / (1024.0 * 1024.0);
-    Some(if mib >= 1024.0 {
+    if mib >= 1024.0 {
         format!("{:.1} GB", mib / 1024.0)
     } else {
         format!("{mib:.0} MB")
-    })
+    }
 }
 
 /// Whether the Scale `factor` makes an image the export can write, with `settings` otherwise.

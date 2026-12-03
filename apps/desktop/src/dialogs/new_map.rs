@@ -14,8 +14,90 @@ use crate::{dialog, file_actions, theme};
 /// The smallest and largest side of a Canvas, in nominal pixels.
 pub const SIDE_RANGE: std::ops::RangeInclusive<u32> = 256..=16384;
 
-/// What the dialog starts with.
+/// What the dialog starts with: the Standard preset.
 const DEFAULT_SIDES: (u32, u32) = (4096, 3072);
+
+/// A Canvas size offered by name, given the long side across (or square).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct SizePreset {
+    pub name: &'static str,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// The sizes the Preset menu offers, in its order.
+pub const SIZE_PRESETS: [SizePreset; 6] = [
+    SizePreset {
+        name: "HD",
+        width: 1920,
+        height: 1080,
+    },
+    SizePreset {
+        name: "4K",
+        width: 3840,
+        height: 2160,
+    },
+    SizePreset {
+        name: "Standard",
+        width: DEFAULT_SIDES.0,
+        height: DEFAULT_SIDES.1,
+    },
+    SizePreset {
+        name: "Square",
+        width: 4096,
+        height: 4096,
+    },
+    SizePreset {
+        name: "A4 at 300 DPI",
+        width: 3508,
+        height: 2480,
+    },
+    SizePreset {
+        name: "A3 at 300 DPI",
+        width: 4961,
+        height: 3508,
+    },
+];
+
+/// Which way round the Canvas is.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Orientation {
+    /// Wider than tall.
+    Landscape,
+    /// Taller than wide.
+    Portrait,
+    /// As wide as tall.
+    Square,
+}
+
+impl Orientation {
+    pub const ALL: [Orientation; 3] = [
+        Orientation::Landscape,
+        Orientation::Portrait,
+        Orientation::Square,
+    ];
+    const LABELS: [&'static str; 3] = ["Landscape", "Portrait", "Square"];
+
+    /// The orientation of a `width` × `height` Canvas.
+    pub fn of(width: u32, height: u32) -> Self {
+        match width.cmp(&height) {
+            std::cmp::Ordering::Greater => Orientation::Landscape,
+            std::cmp::Ordering::Less => Orientation::Portrait,
+            std::cmp::Ordering::Equal => Orientation::Square,
+        }
+    }
+
+    /// `width` × `height` turned this way round: the longer side across for Landscape, down
+    /// for Portrait. Square makes the height the width. A square size stays square.
+    pub fn apply(self, width: u32, height: u32) -> (u32, u32) {
+        let (long, short) = (width.max(height), width.min(height));
+        match self {
+            Orientation::Landscape => (long, short),
+            Orientation::Portrait => (short, long),
+            Orientation::Square => (width, width),
+        }
+    }
+}
 const DEFAULT_DISTANCE: f64 = 0.25;
 
 /// A new Map from the starter template, with `canvas`, and the Groups new Objects go into at
@@ -195,6 +277,45 @@ impl NewMapDialog {
         })
     }
 
+    /// The size preset the Canvas size is, either way round; `None` for a custom size.
+    pub fn preset(&self) -> Option<SizePreset> {
+        SIZE_PRESETS.into_iter().find(|preset| {
+            (preset.width, preset.height) == (self.width, self.height)
+                || (preset.height, preset.width) == (self.width, self.height)
+        })
+    }
+
+    /// Sets the Canvas size to `preset`, keeping the orientation unless the preset is square.
+    pub fn choose_preset(&mut self, preset: SizePreset) {
+        (self.width, self.height) = match Orientation::of(self.width, self.height) {
+            Orientation::Portrait => Orientation::Portrait.apply(preset.width, preset.height),
+            _ => (preset.width, preset.height),
+        };
+    }
+
+    /// The orientation of the Canvas size.
+    pub fn orientation(&self) -> Orientation {
+        Orientation::of(self.width, self.height)
+    }
+
+    /// Turns the Canvas size to `orientation`.
+    pub fn set_orientation(&mut self, orientation: Orientation) {
+        (self.width, self.height) = orientation.apply(self.width, self.height);
+    }
+
+    /// The Canvas size, width then height, in nominal pixels.
+    pub fn size(&self) -> (u32, u32) {
+        (self.width, self.height)
+    }
+
+    /// What the Canvas takes in memory at 1x, like "About 48 MB in memory".
+    pub fn memory(&self) -> String {
+        format!(
+            "About {} in memory",
+            crate::export_dialog::image_memory(self.width, self.height)
+        )
+    }
+
     /// The real-world area the Canvas covers, like "1,024 × 768 mi".
     pub fn coverage(&self) -> String {
         coverage_text(self.width, self.height, self.distance, self.unit)
@@ -224,6 +345,7 @@ impl NewMapDialog {
                 .num_columns(2)
                 .spacing([12.0, 8.0])
                 .show(ui, |ui| {
+                    self.size_rows(ui);
                     let label = ui.label("Width");
                     ui.add(
                         egui::DragValue::new(&mut self.width)
@@ -269,6 +391,7 @@ impl NewMapDialog {
                 }
                 None => {
                     ui.label(egui::RichText::new(self.coverage()).color(p.text_secondary));
+                    ui.label(egui::RichText::new(self.memory()).color(p.text_secondary));
                 }
             }
             dialog::buttons(ui, |ui| {
@@ -292,6 +415,51 @@ impl NewMapDialog {
 }
 
 impl NewMapDialog {
+    /// The Preset menu and the Orientation switch, as two rows of the settings grid.
+    fn size_rows(&mut self, ui: &mut egui::Ui) {
+        let label = ui.label("Preset");
+        let shown = match self.preset() {
+            Some(preset) => {
+                let (width, height) = self.size();
+                format!("{} · {width} × {height}", preset.name)
+            }
+            None => "Custom".to_owned(),
+        };
+        let mut chosen = None;
+        egui::ComboBox::from_id_salt("new map preset")
+            .selected_text(shown)
+            .width(220.0)
+            .show_ui(ui, |ui| {
+                for preset in SIZE_PRESETS {
+                    let text = format!("{} · {} × {}", preset.name, preset.width, preset.height);
+                    if ui
+                        .selectable_label(self.preset() == Some(preset), text)
+                        .clicked()
+                    {
+                        chosen = Some(preset);
+                    }
+                }
+            })
+            .response
+            .labelled_by(label.id);
+        if let Some(preset) = chosen {
+            self.choose_preset(preset);
+        }
+        ui.end_row();
+
+        ui.label("Orientation");
+        let mut selected = Orientation::ALL
+            .iter()
+            .position(|&o| o == self.orientation())
+            .unwrap_or(0);
+        if crate::prop_widgets::segmented(ui, &Orientation::LABELS, &mut selected)
+            && let Some(&orientation) = Orientation::ALL.get(selected)
+        {
+            self.set_orientation(orientation);
+        }
+        ui.end_row();
+    }
+
     /// The confirmation before a user template is moved to the Trash.
     fn delete_dialog(&mut self, ctx: &egui::Context) {
         let Some(index) = self.delete_prompt else {
@@ -556,6 +724,60 @@ mod tests {
             coverage_text(300, 256, 0.125, DistanceUnit::Miles),
             "37.5 × 32 mi"
         );
+    }
+
+    #[test]
+    fn every_preset_makes_a_canvas_and_the_default_is_standard() {
+        for preset in SIZE_PRESETS {
+            assert!(
+                preset.width >= preset.height,
+                "{} is landscape",
+                preset.name
+            );
+            let mut dialog = NewMapDialog::default();
+            dialog.choose_preset(preset);
+            assert!(dialog.canvas().is_some(), "{}", preset.name);
+        }
+        assert_eq!(
+            NewMapDialog::default().preset().map(|p| p.name),
+            Some("Standard")
+        );
+    }
+
+    #[test]
+    fn a_preset_keeps_portrait_and_a_typed_size_is_custom() {
+        let mut dialog = NewMapDialog::default();
+        dialog.set_orientation(Orientation::Portrait);
+        assert_eq!(dialog.size(), (3072, 4096));
+        assert_eq!(dialog.preset().map(|p| p.name), Some("Standard"));
+        dialog.choose_preset(SIZE_PRESETS[0]);
+        assert_eq!(dialog.size(), (1080, 1920));
+        dialog.choose_preset(SIZE_PRESETS[3]);
+        assert_eq!(dialog.size(), (4096, 4096));
+        dialog.width = 4000;
+        assert_eq!(dialog.preset(), None);
+    }
+
+    #[test]
+    fn orientation_follows_the_sides_and_turns_them() {
+        assert_eq!(Orientation::of(4096, 3072), Orientation::Landscape);
+        assert_eq!(Orientation::of(3072, 4096), Orientation::Portrait);
+        assert_eq!(Orientation::of(512, 512), Orientation::Square);
+        assert_eq!(Orientation::Portrait.apply(4096, 3072), (3072, 4096));
+        assert_eq!(Orientation::Landscape.apply(3072, 4096), (4096, 3072));
+        assert_eq!(Orientation::Landscape.apply(4096, 3072), (4096, 3072));
+        assert_eq!(Orientation::Square.apply(4096, 3072), (4096, 4096));
+    }
+
+    #[test]
+    fn the_memory_line_is_four_bytes_a_pixel() {
+        let dialog = NewMapDialog {
+            width: 4096,
+            height: 2880,
+            ..NewMapDialog::default()
+        };
+        // 4096 × 2880 × 4 bytes is 45 MiB.
+        assert_eq!(dialog.memory(), "About 45 MB in memory");
     }
 
     #[test]
