@@ -7,6 +7,7 @@
 )]
 
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -65,6 +66,30 @@ fn wonderdraft_pack(root: &Path, name: &str) -> PathBuf {
     )
     .unwrap();
     root.join("assets")
+}
+
+/// Zips every file under `src` into `zip`, with `prefix` in front of each name.
+fn zip_dir(src: &Path, prefix: &str, zip: &Path) {
+    let mut writer = zip::ZipWriter::new(fs::File::create(zip).unwrap());
+    let mut stack = vec![src.to_owned()];
+    while let Some(dir) = stack.pop() {
+        for entry in fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            let name = path.strip_prefix(src).unwrap().to_string_lossy();
+            writer
+                .start_file(
+                    format!("{prefix}{name}"),
+                    zip::write::SimpleFileOptions::default(),
+                )
+                .unwrap();
+            writer.write_all(&fs::read(&path).unwrap()).unwrap();
+        }
+    }
+    writer.finish().unwrap();
 }
 
 struct Fixture {
@@ -210,6 +235,101 @@ fn a_dropped_file_that_is_not_a_folder_is_ignored() {
     f.drop_folder(&file);
     f.harness.run();
     assert!(f.harness.state().pack_install_status().is_none());
+}
+
+#[test]
+fn a_zipped_pack_is_unpacked_and_added() {
+    let mut f = fixture();
+    let zip = f.user.parent().unwrap().join("test-pack.zip");
+    zip_dir(&f.pack, "test-pack/", &zip);
+    f.drop_folder(&zip);
+    match f.finish() {
+        Status::Done(message) => assert!(message.contains("Added"), "{message}"),
+        other => panic!("unexpected {other:?}"),
+    }
+    assert!(f.installed("test-pack"));
+    assert!(f.user.join("test-pack/pack.toml").is_file());
+    let entries: Vec<_> = fs::read_dir(&f.user).unwrap().collect();
+    assert_eq!(entries.len(), 1);
+}
+
+#[test]
+fn a_zip_that_points_outside_itself_is_refused_and_writes_nothing() {
+    let mut f = fixture();
+    let downloads = f.user.parent().unwrap().to_owned();
+    let zip = downloads.join("Bad Pack.zip");
+    let mut writer = zip::ZipWriter::new(fs::File::create(&zip).unwrap());
+    for name in ["Bad Pack/pack.toml", "../../user-packs/evil.txt"] {
+        writer
+            .start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(b"x").unwrap();
+    }
+    writer.finish().unwrap();
+    let ctx = f.harness.ctx.clone();
+    f.harness.state_mut().add_pack(&ctx, zip);
+    match f.finish() {
+        Status::Failed(message) => {
+            assert!(message.starts_with("Couldn’t add the pack"), "{message}");
+            assert!(message.contains("points outside"), "{message}");
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+    assert!(fs::read_dir(&f.user).unwrap().next().is_none());
+}
+
+#[test]
+fn a_zipped_wonderdraft_pack_is_imported_as_its_folder_is() {
+    let mut f = fixture();
+    let root = f.user.parent().unwrap().join("wonderdraft-zip");
+    wonderdraft_pack(&root, "Test Pack 4");
+    let zip = f.user.parent().unwrap().join("TestPack4_v1.zip");
+    zip_dir(&root, "", &zip);
+    f.drop_folder(&zip);
+    match f.finish() {
+        Status::Imported {
+            message, manifest, ..
+        } => {
+            assert!(message.contains("Test Pack 4"), "{message}");
+            assert!(message.contains("2 Assets"), "{message}");
+            assert_eq!(manifest, f.user.join("test-pack-4/pack.toml"));
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+    let library = f.harness.state().sprites().library();
+    let pack = library.pack("test-pack-4").expect("the pack is installed");
+    assert!(pack.assets.iter().all(|asset| asset.silhouette.is_some()));
+}
+
+#[test]
+fn a_zipped_wonderdraft_pack_that_is_installed_asks_before_replacing() {
+    let mut f = fixture();
+    let source = import_old_style(&mut f, "Test Pack 5");
+    let zip = f.user.parent().unwrap().join("Test Pack 5.zip");
+    // `source` is the `assets` folder, zipped as Wonderdraft packs ship.
+    zip_dir(&source, "assets/", &zip);
+    f.drop_folder(&zip);
+    for _ in 0..500 {
+        f.harness.step();
+        if f.harness.state().pack_replace_prompt_open() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    f.harness.run();
+    assert!(f.harness.state().pack_replace_prompt_open());
+    f.harness.get_by_label_contains("Replace “Test Pack 5”?");
+    f.harness.get_by_label("Replace").click();
+    f.harness.step();
+    match f.finish() {
+        Status::Imported { message, .. } => {
+            assert!(message.contains("Imported again"), "{message}");
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+    let library = f.harness.state().sprites().library();
+    let pack = library.pack("test-pack-5").expect("still installed");
+    assert!(pack.assets.iter().all(|asset| asset.tint_from_fill));
 }
 
 #[test]

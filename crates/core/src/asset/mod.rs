@@ -57,6 +57,7 @@ mod install;
 mod library;
 mod manage;
 mod manifest;
+mod unzip;
 mod wonderdraft;
 
 use std::fmt;
@@ -73,6 +74,7 @@ pub use manage::{
     DeleteError, InstallError, InstallProgress, MAX_PACK_BYTES, MAX_PACK_FILES, TrashError,
 };
 pub use manifest::{ManifestError, ManifestErrors, parse_manifest, read_pack};
+pub use unzip::{UnzipError, is_zip, unzip_pack};
 pub use wonderdraft::{
     TODO_LICENCE, WonderdraftError, WonderdraftImport, pack_id as wonderdraft_pack_id, plan_import,
 };

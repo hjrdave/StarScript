@@ -10,6 +10,11 @@
 //! confirmed ([`installed_import`] tells the app when to ask): the fresh import goes in under the
 //! same id, so Stamps keep finding their Assets, and the old folder goes to the Trash.
 //!
+//! A `.zip` file is unpacked first, on the same kind of thread, into a temporary folder
+//! ([`unzip_pack`] refuses one that could write outside it). That folder is then added as any
+//! other, through [`PackInstall::take_unpacked`], so the replace question and the checks are the
+//! same for both, and it is removed once the install is over.
+//!
 //! The thread works on a copy of the library; the app reloads the packs from disk once the
 //! install has succeeded, which is what the picker and open Maps see (via the sprite store).
 
@@ -22,7 +27,7 @@ use std::thread;
 use eframe::egui;
 use starscript_core::asset::{
     InstallError, InstallProgress, PACK_MANIFEST, Pack, PackLibrary, PackRoots, TrashError,
-    WonderdraftError, WonderdraftImport, plan_import, wonderdraft_pack_id,
+    WonderdraftError, WonderdraftImport, plan_import, unzip_pack, wonderdraft_pack_id,
 };
 use starscript_render::pack_silhouettes;
 
@@ -52,6 +57,8 @@ pub enum Status {
 /// What a running Add pack is doing.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Step {
+    /// Unpacking a `.zip` file into a temporary folder.
+    Unpacking,
     /// Turning a Wonderdraft pack into an Asset pack.
     Importing,
     /// Generating an imported pack's Silhouettes; the progress counts Assets.
@@ -64,6 +71,7 @@ impl Step {
     /// What the Asset packs page says while adding `name`.
     pub fn label(self, name: &str) -> String {
         match self {
+            Self::Unpacking => format!("Unpacking {name}…"),
             Self::Importing => format!("Importing {name}…"),
             Self::Silhouettes => format!("Making Silhouettes for {name}…"),
             Self::Copying => format!("Adding {name}…"),
@@ -84,6 +92,8 @@ pub type Trash = fn(&Path) -> Result<(), TrashError>;
 
 enum Message {
     Progress(Step, Option<InstallProgress>),
+    /// A zip was unpacked: the pack folder in it, or the message to show.
+    Unpacked(Result<PathBuf, String>),
     Finished(Result<Box<Installed>, String>),
 }
 
@@ -92,6 +102,10 @@ enum Message {
 pub struct PackInstall {
     job: Option<Receiver<Message>>,
     status: Option<Status>,
+    /// The temporary folder a zip was unpacked into, kept until its install is over.
+    unpacked: Option<Staging>,
+    /// The pack folder in `unpacked`, until the app takes it to add.
+    ready: Option<PathBuf>,
 }
 
 impl PackInstall {
@@ -108,6 +122,62 @@ impl PackInstall {
     pub fn dismiss(&mut self) {
         if !self.is_running() {
             self.status = None;
+        }
+    }
+
+    /// Starts unpacking the zip file `zip` into a temporary folder, unless an install is
+    /// already running. Once it is unpacked, [`take_unpacked`](Self::take_unpacked) gives the
+    /// pack folder to add.
+    pub fn unpack(&mut self, ctx: &egui::Context, zip: PathBuf) {
+        if self.is_running() {
+            return;
+        }
+        let name = folder_name(&zip);
+        let staging = match Staging::new("zip") {
+            Ok(staging) => staging,
+            Err(err) => {
+                self.status = Some(Status::Failed(format!("Couldn’t add the pack: {err}")));
+                return;
+            }
+        };
+        let into = staging.0.clone();
+        let (sender, receiver) = mpsc::channel();
+        let ctx = ctx.clone();
+        let spawned = thread::Builder::new()
+            .name("pack-unzip".into())
+            .spawn(move || {
+                let result =
+                    unzip_pack(&zip, &into).map_err(|err| format!("Couldn’t add the pack: {err}"));
+                let _ = sender.send(Message::Unpacked(result));
+                ctx.request_repaint();
+            });
+        if spawned.is_ok() {
+            self.job = Some(receiver);
+            self.unpacked = Some(staging);
+            self.ready = None;
+            self.status = Some(Status::Installing {
+                name,
+                step: Step::Unpacking,
+                progress: None,
+            });
+        } else {
+            self.status = Some(Status::Failed(
+                "Couldn’t add the pack: the installer could not start".into(),
+            ));
+        }
+    }
+
+    /// The pack folder of a zip that has just been unpacked, for the app to add. It stays on
+    /// disk until that install is over, or [`discard_unpacked`](Self::discard_unpacked).
+    pub fn take_unpacked(&mut self) -> Option<PathBuf> {
+        self.ready.take()
+    }
+
+    /// Removes the unpacked zip that was not added after all (the user declined to replace).
+    pub fn discard_unpacked(&mut self) {
+        if !self.is_running() {
+            self.ready = None;
+            self.unpacked = None;
         }
     }
 
@@ -165,8 +235,23 @@ impl PackInstall {
                         *progress = counted;
                     }
                 }
+                Ok(Message::Unpacked(result)) => {
+                    self.job = None;
+                    match result {
+                        Ok(folder) => {
+                            self.status = None;
+                            self.ready = Some(folder);
+                        }
+                        Err(message) => {
+                            self.unpacked = None;
+                            self.status = Some(Status::Failed(message));
+                        }
+                    }
+                    break;
+                }
                 Ok(Message::Finished(result)) => {
                     self.job = None;
+                    self.unpacked = None;
                     self.status = Some(match result {
                         Ok(installed_pack) => {
                             let Installed {
@@ -186,6 +271,7 @@ impl PackInstall {
                 Err(TryRecvError::Disconnected) => {
                     // The thread ended without an answer.
                     self.job = None;
+                    self.unpacked = None;
                     self.status = Some(Status::Failed(
                         "Couldn’t add the pack: the installer stopped unexpectedly".into(),
                     ));
@@ -431,6 +517,71 @@ mod tests {
         assert!(!path.exists());
     }
 
+    /// Polls `install` until the zip it is unpacking is ready.
+    fn unpacked(install: &mut PackInstall) -> PathBuf {
+        for _ in 0..500 {
+            install.poll();
+            if let Some(folder) = install.take_unpacked() {
+                return folder;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("the zip was not unpacked");
+    }
+
+    #[test]
+    fn an_unpacked_zip_stays_until_it_is_discarded() {
+        use std::io::Write;
+        let dir = tempfile::tempdir().unwrap();
+        let zip = dir.path().join("Lapis.zip");
+        let mut writer = zip::ZipWriter::new(std::fs::File::create(&zip).unwrap());
+        writer
+            .start_file("lapis/pack.toml", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(b"").unwrap();
+        writer.finish().unwrap();
+
+        let mut install = PackInstall::default();
+        install.unpack(&egui::Context::default(), zip);
+        assert!(matches!(
+            install.status(),
+            Some(Status::Installing {
+                step: Step::Unpacking,
+                ..
+            })
+        ));
+        let folder = unpacked(&mut install);
+        assert!(folder.ends_with("Lapis/lapis"));
+        assert!(folder.join(PACK_MANIFEST).is_file());
+        // Kept while the app decides, then removed with its temporary folder.
+        install.discard_unpacked();
+        assert!(!folder.exists());
+        assert!(!folder.parent().unwrap().exists());
+    }
+
+    #[test]
+    fn a_zip_that_cannot_be_unpacked_says_why() {
+        let dir = tempfile::tempdir().unwrap();
+        let zip = dir.path().join("Broken.zip");
+        std::fs::write(&zip, "not a zip").unwrap();
+        let mut install = PackInstall::default();
+        install.unpack(&egui::Context::default(), zip);
+        for _ in 0..500 {
+            install.poll();
+            if !install.is_running() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        match install.status() {
+            Some(Status::Failed(message)) => {
+                assert!(message.contains("can’t be read as a zip"), "{message}");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        assert!(install.take_unpacked().is_none());
+    }
+
     #[test]
     fn each_step_says_what_it_is_doing() {
         assert_eq!(Step::Importing.label("Lapis"), "Importing Lapis…");
@@ -439,5 +590,6 @@ mod tests {
             "Making Silhouettes for Lapis…"
         );
         assert_eq!(Step::Copying.label("Lapis"), "Adding Lapis…");
+        assert_eq!(Step::Unpacking.label("Lapis.zip"), "Unpacking Lapis.zip…");
     }
 }

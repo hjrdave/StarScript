@@ -1,6 +1,8 @@
 //! Asset packs: loading, adding and deleting them, and the art the open Maps draw from.
 
 use super::*;
+use starscript_core::asset::is_zip;
+
 use crate::{dialog, pack_install, pack_page};
 
 /// A Wonderdraft pack the user added again while it is installed, waiting for them to confirm
@@ -48,9 +50,13 @@ impl DesktopApp {
     /// Starts adding the pack folder `folder` in the background. The Asset packs page shows
     /// the progress and the result; the picker and open Maps see the pack once it is in. A
     /// Wonderdraft pack that is already installed is not touched until the user confirms
-    /// replacing it.
+    /// replacing it. A `.zip` file is unpacked first, and its folder added the same way.
     pub fn add_pack(&mut self, ctx: &egui::Context, folder: PathBuf) {
         if self.win.pack_install.is_running() {
+            return;
+        }
+        if is_zip(&folder) && folder.is_file() {
+            self.win.pack_install.unpack(ctx, folder);
             return;
         }
         let library = self.app.sprites.library();
@@ -69,8 +75,12 @@ impl DesktopApp {
 
     /// Takes in a finished install: reloads the packs so every view sees the new one, then
     /// updates the open Maps' copies of a replaced pack's art if the user asked for it.
-    pub(super) fn finish_pack_install(&mut self) {
-        let Some(pack) = self.win.pack_install.poll() else {
+    pub(super) fn finish_pack_install(&mut self, ctx: &egui::Context) {
+        let installed = self.win.pack_install.poll();
+        if let Some(folder) = self.win.pack_install.take_unpacked() {
+            self.add_pack(ctx, folder);
+        }
+        let Some(pack) = installed else {
             return;
         };
         let roots = self.app.pack_roots.clone();
@@ -164,6 +174,7 @@ impl DesktopApp {
             );
         } else if cancel {
             self.win.pack_replace_prompt = None;
+            self.win.pack_install.discard_unpacked();
         }
     }
 

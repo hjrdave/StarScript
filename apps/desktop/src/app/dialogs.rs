@@ -10,7 +10,7 @@ impl DesktopApp {
         if let Polled::Chosen(folder) = self.win.pack_dialog.poll() {
             self.add_pack(ctx, folder);
         }
-        self.finish_pack_install();
+        self.finish_pack_install(ctx);
         if let Polled::Chosen(path) = self.win.open_dialog.poll() {
             self.open_path(&path);
         }
