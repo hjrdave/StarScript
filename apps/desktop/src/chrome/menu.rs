@@ -4,7 +4,7 @@
 //! from the same list, so the two cannot drift apart. [`shortcut`] is also what the keyboard
 //! handler reads, so the label on an item is the key that runs it.
 
-use crate::tab_strip;
+use crate::{file_actions, tab_strip};
 
 /// Everything a menu item can do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -20,6 +20,8 @@ pub enum Command {
     SaveAsTemplate,
     /// Throws away the unsaved changes and reopens the Map file, after asking.
     RevertToSaved,
+    /// Shows the active Map's file in the system file manager.
+    RevealFile,
     ExportPng,
     ReExport,
     Undo,
@@ -306,6 +308,8 @@ pub struct State {
     pub can_revert: bool,
     /// Reopen Closed Tab has a saved Map to reopen.
     pub can_reopen_tab: bool,
+    /// The active Map has a file, so it can be shown in the file manager.
+    pub has_file: bool,
     /// Open Maps, in tab order.
     pub tabs: Vec<TabState>,
     pub updates_at_startup: bool,
@@ -329,6 +333,9 @@ pub struct Item {
     pub enabled: bool,
     /// `Some` for an item with a checkmark: whether it is ticked.
     pub checked: Option<bool>,
+    /// Why the item is disabled, shown on hover where the menu can show it (not the native
+    /// macOS menu).
+    pub disabled_hint: Option<&'static str>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -358,6 +365,7 @@ fn menu_item(command: Command, title: impl Into<String>, enabled: bool) -> Item 
         shortcut: shortcut(command),
         enabled,
         checked: None,
+        disabled_hint: None,
     }
 }
 
@@ -430,12 +438,12 @@ fn object_entries(state: &State) -> Vec<Entry> {
     .collect()
 }
 
-/// Every menu, in order, for the given state.
-pub fn menus(state: &State) -> Vec<Menu> {
+/// The File menu's entries.
+fn file_entries(state: &State) -> Vec<Entry> {
     use Command::*;
     use Entry::Separator;
     let map = state.has_map;
-    let file = vec![
+    vec![
         item(NewMap, "New Map…", true),
         item(NewTab, "New Tab", true),
         item(Open, "Open…", true),
@@ -447,10 +455,29 @@ pub fn menus(state: &State) -> Vec<Menu> {
         item(SaveAs, "Save As…", map),
         item(RevertToSaved, "Revert to Saved", map && state.can_revert),
         item(SaveAsTemplate, "Save as Template…", map),
+        Entry::Item(Item {
+            disabled_hint: (map && !state.has_file).then_some(SAVE_FIRST),
+            ..menu_item(
+                RevealFile,
+                file_actions::REVEAL_LABEL,
+                map && state.has_file,
+            )
+        }),
         Separator,
         item(ExportPng, "Export PNG…", map),
         item(ReExport, "Re-export", map && state.can_re_export),
-    ];
+    ]
+}
+
+/// Why Show in Finder is disabled for a Map with no file.
+pub(crate) const SAVE_FIRST: &str = "Save the Map first";
+
+/// Every menu, in order, for the given state.
+pub fn menus(state: &State) -> Vec<Menu> {
+    use Command::*;
+    use Entry::Separator;
+    let map = state.has_map;
+    let file = file_entries(state);
     // Delete and Duplicate act on the Selection, or on the board the Art board tool selected.
     let acts = map && (state.has_selection || state.board_selected);
     let mut edit = vec![

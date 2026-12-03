@@ -517,6 +517,20 @@ impl DesktopApp {
     }
 }
 
+impl DesktopApp {
+    /// Shows `path` in the system file manager, or the reason it couldn't as a toast.
+    pub(super) fn reveal_file(&mut self, path: &Path) {
+        if let Err(err) = (self.win.reveal)(path) {
+            self.notify_error(format!("Couldn’t show the file: {err}"));
+        }
+    }
+
+    /// Test hook: sets what shows a file in the file manager, so tests open nothing.
+    pub fn set_reveal(&mut self, reveal: fn(&Path) -> Result<(), String>) {
+        self.win.reveal = reveal;
+    }
+}
+
 /// Why a Map file's journal is offered only as a copy, when its save generation differs.
 const CHANGED_SINCE: &str = "The file was replaced or saved elsewhere since they were made.";
 

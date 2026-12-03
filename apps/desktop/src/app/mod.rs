@@ -148,6 +148,8 @@ struct WindowState {
     pack_update_after: Option<String>,
     /// Moves a pack folder to the Trash; tests swap it for one that touches nothing.
     pack_trash: fn(&Path) -> Result<(), TrashError>,
+    /// Shows a file in the system file manager; tests swap it for one that opens nothing.
+    reveal: fn(&Path) -> Result<(), String>,
     /// The name being typed in the Save as Template dialog, while it is open.
     template_prompt: Option<String>,
     /// A Paste into a Map that lacks something the copied groups need: the popup asks first.
@@ -292,6 +294,7 @@ impl DesktopApp {
             pack_replace_prompt: None,
             pack_update_after: None,
             pack_trash: file_actions::move_to_trash,
+            reveal: file_actions::reveal,
             template_prompt: None,
             paste_prompt: None,
             asset_picker: false,

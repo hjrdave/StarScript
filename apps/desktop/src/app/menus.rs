@@ -83,6 +83,7 @@ impl DesktopApp {
         state.can_distribute = editor.can_distribute();
         state.can_revert = tab.document.path().is_some() && tab.has_unsaved_changes();
         state.can_re_export = self.re_export_target().is_some() && !self.win.export.is_running();
+        state.has_file = tab.document.path().is_some();
         state
     }
 
@@ -224,6 +225,28 @@ impl DesktopApp {
         }
     }
 
+    /// The File menu's commands on the Map showing: saving, reverting, revealing, exporting.
+    fn run_file_command(&mut self, command: menu::Command) {
+        use menu::Command as C;
+        match command {
+            C::Save => {
+                self.save();
+            }
+            C::SaveAs => self.show_save_dialog(),
+            C::RevertToSaved => self.request_revert(),
+            C::SaveAsTemplate => self.win.template_prompt = Some(String::new()),
+            C::RevealFile => {
+                if let Some(path) = self.tab().and_then(|tab| tab.document.path()) {
+                    let path = path.to_path_buf();
+                    self.reveal_file(&path);
+                }
+            }
+            C::ExportPng => self.open_export_dialog(),
+            C::ReExport => self.re_export(),
+            _ => {}
+        }
+    }
+
     /// The commands that act on the Map showing; they do nothing on Home or a start page.
     fn run_map_command(&mut self, command: menu::Command) {
         use menu::Command as C;
@@ -237,17 +260,7 @@ impl DesktopApp {
             self.board_command(command, board);
             return;
         }
-        match command {
-            C::Save => {
-                self.save();
-            }
-            C::SaveAs => self.show_save_dialog(),
-            C::RevertToSaved => self.request_revert(),
-            C::SaveAsTemplate => self.win.template_prompt = Some(String::new()),
-            C::ExportPng => self.open_export_dialog(),
-            C::ReExport => self.re_export(),
-            _ => {}
-        }
+        self.run_file_command(command);
         let Some(tab) = self.win.tabs.get_mut(self.win.active) else {
             return;
         };
@@ -702,7 +715,11 @@ fn menu_item(ui: &mut egui::Ui, item: &menu::Item) -> bool {
             if let Some(shortcut) = item.shortcut {
                 button = button.shortcut_text(shortcut.label(MAC));
             }
-            ui.add_enabled(item.enabled, button).clicked()
+            let response = ui.add_enabled(item.enabled, button);
+            match item.disabled_hint {
+                Some(hint) => response.on_disabled_hover_text(hint).clicked(),
+                None => response.clicked(),
+            }
         }
     }
 }
