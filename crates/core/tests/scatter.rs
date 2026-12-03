@@ -6,7 +6,7 @@
 )]
 
 use starscript_core::scatter::{
-    Placement, ScatterBrush, ScatterStroke, Terrain, erase_command, scatter_command,
+    Placement, ScatterBrush, ScatterStroke, Terrain, VariantMode, erase_command, scatter_command,
     shuffle_commands,
 };
 use starscript_core::{
@@ -238,6 +238,116 @@ fn a_stroke_is_one_command_with_varied_stamps() {
             assert!(d >= 8.0, "spacing");
         }
     }
+}
+
+/// Scatters over the land of `map` with the brush's Variant set to `variant`, the chosen Asset
+/// being `chosen` from a group of three.
+fn scatter_variants(map: &Map, group: Id, variant: VariantMode, chosen: &str) -> Vec<Stamp> {
+    let terrain = Terrain::of(map, &mut RoughnessCache::new());
+    let base = Stamp::new(asset(chosen), [0.0, 0.0]);
+    let variants = [asset("peak-1"), asset("peak-2"), asset("peak-3")];
+    let points = [[50.0, 150.0], [250.0, 150.0], [450.0, 150.0]];
+    let command = scatter_command(
+        &ScatterBrush {
+            variant,
+            ..brush(Placement::Land)
+        },
+        ScatterStroke {
+            points: &points,
+            radius: 80.0,
+            parent: Some(group),
+            base: &base,
+            variants: &variants,
+        },
+        &terrain,
+        11,
+        sequential_ids(),
+    )
+    .unwrap();
+    placed(&command)
+}
+
+fn names(stamps: &[Stamp]) -> Vec<AssetRef> {
+    stamps.iter().map(|s| s.asset.clone()).collect()
+}
+
+#[test]
+fn random_is_the_default_and_draws_from_the_group_by_the_seed() {
+    assert_eq!(ScatterBrush::default().variant, VariantMode::Random);
+    let (map, _, _, mountains) = island();
+    let stamps = scatter_variants(&map, mountains, VariantMode::Random, "peak-1");
+    let picked = names(&stamps);
+    for name in ["peak-1", "peak-2", "peak-3"] {
+        assert!(picked.contains(&asset(name)), "{name}");
+    }
+    assert_eq!(
+        names(&scatter_variants(
+            &map,
+            mountains,
+            VariantMode::Random,
+            "peak-1"
+        )),
+        picked,
+        "the same seed picks the same"
+    );
+}
+
+#[test]
+fn cycle_steps_through_the_group_in_placement_order() {
+    let (map, _, _, mountains) = island();
+    let stamps = scatter_variants(&map, mountains, VariantMode::Cycle, "peak-1");
+    assert!(stamps.len() > 6);
+    let expected: Vec<AssetRef> = ["peak-1", "peak-2", "peak-3"]
+        .iter()
+        .cycle()
+        .take(stamps.len())
+        .map(|name| asset(name))
+        .collect();
+    assert_eq!(names(&stamps), expected);
+
+    // The chosen Asset comes first, then the rest of the group in order, wrapping round.
+    let from_two = scatter_variants(&map, mountains, VariantMode::Cycle, "peak-2");
+    assert_eq!(
+        names(&from_two[..4]),
+        ["peak-2", "peak-3", "peak-1", "peak-2"].map(asset)
+    );
+    // Only the Assets change: the Stamps land where Fixed puts them.
+    let fixed = scatter_variants(&map, mountains, VariantMode::Fixed, "peak-1");
+    let at = |stamps: &[Stamp]| stamps.iter().map(|s| s.position).collect::<Vec<_>>();
+    assert_eq!(at(&stamps), at(&fixed));
+}
+
+#[test]
+fn fixed_places_only_the_chosen_asset() {
+    let (map, _, _, mountains) = island();
+    let stamps = scatter_variants(&map, mountains, VariantMode::Fixed, "peak-2");
+    assert!(stamps.len() > 6);
+    assert!(stamps.iter().all(|s| s.asset == asset("peak-2")));
+}
+
+#[test]
+fn cycle_with_no_group_places_only_the_chosen_asset() {
+    let (map, _, _, mountains) = island();
+    let terrain = Terrain::of(&map, &mut RoughnessCache::new());
+    let base = Stamp::new(asset("peak-1"), [0.0, 0.0]);
+    let command = scatter_command(
+        &ScatterBrush {
+            variant: VariantMode::Cycle,
+            ..brush(Placement::Land)
+        },
+        ScatterStroke {
+            points: &[[50.0, 150.0], [450.0, 150.0]],
+            radius: 80.0,
+            parent: Some(mountains),
+            base: &base,
+            variants: &[],
+        },
+        &terrain,
+        4,
+        sequential_ids(),
+    )
+    .unwrap();
+    assert!(placed(&command).iter().all(|s| s.asset == asset("peak-1")));
 }
 
 /// Later in the stroke draws in front: the Stamps go in in the order the brush passed over

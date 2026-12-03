@@ -28,6 +28,19 @@ pub enum Placement {
     Anywhere,
 }
 
+/// Which Asset of the Variant group each Stamp of a scatter stroke gets.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum VariantMode {
+    /// A random member of the group for each Stamp. The default.
+    #[default]
+    Random,
+    /// The members of the group in turn, the chosen Asset first, one Stamp after another in
+    /// the order the stroke places them.
+    Cycle,
+    /// Always the chosen Asset.
+    Fixed,
+}
+
 /// The scatter brush's settings.
 #[derive(Clone, PartialEq, Debug)]
 pub struct ScatterBrush {
@@ -39,8 +52,8 @@ pub struct ScatterBrush {
     pub size_jitter: f64,
     /// Mirrors each Stamp or not at random.
     pub random_flip: bool,
-    /// Picks each Stamp's Asset at random from the Variant group.
-    pub random_variant: bool,
+    /// Which Asset of the Variant group each Stamp gets.
+    pub variant: VariantMode,
     /// How far a Stamp's rotation may stray from the base Stamp's, in degrees either way.
     pub rotation_jitter: f64,
     /// Where on the Map the brush may place Stamps.
@@ -54,7 +67,7 @@ impl Default for ScatterBrush {
             spacing: 10.0,
             size_jitter: 0.2,
             random_flip: true,
-            random_variant: true,
+            variant: VariantMode::Random,
             rotation_jitter: 0.0,
             placement: Placement::Land,
         }
@@ -178,7 +191,8 @@ pub struct ScatterStroke<'a> {
     pub parent: Option<Id>,
     /// Supplies the Asset, scale, rotation, flip, tint, fill and opacity the jitter varies.
     pub base: &'a Stamp,
-    /// The Assets `random_variant` may pick from; empty means only the base Asset.
+    /// The Variant group the brush's [`VariantMode`] picks from, in the group's order; empty
+    /// means only the base Asset.
     pub variants: &'a [AssetRef],
 }
 
@@ -243,7 +257,7 @@ pub fn scatter_command(
         } else {
             base.flip
         };
-        let asset = if brush.random_variant && !variants.is_empty() {
+        let asset = if brush.variant == VariantMode::Random && !variants.is_empty() {
             variants[rng.below(variants.len())].clone()
         } else {
             base.asset.clone()
@@ -275,6 +289,12 @@ pub fn scatter_command(
     }
     // Stroke order, so the last Stamp laid is in front, as when stamping by hand.
     placed.sort_by(|(a, _), (b, _)| a.total_cmp(b));
+    if brush.variant == VariantMode::Cycle {
+        let cycle = cycle_from(&base.asset, variants);
+        for (k, (_, stamp)) in placed.iter_mut().enumerate() {
+            stamp.asset = cycle[k % cycle.len()].clone();
+        }
+    }
     let stamps = placed
         .into_iter()
         .map(|(_, stamp)| PlacedStamp {
@@ -284,6 +304,20 @@ pub fn scatter_command(
         })
         .collect();
     Some(Command::PlaceStamps { parent, stamps })
+}
+
+/// The order [`VariantMode::Cycle`] steps through: the Variant group starting at `chosen` and
+/// going on in the group's order, wrapping round. `chosen` comes first even when the group
+/// leaves it out, and alone when the group is empty.
+fn cycle_from(chosen: &AssetRef, variants: &[AssetRef]) -> Vec<AssetRef> {
+    match variants.iter().position(|asset| asset == chosen) {
+        Some(at) => variants[at..]
+            .iter()
+            .chain(&variants[..at])
+            .cloned()
+            .collect(),
+        None => std::iter::once(chosen).chain(variants).cloned().collect(),
+    }
 }
 
 /// The Command for a Stamp eraser stroke: removes Stamps inside `group`, or in Groups nested in

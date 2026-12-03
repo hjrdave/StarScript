@@ -48,7 +48,8 @@ presets in the zoom control (the view already zooms).
 Each of these would be its own issue if the author wants it later.
 
 - Land Brush tips (Round, Rough, Crag, Shoal, Fjord, Soft), Smoothing and "Paint into".
-- Scatter Variant modes Cycle and Fixed (the app has a Random variant on/off).
+- Scatter Variant modes Cycle and Fixed (the app has a Random variant on/off). Since built
+  (issue #869).
 - Landmass Name field and the Transform section (Landmasses have no names).
 - Stamp vertical flip (the app flips horizontally only).
 - **Mixed** values and editing several Objects' fields at once. Multi-selection keeps its
