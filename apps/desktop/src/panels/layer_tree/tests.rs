@@ -1314,3 +1314,76 @@ fn nothing_matching_says_so() {
     harness.run();
     harness.get_by_label("No Layers match.");
 }
+
+fn editor_with_three_groups() -> (Editor, [Id; 3]) {
+    let (mut editor, a, b) = editor_with_two_groups();
+    let c = editor.new_empty_group().unwrap();
+    (editor, [a, b, c])
+}
+
+fn shown(editor: &Editor, ids: [Id; 3]) -> [bool; 3] {
+    ids.map(|id| group_data(editor, id).visible)
+}
+
+#[test]
+fn show_only_hides_the_groups_beside_it_in_one_undo_step() {
+    let (editor, ids) = editor_with_three_groups();
+    let mut harness = harness(editor);
+    open_menu(&mut harness, ids[1]);
+    harness.get_by_label("Show Only").click();
+    harness.run();
+    let editor = &harness.state().editor;
+    assert_eq!(shown(editor, ids), [false, true, false]);
+    assert_eq!(editor.undo_label(), Some("Show Only"));
+
+    harness.state_mut().editor.undo();
+    harness.run();
+    assert_eq!(shown(&harness.state().editor, ids), [true, true, true]);
+}
+
+#[test]
+fn show_others_brings_back_only_what_show_only_hid() {
+    let (mut editor, ids) = editor_with_three_groups();
+    // The third Group was hidden before, and stays hidden.
+    editor
+        .run(Command::SetVisible {
+            id: ids[2],
+            visible: false,
+        })
+        .unwrap();
+    let mut harness = harness(editor);
+    open_menu(&mut harness, ids[1]);
+    harness.get_by_label("Show Only").click();
+    harness.run();
+    assert_eq!(shown(&harness.state().editor, ids), [false, true, false]);
+
+    open_menu(&mut harness, ids[1]);
+    harness.get_by_label("Show Others").click();
+    harness.run();
+    let editor = &harness.state().editor;
+    assert_eq!(shown(editor, ids), [true, true, false]);
+    assert_eq!(editor.undo_label(), Some("Show Others"));
+}
+
+#[test]
+fn show_only_skips_a_locked_group_and_shows_a_hidden_one() {
+    let (mut editor, ids) = editor_with_three_groups();
+    editor
+        .run(Command::SetVisible {
+            id: ids[1],
+            visible: false,
+        })
+        .unwrap();
+    editor
+        .run(Command::SetLocked {
+            id: ids[2],
+            locked: true,
+        })
+        .unwrap();
+    let hidden = settings_row::show_only(&mut editor, ids[1]).unwrap();
+    assert_eq!(hidden, [ids[0]]);
+    assert_eq!(shown(&editor, ids), [false, true, true]);
+    // Nothing is left to hide, and the Group is showing: nothing more to do.
+    assert!(!settings_row::can_show_only(editor.map(), ids[1]));
+    assert_eq!(settings_row::show_only(&mut editor, ids[1]), None);
+}

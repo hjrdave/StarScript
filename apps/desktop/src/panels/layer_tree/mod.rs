@@ -58,6 +58,22 @@ pub(crate) struct LayerTree {
     anchor: Option<Id>,
     /// Set by the menu's Paste; the shell pastes, since it knows where the Canvas is looking.
     pub paste_requested: bool,
+    /// The last Show Only: the Group it showed and the Groups it hid, for Show Others.
+    show_only: Option<(Id, Vec<Id>)>,
+}
+
+impl LayerTree {
+    /// Show Only on Group `id` (`only`), remembering what it hid; or Show Others, showing again
+    /// what the last Show Only on `id` hid.
+    fn show_only(&mut self, editor: &mut Editor, id: Id, only: bool) {
+        if only {
+            if let Some(hidden) = settings_row::show_only(editor, id) {
+                self.show_only = Some((id, hidden));
+            }
+        } else if let Some((_, hidden)) = self.show_only.take_if(|(shown, _)| *shown == id) {
+            settings_row::show_others(editor, &hidden);
+        }
+    }
 }
 
 /// How a click on a row changes the Selection.
@@ -99,6 +115,10 @@ enum Action {
     /// Hides, locks or pins the selection (the row first, if it is not part of it) in one
     /// Undo step.
     Flip(Id, settings_row::Toggle),
+    /// Shows the Group and hides the other Groups beside it.
+    ShowOnly(Id),
+    /// Shows again the Groups the last Show Only on this Group hid.
+    ShowOthers(Id),
     /// Restacks the selection (the row first, if it is not part of it).
     Arrange(Id, crate::editor::Arrange),
     /// Wraps the selection in a Group.
@@ -262,6 +282,8 @@ impl LayerTree {
                         None => editor.delete_selection(),
                     }
                 }
+                Action::ShowOnly(id) => self.show_only(editor, id, true),
+                Action::ShowOthers(id) => self.show_only(editor, id, false),
                 Action::Flip(id, toggle) => {
                     if !editor.is_selected(id) {
                         editor.select(vec![id]);
