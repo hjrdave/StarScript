@@ -6,8 +6,6 @@ pub(crate) use fill_thumbnails::install as install_fill_thumbnails;
 mod header;
 pub(crate) use board::BoardRequest;
 mod label;
-mod land_preview;
-pub(crate) use land_preview::install as install_land_preview;
 mod map;
 mod object_style;
 mod river;
@@ -328,28 +326,25 @@ impl PropertiesPanel {
         self.object_tabs(ui, editor, id, object, false);
     }
 
-    /// Under the Land Brush's settings, the Landmass a stroke paints into: a preview of how it
-    /// looks, then its Fill, Shore and Shape tabs, each edit one Undo step as with Select. With
-    /// no Landmass selected, a hint, since the next stroke may make a new one.
+    /// Under the Land Brush's settings, the Fill, Shore and Shape tabs of the Landmass a stroke
+    /// paints into, each edit one Undo step as with Select. With no Landmass selected, a hint,
+    /// since the next stroke may make a new one.
     fn land_brush_land(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
         ui.add_space(theme::SPACING[3]);
-        let target = editor.land_brush_target().and_then(|id| {
-            let look = ssmap_render::LandLook::of(editor.map(), id)?;
-            let object = match editor.map().node(id) {
-                Some(Node::Object(object)) => object.clone(),
-                _ => return None,
-            };
-            Some((id, look, object))
-        });
+        let target = editor
+            .land_brush_target()
+            .and_then(|id| match editor.map().node(id) {
+                Some(Node::Object(object)) if matches!(object.kind, ObjectKind::Landmass(_)) => {
+                    Some((id, object.clone()))
+                }
+                _ => None,
+            });
         prop_widgets::divider_section(
             ui,
             "Land",
             |_| {},
             |ui| match target {
-                Some((id, look, object)) => {
-                    caption(ui, &node_name(editor.map(), id));
-                    land_preview::show(ui, &look);
-                    ui.add_space(theme::SPACING[2]);
+                Some((id, object)) => {
                     self.object_tabs(ui, editor, id, &object, true);
                 }
                 None => caption(

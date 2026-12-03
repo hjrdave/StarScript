@@ -208,7 +208,6 @@ impl MapMakerApp {
                         render_state,
                         sprites.clone(),
                     );
-                    properties::install_land_preview(&cc.egui_ctx, render_state, sprites.clone());
                 }
                 installed
             }

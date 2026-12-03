@@ -975,10 +975,13 @@ fn the_land_brush_edits_the_landmass_it_paints_into() {
     fixture.editor.select(vec![island]);
     fixture.editor.active_tool = ToolId::LandBrush;
     let mut harness = harness(fixture);
-    // The brush's settings first, then the land's preview and tabs.
+    // The brush's settings first, then the land's tabs, with no preview or name above them.
     let size = harness.get_by_label("Irregularity").rect();
-    let preview = harness.get_by_label("Land preview").rect();
-    assert!(size.bottom() <= preview.top(), "{size:?} above {preview:?}");
+    let tabs = harness.get_by_label("Fill").rect();
+    assert!(size.bottom() <= tabs.top(), "{size:?} above {tabs:?}");
+    assert!(harness.query_by_label("Land preview").is_none());
+    let name = node_name(harness.state().editor.map(), island);
+    assert!(harness.query_by_label(&name).is_none(), "{name}");
     open_tab(&mut harness, "Fill");
     harness.get_by_label("Grain").click();
     harness.run();
