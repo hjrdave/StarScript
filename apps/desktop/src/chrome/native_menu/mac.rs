@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 
 use muda::accelerator::{Key, KeyAccelerator, Modifiers};
 use muda::{
@@ -54,11 +54,11 @@ impl MacMenu {
         let (sender, events) = mpsc::channel();
         super::dock::install(ctx);
         let ctx = ctx.clone();
-        MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+        MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
             let _ = sender.send(event.id);
             // Wakes the event loop so the choice is handled now, not at the next input.
             ctx.request_repaint();
-        }));
+        })));
         Self {
             built: None,
             shown: None,
