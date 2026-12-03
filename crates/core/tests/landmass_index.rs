@@ -49,6 +49,7 @@ fn stamps(map: &mut Map, parent: Id, count: usize) {
     let stamps = (0..count)
         .map(|i| PlacedStamp {
             id: Id::new(),
+            name: None,
             stamp: Stamp::new("base/tree".parse().unwrap(), [i as f64, 500.0]),
         })
         .collect();

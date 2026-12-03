@@ -563,6 +563,7 @@ fn large_map(scale: f64, asset: AssetRef) -> (Map, Id) {
     let stamps = (0..(STAMPS as f64 * scale) as usize)
         .map(|i| PlacedStamp {
             id: Id::new(),
+            name: None,
             stamp: Stamp::new(
                 asset.clone(),
                 [(i % 400) as f64 * 20.0, (i / 400) as f64 * 20.0],

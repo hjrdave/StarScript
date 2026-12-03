@@ -71,6 +71,7 @@ fn creations(id: Id, parent: Option<Id>) -> Vec<Command> {
             parent,
             stamps: vec![PlacedStamp {
                 id,
+                name: None,
                 stamp: *stamp(5.0),
             }],
         },

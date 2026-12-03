@@ -279,6 +279,7 @@ pub fn scatter_command(
         .into_iter()
         .map(|(_, stamp)| PlacedStamp {
             id: new_id(),
+            name: None,
             stamp,
         })
         .collect();

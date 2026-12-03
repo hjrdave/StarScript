@@ -59,8 +59,8 @@ pub(super) fn place_stamps(
 ) -> Result<Vec<Op>, CommandError> {
     container(map, parent)?;
     let start = map.children(parent).len();
-    // Numbered one after another from the next free number.
-    let first = map.next_number("Stamp");
+    // Those without a name are numbered one after another from the next free number.
+    let mut next = map.next_number("Stamp");
     let mut seen = HashSet::new();
     let mut ops = Vec::with_capacity(stamps.len());
     for (offset, placed) in stamps.iter().enumerate() {
@@ -75,7 +75,15 @@ pub(super) fn place_stamps(
                 id: placed.id,
                 node: Node::Object({
                     let mut object = Object::new(ObjectKind::Stamp(placed.stamp.clone()));
-                    object.name = Some(numbered_name("Stamp", first + offset as u32));
+                    // Trimmed as a rename is; an empty name gets a number instead.
+                    let given = placed.name.as_deref().map(str::trim);
+                    object.name = Some(match given.filter(|name| !name.is_empty()) {
+                        Some(name) => name.to_owned(),
+                        None => {
+                            next += 1;
+                            numbered_name("Stamp", next - 1)
+                        }
+                    });
                     object
                 }),
                 children: Vec::new(),

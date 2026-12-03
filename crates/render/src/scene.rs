@@ -2571,6 +2571,7 @@ mod tests {
             .iter()
             .map(|&x| ssmap_core::PlacedStamp {
                 id: Id::new(),
+                name: None,
                 stamp: ssmap_core::Stamp::new("base/tree".parse().unwrap(), [x, 33.0]),
             })
             .collect();
@@ -2719,6 +2720,7 @@ mod tests {
                 .iter()
                 .map(|&x| ssmap_core::PlacedStamp {
                     id: Id::new(),
+                    name: None,
                     stamp: ssmap_core::Stamp::new("base/tree".parse().unwrap(), [x, 33.0]),
                 })
                 .collect();
