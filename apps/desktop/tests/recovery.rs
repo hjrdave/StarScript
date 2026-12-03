@@ -9,7 +9,7 @@
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use eframe::egui;
 use egui_kittest::Harness;
@@ -124,6 +124,13 @@ fn edit_child() {
     }
 }
 
+/// Sets the modified time of the file at `path` to `seconds` ago.
+fn set_age(path: &Path, seconds: u64) {
+    let file = std::fs::File::options().write(true).open(path).unwrap();
+    file.set_modified(SystemTime::now() - Duration::from_secs(seconds))
+        .unwrap();
+}
+
 /// Edits `file` in a child process and kills it once the edits are journaled. Returns the
 /// Group names the child had.
 fn edit_and_kill(file: &Path, dir: &Path) -> String {
@@ -159,11 +166,16 @@ fn killing_the_app_after_edits_then_reopening_replays_them() {
     let journal = recovery_path(&file);
     assert!(journal.exists());
     assert_eq!(std::fs::read(&file).unwrap(), saved_bytes, "nothing saved");
+    // Saved two days ago, edits autosaved five minutes ago.
+    set_age(&file, 2 * 86_400 + 30);
+    set_age(&journal, 5 * 60 + 30);
 
     let mut harness = app(dir.path());
     assert!(harness.state_mut().open_path(&file));
     harness.run();
     assert_eq!(group_names(harness.state().editor().map()), ["Base"]);
+    // The times read as the Home tab's cards word them.
+    harness.get_by_label("Last saved 2 days ago · changes autosaved 5 minutes ago");
     harness.get_by_label("Recover Changes").click();
     harness.run();
     let state = harness.state();
@@ -284,8 +296,12 @@ fn a_map_never_saved_journals_under_the_data_dir_and_is_offered_at_startup() {
     assert!(other.query_by_label("Recover").is_none());
     drop(other);
     drop(harness);
+    set_age(&journal, 3 * 3600 + 30);
 
     let mut harness = app(dir.path());
+    // A Map never saved has only the autosave time.
+    harness.get_by_label("Changes autosaved 3 hours ago");
+    assert!(harness.query_by_label_contains("Last saved").is_none());
     harness.get_by_label("Recover").click();
     harness.run();
     let state = harness.state();

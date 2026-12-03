@@ -27,7 +27,7 @@ use cards::{map_card, new_map_card, rail_row, section_label};
 
 pub(crate) use entries::{
     Counts, Entry, Info, OpenTab, Sort, View, counts, edited_ago, known_entries, open_entries,
-    read_info, select, size_label,
+    read_info, select, size_label, time_ago,
 };
 
 /// What the user did on Home this frame.

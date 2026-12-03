@@ -233,16 +233,22 @@ pub(crate) fn select<'a>(
 
 /// "Edited 2 hours ago".
 pub(crate) fn edited_ago(now: SystemTime, then: SystemTime) -> String {
+    format!("Edited {}", time_ago(now, then))
+}
+
+/// How long before `now` the file time `then` was, like "2 hours ago" or "just now". The
+/// Home tab's cards and the Recovery dialog both word times this way.
+pub(crate) fn time_ago(now: SystemTime, then: SystemTime) -> String {
     let seconds = now.duration_since(then).unwrap_or_default().as_secs();
     let plural = |n: u64, unit: &str| {
         if n == 1 {
-            format!("Edited 1 {unit} ago")
+            format!("1 {unit} ago")
         } else {
-            format!("Edited {n} {unit}s ago")
+            format!("{n} {unit}s ago")
         }
     };
     match seconds {
-        0..60 => "Edited just now".into(),
+        0..60 => "just now".into(),
         60..3600 => plural(seconds / 60, "minute"),
         3600..86_400 => plural(seconds / 3600, "hour"),
         86_400..2_592_000 => plural(seconds / 86_400, "day"),

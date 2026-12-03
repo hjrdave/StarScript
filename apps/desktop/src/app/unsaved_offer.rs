@@ -42,6 +42,11 @@ impl UnsavedOffer {
     pub(super) fn take_prompt(&mut self) -> Option<Found> {
         self.prompt.take()
     }
+
+    /// The journal being offered, if one is.
+    pub(super) fn prompt(&self) -> Option<&Found> {
+        self.prompt.as_ref()
+    }
 }
 
 #[cfg(test)]
@@ -61,6 +66,8 @@ mod tests {
                 ops: Vec::new(),
                 torn: false,
             },
+            saved: None,
+            autosaved: None,
         }
     }
 
