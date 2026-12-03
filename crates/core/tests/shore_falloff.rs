@@ -110,7 +110,9 @@ fn a_style_saved_before_the_falloff_reads_the_old_look() {
 fn a_changed_falloff_is_no_longer_its_preset() {
     for kind in [ShoreKind::Landmass, ShoreKind::Lake] {
         for (name, preset) in ShoreStyle::presets(kind) {
-            assert_eq!(preset.preset_name(kind), Some(name));
+            // Picked, so "Gradient" reads as itself and not as "Default", which looks the same.
+            let picked = ShoreStyle::picked(kind, name).unwrap();
+            assert_eq!(picked.preset_name(kind), Some(name));
 
             let mut shaded = ShoreStyle::picked(kind, name).unwrap();
             shaded.shading.falloff = 1.0;

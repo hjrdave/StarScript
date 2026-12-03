@@ -87,7 +87,10 @@ fn the_hand_drawn_preset_has_the_look_and_is_valid() {
         .into_iter()
         .map(|(n, _)| n)
         .collect();
-    assert_eq!(names, ["Default", "Soft glow", "Hand drawn"]);
+    assert_eq!(
+        names,
+        ["Default", "Gradient", "Classic", "Soft glow", "Hand drawn"]
+    );
     assert_eq!(style.preset_name(ShoreKind::Landmass), Some("Hand drawn"));
     let picked = ShoreStyle::picked(ShoreKind::Landmass, "Hand drawn").unwrap();
     assert!(picked.same_look(&style));

@@ -19,9 +19,9 @@ use std::path::PathBuf;
 use starscript_core::asset::{ArtFormat, PackSource, read_pack};
 use starscript_core::scatter::Terrain;
 use starscript_core::{
-    Align, Canvas, Color, Command, DistanceUnit, FontFace, Id, Label, LabelStyle, LabelStyles,
-    Lake, Landmass, Map, MultiPolygon, Polygon, River, RiverPoint, Roughness, RoughnessCache,
-    Scale, ShoreKind, ShoreRipples, ShoreStyle, ending_at_shore, starting_at_shore,
+    Align, Canvas, Color, Command, DistanceUnit, FillStyle, FontFace, Id, Label, LabelStyle,
+    LabelStyles, Lake, Landmass, Map, MultiPolygon, Polygon, River, RiverPoint, Roughness,
+    RoughnessCache, Scale, ShoreKind, ShoreRipples, ShoreStyle, ending_at_shore, starting_at_shore,
 };
 use starscript_render::atlas::{Atlas, AtlasEntry, MIN_PAGE_SIZE};
 use starscript_render::raster::{Art, Raster};
@@ -290,7 +290,7 @@ fn land_and_water() -> Map {
             serde_json::from_value(step["step"].clone()).expect("every step is a Command");
         map.execute(&command).expect("the script's Commands apply");
     }
-    // These scenes predate Shore style: draw them as bare fills.
+    // These scenes predate Shore and Fill styles: draw them as bare flat fills.
     for kind in [ShoreKind::Landmass, ShoreKind::Lake] {
         map.execute(&Command::SetDefaultShore {
             kind,
@@ -298,6 +298,10 @@ fn land_and_water() -> Map {
         })
         .expect("a valid Shore style");
     }
+    map.execute(&Command::SetDefaultFillStyle {
+        style: FillStyle::FLAT,
+    })
+    .expect("a valid Fill style");
     map
 }
 
@@ -619,6 +623,11 @@ fn wide_shore_gradients_have_no_steps() {
         shore,
     })
     .expect("a valid Shore style");
+    // Flat, so the mottle doesn't read as steps.
+    map.execute(&Command::SetDefaultFillStyle {
+        style: FillStyle::FLAT,
+    })
+    .expect("a valid Fill style");
     let scene = scene_of(&map);
     for (zoom, from, to) in [(1.0, 0.0, 600.0), (3.0, 150.0, 450.0)] {
         let view = View {
@@ -717,6 +726,10 @@ fn ripples_of_nearby_islands_never_cover_land() {
         },
     })
     .expect("a valid Shore style");
+    map.execute(&Command::SetDefaultFillStyle {
+        style: FillStyle::FLAT,
+    })
+    .expect("a valid Fill style");
 
     let scene = scene_of(&map);
     let view = View {

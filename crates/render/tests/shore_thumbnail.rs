@@ -112,9 +112,15 @@ fn each_landmass_preset_renders_its_own_thumbnail() {
         let right = at(image.width - 3);
         assert!(right[2] > right[0], "water at the right: {right:?}");
     }
+    // Each preset that looks different draws differently; "Gradient" is the Default look.
+    let presets = ShoreStyle::presets(ShoreKind::Landmass);
     for (i, a) in images.iter().enumerate() {
-        for b in &images[i + 1..] {
-            assert_ne!(a.pixels, b.pixels, "each preset draws differently");
+        for (j, b) in images.iter().enumerate().skip(i + 1) {
+            if presets[i].1.same_look(&presets[j].1) {
+                assert_eq!(a.pixels, b.pixels, "{} and {}", presets[i].0, presets[j].0);
+            } else {
+                assert_ne!(a.pixels, b.pixels, "each preset draws differently");
+            }
         }
     }
     // The same style draws the same again.

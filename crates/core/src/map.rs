@@ -159,7 +159,9 @@ pub struct MapDefaults {
     /// The Roughness of every Landmass and Lake without its own.
     #[serde(default)]
     pub roughness: Roughness,
-    /// The Fill style of every Landmass without its own. Flat by default.
+    /// The Fill style of every Landmass without its own. New Maps start with
+    /// [`FillStyle::LANDMASS_DEFAULT`]; a file saved without one, from before it existed or
+    /// with the Fill style flat, reads as flat.
     #[serde(default, skip_serializing_if = "FillStyle::is_flat")]
     pub fill_style: FillStyle,
     /// The Shore style of every Landmass without its own.
@@ -189,7 +191,7 @@ impl Default for MapDefaults {
         Self {
             land_fill: default_land_fill(),
             roughness: Roughness::default(),
-            fill_style: FillStyle::FLAT,
+            fill_style: FillStyle::LANDMASS_DEFAULT,
             shore: ShoreStyle::landmass_default(),
             lake_shore: ShoreStyle::lake_default(),
             label_styles: LabelStyles::default(),

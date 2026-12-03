@@ -325,6 +325,13 @@ fn geometry_past_the_buffer_limit_exports_the_same() {
 fn hidden_groups_are_absent_and_locked_groups_present() {
     let Some(headless) = gpu() else { return };
     let mut map = Map::new(canvas());
+    // Flat, so the fills are the colours checked below.
+    execute(
+        &mut map,
+        Command::SetDefaultFillStyle {
+            style: starscript_core::FillStyle::FLAT,
+        },
+    );
     let hidden_fill = Color::rgb(0xff, 0x00, 0x00);
     let locked_fill = Color::rgb(0x00, 0x00, 0xff);
     let hidden = empty_group(&mut map, "Hidden");

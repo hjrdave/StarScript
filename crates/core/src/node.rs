@@ -441,8 +441,8 @@ pub struct Landmass {
 }
 
 impl Landmass {
-    /// The fill colour a new Landmass gets.
-    pub const DEFAULT_FILL: Color = Color::rgb(0xd8, 0xc4, 0x9a);
+    /// The fill colour a new Landmass gets: a pale warm parchment (issue 860).
+    pub const DEFAULT_FILL: Color = Color::rgb(0xec, 0xd9, 0xb4);
 
     /// A Landmass with outline `geometry` and the default fill, Roughness and Shore style.
     pub fn new(geometry: MultiPolygon) -> Self {

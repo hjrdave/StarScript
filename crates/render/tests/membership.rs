@@ -9,8 +9,8 @@
 use std::convert::Infallible;
 
 use starscript_core::{
-    Canvas, Color, Command, DistanceUnit, ExportSettings, Id, Map, Membership, MultiPolygon,
-    Polygon, RoughnessCache, Scale, ShoreKind, ShoreStyle, SizeMode,
+    Canvas, Color, Command, DistanceUnit, ExportSettings, FillStyle, Id, Map, Membership,
+    MultiPolygon, Polygon, RoughnessCache, Scale, ShoreKind, ShoreStyle, SizeMode,
 };
 use starscript_render::{
     CanvasRenderer, CanvasScene, Fonts, GpuCapabilities, Headless, MapScene, RgbaImage,
@@ -52,6 +52,10 @@ fn map_with_block(
         shore: ShoreStyle::plain(),
     })
     .expect("a valid Shore style");
+    map.execute(&Command::SetDefaultFillStyle {
+        style: FillStyle::FLAT,
+    })
+    .expect("a valid Fill style");
     let (group, block) = (Id::new(), Id::new());
     for command in [
         Command::CreateEmptyGroup {

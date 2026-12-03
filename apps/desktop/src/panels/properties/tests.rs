@@ -13,13 +13,25 @@ struct Fixture {
     panel: PropertiesPanel,
 }
 
-/// A Map with one Group holding one Landmass; nothing is selected.
+/// A Map with one Group holding one Landmass, in the Classic Shore look with a flat fill
+/// that these tests were written for; nothing is selected.
 fn fixture() -> (Fixture, Id, Id) {
     let mut editor = Editor::new(Map::new(Canvas::new(
         100,
         100,
         Scale::new(1.0, DistanceUnit::Miles),
     )));
+    for command in [
+        Command::SetDefaultShore {
+            kind: starscript_core::ShoreKind::Landmass,
+            shore: starscript_core::ShoreStyle::landmass_classic(),
+        },
+        Command::SetDefaultFillStyle {
+            style: starscript_core::FillStyle::FLAT,
+        },
+    ] {
+        assert!(editor.run(command).is_ok());
+    }
     let group = editor.new_empty_group().expect("a Layer");
     let island = Id::new();
     assert!(
@@ -357,7 +369,7 @@ fn the_shore_style_has_glow_and_water_lines_and_a_soft_glow_preset() {
     let mut harness = harness(fixture);
     // The default style has neither: their groups are one line each, with a box to turn
     // them on.
-    let default = ShoreStyle::landmass_default();
+    let default = ShoreStyle::landmass_classic();
     assert_eq!(harness.state().editor.map().shore(island), Some(&default));
     for group in ["Outer glow", "Water lines", "Wave marks"] {
         assert!(!is_on(&harness, group), "{group} is off");
@@ -427,7 +439,7 @@ fn only_the_shore_fields_that_override_the_map_default_show_a_reset_arrow() {
         assert!(harness.query_by_label(label).is_none(), "{label}");
     }
 
-    let mut own = starscript_core::ShoreStyle::landmass_default();
+    let mut own = starscript_core::ShoreStyle::landmass_classic();
     own.outline.width += 2.0;
     set_shore(harness.state_mut(), island, Some(own));
     harness.run();
@@ -488,7 +500,7 @@ fn a_shore_group_turns_on_with_a_width_and_folds_to_one_line_when_off() {
     assert_eq!(shore(&harness).glow.width, 0.0);
     assert!(harness.query_by_label("Glow width").is_none());
     // Every other group kept its settings.
-    let mut expected = starscript_core::ShoreStyle::landmass_default();
+    let mut expected = starscript_core::ShoreStyle::landmass_classic();
     expected.glow.width = 0.0;
     expected.glow.falloff = 0.8;
     assert!(shore(&harness).same_look(&expected));
@@ -532,7 +544,7 @@ fn is_on(harness: &Harness<'static, Fixture>, group: &str) -> bool {
 #[test]
 fn the_shore_preset_picker_shows_custom_when_no_preset_matches() {
     let (mut fixture, _, island) = fixture();
-    let mut custom = starscript_core::ShoreStyle::landmass_default();
+    let mut custom = starscript_core::ShoreStyle::landmass_classic();
     custom.outline.width = 7.0;
     assert!(
         fixture
@@ -2159,7 +2171,8 @@ fn the_shores_tab_has_the_preset_row_and_a_pick_sets_the_default_without_a_name(
     use starscript_core::{ShoreKind, ShoreStyle};
     let mut harness = map_harness(ocean_fixture());
     click(&mut harness, "Shores");
-    assert!(preset_picked(&harness, "Default"));
+    // The fixture's Landmass default is the look from before issue 860.
+    assert!(preset_picked(&harness, "Classic"));
     pick_preset(&mut harness, "Hand drawn");
     let defaults = harness.state().editor.map().defaults().clone();
     assert_eq!(defaults.shore, ShoreStyle::hand_drawn());
