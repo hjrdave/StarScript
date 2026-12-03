@@ -64,3 +64,7 @@ The owner supplied a Wonderdraft reference for the hand-drawn coast: a thin dark
 - **Drawing.** A length spread above 0 draws the lines as hand drawn (filled slices), like taper and variation.
 - **Properties.** The "Water lines" group has Spread (as a percentage) beside Vary; Seed moves to its own row.
 - **Hand drawn preset.** Outline 1.25 wide, dark brown-black. Water lines: spacing 3, length 40, width 1, dark ink at 88% opacity, taper 0.8, variation 0.4, length spread 0.95, seed 1, so lines run from about 5 units to 40, half of them under about 14. Glow 9 wide, teal at 50%. Inner shade 16 wide, warm tan-brown. No ripples; wave marks stay off with their matching colour and size. Values were picked by rendering against the default water and a sepia water. Old Maps that picked Hand drawn change look, with no migration.
+
+## Amendment: smooth gradients (issue #859)
+
+The glow is no longer bands: ADR 0023 draws it, and the Inner shade, as fills between its rings with the strength interpolated across each, fading from the coast closed by one gap, with a Falloff setting (format 1.26).

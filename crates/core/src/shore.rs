@@ -50,7 +50,14 @@ pub struct ShoreShading {
     pub width: f64,
     /// The colour at the coast; its alpha is the strength there, fading to nothing inward.
     pub color: Color,
+    /// How the shading fades, from 0 (linear) to 1 (soft); see [`falloff_strength`]. Files saved before
+    /// it existed have 0, the linear fade they were drawn with.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub falloff: f64,
 }
+
+/// The Falloff of an Outer glow in files saved before it existed: the fade it was drawn with.
+pub const CLASSIC_GLOW_FALLOFF: f64 = 0.25;
 
 /// A tinted glow that fades outward from the coast over the water. A width of zero draws
 /// nothing.
@@ -60,16 +67,45 @@ pub struct ShoreGlow {
     pub width: f64,
     /// The colour at the coast; its alpha is the strength there, fading to nothing outward.
     pub color: Color,
+    /// How the glow fades, from 0 (linear) to 1 (soft); see [`falloff_strength`]. Files saved before it
+    /// existed have [`CLASSIC_GLOW_FALLOFF`], the fade they were drawn with.
+    #[serde(
+        default = "classic_glow_falloff",
+        skip_serializing_if = "is_classic_glow_falloff"
+    )]
+    pub falloff: f64,
+}
+
+fn classic_glow_falloff() -> f64 {
+    CLASSIC_GLOW_FALLOFF
+}
+
+fn is_classic_glow_falloff(value: &f64) -> bool {
+    *value == CLASSIC_GLOW_FALLOFF
 }
 
 impl Default for ShoreGlow {
-    /// Off, with the colour a switched-on glow starts with.
+    /// Off, with the colour and Falloff a switched-on glow starts with.
     fn default() -> Self {
         Self {
             width: 0.0,
             color: Color::rgba(0x9f, 0xd0, 0xcc, 0x78),
+            falloff: CLASSIC_GLOW_FALLOFF,
         }
     }
+}
+
+/// How strong an Inner shade or Outer glow is at `t` of the way across it, from 1 at the coast
+/// to 0 at its far edge, for a Falloff of `falloff` (0 to 1). At 0 it fades linearly, `1 - t`.
+/// Up to [`CLASSIC_GLOW_FALLOFF`] it only fades faster near the coast and lingers longer,
+/// `(1 - t)^n` with `n` from 1 to 1.5; beyond that it also eases out of the coast, and at 1 it
+/// is `(1 - t)^3 (1 + 3t)`: slow at the coast, with a long tail that melts into nothing.
+pub fn falloff_strength(falloff: f64, t: f64) -> f64 {
+    let falloff = falloff.clamp(0.0, 1.0);
+    let t = t.clamp(0.0, 1.0);
+    let power = 1.0 + 2.0 * falloff;
+    let ease = ((falloff - CLASSIC_GLOW_FALLOFF) / (1.0 - CLASSIC_GLOW_FALLOFF)).max(0.0);
+    (1.0 - t).powf(power) * (1.0 + power * ease * t)
 }
 
 /// Short horizontal lines on the water beside the coast, in rows. Where the coast runs up and
@@ -231,6 +267,7 @@ impl ShoreStyle {
             shading: ShoreShading {
                 width: 18.0,
                 color: Color::rgba(0x8a, 0x6a, 0x38, 0x70),
+                falloff: 0.0,
             },
             glow: ShoreGlow::default(),
             lines: ShoreLines::default(),
@@ -256,6 +293,7 @@ impl ShoreStyle {
             shading: ShoreShading {
                 width: 24.0,
                 color: Color::rgba(0xa8, 0xd8, 0xea, 0xb0),
+                falloff: 0.0,
             },
             glow: ShoreGlow::default(),
             lines: ShoreLines::default(),
@@ -272,6 +310,7 @@ impl ShoreStyle {
             shading: ShoreShading {
                 width: 8.0,
                 color: Color::rgba(0x2a, 0x5a, 0x7a, 0x60),
+                falloff: 0.0,
             },
             ..Self::lake_default()
         }
@@ -317,6 +356,7 @@ impl ShoreStyle {
             shading: ShoreShading {
                 width: 12.0,
                 color: Color::rgba(0x8a, 0x6a, 0x38, 0x50),
+                falloff: 0.0,
             },
             glow: ShoreGlow {
                 width: 26.0,
@@ -350,10 +390,12 @@ impl ShoreStyle {
             shading: ShoreShading {
                 width: 16.0,
                 color: Color::rgba(0x8a, 0x6a, 0x38, 0x60),
+                falloff: 0.0,
             },
             glow: ShoreGlow {
                 width: 9.0,
                 color: Color::rgba(0x3c, 0x96, 0x8c, 0x80),
+                falloff: CLASSIC_GLOW_FALLOFF,
             },
             lines: ShoreLines {
                 spacing: 3.0,
@@ -449,6 +491,8 @@ impl ShoreStyle {
                         )
                     })
             })
+            .or_else(|| unit_problem("the shading falloff", self.shading.falloff))
+            .or_else(|| unit_problem("the glow falloff", self.glow.falloff))
             .or_else(|| self.lines.problem())
             .or_else(|| self.waves.problem())
             .or_else(|| {
@@ -474,6 +518,12 @@ impl ShoreStyle {
                 })
             })
     }
+}
+
+/// Why `value` cannot be `name`, a fraction from 0 to 1, if it cannot.
+fn unit_problem(name: &str, value: f64) -> Option<String> {
+    (!(value.is_finite() && (0.0..=1.0).contains(&value)))
+        .then(|| format!("{name} must be from 0 to 1, not {value}"))
 }
 
 impl ShoreLines {
