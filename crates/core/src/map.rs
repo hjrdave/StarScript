@@ -306,6 +306,10 @@ pub struct Map {
     /// For each prefix, how many nodes are named `<prefix> <number>` with each number, kept in
     /// step with the names so [`Map::next_number`] needn't read every node.
     numbers: HashMap<String, BTreeMap<u32, usize>>,
+    /// For each base name, how many Groups (`[0]`) and Objects (`[1]`) are named
+    /// `<base>-<number>` with each number, kept in step with the names so [`Map::next_count`]
+    /// needn't read every node.
+    counts: [HashMap<String, BTreeMap<u32, usize>>; 2],
     /// Every Landmass, kept in step with the nodes so [`Map::landmasses_in`] needn't read a
     /// Group's other children, which can be tens of thousands of Stamps (#696).
     landmasses: HashSet<Id>,
@@ -334,6 +338,7 @@ impl Map {
             entries: HashMap::new(),
             links: HashMap::new(),
             numbers: HashMap::new(),
+            counts: [HashMap::new(), HashMap::new()],
             landmasses: HashSet::new(),
             revision: 0,
             changes: ChangeLog::default(),
@@ -835,6 +840,17 @@ impl Map {
             .map_or(1, |(&highest, _)| highest + 1)
     }
 
+    /// The next free count for names that read `<name>-1`, `<name>-2`, such as the Stamps and
+    /// Groups named after an Asset: one above the highest count of `name` among the nodes of
+    /// kind `counted` in the Map now, or 1. Groups and Objects count apart, so a Group and a
+    /// Stamp can both be "Pine Tree-1".
+    pub fn next_count(&self, name: &str, counted: Counted) -> u32 {
+        self.counts[counted as usize]
+            .get(name)
+            .and_then(|numbers| numbers.last_key_value())
+            .map_or(1, |(&highest, _)| highest + 1)
+    }
+
     /// The Landmasses directly in `parent` (`None` for the top level), oldest first. Put the
     /// ones you keep in Stacking order with [`Map::stacked`].
     pub fn landmasses_in(&self, parent: Option<Id>) -> Vec<Id> {
@@ -1057,7 +1073,7 @@ impl Map {
         if let Some(set) = node.link() {
             self.links.entry(set).or_default().insert(id);
         }
-        self.renumber(None, node_name(&node));
+        self.renumber(Counted::of(&node), None, node_name(&node));
         if is_landmass(&node) {
             self.landmasses.insert(id);
         }
@@ -1080,7 +1096,7 @@ impl Map {
     pub(crate) fn remove_entries(&mut self, id: Id) -> Subtree {
         let entry = self.entries.remove(&id).expect("a known id");
         self.relink(id, entry.node.link(), None);
-        self.renumber(node_name(&entry.node), None);
+        self.renumber(Counted::of(&entry.node), node_name(&entry.node), None);
         self.landmasses.remove(&id);
         Subtree {
             id,
@@ -1116,27 +1132,20 @@ impl Map {
         }
     }
 
-    /// Moves a node in the number index from name `was` to name `now`.
-    pub(crate) fn renumber(&mut self, was: Option<&str>, now: Option<&str>) {
-        if let Some((prefix, number)) = was.and_then(split_number)
-            && let Some(numbers) = self.numbers.get_mut(prefix)
-            && let Some(count) = numbers.get_mut(&number)
-        {
-            *count -= 1;
-            if *count == 0 {
-                numbers.remove(&number);
-                if numbers.is_empty() {
-                    self.numbers.remove(prefix);
-                }
-            }
+    /// Moves a node of kind `counted` in the number and count indexes from name `was` to
+    /// name `now`.
+    pub(crate) fn renumber(&mut self, counted: Counted, was: Option<&str>, now: Option<&str>) {
+        if let Some((prefix, number)) = was.and_then(split_number) {
+            unindex(&mut self.numbers, prefix, number);
+        }
+        if let Some((name, number)) = was.and_then(split_count) {
+            unindex(&mut self.counts[counted as usize], name, number);
         }
         if let Some((prefix, number)) = now.and_then(split_number) {
-            // Looked up first, so a prefix already indexed costs no allocation.
-            let numbers = match self.numbers.get_mut(prefix) {
-                Some(numbers) => numbers,
-                None => self.numbers.entry(prefix.to_owned()).or_default(),
-            };
-            *numbers.entry(number).or_default() += 1;
+            index(&mut self.numbers, prefix, number);
+        }
+        if let Some((name, number)) = now.and_then(split_count) {
+            index(&mut self.counts[counted as usize], name, number);
         }
     }
 
@@ -1220,6 +1229,71 @@ pub enum InvariantError {
     /// The node, or one inside it, would sit deeper than [`MAX_NESTING`] levels.
     #[error("{0} would put a node more than {MAX_NESTING} levels deep")]
     TooDeep(Id),
+}
+
+/// Which nodes [`Map::next_count`] counts: Groups and Objects keep separate counts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Counted {
+    /// Groups.
+    Groups = 0,
+    /// Objects.
+    Objects = 1,
+}
+
+impl Counted {
+    /// The kind `node` is counted with.
+    pub(crate) fn of(node: &Node) -> Self {
+        if node.is_group() {
+            Self::Groups
+        } else {
+            Self::Objects
+        }
+    }
+}
+
+/// `<name>-<count>`, such as "Pine Tree-3": the name a Stamp or Group gets from its Asset's
+/// name and the count [`Map::next_count`] gives.
+pub fn counted_name(name: &str, count: u32) -> String {
+    format!("{name}-{count}")
+}
+
+/// Adds one node named `<key> <number>` (or `<key>-<number>`) to `index`.
+fn index(index: &mut HashMap<String, BTreeMap<u32, usize>>, key: &str, number: u32) {
+    // Looked up first, so a key already indexed costs no allocation.
+    let numbers = match index.get_mut(key) {
+        Some(numbers) => numbers,
+        None => index.entry(key.to_owned()).or_default(),
+    };
+    *numbers.entry(number).or_default() += 1;
+}
+
+/// Takes one node named `<key> <number>` (or `<key>-<number>`) out of `index`.
+fn unindex(index: &mut HashMap<String, BTreeMap<u32, usize>>, key: &str, number: u32) {
+    if let Some(numbers) = index.get_mut(key)
+        && let Some(count) = numbers.get_mut(&number)
+    {
+        *count -= 1;
+        if *count == 0 {
+            numbers.remove(&number);
+            if numbers.is_empty() {
+                index.remove(key);
+            }
+        }
+    }
+}
+
+/// A name that reads `<name>-<digits>`, split at its last hyphen into the name and the count.
+/// The name must not be empty, and the digits not start with 0, so "Tree-007" is not a count.
+fn split_count(name: &str) -> Option<(&str, u32)> {
+    let (base, digits) = name.rsplit_once('-')?;
+    if base.is_empty()
+        || digits.is_empty()
+        || digits.starts_with('0')
+        || !digits.bytes().all(|b| b.is_ascii_digit())
+    {
+        return None;
+    }
+    Some((base, digits.parse().ok()?))
 }
 
 /// `<prefix> NNN`: the prefix, a space and the number at least three digits wide.

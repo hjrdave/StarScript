@@ -610,6 +610,10 @@ pub struct PlacedStamp {
     pub id: Id,
     /// The Stamp to place.
     pub stamp: Stamp,
+    /// The name it gets, such as "Pine Tree-3"; `None` numbers it "Stamp 001" on from the next
+    /// free number.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 impl Command {

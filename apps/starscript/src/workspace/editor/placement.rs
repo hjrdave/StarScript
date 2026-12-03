@@ -1,3 +1,5 @@
+use ssmap_core::{Counted, PlacedStamp, counted_name};
+
 use super::*;
 
 impl Editor {
@@ -136,19 +138,21 @@ impl Editor {
 
     /// Places the selected Asset (or a random member of its Variant group) as a Stamp at
     /// `position` where new Objects go ([`Self::placement_parent`]), as one Undo step, and selects it. Does nothing when no
-    /// Asset is selected.
+    /// Asset is selected. The Stamp is named after the selected Asset ([`Self::stamp_names`]).
     pub fn place_stamp(&mut self, position: [f64; 2]) -> Option<Id> {
         let asset = self.placement_asset()?;
+        let name = self.placement_name()?;
         let id = Id::new();
         self.end_open_gesture();
         self.in_gesture("Add Stamp", |g| {
             let parent = g.editor.placement_parent(Placing::Stamp);
-            let created = g.run(Command::CreateStamp {
+            let mut stamps = vec![PlacedStamp {
                 id,
-                parent,
-                index: None,
-                stamp: Box::new(Stamp::new(asset, position)),
-            });
+                name: None,
+                stamp: Stamp::new(asset, position),
+            }];
+            g.editor.stamp_names(&name, &mut stamps);
+            let created = g.run(Command::PlaceStamps { parent, stamps });
             if !created {
                 return Err(());
             }
@@ -160,8 +164,10 @@ impl Editor {
     }
 
     /// Finishes a scatter brush stroke: scatters Stamps of the selected Asset along `points` into
-    /// a new Group named [`stroke_group_name`], made where new Objects go
-    /// ([`Self::placement_parent`]), as one Undo step ([`scatter::scatter_command`], ADR 0022).
+    /// a new Group, made where new Objects go ([`Self::placement_parent`]), as one Undo step
+    /// ([`scatter::scatter_command`], ADR 0022). The Group and each Stamp are named after the
+    /// selected Asset, `<Asset name>-<count>`, the Group counted with Groups and the Stamps with
+    /// Objects ([`Map::next_count`]).
     /// Does nothing, with a message, when no Asset is chosen, and leaves no Undo step (and no
     /// Group) when nothing could be placed.
     pub fn scatter_stamps(&mut self, points: &[Point]) -> bool {
@@ -175,17 +181,18 @@ impl Editor {
             Vec::new()
         };
         let terrain = Terrain::of(&self.map, self.caches.roughness());
-        let group_name = stroke_group_name(&self.asset_card(&selected).0, random_seed());
+        let name = self.asset_card(&selected).0;
         self.end_open_gesture();
         let brush = self.scatter.clone();
         let radius = self.brush_size / 2.0;
         let placed = self.in_gesture("Scatter Stamps", |g| {
             let group = Id::new();
+            let count = g.editor.map.next_count(&name, Counted::Groups);
             let created = g.run(Command::CreateEmptyGroup {
                 id: group,
                 parent: g.editor.placement_parent(Placing::Stamp),
                 index: None,
-                name: group_name,
+                name: counted_name(&name, count),
             });
             if !created {
                 return Err(());
@@ -205,7 +212,10 @@ impl Editor {
                 random_seed(),
                 Id::new,
             );
-            let command = command.ok_or(())?;
+            let mut command = command.ok_or(())?;
+            if let Command::PlaceStamps { stamps, .. } = &mut command {
+                g.editor.stamp_names(&name, stamps);
+            }
             if g.run(command) { Ok(()) } else { Err(()) }
         });
         matches!(placed, Some(Ok(())))
@@ -271,6 +281,22 @@ impl Editor {
         (found.name.clone(), subtitle)
     }
 
+    /// The name the Stamp tool gives what it places: the selected Asset's name as the Asset
+    /// browser shows it, never that of the Variant placed. `None` when no Asset is selected.
+    pub(super) fn placement_name(&self) -> Option<String> {
+        let selected = self.selected_asset.as_ref()?;
+        Some(self.asset_card(selected).0)
+    }
+
+    /// Names `stamps` `<name>-<count>`, counting on from the highest count `name` has among
+    /// the Map's Objects, in order.
+    pub(super) fn stamp_names(&self, name: &str, stamps: &mut [PlacedStamp]) {
+        let first = self.map.next_count(name, Counted::Objects);
+        for (placed, count) in stamps.iter_mut().zip(first..) {
+            placed.name = Some(counted_name(name, count));
+        }
+    }
+
     /// The Assets in the Variant group `asset` belongs to; empty when it has none.
     pub(super) fn variant_group(&self, asset: &AssetRef) -> Vec<AssetRef> {
         self.caches
@@ -315,10 +341,4 @@ impl Editor {
             .filter(|&id| self.map.contains(id))
             .or_else(|| self.default_group(placing))
     }
-}
-
-/// The name of the Group a scatter stroke's Stamps go into: `group-<Stamp name>-<number>`, the
-/// number a random one from 1000 to 9999 taken from `seed` (ADR 0022).
-pub(super) fn stroke_group_name(stamp_name: &str, seed: u64) -> String {
-    format!("group-{stamp_name}-{}", 1000 + seed % 9000)
 }

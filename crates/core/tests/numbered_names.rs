@@ -6,7 +6,8 @@
 )]
 
 use ssmap_core::{
-    Canvas, Command, DistanceUnit, Id, Map, MultiPolygon, Node, PlacedStamp, Polygon, Scale, Stamp,
+    Canvas, Command, Counted, DistanceUnit, Id, Map, MultiPolygon, Node, PlacedStamp, Polygon,
+    Scale, Stamp, counted_name,
 };
 
 fn map_with_group() -> (Map, Id) {
@@ -108,6 +109,7 @@ fn placed_stamps_are_numbered_one_after_another() {
     let placed: Vec<PlacedStamp> = (0..3)
         .map(|_| PlacedStamp {
             id: Id::new(),
+            name: None,
             stamp: Stamp::default(),
         })
         .collect();
@@ -284,6 +286,7 @@ fn placed_stamps_and_a_map_built_from_a_view_keep_the_index() {
     let placed: Vec<PlacedStamp> = (0..300)
         .map(|_| PlacedStamp {
             id: Id::new(),
+            name: None,
             stamp: Stamp::default(),
         })
         .collect();
@@ -302,4 +305,112 @@ fn placed_stamps_and_a_map_built_from_a_view_keep_the_index() {
     map.revert(undo);
     assert_numbers_match(&map);
     assert_eq!(map.next_number("Stamp"), 1);
+}
+
+/// Places Stamps named `names` in `parent` as one Command, returning their ids.
+fn place_named(map: &mut Map, parent: Id, names: &[Option<&str>]) -> Vec<Id> {
+    let placed: Vec<PlacedStamp> = names
+        .iter()
+        .map(|name| PlacedStamp {
+            id: Id::new(),
+            name: name.map(str::to_owned),
+            stamp: Stamp::default(),
+        })
+        .collect();
+    let ids = placed.iter().map(|p| p.id).collect();
+    map.execute(&Command::PlaceStamps {
+        parent: Some(parent),
+        stamps: placed,
+    })
+    .unwrap();
+    ids
+}
+
+#[test]
+fn a_placed_stamp_keeps_the_name_it_is_given_and_the_others_are_numbered() {
+    let (mut map, group) = map_with_group();
+    let ids = place_named(
+        &mut map,
+        group,
+        &[Some(" Pine Tree-1 "), None, Some(""), Some("Castle")],
+    );
+    let names: Vec<String> = ids.iter().map(|&id| name(&map, id)).collect();
+    // Trimmed as a rename is, and an empty name is numbered like no name.
+    assert_eq!(names, ["Pine Tree-1", "Stamp 001", "Stamp 002", "Castle"]);
+}
+
+#[test]
+fn counts_go_one_above_the_highest_for_each_name_and_kind() {
+    let (mut map, group) = map_with_group();
+    assert_eq!(map.next_count("Pine Tree", Counted::Objects), 1);
+    place_named(
+        &mut map,
+        group,
+        &[Some("Pine Tree-1"), Some("Pine Tree-4"), Some("Oak-2")],
+    );
+    assert_eq!(map.next_count("Pine Tree", Counted::Objects), 5);
+    assert_eq!(map.next_count("Oak", Counted::Objects), 3);
+    // Groups count apart from Objects.
+    assert_eq!(map.next_count("Pine Tree", Counted::Groups), 1);
+    map.execute(&Command::CreateEmptyGroup {
+        id: Id::new(),
+        parent: None,
+        index: None,
+        name: counted_name("Pine Tree", 7),
+    })
+    .unwrap();
+    assert_eq!(map.next_count("Pine Tree", Counted::Groups), 8);
+    assert_eq!(map.next_count("Pine Tree", Counted::Objects), 5);
+    // A name with a hyphen of its own counts by its last one.
+    place_named(&mut map, group, &[Some("Tree-Big-2")]);
+    assert_eq!(map.next_count("Tree-Big", Counted::Objects), 3);
+    assert_eq!(map.next_count("Tree", Counted::Objects), 1);
+}
+
+#[test]
+fn deleting_renaming_and_undo_keep_the_counts_in_step() {
+    let (mut map, group) = map_with_group();
+    let ids = place_named(
+        &mut map,
+        group,
+        &[
+            Some("Pine Tree-1"),
+            Some("Pine Tree-2"),
+            Some("Pine Tree-3"),
+        ],
+    );
+    // A gap in the middle is not refilled.
+    map.execute(&Command::Delete { ids: vec![ids[1]] }).unwrap();
+    assert_eq!(map.next_count("Pine Tree", Counted::Objects), 4);
+    // Deleting the highest frees its count; undoing the delete takes it back.
+    let inverse = map.execute(&Command::Delete { ids: vec![ids[2]] }).unwrap();
+    assert_eq!(map.next_count("Pine Tree", Counted::Objects), 2);
+    map.revert(inverse);
+    assert_eq!(map.next_count("Pine Tree", Counted::Objects), 4);
+    // A rename moves a node from one count to another.
+    map.execute(&Command::RenameObject {
+        id: ids[2],
+        name: "Oak-9".into(),
+    })
+    .unwrap();
+    assert_eq!(map.next_count("Pine Tree", Counted::Objects), 2);
+    assert_eq!(map.next_count("Oak", Counted::Objects), 10);
+}
+
+#[test]
+fn only_names_ending_in_a_plain_count_are_counted() {
+    let (mut map, group) = map_with_group();
+    place_named(
+        &mut map,
+        group,
+        &[
+            Some("Pine Tree-007"),
+            Some("Pine Tree-"),
+            Some("Pine Tree-x2"),
+            Some("-5"),
+            Some("Pine Tree 9"),
+        ],
+    );
+    assert_eq!(map.next_count("Pine Tree", Counted::Objects), 1);
+    assert_eq!(map.next_count("", Counted::Objects), 1);
 }

@@ -139,6 +139,7 @@ fn large_map(scale: f64) -> Map {
     let stamps = (0..(STAMPS as f64 * scale) as usize)
         .map(|i| PlacedStamp {
             id: Id::new(),
+            name: None,
             stamp: Stamp::new(
                 assets[i % assets.len()].parse::<AssetRef>().unwrap(),
                 [

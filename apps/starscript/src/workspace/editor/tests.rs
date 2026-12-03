@@ -894,30 +894,165 @@ fn stamps_in(editor: &Editor, group: Id) -> Vec<Stamp> {
         .collect()
 }
 
+/// The name of the Group or Object `id`; empty when it has none.
+fn name_of(editor: &Editor, id: Id) -> String {
+    match editor.map.node(id) {
+        Some(Node::Group(group)) => group.name.clone(),
+        Some(Node::Object(object)) => object.name.clone().unwrap_or_default(),
+        None => panic!("no node {id:?}"),
+    }
+}
+
+/// The names of the Stamps directly in `group`, in Stacking order.
+fn stamp_names_in(editor: &Editor, group: Id) -> Vec<String> {
+    editor
+        .map
+        .children(Some(group))
+        .iter()
+        .filter(|&&id| editor.stamp(id).is_some())
+        .map(|&id| name_of(editor, id))
+        .collect()
+}
+
 #[test]
-fn each_scatter_stroke_puts_its_stamps_in_a_new_group_named_after_the_stamp() {
+fn each_scatter_stroke_puts_its_stamps_in_a_new_group_named_after_the_asset() {
     let (mut editor, group) = editor_with_island();
     let before = editor.map.children(Some(group)).len();
     assert!(editor.scatter_stamps(&[[20.0, 100.0], [180.0, 100.0]]));
     assert!(editor.scatter_stamps(&[[20.0, 50.0], [180.0, 50.0]]));
     let children = editor.map.children(Some(group));
     assert_eq!(children.len(), before + 2);
-    let (name, _) = editor.asset_card(&asset("test-pack/mountain-1"));
-    for &id in &children[before..] {
-        let Some(Node::Group(made)) = editor.map.node(id) else {
-            panic!("a scatter stroke makes a Group");
-        };
-        let number = made
-            .name
-            .strip_prefix(&format!("group-{name}-"))
-            .unwrap_or_else(|| panic!("{}", made.name));
-        assert!((1000..=9999).contains(&number.parse::<u32>().unwrap()));
-        let inside = editor.map.children(Some(id));
-        assert!(!inside.is_empty());
-        assert!(inside.iter().all(|&stamp| editor.stamp(stamp).is_some()));
+    let (first, second) = (children[before], children[before + 1]);
+    assert_eq!(name_of(&editor, first), "Mountain-1");
+    assert_eq!(name_of(&editor, second), "Mountain-2");
+    // Stamps count on their own, from 1, and the second stroke carries on from the first.
+    let in_first = stamp_names_in(&editor, first);
+    let in_second = stamp_names_in(&editor, second);
+    assert!(!in_first.is_empty() && !in_second.is_empty());
+    let expected: Vec<String> = (1..=in_first.len() + in_second.len())
+        .map(|n| format!("Mountain-{n}"))
+        .collect();
+    assert_eq!([in_first, in_second].concat(), expected);
+    for id in [first, second] {
+        assert!(matches!(editor.map.node(id), Some(Node::Group(_))));
     }
     editor.undo();
     assert_eq!(editor.map.children(Some(group)).len(), before + 1);
+    // Undo took the second stroke's names away with it, so the next stroke reuses them.
+    assert!(editor.scatter_stamps(&[[20.0, 50.0], [180.0, 50.0]]));
+    let again = editor.map.children(Some(group))[before + 1];
+    assert_eq!(name_of(&editor, again), "Mountain-2");
+    let next = stamp_names_in(&editor, first).len() + 1;
+    assert_eq!(
+        stamp_names_in(&editor, again).first().map(String::as_str),
+        Some(format!("Mountain-{next}").as_str())
+    );
+}
+
+#[test]
+fn each_asset_counts_on_its_own_and_a_click_names_its_stamp_too() {
+    let mut editor = editor_with_assets();
+    editor.selected_asset = Some(asset("test-pack/castle"));
+    let castles: Vec<Id> = (0..2)
+        .map(|i| editor.place_stamp([f64::from(i), 0.0]).unwrap())
+        .collect();
+    editor.selected_asset = Some(asset("test-pack/tree"));
+    let tree = editor.place_stamp([5.0, 0.0]).unwrap();
+    editor.selected_asset = Some(asset("test-pack/castle"));
+    let third = editor.place_stamp([6.0, 0.0]).unwrap();
+    assert_eq!(name_of(&editor, castles[0]), "Castle-1");
+    assert_eq!(name_of(&editor, castles[1]), "Castle-2");
+    assert_eq!(name_of(&editor, tree), "Tree-1");
+    assert_eq!(name_of(&editor, third), "Castle-3");
+    // The name is part of the one "Add Stamp" step.
+    assert_eq!(editor.undo_label(), Some("Add Stamp"));
+    editor.undo();
+    assert!(!editor.map.contains(third));
+    editor.redo();
+    assert_eq!(name_of(&editor, third), "Castle-3");
+}
+
+#[test]
+fn the_count_goes_on_from_the_highest_left_after_a_gap_or_a_deletion() {
+    let mut editor = editor_with_assets();
+    editor.selected_asset = Some(asset("test-pack/castle"));
+    let ids: Vec<Id> = (0..3)
+        .map(|i| editor.place_stamp([f64::from(i), 0.0]).unwrap())
+        .collect();
+    // Deleting a middle one leaves a gap that is not refilled.
+    editor.run(Command::Delete { ids: vec![ids[1]] }).unwrap();
+    let fourth = editor.place_stamp([4.0, 0.0]).unwrap();
+    assert_eq!(name_of(&editor, fourth), "Castle-4");
+    // Deleting the highest lets its number be used again.
+    editor.run(Command::Delete { ids: vec![fourth] }).unwrap();
+    let again = editor.place_stamp([4.0, 0.0]).unwrap();
+    assert_eq!(name_of(&editor, again), "Castle-4");
+    // A name the user gave that reads as a count counts too.
+    editor
+        .run(Command::RenameObject {
+            id: ids[0],
+            name: "Castle-10".into(),
+        })
+        .unwrap();
+    let next = editor.place_stamp([5.0, 0.0]).unwrap();
+    assert_eq!(name_of(&editor, next), "Castle-11");
+}
+
+/// An Editor whose only pack has a Variant group with differently named members.
+fn editor_with_named_variants() -> Editor {
+    use ssmap_core::asset::{PackLibrary, PackSource, parse_manifest};
+    let entry = |id: &str, name: &str| {
+        format!(
+            "[[asset]]\nid = \"{id}\"\nname = \"{name}\"\ncategory = \"forests\"\n\
+             file = \"{id}.svg\"\nanchor = [0.5, 0.9]\nwidth = 16\nvariant_group = \"pines\"\n"
+        )
+    };
+    let manifest = format!(
+        "[pack]\nid = \"woods\"\nname = \"Woods\"\nlicence = \"CC0-1.0\"\n\
+         credits = \"Test art.\"\nauthor = \"Tests\"\nmodified = \"2026-01-01\"\n\n{}\n{}",
+        entry("pine", "Pine Tree"),
+        entry("pine-tall", "Tall Pine"),
+    );
+    let pack = parse_manifest(
+        std::path::Path::new("woods/pack.toml"),
+        &manifest,
+        PackSource::BuiltIn,
+    )
+    .unwrap();
+    let mut library = PackLibrary::default();
+    library.add(pack, &mut Vec::new());
+    let mut editor = editor();
+    editor.set_sprites(SpriteStore::new(Arc::new(library)));
+    editor.selected_asset = Some(asset("woods/pine"));
+    editor
+}
+
+#[test]
+fn with_random_variants_the_name_is_the_picked_assets() {
+    let mut editor = editor_with_named_variants();
+    let mut seen = std::collections::HashSet::new();
+    for i in 0..40 {
+        let id = editor.place_stamp([f64::from(i), 0.0]).unwrap();
+        seen.insert(editor.stamp(id).unwrap().asset.to_string());
+        assert_eq!(name_of(&editor, id), format!("Pine Tree-{}", i + 1));
+    }
+    assert_eq!(seen.len(), 2, "both variants turn up in 40 tries");
+
+    let group = editor.new_empty_group().unwrap();
+    editor.scatter.random_variant = true;
+    editor.scatter.placement = ssmap_core::scatter::Placement::Anywhere;
+    editor.scatter.density = 40.0;
+    editor.scatter.spacing = 0.0;
+    editor.brush_size = 400.0;
+    assert!(editor.scatter_stamps(&[[100.0, 100.0], [300.0, 100.0]]));
+    let stroke = *editor.map.children(Some(group)).last().unwrap();
+    assert_eq!(name_of(&editor, stroke), "Pine Tree-1");
+    let names = stamp_names_in(&editor, stroke);
+    assert!(names.len() > 1, "{names:?}");
+    let expected: Vec<String> = (41..41 + names.len())
+        .map(|n| format!("Pine Tree-{n}"))
+        .collect();
+    assert_eq!(names, expected);
 }
 
 #[test]
@@ -933,22 +1068,6 @@ fn a_scatter_stroke_that_places_nothing_leaves_no_group() {
     );
     assert_eq!(editor.map.children(Some(group)).len(), before);
     assert_eq!(editor.history.undo_len(), undo_steps);
-}
-
-#[test]
-fn the_stroke_group_name_has_a_four_digit_number() {
-    assert_eq!(
-        super::placement::stroke_group_name("Tree", 0),
-        "group-Tree-1000"
-    );
-    assert_eq!(
-        super::placement::stroke_group_name("Tree", 8999),
-        "group-Tree-9999"
-    );
-    assert_eq!(
-        super::placement::stroke_group_name("Tree", 9000),
-        "group-Tree-1000"
-    );
 }
 
 #[test]
@@ -1291,13 +1410,14 @@ fn empty_groups_groups_and_stamps_get_numbered_names() {
     assert_eq!(node_name(&editor.map, second), "Group 002");
     let group = editor.new_group().unwrap();
     assert_eq!(node_name(&editor.map, group), "Group 003");
-    // A Stamp placed in the active Group is "Stamp 001", the next "Stamp 002".
+    // A Stamp placed in the active Group is named after its Asset: "Mountain-1", then
+    // "Mountain-2".
     editor.selected_asset = Some(asset("test-pack/mountain-1"));
     editor.select(vec![first]);
     let a = editor.place_stamp([1.0, 1.0]).unwrap();
     let b = editor.place_stamp([2.0, 2.0]).unwrap();
-    assert_eq!(node_name(&editor.map, a), "Stamp 001");
-    assert_eq!(node_name(&editor.map, b), "Stamp 002");
+    assert_eq!(node_name(&editor.map, a), "Mountain-1");
+    assert_eq!(node_name(&editor.map, b), "Mountain-2");
 }
 
 #[test]

@@ -79,6 +79,7 @@ fn placed(count: usize) -> Vec<PlacedStamp> {
     (0..count)
         .map(|i| PlacedStamp {
             id: Id::new(),
+            name: None,
             stamp: Stamp::new(
                 asset.clone(),
                 [(i % 400) as f64 * 20.0, (i / 400) as f64 * 20.0],

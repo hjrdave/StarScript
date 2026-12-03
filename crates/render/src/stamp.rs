@@ -973,6 +973,7 @@ mod tests {
             let stamps = (from..from + count)
                 .map(|i| ssmap_core::PlacedStamp {
                     id: Id::new(),
+                    name: None,
                     stamp: stamp(
                         assets[i % 3],
                         15.0 + (i % 12) as f64 * 18.0,
