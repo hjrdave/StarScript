@@ -147,6 +147,51 @@ impl Label {
         self.halo.get_or_insert_with(|| style.halo.clone());
     }
 
+    /// Moves every setting the Label overrides into `style` and stops overriding it, so the
+    /// Label looks the same while following the style.
+    pub(crate) fn lift_overrides(&mut self, style: &mut LabelStyle) {
+        if let Some(font) = self.font.take() {
+            style.font = font;
+        }
+        if let Some(size) = self.size.take() {
+            style.size = size;
+        }
+        if let Some(letter_spacing) = self.letter_spacing.take() {
+            style.letter_spacing = letter_spacing;
+        }
+        if let Some(line_height) = self.line_height.take() {
+            style.line_height = line_height;
+        }
+        if let Some(arch) = self.arch.take() {
+            style.arch = arch;
+        }
+        if let Some(all_caps) = self.all_caps.take() {
+            style.all_caps = all_caps;
+        }
+        if let Some(fill) = self.fill.take() {
+            style.fill = fill;
+        }
+        if let Some(opacity) = self.opacity.take() {
+            style.opacity = opacity;
+        }
+        if let Some(halo) = self.halo.take() {
+            style.halo = halo;
+        }
+    }
+
+    /// Whether the Label overrides any setting of its style.
+    pub fn has_overrides(&self) -> bool {
+        self.font.is_some()
+            || self.size.is_some()
+            || self.letter_spacing.is_some()
+            || self.line_height.is_some()
+            || self.arch.is_some()
+            || self.all_caps.is_some()
+            || self.fill.is_some()
+            || self.opacity.is_some()
+            || self.halo.is_some()
+    }
+
     /// Why the Label's own values can't be drawn, if they can't. Settings it follows from its
     /// style were checked with the style.
     pub fn problem(&self) -> Option<&'static str> {

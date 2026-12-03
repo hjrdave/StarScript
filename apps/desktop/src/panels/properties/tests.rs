@@ -1986,6 +1986,90 @@ fn a_labels_halo_colour_always_shows_and_overrides_can_be_reset_from_the_header(
     assert!(harness.query_by_label("Reset overrides").is_none());
 }
 
+/// A Map with a Label overriding its style's size and fill, and another Label following the
+/// style; the first is selected.
+fn label_overriding_its_style() -> (Fixture, Id, Id) {
+    let (mut fixture, group, _) = fixture();
+    let (id, other) = (Id::new(), Id::new());
+    for (id, label) in [
+        (
+            id,
+            Label {
+                text: "Hello".to_owned(),
+                size: Some(40.0),
+                fill: Some(starscript_core::Color::rgb(200, 0, 0)),
+                ..Label::default()
+            },
+        ),
+        (
+            other,
+            Label {
+                text: "Other".to_owned(),
+                ..Label::default()
+            },
+        ),
+    ] {
+        fixture
+            .editor
+            .run(Command::CreateLabel {
+                id,
+                parent: Some(group),
+                index: None,
+                label: Box::new(label),
+            })
+            .expect("a Label is made");
+    }
+    fixture.editor.select(vec![id]);
+    (fixture, id, other)
+}
+
+#[test]
+fn update_style_writes_a_labels_overrides_into_its_style_in_one_undo_step() {
+    let (fixture, id, other) = label_overriding_its_style();
+    let styles = fixture.editor.map().label_styles().clone();
+    let look = fixture.editor.map().resolved_label(id);
+    let mut harness = harness(fixture);
+    harness.get_by_label("Update style").click();
+    harness.run();
+    let editor = &harness.state().editor;
+    let style = editor.map().label_styles().default_style().clone();
+    assert_eq!(style.size, 40.0);
+    assert_eq!(style.fill, starscript_core::Color::rgb(200, 0, 0));
+    assert!(!editor.label(id).expect("a Label").has_overrides());
+    assert_eq!(editor.map().resolved_label(id), look);
+    // The other Label follows the style, so it changes with it.
+    assert_eq!(
+        editor.map().resolved_label(other).map(|l| l.size),
+        Some(40.0)
+    );
+    assert_eq!(editor.undo_label(), Some("Update Label style"));
+    // With no overrides left, neither header action shows.
+    assert!(harness.query_by_label("Update style").is_none());
+    assert!(harness.query_by_label("Reset overrides").is_none());
+
+    harness.state_mut().editor.undo();
+    harness.run();
+    let editor = &harness.state().editor;
+    assert_eq!(editor.map().label_styles(), &styles);
+    assert_eq!(editor.label(id).expect("a Label").size, Some(40.0));
+}
+
+#[test]
+fn update_style_is_disabled_on_a_locked_label() {
+    let (mut fixture, id, _) = label_overriding_its_style();
+    fixture
+        .editor
+        .run(Command::SetLocked { id, locked: true })
+        .expect("the Label locks");
+    let styles = fixture.editor.map().label_styles().clone();
+    let mut harness = harness(fixture);
+    let button = harness.get_by_label("Update style");
+    assert!(button.accesskit_node().is_disabled());
+    button.click();
+    harness.run();
+    assert_eq!(harness.state().editor.map().label_styles(), &styles);
+}
+
 #[test]
 fn a_labels_board_is_a_full_width_field_in_its_appearance_section() {
     use starscript_core::Membership;
