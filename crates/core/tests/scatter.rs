@@ -530,3 +530,51 @@ fn shuffle_variant_rerolls_within_the_group() {
     assert!(assets.contains(&asset("peak-2")) && assets.contains(&asset("peak-3")));
     assert_eq!(assets.last(), Some(&asset("tower")));
 }
+
+#[test]
+fn the_brush_scale_sets_a_new_stamps_scale_and_a_bad_one_falls_back_to_100_percent() {
+    let mut brush = ScatterBrush::default();
+    assert_eq!(brush.scale, 1.0);
+    let stamp = brush.stamp(asset("peak-1"), [3.0, 4.0]);
+    assert_eq!((stamp.scale, stamp.position), (1.0, [3.0, 4.0]));
+    brush.scale = 2.5;
+    assert_eq!(brush.stamp(asset("peak-1"), [0.0, 0.0]).scale, 2.5);
+    for bad in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+        brush.scale = bad;
+        assert_eq!(brush.stamp(asset("peak-1"), [0.0, 0.0]).scale, 1.0, "{bad}");
+    }
+}
+
+#[test]
+fn a_strokes_stamps_jitter_around_the_brush_scale() {
+    let (map, group, _, _) = island();
+    let terrain = Terrain::of(&map, &mut RoughnessCache::new());
+    let brush = ScatterBrush {
+        scale: 3.0,
+        size_jitter: 0.2,
+        ..brush(Placement::Anywhere)
+    };
+    let base = brush.stamp(asset("peak-1"), [0.0, 0.0]);
+    let command = scatter_command(
+        &brush,
+        ScatterStroke {
+            points: &[[50.0, 150.0], [450.0, 150.0]],
+            radius: 80.0,
+            parent: Some(group),
+            base: &base,
+            variants: &[],
+        },
+        &terrain,
+        7,
+        sequential_ids(),
+    )
+    .unwrap();
+    let scales: Vec<f64> = placed(&command).iter().map(|s| s.scale).collect();
+    assert!(scales.len() > 10, "{}", scales.len());
+    assert!(
+        scales.iter().all(|&s| (2.4..=3.6).contains(&s)),
+        "{scales:?}"
+    );
+    // Jitter spreads them on both sides of the brush scale.
+    assert!(scales.iter().any(|&s| s < 3.0) && scales.iter().any(|&s| s > 3.0));
+}

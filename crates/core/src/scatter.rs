@@ -35,6 +35,9 @@ pub struct ScatterBrush {
     pub density: f64,
     /// The least distance between two Anchors laid by one stroke, in Canvas units.
     pub spacing: f64,
+    /// The scale every Stamp the Stamp tool places starts at, by a click or a stroke: 1 is
+    /// 100%. Size jitter varies a stroke's Stamps around it.
+    pub scale: f64,
     /// How far a Stamp's scale may stray from the base Stamp's, as a share from 0 to 0.9.
     pub size_jitter: f64,
     /// Mirrors each Stamp or not at random.
@@ -52,11 +55,29 @@ impl Default for ScatterBrush {
         Self {
             density: 8.0,
             spacing: 10.0,
+            scale: 1.0,
             size_jitter: 0.2,
             random_flip: true,
             random_variant: true,
             rotation_jitter: 0.0,
             placement: Placement::Land,
+        }
+    }
+}
+
+impl ScatterBrush {
+    /// A new Stamp of `asset` with its Anchor at `position`, at the brush's [`Self::scale`]:
+    /// what a click places, and the base Stamp of a stroke. A scale that isn't a finite
+    /// number above 0 places it at 100%.
+    pub fn stamp(&self, asset: AssetRef, position: Point) -> Stamp {
+        let scale = if self.scale.is_finite() && self.scale > 0.0 {
+            self.scale
+        } else {
+            1.0
+        };
+        Stamp {
+            scale,
+            ..Stamp::new(asset, position)
         }
     }
 }

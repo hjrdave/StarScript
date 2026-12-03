@@ -138,7 +138,8 @@ impl Editor {
 
     /// Places the selected Asset (or a random member of its Variant group) as a Stamp at
     /// `position` where new Objects go ([`Self::placement_parent`]), as one Undo step, and selects it. Does nothing when no
-    /// Asset is selected. The Stamp is named after the selected Asset ([`Self::stamp_names`]).
+    /// Asset is selected. The Stamp is named after the selected Asset ([`Self::stamp_names`])
+    /// and starts at the Stamp tool's Scale ([`ScatterBrush::stamp`]).
     pub fn place_stamp(&mut self, position: [f64; 2]) -> Option<Id> {
         let asset = self.placement_asset()?;
         let name = self.placement_name()?;
@@ -149,7 +150,7 @@ impl Editor {
             let mut stamps = vec![PlacedStamp {
                 id,
                 name: None,
-                stamp: Stamp::new(asset, position),
+                stamp: g.editor.scatter.stamp(asset, position),
             }];
             g.editor.stamp_names(&name, &mut stamps);
             let created = g.run(Command::PlaceStamps { parent, stamps });
@@ -198,7 +199,7 @@ impl Editor {
                 return Err(());
             }
             let parent = Some(group);
-            let base = Stamp::new(selected, [0.0, 0.0]);
+            let base = brush.stamp(selected, [0.0, 0.0]);
             let command = scatter::scatter_command(
                 &brush,
                 ScatterStroke {

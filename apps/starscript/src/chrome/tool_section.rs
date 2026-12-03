@@ -181,7 +181,13 @@ pub(crate) fn tool_sections(ui: &mut egui::Ui, editor: &mut Editor, alt: bool) {
 /// The brush size of the Land Brush, Lake Brush and Stamp Eraser: a logarithmic slider,
 /// where dragging along the track is the point.
 fn size(ui: &mut egui::Ui, editor: &mut Editor, erase: bool) {
-    let spec = ScrubSpec::new("Size")
+    size_named(ui, editor, erase, "Size");
+}
+
+/// [`size`] with its own label: the Stamp tool's is "Scatter size", since its Stamps have a
+/// Scale of their own.
+fn size_named(ui: &mut egui::Ui, editor: &mut Editor, erase: bool, label: &'static str) {
+    let spec = ScrubSpec::new(label)
         .range(*tools::BRUSH_SIZES.start(), *tools::BRUSH_SIZES.end())
         .slider_max(tools::BRUSH_SIZE_SLIDER_MAX)
         .logarithmic()
@@ -362,7 +368,19 @@ pub(crate) fn scatter_sections(ui: &mut egui::Ui, editor: &mut Editor) {
         action: None,
     };
     prop_widgets::section(ui, header("scatter", "Scatter"), |ui| {
-        size(ui, editor, false);
+        let brush = &mut editor.scatter;
+        // Every new Stamp starts at this scale, whether clicked or scattered.
+        let mut percent = brush.scale * 100.0;
+        let scale = ScrubSpec::new("Scale")
+            .range(1.0, 10_000.0)
+            .slider_max(400.0)
+            .logarithmic()
+            .unit("%")
+            .default_value(100.0);
+        if prop_widgets::slider(ui, &mut percent, &scale).changed {
+            brush.scale = percent / 100.0;
+        }
+        size_named(ui, editor, false, "Scatter size");
         let brush = &mut editor.scatter;
         let density = ScrubSpec::new("Density")
             .range(0.5, 100.0)

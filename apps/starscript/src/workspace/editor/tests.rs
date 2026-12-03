@@ -1071,6 +1071,55 @@ fn a_scatter_stroke_that_places_nothing_leaves_no_group() {
 }
 
 #[test]
+fn a_click_places_its_stamp_at_the_stamp_tools_scale() {
+    let mut editor = editor_with_assets();
+    editor.selected_asset = Some(asset("test-pack/castle"));
+    assert_eq!(editor.scatter.scale, 1.0, "100% by default");
+    editor.scatter.scale = 1.5;
+    let id = editor.place_stamp([40.0, 50.0]).unwrap();
+    assert_eq!(editor.stamp(id).unwrap().scale, 1.5);
+    // A new Scale leaves the Stamps already placed alone.
+    editor.scatter.scale = 0.5;
+    assert_eq!(editor.stamp(id).unwrap().scale, 1.5);
+    let next = editor.place_stamp([60.0, 50.0]).unwrap();
+    assert_eq!(editor.stamp(next).unwrap().scale, 0.5);
+}
+
+#[test]
+fn a_scatter_strokes_stamps_jitter_around_the_stamp_tools_scale() {
+    let (mut editor, group) = editor_with_island();
+    editor.scatter.scale = 2.0;
+    editor.scatter.size_jitter = 0.25;
+    assert!(editor.scatter_stamps(&[[20.0, 100.0], [180.0, 100.0]]));
+    let scales: Vec<f64> = stamps_in(&editor, group).iter().map(|s| s.scale).collect();
+    assert!(scales.len() > 10, "{}", scales.len());
+    assert!(
+        scales.iter().all(|&s| (1.5..=2.5).contains(&s)),
+        "{scales:?}"
+    );
+}
+
+#[test]
+fn scatter_size_still_sets_the_scatter_radius() {
+    let (mut editor, group) = editor_with_island();
+    editor.scatter.placement = ssmap_core::scatter::Placement::Anywhere;
+    editor.scatter.density = 100.0;
+    editor.brush_size = 40.0;
+    assert!(editor.scatter_stamps(&[[100.0, 100.0]]));
+    let placed = stamps_in(&editor, group);
+    assert!(!placed.is_empty());
+    for stamp in &placed {
+        let [x, y] = stamp.position;
+        let off = (x - 100.0).hypot(y - 100.0);
+        assert!(
+            off <= 20.0 + 1e-9,
+            "{:?} is {off} from the stroke",
+            stamp.position
+        );
+    }
+}
+
+#[test]
 fn a_scatter_stroke_is_one_undo_step_and_land_only_keeps_off_water_and_lakes() {
     let (mut editor, group) = editor_with_island();
     let before = editor.map.children(Some(group)).len();

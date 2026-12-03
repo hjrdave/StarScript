@@ -914,7 +914,8 @@ fn stamp_shows_its_asset_and_scatter_settings_and_select_shows_no_tool_section()
         "Randomise",
         "None chosen",
         "Choose Asset",
-        "Size",
+        "Scale",
+        "Scatter size",
         "Tilt jitter",
         "Place on",
         "Random",
@@ -1191,6 +1192,20 @@ fn only_the_land_brush_has_irregularity() {
     harness.state_mut().editor.active_tool = ToolId::WaterBrush;
     harness.run();
     assert!(harness.query_by_label("Irregularity").is_none());
+}
+
+#[test]
+fn the_stamp_tool_has_scale_and_scatter_size_and_the_stamp_eraser_keeps_size() {
+    let (mut fixture, _, _) = fixture();
+    fixture.editor.active_tool = ToolId::Stamp;
+    let mut harness = harness(fixture);
+    assert!(harness.query_by_label("Scale").is_some());
+    assert!(harness.query_by_label("Scatter size").is_some());
+    assert!(harness.query_by_label("Size").is_none());
+    harness.state_mut().editor.active_tool = ToolId::StampEraser;
+    harness.run();
+    assert!(harness.query_by_label("Size").is_some());
+    assert!(harness.query_by_label("Scatter size").is_none());
 }
 
 #[test]
