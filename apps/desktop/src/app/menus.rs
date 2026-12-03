@@ -72,6 +72,12 @@ impl DesktopApp {
         state.can_split = editor.can_split();
         state.can_shuffle = editor.can_shuffle();
         state.can_arrange = ARRANGE_COMMANDS.map(|(_, how)| editor.can_arrange(how));
+        let toggle = |toggle| {
+            let targets = crate::layer_tree::toggle_state(editor.map(), editor.selection(), toggle);
+            targets.enabled.then_some(targets.on)
+        };
+        state.lock_selection = toggle(crate::layer_tree::Toggle::Lock);
+        state.hide_selection = toggle(crate::layer_tree::Toggle::Hide);
         state.can_align = editor.can_align();
         state.can_distribute = editor.can_distribute();
         state.can_revert = tab.document.path().is_some() && tab.has_unsaved_changes();
@@ -277,6 +283,8 @@ impl DesktopApp {
                 editor.select_same_asset();
             }
             C::Deselect => editor.deselect(),
+            C::LockSelection => toggle_selection(editor, crate::layer_tree::Toggle::Lock),
+            C::HideSelection => toggle_selection(editor, crate::layer_tree::Toggle::Hide),
             C::DeleteNodes => editor.delete_selected_nodes(),
             C::FinishNodeEdit => editor.leave_node_edit(),
             C::CancelGesture => {
@@ -480,7 +488,8 @@ impl DesktopApp {
         true
     }
 
-    /// The shortcuts for Zoom, Select All, Export and the clipboard, which run as menu Commands.
+    /// The shortcuts for Zoom, Select All, Lock and Hide Selection, Export and the clipboard,
+    /// which run as menu Commands.
     fn command_shortcuts(&mut self, ctx: &egui::Context, off: &HashSet<menu::Command>) {
         let commands = ctx.input_mut(|input| {
             // More specific first: egui ignores an extra Shift or Alt, so ⌘A would also read
@@ -488,6 +497,8 @@ impl DesktopApp {
             let mut commands = Vec::new();
             for command in [
                 menu::Command::ExportPng,
+                menu::Command::LockSelection,
+                menu::Command::HideSelection,
                 menu::Command::Deselect,
                 menu::Command::SelectAll,
                 menu::Command::ActualSize,
@@ -725,6 +736,8 @@ fn egui_key(key: menu::Key) -> egui::Key {
         K::S => egui::Key::S,
         K::T => egui::Key::T,
         K::W => egui::Key::W,
+        K::H => egui::Key::H,
+        K::L => egui::Key::L,
         K::Z => egui::Key::Z,
         K::Plus => egui::Key::Plus,
         K::Minus => egui::Key::Minus,
@@ -820,6 +833,13 @@ pub(super) fn board_bounds(
         min: canvas.origin,
         max: canvas.rect().max,
     })
+}
+
+/// Lock or Hide Selection: flips `toggle` on the selection as one Undo step, as the Layers
+/// panel's settings row does.
+fn toggle_selection(editor: &mut crate::editor::Editor, toggle: crate::layer_tree::Toggle) {
+    let ids = editor.selection().to_vec();
+    crate::layer_tree::apply_toggle(editor, &ids, toggle);
 }
 
 #[cfg(test)]

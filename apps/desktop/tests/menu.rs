@@ -244,3 +244,71 @@ fn command_slash_opens_the_keyboard_shortcuts_on_home_too() {
     harness.get_by_label("While drawing");
     harness.get_by_label("Nudge the selection 1 unit (Select tool)");
 }
+
+/// Whether the selected Objects are all locked.
+fn all_locked(harness: &Harness<'static, DesktopApp>) -> bool {
+    let editor = harness.state().tabs()[0].editor();
+    editor
+        .selection()
+        .iter()
+        .all(|&id| editor.map().is_locked(id))
+}
+
+#[test]
+fn shift_command_l_locks_and_unlocks_the_selection_in_one_undo_step() {
+    let mut harness = app();
+    with_stamp(&mut harness);
+    let editor = harness.state_mut().active_editor_mut().unwrap();
+    let second = editor.place_stamp([40.0, 40.0]).unwrap();
+    let first = editor.map().children(None)[0];
+    editor.select(vec![first, second]);
+    harness.run();
+    let lock = egui::Modifiers::COMMAND | egui::Modifiers::SHIFT;
+
+    harness.key_press_modifiers(lock, egui::Key::L);
+    harness.run();
+    assert!(all_locked(&harness));
+    assert_eq!(
+        harness.state().tabs()[0].editor().undo_label(),
+        Some("Lock")
+    );
+    common::open_menu(&mut harness, "Object");
+    harness.get_by_label(&common::item_label(
+        "Unlock Selection",
+        Command::LockSelection,
+    ));
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+
+    harness.key_press_modifiers(lock, egui::Key::L);
+    harness.run();
+    assert!(!all_locked(&harness));
+}
+
+#[test]
+fn hide_selection_takes_groups_only() {
+    let mut harness = app();
+    with_stamp(&mut harness);
+    common::open_menu(&mut harness, "Object");
+    let hide = common::item_label("Hide Selected Groups", Command::HideSelection);
+    // Only a Stamp is selected: nothing it can hide.
+    assert!(harness.get_by_label(&hide).accesskit_node().is_disabled());
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+
+    common::new_empty_group(&mut harness);
+    harness.key_press_modifiers(
+        egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+        egui::Key::H,
+    );
+    harness.run();
+    let editor = harness.state().tabs()[0].editor();
+    let [group] = editor.selection() else {
+        panic!("the new Group is selected")
+    };
+    assert!(matches!(
+        editor.map().node(*group),
+        Some(starscript_core::Node::Group(g)) if !g.visible
+    ));
+    assert_eq!(editor.undo_label(), Some("Hide"));
+}
