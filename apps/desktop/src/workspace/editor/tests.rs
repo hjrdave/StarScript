@@ -743,7 +743,16 @@ fn a_map_without_credited_assets_has_no_credit_lines() {
     editor.selected_asset = Some(asset("test-pack/castle"));
     editor.place_stamp([40.0, 50.0]).unwrap();
     assert!(editor.credit_lines().is_empty());
+    assert_eq!(editor.credit_required_asset_count(), 0);
     assert_eq!(editor.add_credits_label(), None);
+}
+
+#[test]
+fn the_credited_asset_count_leaves_out_the_pack_credit_line() {
+    let editor = editor_using_credited_asset();
+    // A line for the Sword, then the pack's own credit line.
+    assert_eq!(editor.credit_lines().len(), 2);
+    assert_eq!(editor.credit_required_asset_count(), 1);
 }
 
 #[test]

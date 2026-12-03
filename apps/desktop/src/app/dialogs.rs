@@ -1,7 +1,7 @@
 //! The dialogs a window shows over its content, and the PNG export they start.
 
 use super::*;
-use crate::export_run::Ended;
+use crate::export_run::{CreditsFile, Ended};
 use crate::{dialog, export_run, paste_dialog, tools};
 
 impl DesktopApp {
@@ -327,6 +327,10 @@ impl DesktopApp {
         };
         let settings = tab.editor.map().export_settings.clone();
         let output = settings.credits.output(&tab.editor.credit_lines());
+        let credits_file = output.file.map(|text| CreditsFile {
+            text,
+            assets: tab.editor.credit_required_asset_count(),
+        });
         let mut meta = PngMeta::default().with_software("StarScript", env!("CARGO_PKG_VERSION"));
         if let Some(chunk) = &output.chunk {
             meta = meta.with_credits(CREDITS_CHUNK_KEYWORD, chunk);
@@ -335,7 +339,7 @@ impl DesktopApp {
             Ok(job) => self
                 .win
                 .export
-                .start(ExportRun::new(job, dest, output.file)),
+                .start(ExportRun::new(job, dest, credits_file)),
             Err(err) => tab.editor.error(format!("Export failed: {err}")),
         }
     }
@@ -372,9 +376,9 @@ impl DesktopApp {
                     ctx.request_repaint();
                 }
             }
-            Outcome::Finished(size) => {
+            Outcome::Finished(size, credited) => {
                 self.win.export.end();
-                export_run::report(&mut tab.editor, Ended::Finished(size), &dest);
+                export_run::report(&mut tab.editor, Ended::Finished(size, credited), &dest);
             }
             Outcome::Failed(message) => {
                 self.win.export.end();

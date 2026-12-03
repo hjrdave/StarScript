@@ -92,6 +92,17 @@ impl Editor {
         credit_lines(&assets)
     }
 
+    /// How many attribution-required Assets the Map uses: the Assets [`Self::credit_lines`]
+    /// credits. A pack's own credit line, which can follow them, is not one.
+    pub fn credit_required_asset_count(&self) -> usize {
+        self.caches.sprites().map_or(0, |sprites| {
+            sprites
+                .library()
+                .attribution_required_assets(&self.map)
+                .len()
+        })
+    }
+
     /// Adds the credit lines to the Map as one left-aligned Label near the bottom-left corner
     /// of the Canvas, as one Undo step ("Add Credits Label"), and selects it. Returns `None`
     /// when the Map has nothing to credit.
