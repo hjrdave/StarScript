@@ -934,7 +934,8 @@ fn stamp_shows_its_asset_and_scatter_settings_and_select_shows_no_tool_section()
         "Randomise",
         "None chosen",
         "Choose Asset",
-        "Size",
+        "Scale",
+        "Scatter size",
         "Tilt jitter",
         "Place on",
         "Flip",
@@ -947,6 +948,9 @@ fn stamp_shows_its_asset_and_scatter_settings_and_select_shows_no_tool_section()
     ] {
         assert!(harness.query_by_label(label).is_some(), "{label}");
     }
+    // The Stamp tool's brush size is Scatter size; only the Eraser and the other brushes say
+    // "Size".
+    assert!(harness.query_by_label("Size").is_none());
     // "Random" labels the Flip row and is one of the Variant modes.
     assert_eq!(harness.query_all_by_label("Random").count(), 2);
     // The picker itself is the Assets section of the sidebar.

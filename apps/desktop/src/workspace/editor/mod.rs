@@ -54,6 +54,9 @@ pub use rivers::DEFAULT_RIVER_WIDTH;
 
 pub use starscript_core::{DEFAULT_BRUSH_IRREGULARITY, DEFAULT_BRUSH_SIZE};
 
+/// The scale the Stamp tool places new Stamps at until it is changed: 100%.
+pub const DEFAULT_STAMP_SCALE: f64 = 1.0;
+
 /// What one Paint tool mode keeps: the settings a stroke in that mode takes. Saved with the
 /// Map (ADR 0020).
 pub type PaintSettings = starscript_core::PaintBrushSettings;
@@ -144,6 +147,9 @@ pub struct Editor {
     pub selected_asset: Option<AssetRef>,
     /// The scatter brush's settings. Its radius is half `brush_size`.
     pub scatter: ScatterBrush,
+    /// The scale every Stamp the Stamp tool places starts at, as a share (1 is 100%). A
+    /// scatter stroke's Size jitter varies around it.
+    pub stamp_scale: f64,
     /// What Copy or Cut last took. Paste reads it back.
     clipboard: ClipboardSlot,
     /// A node the Canvas menu asked the Layers panel to start renaming.
@@ -283,26 +289,26 @@ impl Editor {
         }
     }
 
-    /// The Stamp tool's settings with every one of them at its default: the scatter size and
-    /// the scatter brush's. Where it places Stamps (Place on) is kept.
-    fn default_stamp_settings(&self) -> (f64, ScatterBrush) {
+    /// The Stamp tool's settings with every one of them at its default: the scatter size, the
+    /// Stamp scale and the scatter brush's. Where it places Stamps (Place on) is kept.
+    fn default_stamp_settings(&self) -> (f64, f64, ScatterBrush) {
         let scatter = ScatterBrush {
             placement: self.scatter.placement,
             ..ScatterBrush::default()
         };
-        (DEFAULT_BRUSH_SIZE, scatter)
+        (DEFAULT_BRUSH_SIZE, DEFAULT_STAMP_SCALE, scatter)
     }
 
     /// Whether every Stamp tool setting is at its default.
     pub fn stamp_settings_are_default(&self) -> bool {
-        let (size, scatter) = self.default_stamp_settings();
-        self.brush_size == size && self.scatter == scatter
+        let (size, scale, scatter) = self.default_stamp_settings();
+        self.brush_size == size && self.stamp_scale == scale && self.scatter == scatter
     }
 
     /// Puts every Stamp tool setting back to its default. Tool settings are not Map edits, so
     /// this makes no Undo step; the selected Asset and Place on stay as they are.
     pub fn reset_stamp_settings(&mut self) {
-        (self.brush_size, self.scatter) = self.default_stamp_settings();
+        (self.brush_size, self.stamp_scale, self.scatter) = self.default_stamp_settings();
     }
 
     /// The Land Brush's mode: the draw mode and the erase default as one of three.
@@ -353,6 +359,7 @@ impl Editor {
             outlines_checked: 0,
             active_tool: ToolId::Select,
             scatter: ScatterBrush::default(),
+            stamp_scale: DEFAULT_STAMP_SCALE,
             clipboard: ClipboardSlot::default(),
             rename_request: None,
             brush_size: DEFAULT_BRUSH_SIZE,

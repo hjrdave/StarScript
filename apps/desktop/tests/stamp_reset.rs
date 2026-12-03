@@ -19,7 +19,7 @@ use starscript_core::{
     Canvas, Color, Command, DEFAULT_BRUSH_SIZE, DistanceUnit, Id, Node, ObjectKind, Scale, Stamp,
 };
 use starscript_desktop::DesktopApp;
-use starscript_desktop::editor::Editor;
+use starscript_desktop::editor::{DEFAULT_STAMP_SCALE, Editor};
 use starscript_desktop::tools::ToolId;
 use starscript_render::SpriteStore;
 
@@ -184,6 +184,7 @@ fn the_tool_reset_restores_every_stamp_tool_setting_and_keeps_the_asset() {
 
     let editor_ref = editor(&mut harness);
     editor_ref.brush_size = DEFAULT_BRUSH_SIZE * 3.0;
+    editor_ref.stamp_scale = 2.0;
     editor_ref.scatter = ScatterBrush {
         density: 40.0,
         spacing: 90.0,
@@ -201,6 +202,7 @@ fn the_tool_reset_restores_every_stamp_tool_setting_and_keeps_the_asset() {
     harness.run();
     let editor = harness.state().editor();
     assert_eq!(editor.brush_size, DEFAULT_BRUSH_SIZE);
+    assert_eq!(editor.stamp_scale, DEFAULT_STAMP_SCALE);
     assert_eq!(
         editor.scatter,
         ScatterBrush {
