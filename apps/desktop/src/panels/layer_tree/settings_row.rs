@@ -294,6 +294,67 @@ fn pin_on(map: &starscript_core::Map, id: Id) -> bool {
     }
 }
 
+/// The Groups Show Only on Group `id` hides: the other visible Groups beside it, skipping any
+/// that is locked (it would refuse the change).
+pub(super) fn show_only_targets(map: &starscript_core::Map, id: Id) -> Vec<Id> {
+    map.children(map.parent(id))
+        .iter()
+        .copied()
+        .filter(|&other| other != id && visible(map, other) && !map.is_locked(other))
+        .collect()
+}
+
+/// Whether Show Only on Group `id` would change anything.
+pub(super) fn can_show_only(map: &starscript_core::Map, id: Id) -> bool {
+    map.node(id).is_some_and(Node::is_group)
+        && (!show_only_targets(map, id).is_empty() || !visible(map, id))
+        && !map.is_locked(id)
+}
+
+/// Shows Group `id` and hides the other Groups beside it, as one Undo step named "Show Only".
+/// Returns the Groups it hid, or `None` if nothing changed.
+pub(super) fn show_only(editor: &mut Editor, id: Id) -> Option<Vec<Id>> {
+    if !can_show_only(editor.map(), id) {
+        return None;
+    }
+    let hidden = show_only_targets(editor.map(), id);
+    let show = !visible(editor.map(), id);
+    let done = editor.in_gesture("Show Only", |gesture| {
+        if show && !gesture.run(Command::SetVisible { id, visible: true }) {
+            return Err(());
+        }
+        for &other in &hidden {
+            if !gesture.run(Command::SetVisible {
+                id: other,
+                visible: false,
+            }) {
+                return Err(());
+            }
+        }
+        Ok(())
+    });
+    matches!(done, Some(Ok(()))).then_some(hidden)
+}
+
+/// The Groups among `hidden` (as Show Only left them) that are still hidden and can be shown.
+pub(super) fn others_to_show(map: &starscript_core::Map, hidden: &[Id]) -> Vec<Id> {
+    hidden
+        .iter()
+        .copied()
+        .filter(|&id| map.node(id).is_some_and(Node::is_group))
+        .filter(|&id| !visible(map, id) && !map.is_locked(id))
+        .collect()
+}
+
+/// Shows again the Groups a Show Only hid, as one Undo step named "Show Others".
+pub(super) fn show_others(editor: &mut Editor, hidden: &[Id]) {
+    let ids = others_to_show(editor.map(), hidden);
+    run_all(editor, "Show Others", &ids, |id| Command::SetVisible {
+        id,
+        visible: true,
+    });
+}
+
 /// Runs `command` for each of `ids` as one Undo step named `label`.
 fn run_all(editor: &mut Editor, label: &str, ids: &[Id], command: impl Fn(Id) -> Command) {
     if ids.is_empty() {

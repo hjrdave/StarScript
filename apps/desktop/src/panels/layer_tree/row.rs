@@ -187,7 +187,8 @@ impl LayerTree {
         if is_depth_sorted_stamp(map, row.id) {
             response.clone().on_hover_text(DEPTH_SORT_HINT);
         }
-        row_context_menu(&response, editor, &paint, actions);
+        let show_only = self.show_only.as_ref();
+        row_context_menu(&response, editor, &paint, show_only, actions);
         // No indicator where the drop would be refused, such as onto a locked Group.
         if let Some(dragged) = response.dnd_hover_payload::<Id>()
             && let Some(target) = drop_target(ui, rect, row.id, paint.group().is_some())
@@ -387,11 +388,42 @@ fn menu_ids(editor: &Editor, paint: &RowPaint<'_>) -> Vec<Id> {
     }
 }
 
+/// A Group's Show Only, and Show Others once a Show Only on it has hidden Groups that are
+/// still hidden.
+fn show_only_items(
+    ui: &mut egui::Ui,
+    map: &starscript_core::Map,
+    id: Id,
+    show_only: Option<&(Id, Vec<Id>)>,
+    actions: &mut Vec<Action>,
+) {
+    if ui
+        .add_enabled(
+            settings_row::can_show_only(map, id),
+            egui::Button::new("Show Only"),
+        )
+        .on_hover_text("Show this Group and hide the Groups beside it")
+        .on_disabled_hover_text("The Groups beside it are already hidden")
+        .clicked()
+    {
+        actions.push(Action::ShowOnly(id));
+        ui.close();
+    }
+    let others = show_only
+        .filter(|(shown, _)| *shown == id)
+        .is_some_and(|(_, hidden)| !settings_row::others_to_show(map, hidden).is_empty());
+    if others && ui.button("Show Others").clicked() {
+        actions.push(Action::ShowOthers(id));
+        ui.close();
+    }
+}
+
 /// The right-click menu of a row.
 fn row_context_menu(
     response: &egui::Response,
     editor: &Editor,
     paint: &RowPaint<'_>,
+    show_only: Option<&(Id, Vec<Id>)>,
     actions: &mut Vec<Action>,
 ) {
     let RowPaint { row, selected, .. } = *paint;
@@ -474,6 +506,9 @@ fn row_context_menu(
         if !hide.targets.is_empty() && ui.button(Toggle::Hide.menu_label(&hide)).clicked() {
             actions.push(Action::Flip(row.id, Toggle::Hide));
             ui.close();
+        }
+        if group.is_some() {
+            show_only_items(ui, map, row.id, show_only, actions);
         }
         ui.separator();
         for (label, how) in crate::canvas_view::ARRANGE_ITEMS {
