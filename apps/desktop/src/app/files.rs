@@ -1,15 +1,27 @@
 //! Map files: opening, saving, the Recovery journal and what a crash left behind.
 
 use super::*;
+use crate::open_tabs::OpenTabs;
 use crate::{dialog, document, new_map, recovery};
 
 impl DesktopApp {
     /// Opens a Map file in a new tab and shows it, or shows the tab that already has that
     /// file open.
     pub fn open_path(&mut self, path: &Path) -> bool {
+        match self.open_file(path) {
+            Ok(()) => true,
+            Err(message) => {
+                self.notify_error(message);
+                false
+            }
+        }
+    }
+
+    /// [`Self::open_path`], returning why the file could not be opened instead of showing it.
+    fn open_file(&mut self, path: &Path) -> Result<(), String> {
         if let Some(index) = self.tab_for(path) {
             self.focus_tab(index);
-            return true;
+            return Ok(());
         }
         match Document::open(path) {
             Ok((document, map)) => {
@@ -22,13 +34,67 @@ impl DesktopApp {
                 tab.editor.info(format!("Opened “{}”", tab.document.name()));
                 find_recovery(&mut tab, path);
                 self.push_tab(tab);
-                true
+                Ok(())
             }
             Err(err) => {
                 let name = path.file_name().unwrap_or_default().to_string_lossy();
-                self.notify_error(format!("Couldn’t open “{name}”: {err}"));
-                false
+                Err(format!("Couldn’t open “{name}”: {err}"))
             }
+        }
+    }
+
+    /// The saved Map files open in tabs, in order, and which one is showing, to reopen at the
+    /// next launch. Maps never saved are left out.
+    pub fn open_tabs(&self) -> OpenTabs {
+        let mut active = None;
+        let mut paths = Vec::new();
+        for (index, tab) in self.win.tabs.iter().enumerate() {
+            if let Some(path) = tab.document.path() {
+                if index == self.win.active && !self.win.home_active {
+                    active = Some(paths.len());
+                }
+                paths.push(path.to_path_buf());
+            }
+        }
+        OpenTabs { paths, active }
+    }
+
+    /// Reopens the tabs that were open when the app last quit, unless there is a crash's
+    /// unsaved Map to recover first. Called at launch when no Map file was passed.
+    pub fn restore_last_tabs(&mut self) {
+        let Some(tabs) = self.app.last_tabs.take() else {
+            return;
+        };
+        if self.app.unsaved.is_empty() {
+            self.restore_tabs(&tabs);
+        }
+    }
+
+    /// Opens the files in `tabs` in order and shows the one that was showing, or Home if Home
+    /// was. A file that no longer exists is skipped quietly; one that fails to open shows why,
+    /// and the others still open.
+    pub fn restore_tabs(&mut self, tabs: &OpenTabs) {
+        let mut showing = None;
+        let mut errors = Vec::new();
+        for (index, path) in tabs.paths.iter().enumerate() {
+            if !path.is_file() {
+                continue;
+            }
+            match self.open_file(path) {
+                Ok(()) if tabs.active == Some(index) => showing = self.tab_for(path),
+                Ok(()) => {}
+                Err(message) => errors.push(message),
+            }
+        }
+        match showing {
+            Some(index) => self.focus_tab(index),
+            None if tabs.active.is_none() => self.win.home_active = true,
+            // The tab that was showing could not be opened: the last one opened shows.
+            None => {}
+        }
+        // Shown where they can be seen, not on a tab opened before the one now showing.
+        for message in errors {
+            self.notify_error(message);
         }
     }
 

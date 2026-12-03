@@ -17,7 +17,7 @@ pub use dialogs::{new_map, paste_dialog};
 pub use export::{export_dialog, export_run};
 pub use packs::pack_install;
 pub use panels::prop_widgets;
-pub use workspace::{editor, shell, tools};
+pub use workspace::{editor, open_tabs, shell, tools};
 
 use canvas::{handles, zoom};
 use chrome::{icons, logo, native_menu, search_box, tab, toast};
