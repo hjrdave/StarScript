@@ -1,6 +1,7 @@
 //! The dialogs a window shows over its content, and the PNG export they start.
 
 use super::*;
+use crate::export_run::Ended;
 use crate::{dialog, export_run, paste_dialog, tools};
 
 impl DesktopApp {
@@ -362,7 +363,7 @@ impl DesktopApp {
                 if export_run::show_progress(ctx, &dest, progress, run.time_left()) {
                     run.cancel();
                     self.win.export.end();
-                    tab.editor.info("Export cancelled");
+                    export_run::report(&mut tab.editor, Ended::Cancelled, &dest);
                 } else {
                     // Keep stepping even when no input arrives.
                     ctx.request_repaint();
@@ -370,16 +371,11 @@ impl DesktopApp {
             }
             Outcome::Finished(size) => {
                 self.win.export.end();
-                tab.editor.info(format!(
-                    "Exported {} × {} px to {}",
-                    size.width,
-                    size.height,
-                    dest.display()
-                ));
+                export_run::report(&mut tab.editor, Ended::Finished(size), &dest);
             }
             Outcome::Failed(message) => {
                 self.win.export.end();
-                tab.editor.error(format!("Export failed: {message}"));
+                export_run::report(&mut tab.editor, Ended::Failed(message), &dest);
             }
         }
     }

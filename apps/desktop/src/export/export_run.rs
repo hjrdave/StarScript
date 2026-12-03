@@ -10,6 +10,7 @@ use eframe::egui;
 use starscript_core::{ExportSettings, ExportSize, credits_file_path, is_plain_file_name};
 use starscript_render::{ExportJob, ExportStatus, ExportStep};
 
+use crate::editor::Editor;
 use crate::{dialog, theme};
 
 /// What the app shows for an export that is still going.
@@ -28,6 +29,33 @@ pub enum Outcome {
     /// The PNG is in place at the run's destination.
     Finished(ExportSize),
     Failed(String),
+}
+
+/// How an export ended, for the toast that says so.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(crate) enum Ended {
+    Cancelled,
+    /// The PNG is in place at the run's destination.
+    Finished(ExportSize),
+    Failed(String),
+}
+
+/// Tells the user, on `editor`'s toasts, how the export to `dest` ended. A finished export's
+/// toast can show the PNG in the system file manager; the credits file sits beside it.
+pub(crate) fn report(editor: &mut Editor, ended: Ended, dest: &Path) {
+    match ended {
+        Ended::Cancelled => editor.info("Export cancelled"),
+        Ended::Finished(size) => editor.info_with_reveal(
+            format!(
+                "Exported {} × {} px to {}",
+                size.width,
+                size.height,
+                dest.display()
+            ),
+            dest.to_path_buf(),
+        ),
+        Ended::Failed(message) => editor.error(format!("Export failed: {message}")),
+    }
 }
 
 /// A job that can be stopped. [`ExportJob`] in the app; a stand-in in tests.
@@ -221,6 +249,7 @@ pub fn show_progress(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::toast::ToastAction;
     use std::cell::Cell;
     use std::rc::Rc;
 
@@ -251,6 +280,55 @@ mod tests {
             height: 10,
             dpi: None,
             warn_large: false,
+        }
+    }
+
+    fn editor() -> Editor {
+        use starscript_core::{Canvas, DistanceUnit, Map, Scale};
+        Editor::new(Map::new(Canvas::new(
+            100,
+            100,
+            Scale::new(1.0, DistanceUnit::Miles),
+        )))
+    }
+
+    #[test]
+    fn a_finished_export_offers_to_show_the_png() {
+        let mut editor = editor();
+        let dest = Path::new("/maps/Isle.png");
+        report(&mut editor, Ended::Finished(size()), dest);
+        let toast = editor.notice().expect("a toast").clone();
+        assert_eq!(toast.text, "Exported 10 × 10 px to /maps/Isle.png");
+        assert_eq!(toast.action, Some(ToastAction::Reveal(dest.to_path_buf())));
+        let mut revealed = None;
+        editor.run_toast_action_with(toast.action.expect("an action"), |path| {
+            revealed = Some(path.to_path_buf());
+            Ok(())
+        });
+        assert_eq!(revealed.as_deref(), Some(dest));
+    }
+
+    #[test]
+    fn a_reveal_that_fails_says_so() {
+        let mut editor = editor();
+        let dest = Path::new("/maps/Isle.png");
+        report(&mut editor, Ended::Finished(size()), dest);
+        let action = editor
+            .notice()
+            .and_then(|t| t.action.clone())
+            .expect("an action");
+        editor.run_toast_action_with(action, |_| Err("no file manager".to_owned()));
+        let toast = editor.notice().expect("a toast");
+        assert!(toast.is_error());
+        assert_eq!(toast.text, "Couldn’t show the file: no file manager");
+    }
+
+    #[test]
+    fn a_failed_or_cancelled_export_offers_no_reveal() {
+        for ended in [Ended::Cancelled, Ended::Failed("disk full".to_owned())] {
+            let mut editor = editor();
+            report(&mut editor, ended, Path::new("/maps/Isle.png"));
+            assert_eq!(editor.notice().expect("a toast").action, None);
         }
     }
 

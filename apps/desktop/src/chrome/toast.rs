@@ -5,12 +5,13 @@
 //! is drawn. Time passes in the background: a toast whose time ran out while its tab was in the
 //! background is dropped, and one with time left shows for the rest of it on switching back.
 
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use eframe::egui;
 
 use crate::icons::{self, Icon};
-use crate::theme;
+use crate::{file_actions, theme};
 
 /// How long an info toast stays after it was last shown or hovered.
 const NOTICE_DURATION: Duration = Duration::from_secs(5);
@@ -33,11 +34,23 @@ pub enum ToastKind {
 }
 
 /// The one action a toast can carry.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ToastAction {
     /// Undo the Command just run. `steps` is the Editor's undo depth right after it, so the
     /// action goes away once the history has moved on.
     Undo { steps: usize },
+    /// Show this file in the system file manager: the PNG an export just wrote.
+    Reveal(PathBuf),
+}
+
+impl ToastAction {
+    /// The text on the toast's button.
+    fn label(&self) -> &'static str {
+        match self {
+            Self::Undo { .. } => "Undo  ⌘Z",
+            Self::Reveal(_) => file_actions::REVEAL_LABEL,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -118,9 +131,9 @@ impl Toasts {
     }
 
     /// Strips the action from every toast whose action `keep` rejects; the text stays.
-    pub(crate) fn retain_actions(&mut self, mut keep: impl FnMut(ToastAction) -> bool) {
+    pub(crate) fn retain_actions(&mut self, mut keep: impl FnMut(&ToastAction) -> bool) {
         for toast in &mut self.items {
-            if toast.action.is_some_and(|action| !keep(action)) {
+            if toast.action.as_ref().is_some_and(|action| !keep(action)) {
                 toast.action = None;
             }
         }
@@ -209,11 +222,11 @@ pub(crate) fn show(
                                     {
                                         dismissed.push(toast.id);
                                     }
-                                    if let Some(action) = toast.action {
+                                    if let Some(action) = &toast.action {
                                         let label =
-                                            egui::RichText::new("Undo  ⌘Z").size(theme::BODY);
+                                            egui::RichText::new(action.label()).size(theme::BODY);
                                         if ui.button(label).clicked() {
-                                            clicked = Some(action);
+                                            clicked = Some(action.clone());
                                             dismissed.push(toast.id);
                                         }
                                     }

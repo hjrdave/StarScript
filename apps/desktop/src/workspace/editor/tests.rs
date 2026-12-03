@@ -609,8 +609,8 @@ fn deleting_offers_an_undo_that_undoes_it() {
     assert!(!toast.is_error());
     let action = toast.action.expect("an Undo action");
     editor.drop_stale_toast_actions();
-    let live = editor.toasts.items()[0].action;
-    assert_eq!(live, Some(action));
+    let live = editor.toasts.items()[0].action.clone();
+    assert_eq!(live, Some(action.clone()));
     editor.run_toast_action(action);
     assert_eq!(editor.map.view(), before);
 }
@@ -620,7 +620,7 @@ fn the_undo_action_goes_once_the_history_moves_on() {
     let (mut editor, id) = editor_with_square();
     editor.select(vec![id]);
     editor.delete_selection();
-    let action = editor.notice().unwrap().action.unwrap();
+    let action = editor.notice().unwrap().action.clone().unwrap();
     editor.new_empty_group();
     editor.drop_stale_toast_actions();
     assert!(editor.toasts.items()[0].action.is_none());
