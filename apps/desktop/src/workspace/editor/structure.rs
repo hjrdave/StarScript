@@ -235,6 +235,21 @@ impl Editor {
         }
     }
 
+    /// Select Inverse: selects the Objects of the active Group that are not selected, the
+    /// set Select All takes, and deselects the rest, including anything outside the Group.
+    /// Not a Map edit, so no Undo step.
+    pub fn select_inverse(&mut self) {
+        let objects = self.active_group_objects();
+        if objects.is_empty() {
+            return;
+        }
+        let inverse = objects
+            .into_iter()
+            .filter(|id| !self.selection.contains(id))
+            .collect();
+        self.select(inverse);
+    }
+
     /// Deselect: empties the Selection; the active Group stays.
     pub fn deselect(&mut self) {
         self.select(Vec::new());

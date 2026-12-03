@@ -28,6 +28,8 @@ pub enum Command {
     Paste,
     Duplicate,
     SelectAll,
+    /// Selects the active Group's Objects that are not selected, and deselects the rest.
+    SelectInverse,
     /// Selects every Stamp of the selected Stamps' Assets and their Variant groups.
     SelectSameAsset,
     Deselect,
@@ -98,6 +100,7 @@ pub enum Key {
     E,
     G,
     H,
+    I,
     J,
     L,
     N,
@@ -151,6 +154,7 @@ impl Shortcut {
             (Key::X, _) => "X".to_owned(),
             (Key::E, _) => "E".to_owned(),
             (Key::G, _) => "G".to_owned(),
+            (Key::I, _) => "I".to_owned(),
             (Key::J, _) => "J".to_owned(),
             (Key::N, _) => "N".to_owned(),
             (Key::O, _) => "O".to_owned(),
@@ -219,6 +223,7 @@ pub fn shortcut(command: Command) -> Option<Shortcut> {
         Duplicate => Shortcut::new(c, !s, !a, Key::J),
         SelectAll => Shortcut::new(c, !s, !a, Key::A),
         Deselect => Shortcut::new(c, s, !a, Key::A),
+        SelectInverse => Shortcut::new(c, s, !a, Key::I),
         FinishNodeEdit => Shortcut::new(!c, !s, !a, Key::Enter),
         CancelGesture => Shortcut::new(!c, !s, !a, Key::Escape),
         ZoomIn => Shortcut::new(c, !s, !a, Key::Plus),
@@ -460,6 +465,7 @@ pub fn menus(state: &State) -> Vec<Menu> {
         item(Duplicate, "Duplicate", acts),
         item(Delete, "Delete", acts),
         item(SelectAll, "Select All", map && state.can_select_all),
+        item(SelectInverse, "Select Inverse", map && state.can_select_all),
         item(
             SelectSameAsset,
             "Select Same Asset",
@@ -643,6 +649,7 @@ mod tests {
             ("Edit", Command::Redo),
             ("Edit", Command::Delete),
             ("Edit", Command::SelectAll),
+            ("Edit", Command::SelectInverse),
             ("Edit", Command::SelectSameAsset),
             ("Edit", Command::Deselect),
             ("View", Command::ZoomSelection),
@@ -677,6 +684,7 @@ mod tests {
         for (title, command) in [
             ("Edit", Command::Delete),
             ("Edit", Command::SelectAll),
+            ("Edit", Command::SelectInverse),
             ("Edit", Command::SelectSameAsset),
             ("Edit", Command::Deselect),
             ("View", Command::ZoomSelection),

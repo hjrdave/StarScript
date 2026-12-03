@@ -279,6 +279,7 @@ impl DesktopApp {
                 editor.duplicate_selection();
             }
             C::SelectAll => editor.select_all(),
+            C::SelectInverse => editor.select_inverse(),
             C::SelectSameAsset => {
                 editor.select_same_asset();
             }
@@ -488,8 +489,8 @@ impl DesktopApp {
         true
     }
 
-    /// The shortcuts for Zoom, Select All, Lock and Hide Selection, Export and the clipboard,
-    /// which run as menu Commands.
+    /// The shortcuts for Zoom, Select All and Inverse, Lock and Hide Selection, Export and the
+    /// clipboard, which run as menu Commands.
     fn command_shortcuts(&mut self, ctx: &egui::Context, off: &HashSet<menu::Command>) {
         let commands = ctx.input_mut(|input| {
             // More specific first: egui ignores an extra Shift or Alt, so ⌘A would also read
@@ -501,6 +502,7 @@ impl DesktopApp {
                 menu::Command::HideSelection,
                 menu::Command::Deselect,
                 menu::Command::SelectAll,
+                menu::Command::SelectInverse,
                 menu::Command::ActualSize,
                 menu::Command::ZoomFit,
                 menu::Command::ZoomSelection,
@@ -730,6 +732,7 @@ fn egui_key(key: menu::Key) -> egui::Key {
         K::X => egui::Key::X,
         K::E => egui::Key::E,
         K::G => egui::Key::G,
+        K::I => egui::Key::I,
         K::J => egui::Key::J,
         K::N => egui::Key::N,
         K::O => egui::Key::O,
