@@ -294,7 +294,6 @@ fn pin_on(map: &starscript_core::Map, id: Id) -> bool {
     }
 }
 
-/// Runs `command` for each of `ids` as one Undo step named `label`.
 /// The Groups Show Only on Group `id` hides: the other visible Groups beside it, skipping any
 /// that is locked (it would refuse the change).
 pub(super) fn show_only_targets(map: &starscript_core::Map, id: Id) -> Vec<Id> {
@@ -356,6 +355,7 @@ pub(super) fn show_others(editor: &mut Editor, hidden: &[Id]) {
     });
 }
 
+/// Runs `command` for each of `ids` as one Undo step named `label`.
 fn run_all(editor: &mut Editor, label: &str, ids: &[Id], command: impl Fn(Id) -> Command) {
     if ids.is_empty() {
         return;
