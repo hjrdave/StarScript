@@ -68,6 +68,7 @@ impl PropertiesPanel {
             let unit = match canvas.scale.unit {
                 DistanceUnit::Miles => "mi",
                 DistanceUnit::Kilometres => "km",
+                DistanceUnit::Leagues => "lea",
             };
             format!("{} {unit} per unit", canvas.scale.distance_per_unit)
         });

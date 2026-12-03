@@ -57,6 +57,8 @@
 //!   water lines' lengths spread below their length. Older files have 0.
 //!   Format 1.26 adds the optional `falloff` to a Shore style's `shading` and `glow`: how each
 //!   fades, from linear to soft. Older files read the fade they were drawn with (ADR 0023).
+//!   Format 1.27 adds the optional `leagues` to the Canvas's and boards' `scale`: a scale in
+//!   leagues, written beside the same distance in miles, which older apps read instead.
 //!   Format 1.6 stores Groups: Groups nested inside Groups, with `parent` pointing at the
 //!   enclosing Group. There is no compatibility with older files.
 //!
@@ -107,7 +109,7 @@ use crate::paint::PaintStroke;
 /// anything else, and needs a migration.
 pub const FORMAT_VERSION: FormatVersion = FormatVersion {
     major: 1,
-    minor: 26,
+    minor: 27,
 };
 
 /// What the `boards` meta key holds.
