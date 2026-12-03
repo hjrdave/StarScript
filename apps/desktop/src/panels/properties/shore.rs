@@ -325,13 +325,22 @@ fn water_lines() -> Group {
                     |s| s.lines.variation,
                     |s, v| s.lines.variation = v,
                 ),
-                Some(Number::whole(
+                Some(Number::percent(
+                    "Water line length spread",
+                    "Spread",
+                    |s| s.lines.length_spread,
+                    |s, v| s.lines.length_spread = v,
+                )),
+            ),
+            (
+                Number::whole(
                     "Water line seed",
                     "Seed",
                     |s| f64::from(s.lines.seed),
                     |s, v| s.lines.seed = v as u32,
                     f64::from(u32::MAX),
-                )),
+                ),
+                None,
             ),
         ],
         colour: Colour {

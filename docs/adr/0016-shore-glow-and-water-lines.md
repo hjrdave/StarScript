@@ -54,3 +54,13 @@ The owner decided that the three-step fade made hand-drawn lines look like thorn
 - **Curves.** The width stays near full off the coast and then thins: `1 - taper × t²` of the line's width, with `t` from 0 at the coast to 1 at the far end. The ink goes from full at the coast to 15% at the tip: `1 - 0.85 × t^1.6`.
 - **Hand drawn preset.** Its water lines are retuned for the smooth strokes: width 6, length 40, spacing 10 (rows stay apart at 1.5 widths), taper 0.9. Colour, variation, outline and wave marks are unchanged. There is no Wonderdraft reference; the owner judges the look from screenshots on the PR.
 - The golden image `hand_drawn_shore.png` still needs a software GPU and is still not committed.
+
+## Addendum: Hand drawn looks like pen hatching (issue #861)
+
+The owner supplied a Wonderdraft reference for the hand-drawn coast: a thin dark outline and many thin, short hatching strokes close together, very uneven in length, with a faint teal tint on the water side and a warm shade on the land side.
+
+- **`length_spread`** (0 to 1) on `ShoreLines`: how far the lines' lengths spread below `length`. `variation` alone can only cut a line to 30% of its length, evenly spread, which can't give short hatching. With a spread, the most a line can lose grows from what `variation` allows towards 90% (a tenth of `length` is left), and the draw is bent towards short (`1 - (1 - u)^(1 + spread)`), so most lines are short and a few stay long. The gaps and weights are unchanged, and at 0 every length is exactly what it was, so lines without it draw as before. It works without `variation` too.
+- **File format.** Left out of the file at 0, and a file without it reads as 0. Optional field only, so a **minor** bump (format 1.25). `ShoreStyle::problem` requires it from 0 to 1.
+- **Drawing.** A length spread above 0 draws the lines as hand drawn (filled slices), like taper and variation.
+- **Properties.** The "Water lines" group has Spread (as a percentage) beside Vary; Seed moves to its own row.
+- **Hand drawn preset.** Outline 1.25 wide, dark brown-black. Water lines: spacing 3, length 40, width 1, dark ink at 88% opacity, taper 0.8, variation 0.4, length spread 0.95, seed 1, so lines run from about 5 units to 40, half of them under about 14. Glow 9 wide, teal at 50%. Inner shade 16 wide, warm tan-brown. No ripples; wave marks stay off with their matching colour and size. Values were picked by rendering against the default water and a sepia water. Old Maps that picked Hand drawn change look, with no migration.

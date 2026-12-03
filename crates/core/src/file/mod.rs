@@ -53,6 +53,8 @@
 //!   Format 1.24 adds the optional `roughness_origin` to a Landmass or Lake's props: the point
 //!   its Roughness is measured from, kept once an edit moves the outline's first vertex
 //!   (ADR 0002). Older files have none and measure from the first vertex, as before.
+//!   Format 1.25 adds the optional `length_spread` to a Shore style's `lines`: how far the
+//!   water lines' lengths spread below their length. Older files have 0.
 //!   Format 1.6 stores Groups: Groups nested inside Groups, with `parent` pointing at the
 //!   enclosing Group. There is no compatibility with older files.
 //!
@@ -103,7 +105,7 @@ use crate::paint::PaintStroke;
 /// anything else, and needs a migration.
 pub const FORMAT_VERSION: FormatVersion = FormatVersion {
     major: 1,
-    minor: 24,
+    minor: 25,
 };
 
 /// What the `boards` meta key holds.

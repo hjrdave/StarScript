@@ -149,6 +149,7 @@ fn the_map_wide_default_and_a_landmass_override_survive_the_file() {
             color: Color::rgba(9, 8, 7, 6),
             taper: 0.8,
             variation: 0.4,
+            length_spread: 0.6,
             seed: 11,
         },
         ..ShoreStyle::landmass_default()

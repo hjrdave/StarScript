@@ -539,8 +539,9 @@ fn rough_coastlines() {
     }
 }
 
-/// The Hand drawn Shore preset on every Landmass: a thick dark outline, tapered uneven water
-/// lines and no wave marks, none of which may cover land.
+/// The Hand drawn Shore preset on every Landmass: a thin dark outline, dense short tapered
+/// water lines, a narrow glow and a soft inner shade, and no wave marks, none of which may
+/// cover the middle of the land.
 #[test]
 fn hand_drawn_shore() {
     let Some(gpu) = gpu() else { return };

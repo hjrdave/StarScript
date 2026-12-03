@@ -1,4 +1,4 @@
-//! The taper, variation and seed of the water lines of a Shore style (ADR 0016).
+//! The taper, variation, length spread and seed of the water lines of a Shore style (ADR 0016).
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -106,4 +106,83 @@ fn out_of_range_taper_and_variation_are_problems_and_the_command_refuses_them() 
         shore: Some(bad),
     });
     assert!(matches!(result, Err(CommandError::InvalidShore(_))));
+}
+
+#[test]
+fn length_spread_is_off_by_default_left_out_of_the_file_and_old_files_read_as_off() {
+    assert_eq!(ShoreStyle::soft_glow().lines.length_spread, 0.0);
+    let json = shore_json(&ShoreStyle::soft_glow());
+    assert!(
+        !json["lines"]
+            .as_object()
+            .unwrap()
+            .contains_key("length_spread")
+    );
+
+    // Lines saved before it existed, Hand drawn ones included, read with none.
+    let mut old = shore_json(&ShoreStyle::hand_drawn());
+    let lines = old.get_mut("lines").unwrap().as_object_mut().unwrap();
+    assert!(lines.remove("length_spread").is_some());
+    let style: ShoreStyle = serde_json::from_value(old).unwrap();
+    assert_eq!(style.lines.length_spread, 0.0);
+    assert_eq!(
+        style.lines.variation,
+        ShoreStyle::hand_drawn().lines.variation
+    );
+}
+
+#[test]
+fn length_spread_round_trips_through_json_and_the_file() {
+    let mut style = ShoreStyle::soft_glow();
+    style.lines.length_spread = 0.35;
+    let json = shore_json(&style);
+    assert_eq!(json["lines"]["length_spread"], 0.35);
+    let back: ShoreStyle = serde_json::from_value(json).unwrap();
+    assert_eq!(back, style);
+
+    let (mut map, land) = map_with_land();
+    map.execute(&Command::SetShore {
+        ids: vec![land],
+        shore: Some(style.clone()),
+    })
+    .unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("map.ssmap");
+    MapFile::create(&path, &map, None).unwrap();
+    let (_, reopened) = MapFile::open(&path).unwrap();
+    assert_eq!(reopened.shore(land), Some(&style));
+}
+
+#[test]
+fn out_of_range_length_spread_is_a_problem_and_the_command_refuses_it() {
+    let with = |spread: f64| {
+        let mut style = ShoreStyle::soft_glow();
+        style.lines.length_spread = spread;
+        style.problem()
+    };
+    assert!(with(-0.1).is_some());
+    assert!(with(1.5).is_some());
+    assert!(with(f64::INFINITY).is_some());
+    assert_eq!(with(0.0), None);
+    assert_eq!(with(1.0), None);
+
+    let (mut map, land) = map_with_land();
+    let mut bad = ShoreStyle::soft_glow();
+    bad.lines.length_spread = f64::NAN;
+    let result = map.execute(&Command::SetShore {
+        ids: vec![land],
+        shore: Some(bad),
+    });
+    assert!(matches!(result, Err(CommandError::InvalidShore(_))));
+}
+
+#[test]
+fn a_changed_length_spread_no_longer_matches_its_preset() {
+    let mut style = ShoreStyle::hand_drawn();
+    style.lines.length_spread = 0.1;
+    assert_eq!(
+        style.preset_name(starscript_core::ShoreKind::Landmass),
+        None
+    );
+    assert!(!style.same_look(&ShoreStyle::hand_drawn()));
 }

@@ -65,16 +65,21 @@ fn a_style_from_before_waves_reads_with_none() {
 fn the_hand_drawn_preset_has_the_look_and_is_valid() {
     let style = ShoreStyle::hand_drawn();
     assert_eq!(style.problem(), None);
-    assert!(style.outline.width > ShoreStyle::soft_glow().outline.width);
-    assert_eq!(style.glow.width, 0.0);
+    // Pen hatching (issue 861): a thin dark outline and many thin, short, uneven water lines
+    // close together that taper, with no ripples.
+    assert!((1.0..=1.5).contains(&style.outline.width));
     assert_eq!(style.ripples.count, 0);
-    assert!(style.lines.taper > 0.0 && style.lines.variation > 0.0);
-    // Thick ink strokes: opaque, at least as heavy as the outline, with tips that keep some
-    // width, and rows far enough apart that neighbouring lines don't run together.
-    assert_eq!(style.lines.color.a, 255);
-    assert!(style.lines.width >= style.outline.width);
-    assert!(style.lines.taper < 1.0);
-    assert!(style.lines.spacing > style.lines.width * 1.5);
+    let lines = style.lines;
+    assert!(lines.width <= 1.0 && lines.width <= style.outline.width);
+    assert!((3.0..=5.0).contains(&lines.spacing));
+    assert!(lines.taper > 0.0 && lines.taper < 1.0);
+    assert!(lines.variation > 0.0 && lines.length_spread > 0.0);
+    assert!(lines.color.a >= 0xc0, "dark ink");
+    // A narrow faint teal glow on the water and a soft warm shade on the land.
+    assert!((6.0..=10.0).contains(&style.glow.width));
+    assert!(style.glow.color.g > style.glow.color.r && style.glow.color.a < 0xc0);
+    assert!((12.0..=20.0).contains(&style.shading.width));
+    assert!(style.shading.color.r > style.shading.color.b);
     assert_eq!(style.waves.density, 0.0, "no wave marks");
     assert_ne!(style.waves.color, ShoreWaves::default().color);
     // It is offered for Landmasses after Soft glow, not for Lakes, and Soft glow is unchanged.
@@ -84,6 +89,10 @@ fn the_hand_drawn_preset_has_the_look_and_is_valid() {
         .collect();
     assert_eq!(names, ["Default", "Soft glow", "Hand drawn"]);
     assert_eq!(style.preset_name(ShoreKind::Landmass), Some("Hand drawn"));
+    let picked = ShoreStyle::picked(ShoreKind::Landmass, "Hand drawn").unwrap();
+    assert!(picked.same_look(&style));
+    assert_eq!(picked.preset_name(ShoreKind::Landmass), Some("Hand drawn"));
+    assert_eq!(ShoreStyle::picked(ShoreKind::Lake, "Hand drawn"), None);
     assert_eq!(ShoreStyle::soft_glow().waves, ShoreWaves::default());
     assert_eq!(ShoreStyle::soft_glow().lines.length, 44.0);
 }
