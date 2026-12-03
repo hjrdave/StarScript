@@ -448,7 +448,11 @@ impl NewMapDialog {
                         egui::ComboBox::from_id_salt("new map unit")
                             .selected_text(unit_name(self.unit))
                             .show_ui(ui, |ui| {
-                                for unit in [DistanceUnit::Miles, DistanceUnit::Kilometres] {
+                                for unit in [
+                                    DistanceUnit::Miles,
+                                    DistanceUnit::Kilometres,
+                                    DistanceUnit::Leagues,
+                                ] {
                                     ui.selectable_value(&mut self.unit, unit, unit_name(unit));
                                 }
                             })
@@ -796,6 +800,7 @@ fn unit_abbreviation(unit: DistanceUnit) -> &'static str {
     match unit {
         DistanceUnit::Miles => "mi",
         DistanceUnit::Kilometres => "km",
+        DistanceUnit::Leagues => "lea",
     }
 }
 
@@ -803,6 +808,7 @@ fn unit_name(unit: DistanceUnit) -> &'static str {
     match unit {
         DistanceUnit::Miles => "miles",
         DistanceUnit::Kilometres => "kilometres",
+        DistanceUnit::Leagues => "leagues",
     }
 }
 
@@ -939,6 +945,10 @@ mod tests {
         assert_eq!(
             coverage_text(300, 256, 0.125, DistanceUnit::Miles),
             "37.5 × 32 mi"
+        );
+        assert_eq!(
+            coverage_text(1000, 800, 0.5, DistanceUnit::Leagues),
+            "500 × 400 lea"
         );
     }
 

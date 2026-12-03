@@ -115,7 +115,12 @@ impl Board {
 }
 
 /// How much real-world distance one Canvas unit stands for.
+///
+/// A scale in leagues is saved as the same distance in miles plus the optional `leagues`
+/// (format 1.27), so an app from before leagues still opens the Map and reads it in miles.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(into = "ScaleWire", from = "ScaleWire")]
+#[schemars(with = "ScaleWire")]
 pub struct Scale {
     /// How many `unit`s one Canvas unit stands for.
     pub distance_per_unit: f64,
@@ -145,6 +150,85 @@ pub enum DistanceUnit {
     Miles,
     /// Kilometres.
     Kilometres,
+    /// Leagues: one league is 3 miles.
+    Leagues,
+}
+
+/// How many miles make a league.
+pub(crate) const MILES_PER_LEAGUE: f64 = 3.0;
+
+/// How a [`Scale`] is written. A scale in leagues is written as miles with the `leagues`
+/// beside it, so apps from before format 1.27 read it as miles. Reading takes `leagues` back
+/// unless an older app has since changed the unit; if it changed only the distance in miles,
+/// the leagues follow it. `unit: "leagues"` is read too, for Commands written by hand.
+#[derive(Clone, Serialize, Deserialize, JsonSchema)]
+struct ScaleWire {
+    /// How many `unit`s one Canvas unit stands for.
+    distance_per_unit: f64,
+    /// The unit of distance.
+    unit: DistanceUnit,
+    /// For a scale in leagues: how many leagues one Canvas unit stands for. `unit` is then
+    /// miles and `distance_per_unit` the same distance in miles.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    leagues: Option<f64>,
+    /// Fields from a newer file format that this version keeps without reading.
+    #[serde(flatten)]
+    extra: Extra,
+}
+
+impl From<Scale> for ScaleWire {
+    fn from(scale: Scale) -> Self {
+        let Scale {
+            distance_per_unit,
+            unit,
+            extra,
+        } = scale;
+        match unit {
+            DistanceUnit::Leagues => Self {
+                distance_per_unit: distance_per_unit * MILES_PER_LEAGUE,
+                unit: DistanceUnit::Miles,
+                leagues: Some(distance_per_unit),
+                extra,
+            },
+            _ => Self {
+                distance_per_unit,
+                unit,
+                leagues: None,
+                extra,
+            },
+        }
+    }
+}
+
+impl From<ScaleWire> for Scale {
+    fn from(wire: ScaleWire) -> Self {
+        let ScaleWire {
+            distance_per_unit,
+            unit,
+            leagues,
+            extra,
+        } = wire;
+        let (distance_per_unit, unit) = match (unit, leagues) {
+            (DistanceUnit::Miles, Some(leagues)) => {
+                let miles = leagues * MILES_PER_LEAGUE;
+                // Kept as written unless the miles were changed without it.
+                let same = (miles - distance_per_unit).abs() <= 1e-9 * distance_per_unit.abs();
+                let leagues = if same {
+                    leagues
+                } else {
+                    distance_per_unit / MILES_PER_LEAGUE
+                };
+                (leagues, DistanceUnit::Leagues)
+            }
+            // Another unit was chosen since: `leagues` is stale.
+            (unit, _) => (distance_per_unit, unit),
+        };
+        Self {
+            distance_per_unit,
+            unit,
+            extra,
+        }
+    }
 }
 
 /// Map-wide defaults for Objects that don't override them.

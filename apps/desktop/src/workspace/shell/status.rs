@@ -87,6 +87,7 @@ pub fn cursor_text(canvas: &Canvas, point: [f64; 2], real_world: bool) -> String
     let unit = match canvas.scale.unit {
         DistanceUnit::Miles => "mi",
         DistanceUnit::Kilometres => "km",
+        DistanceUnit::Leagues => "lea",
     };
     let per_unit = canvas.scale.distance_per_unit;
     let whole = |value: f64| grouped(value.floor() as i64);

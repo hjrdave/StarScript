@@ -311,7 +311,7 @@ fn an_attached_object_survives_a_save_and_reopen_and_older_files_open_unattached
     attach(&mut map, covered, true).unwrap();
     MapFile::create(&path, &map, None).unwrap();
     let (file, reopened) = MapFile::open(&path).unwrap();
-    assert_eq!(file.format_version().to_string(), "1.26");
+    assert_eq!(file.format_version().to_string(), "1.27");
     assert!(is_attached(&reopened, high) && is_attached(&reopened, covered));
     assert!(!is_attached(&reopened, low));
     assert_eq!(reopened.view(), map.view());
