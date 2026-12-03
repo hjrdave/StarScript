@@ -133,6 +133,8 @@ struct WindowState {
     pack_install: pack_install::PackInstall,
     /// The Map file a Home card's Delete asked about; the dialog confirms before it is trashed.
     delete_prompt: Option<PathBuf>,
+    /// Revert to Saved is asking before it throws away the active tab's unsaved changes.
+    revert_prompt: bool,
     /// The Art board a Delete asked about; the dialog confirms before it is deleted.
     delete_board_prompt: Option<starscript_core::Id>,
     /// The id of the Asset pack a card's Delete asked about; the dialog confirms first.
@@ -280,6 +282,7 @@ impl DesktopApp {
             strip: tab_strip::State::default(),
             home: home::Home::default(),
             delete_prompt: None,
+            revert_prompt: false,
             delete_board_prompt: None,
             pack_delete_prompt: None,
             pack_replace_prompt: None,

@@ -74,6 +74,7 @@ impl DesktopApp {
         state.can_arrange = ARRANGE_COMMANDS.map(|(_, how)| editor.can_arrange(how));
         state.can_align = editor.can_align();
         state.can_distribute = editor.can_distribute();
+        state.can_revert = tab.document.path().is_some() && tab.has_unsaved_changes();
         state.can_re_export = self.re_export_target().is_some() && !self.win.export.is_running();
         state
     }
@@ -233,6 +234,7 @@ impl DesktopApp {
                 self.save();
             }
             C::SaveAs => self.show_save_dialog(),
+            C::RevertToSaved => self.request_revert(),
             C::SaveAsTemplate => self.win.template_prompt = Some(String::new()),
             C::ExportPng => self.open_export_dialog(),
             C::ReExport => self.re_export(),

@@ -64,6 +64,58 @@ impl DesktopApp {
         }
     }
 
+    /// Revert to Saved: asks before throwing away the active tab's unsaved changes. Does
+    /// nothing unless the Map has a file and unsaved changes.
+    pub fn request_revert(&mut self) {
+        if self
+            .tab()
+            .is_some_and(|tab| tab.document.path().is_some() && tab.has_unsaved_changes())
+        {
+            self.win.revert_prompt = true;
+        }
+    }
+
+    /// Whether Revert to Saved is asking before it throws the changes away, for tests.
+    pub fn revert_prompt_open(&self) -> bool {
+        self.win.revert_prompt
+    }
+
+    /// Reopens the active tab's Map file in the same tab, throwing away the unsaved changes,
+    /// the Undo history and their Recovery journal. If the file can't be read, the tab and
+    /// its changes stay and the error shows. Returns whether the Map was reverted.
+    pub fn revert_to_saved(&mut self) -> bool {
+        let Some(tab) = self.tab_mut() else {
+            return false;
+        };
+        let Some(path) = tab.document.path().map(Path::to_path_buf) else {
+            return false;
+        };
+        tab.editor.end_open_gesture();
+        let (document, map) = match Document::open(&path) {
+            Ok(opened) => opened,
+            Err(err) => {
+                let name = tab.document.name();
+                tab.editor.error(format!("Couldn’t revert “{name}”: {err}"));
+                return false;
+            }
+        };
+        let mut fresh = self.new_tab(map, document);
+        let ctx = self.app.egui_ctx.clone();
+        fresh
+            .editor
+            .start_background_roughness(move || ctx.request_repaint());
+        fresh.editor.info(format!(
+            "Reverted “{}” to the last save",
+            fresh.document.name()
+        ));
+        let Some(slot) = self.win.tabs.get_mut(self.win.active) else {
+            return false;
+        };
+        let deleted = std::mem::replace(slot, fresh).recovery.reset();
+        self.notify_journal_delete(deleted);
+        true
+    }
+
     /// The saved Map files open in tabs, in order, and which one is showing, to reopen at the
     /// next launch. Maps never saved are left out.
     pub fn open_tabs(&self) -> OpenTabs {
