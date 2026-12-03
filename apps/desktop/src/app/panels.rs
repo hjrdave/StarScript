@@ -138,12 +138,12 @@ impl DesktopApp {
                     self.win.home.show_packs();
                 }
                 home::Action::Credits => self.app.credits.open = true,
-                home::Action::AddPack => self.win.pack_dialog.folder(&ctx, "Add Asset pack", None),
+                home::Action::AddPack => self.win.pack_dialog.pack_source(&ctx, "Add Asset pack"),
                 home::Action::ImportWonderdraft => {
-                    // The same install takes either kind of folder; only the title differs.
+                    // The same install takes either kind of pack; only the title differs.
                     self.win
                         .pack_dialog
-                        .folder(&ctx, "Import Wonderdraft pack", None);
+                        .pack_source(&ctx, "Import Wonderdraft pack");
                 }
                 home::Action::AddPackFolder(folder) => self.add_pack(&ctx, folder),
                 home::Action::DeletePack(id) => self.win.pack_delete_prompt = Some(id),

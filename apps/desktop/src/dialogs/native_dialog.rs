@@ -129,6 +129,16 @@ impl Pick {
         self.start(ctx, move || dialog.pick_folder());
     }
 
+    /// Asks for a pack to add: a folder or a `.zip` file where the system's dialog can offer
+    /// both (macOS), a folder elsewhere.
+    pub(crate) fn pack_source(&mut self, ctx: &egui::Context, title: &str) {
+        let dialog = FileDialog::new().set_title(title);
+        #[cfg(target_os = "macos")]
+        self.start(ctx, move || dialog.pick_file_or_folder());
+        #[cfg(not(target_os = "macos"))]
+        self.start(ctx, move || dialog.pick_folder());
+    }
+
     /// Takes the answer if the dialog has given one.
     pub(crate) fn poll(&mut self) -> Polled {
         let Some(answer) = &self.answer else {

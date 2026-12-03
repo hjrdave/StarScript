@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use eframe::egui::{self, Rect, vec2};
-use starscript_core::asset::{Asset, AssetRef, Pack};
+use starscript_core::asset::{Asset, AssetRef, Pack, is_zip};
 use starscript_render::SpriteStore;
 
 use crate::asset_browser::{self, ThumbArt, Thumbnail};
@@ -137,11 +137,11 @@ impl PackPage {
     ) -> Vec<Action> {
         let mut actions = Vec::new();
         let p = theme::palette(ui.ctx());
-        // Folders dropped anywhere on the page are installed.
+        // Folders and `.zip` files dropped anywhere on the page are installed.
         ui.ctx().input(|input| {
             for file in &input.raw.dropped_files {
                 let path = file.path();
-                if path.is_dir() {
+                if path.is_dir() || (is_zip(path) && path.is_file()) {
                     actions.push(Action::AddFolder(path.to_path_buf()));
                 }
             }
@@ -228,7 +228,7 @@ impl PackPage {
             painter.text(
                 page.center_top() + vec2(0.0, 28.0),
                 egui::Align2::CENTER_CENTER,
-                "Drop a pack folder to add it",
+                "Drop a pack folder or .zip file to add it",
                 egui::FontId::new(theme::BODY, theme::ui_family()),
                 p.text_primary,
             );

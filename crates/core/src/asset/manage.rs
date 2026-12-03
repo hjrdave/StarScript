@@ -20,8 +20,10 @@ pub enum InstallError {
     /// The platform reports no per-user packs folder.
     #[error("this system has no folder for user packs")]
     NoUserFolder,
-    /// The chosen path is not a folder (for example a zip file, which is not supported yet).
-    #[error("{} is not a pack folder; only folders can be added for now", .0.display())]
+    /// The chosen path is not a folder. A zip is unpacked first, with [`unzip_pack`].
+    ///
+    /// [`unzip_pack`]: super::unzip_pack
+    #[error("{} is not a pack folder or a .zip file", .0.display())]
     UnsupportedFormat(PathBuf),
     /// The folder has no `pack.toml`.
     #[error("{} has no {PACK_MANIFEST}", .0.display())]

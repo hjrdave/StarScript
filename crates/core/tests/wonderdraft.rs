@@ -6,10 +6,12 @@
 )]
 
 use std::fs;
+use std::io::Write;
 use std::path::Path;
 
 use starscript_core::asset::{
-    PackSource, TODO_LICENCE, WonderdraftError, plan_import, read_pack, wonderdraft_pack_id,
+    PackSource, TODO_LICENCE, WonderdraftError, plan_import, read_pack, unzip_pack,
+    wonderdraft_pack_id,
 };
 
 /// The start of a PNG `width` by `height`: enough for the importer, which reads only the
@@ -143,6 +145,55 @@ fn the_pack_folder_or_the_unzipped_folder_above_it_will_do() {
     let from_root = plan_import(src.path()).unwrap();
     assert_eq!(plan_import(&pack).unwrap(), from_root);
     assert_eq!(plan_import(&src.path().join("assets")).unwrap(), from_root);
+}
+
+/// Zips every file under `src` into `zip`, names relative to `src`.
+fn zip_dir(src: &Path, zip: &Path) {
+    let mut writer = zip::ZipWriter::new(fs::File::create(zip).unwrap());
+    let mut stack = vec![src.to_owned()];
+    while let Some(dir) = stack.pop() {
+        for entry in fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            let name = path.strip_prefix(src).unwrap().to_string_lossy();
+            writer
+                .start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            writer.write_all(&fs::read(&path).unwrap()).unwrap();
+        }
+    }
+    writer.finish().unwrap();
+}
+
+#[test]
+fn a_zipped_pack_imports_as_its_folder_does() {
+    let src = tempfile::tempdir().unwrap();
+    wonderdraft_pack(src.path());
+    let from_folder = plan_import(src.path()).unwrap();
+    // As Wonderdraft packs ship: `assets/Test Pack 1/sprites/…` in a zip of another name.
+    let tmp = tempfile::tempdir().unwrap();
+    let zip = tmp.path().join("TestPack1_v2.zip");
+    zip_dir(src.path(), &zip);
+    let unzipped = unzip_pack(&zip, tmp.path()).unwrap();
+    let from_zip = plan_import(&unzipped).unwrap();
+    assert_eq!(from_zip.pack_id, from_folder.pack_id);
+    assert_eq!(from_zip.name, from_folder.name);
+    assert_eq!(from_zip.manifest, from_folder.manifest);
+    assert_eq!(from_zip.warnings, from_folder.warnings);
+    let targets = |import: &starscript_core::asset::WonderdraftImport| {
+        import
+            .files
+            .iter()
+            .map(|(_, to)| to.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(targets(&from_zip), targets(&from_folder));
+    for (from, _) in &from_zip.files {
+        assert!(from.starts_with(&unzipped), "{}", from.display());
+    }
 }
 
 #[test]
