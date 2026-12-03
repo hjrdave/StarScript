@@ -81,6 +81,8 @@ pub(crate) fn accelerator(shortcut: Shortcut) -> Option<Accelerator> {
         Key::S => "s".to_owned(),
         Key::T => "t".to_owned(),
         Key::W => "w".to_owned(),
+        Key::H => "h".to_owned(),
+        Key::L => "l".to_owned(),
         Key::Z => "z".to_owned(),
         Key::Plus => "+".to_owned(),
         Key::Minus => "-".to_owned(),

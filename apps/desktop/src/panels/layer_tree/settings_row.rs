@@ -161,14 +161,14 @@ impl LayerTree {
 
 /// A flag the settings row and the right-click menu flip on several rows at once.
 #[derive(Clone, Copy)]
-pub(super) enum Toggle {
+pub(crate) enum Toggle {
     Hide,
     Lock,
     Pin,
 }
 
 /// Which of some rows a [`Toggle`] reaches, and whether they all have it on already.
-pub(super) struct ToggleTargets {
+pub(crate) struct ToggleTargets {
     /// The rows it changes: Hide takes Groups only; Lock and Pin skip a node locked from above.
     pub targets: Vec<Id>,
     /// Every target has it on (and there is at least one): the action turns it off.
@@ -179,7 +179,7 @@ pub(super) struct ToggleTargets {
 
 impl Toggle {
     /// The Undo label: "Hide", or "Show" when `on`; and so on.
-    pub(super) fn verb(self, on: bool) -> &'static str {
+    pub(crate) fn verb(self, on: bool) -> &'static str {
         match (self, on) {
             (Self::Hide, false) => "Hide",
             (Self::Hide, true) => "Show",
@@ -209,7 +209,7 @@ impl Toggle {
 }
 
 /// What `toggle` would do to `ids`.
-pub(super) fn toggle_state(
+pub(crate) fn toggle_state(
     map: &starscript_core::Map,
     ids: &[Id],
     toggle: Toggle,
@@ -242,7 +242,7 @@ pub(super) fn toggle_state(
 }
 
 /// Flips `toggle` on `ids` as one Undo step: off if they all have it on, else on.
-pub(super) fn apply_toggle(editor: &mut Editor, ids: &[Id], toggle: Toggle) {
+pub(crate) fn apply_toggle(editor: &mut Editor, ids: &[Id], toggle: Toggle) {
     let state = toggle_state(editor.map(), ids, toggle);
     if !state.enabled {
         return;

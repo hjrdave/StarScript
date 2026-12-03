@@ -135,5 +135,14 @@ mod tests {
             .unwrap()
             .label(MAC);
         assert!(help.rows.iter().any(|(keys, _)| *keys == key));
+        // Lock and Hide Selection (issue 899) are in the Object group.
+        let object = groups.iter().find(|g| g.title == "Object").unwrap();
+        for command in [Command::LockSelection, Command::HideSelection] {
+            let key = menu::shortcut(command).unwrap().label(MAC);
+            assert!(
+                object.rows.iter().any(|(keys, _)| *keys == key),
+                "{command:?}"
+            );
+        }
     }
 }

@@ -31,6 +31,7 @@ pub(crate) use model::{
     DropTarget, Row, RowState, counts, filtered_rows, footer_text, is_depth_sorted_stamp,
     move_command, node_name, rows,
 };
+pub(crate) use settings_row::{Toggle, apply_toggle, toggle_state};
 #[cfg(test)]
 mod tests;
 

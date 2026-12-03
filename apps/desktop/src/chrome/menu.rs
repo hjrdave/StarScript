@@ -68,6 +68,10 @@ pub enum Command {
     Subtract,
     SplitApart,
     ShuffleVariant,
+    /// Locks the selection, or unlocks it if it is all locked.
+    LockSelection,
+    /// Hides the selected Groups, or shows them if they are all hidden.
+    HideSelection,
     BringForward,
     SendBackward,
     BringToFront,
@@ -91,7 +95,9 @@ pub enum Key {
     C,
     E,
     G,
+    H,
     J,
+    L,
     N,
     O,
     S,
@@ -149,6 +155,8 @@ impl Shortcut {
             (Key::S, _) => "S".to_owned(),
             (Key::T, _) => "T".to_owned(),
             (Key::W, _) => "W".to_owned(),
+            (Key::H, _) => "H".to_owned(),
+            (Key::L, _) => "L".to_owned(),
             (Key::Z, _) => "Z".to_owned(),
             (Key::Plus, _) => "+".to_owned(),
             (Key::Minus, true) => "−".to_owned(),
@@ -228,6 +236,8 @@ pub fn shortcut(command: Command) -> Option<Shortcut> {
         NewGroup => Shortcut::new(c, s, !a, Key::N),
         Group => Shortcut::new(c, !s, !a, Key::G),
         Ungroup => Shortcut::new(c, s, !a, Key::G),
+        LockSelection => Shortcut::new(c, s, !a, Key::L),
+        HideSelection => Shortcut::new(c, s, !a, Key::H),
         BringForward => Shortcut::new(c, !s, !a, Key::BracketRight),
         SendBackward => Shortcut::new(c, !s, !a, Key::BracketLeft),
         BringToFront => Shortcut::new(c, s, !a, Key::BracketRight),
@@ -274,6 +284,11 @@ pub struct State {
     /// Bring Forward, Send Backward, Bring to Front and Send to Back would each change the
     /// Stacking order.
     pub can_arrange: [bool; 4],
+    /// What Lock Selection does: `Some(true)` unlocks (all are locked), `Some(false)` locks,
+    /// `None` when there is nothing it can lock.
+    pub lock_selection: Option<bool>,
+    /// The same for Hide Selection, which takes Groups only.
+    pub hide_selection: Option<bool>,
     pub can_align: bool,
     pub can_distribute: bool,
     pub can_re_export: bool,
@@ -361,6 +376,23 @@ fn object_entries(state: &State) -> Vec<Entry> {
         item(Subtract, "Subtract", map && state.can_combine),
         item(SplitApart, "Split Apart", map && state.can_split),
         item(ShuffleVariant, "Shuffle Variant", map && state.can_shuffle),
+        Entry::Separator,
+        item(
+            LockSelection,
+            match state.lock_selection {
+                Some(true) => "Unlock Selection",
+                _ => "Lock Selection",
+            },
+            map && state.lock_selection.is_some(),
+        ),
+        item(
+            HideSelection,
+            match state.hide_selection {
+                Some(true) => "Show Selected Groups",
+                _ => "Hide Selected Groups",
+            },
+            map && state.hide_selection.is_some(),
+        ),
         Entry::Separator,
         item(BringForward, "Bring Forward", map && state.can_arrange[0]),
         item(SendBackward, "Send Backward", map && state.can_arrange[1]),
