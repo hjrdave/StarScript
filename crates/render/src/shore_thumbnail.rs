@@ -55,7 +55,7 @@ pub enum ShoreThumbnailError {
 
 /// A coast across the sample Canvas: land on the left, with a gentle bay and headland, water
 /// on the right.
-pub(crate) fn coast() -> Polygon {
+fn coast() -> Polygon {
     let [w, h] = SHORE_THUMBNAIL_SIZE.map(f64::from);
     let steps = 48;
     let mut exterior = vec![[-20.0, -20.0]];
