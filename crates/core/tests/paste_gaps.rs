@@ -5,7 +5,7 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::{
+use starscript_core::{
     AssetRef, Canvas, DistanceUnit, FontFace, Group, Id, Label, LabelStyle, Map, Node, Object,
     ObjectKind, Scale, Stamp, Subtree,
 };

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
-use ssmap_core::Id;
+use starscript_core::Id;
 
 use super::chunk::{GroupMesh, Tessellators, mesh_group_keeping};
 use super::{ObjectRef, VectorGroup};

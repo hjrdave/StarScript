@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use resvg::{tiny_skia, usvg};
-use ssmap_core::asset::ArtFormat;
+use starscript_core::asset::ArtFormat;
 
 /// The longest side [`Art::rasterise`] produces, so a runaway zoom can't exhaust memory.
 pub const MAX_RASTER_SIZE: u32 = 8192;
@@ -530,7 +530,7 @@ mod tests {
         assert!(matches!(io, ArtError::Io { .. }));
         assert!(io.source().is_some());
 
-        let dir = std::env::temp_dir().join(format!("ssmap-art-error-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("starscript-art-error-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let bad = dir.join("bad.svg");
         std::fs::write(&bad, b"<not svg").unwrap();

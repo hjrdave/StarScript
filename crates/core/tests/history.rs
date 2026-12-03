@@ -1,4 +1,4 @@
-use ssmap_core::{Canvas, Command, DistanceUnit, History, Id, Map, Scale};
+use starscript_core::{Canvas, Command, DistanceUnit, History, Id, Map, Scale};
 
 fn empty_map() -> Map {
     Map::new(Canvas::new(100, 100, Scale::new(1.0, DistanceUnit::Miles)))
@@ -237,7 +237,7 @@ fn merging_needs_two_steps_and_no_open_one() {
     history.begin("Open", vec![]).unwrap();
     assert_eq!(
         history.merge_last(),
-        Err(ssmap_core::HistoryError::TransactionOpen)
+        Err(starscript_core::HistoryError::TransactionOpen)
     );
     assert_eq!(history.undo_len(), 2);
 }

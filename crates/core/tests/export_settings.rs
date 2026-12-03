@@ -1,8 +1,8 @@
 //! PNG export settings: size maths and persistence.
 
 use rusqlite::Connection;
-use ssmap_core::file::MapFile;
-use ssmap_core::{
+use starscript_core::file::MapFile;
+use starscript_core::{
     Canvas, CreditsOptions, DistanceUnit, ExportRegion, ExportSettings, ExportSizeError, Map, Rect,
     Scale, SizeMode, is_plain_file_name,
 };

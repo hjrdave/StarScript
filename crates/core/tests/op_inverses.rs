@@ -6,7 +6,7 @@
 )]
 
 use proptest::prelude::*;
-use ssmap_core::{
+use starscript_core::{
     Canvas, Color, DistanceUnit, Group, Halo, Id, Label, Lake, Landmass, Map, MapDefaults, MapView,
     MultiPolygon, Node, Object, ObjectKind, Op, Point, Polygon, Property, River, RiverPoint,
     Roughness, Scale, Stamp, Subtree,

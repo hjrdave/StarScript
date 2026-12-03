@@ -2,7 +2,7 @@
 //! the device's texture limit, each with an overlap margin that is cropped away, and handed to
 //! the caller one row at a time, so the whole image never exists in memory.
 
-use ssmap_core::{ExportSettings, ExportSize, ExportSizeError, Map, RoughnessCache};
+use starscript_core::{ExportSettings, ExportSize, ExportSizeError, Map, RoughnessCache};
 use thiserror::Error;
 
 use crate::canvas::{CanvasRenderer, CanvasScene};

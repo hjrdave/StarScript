@@ -20,8 +20,8 @@ use lyon::math::{Angle, Box2D, Point, Transform, point};
 use lyon::path::Path;
 use lyon::path::builder::NoAttributes;
 use lyon::path::path::BuilderImpl;
-use ssmap_core::{Align, ContentHash, Embedded, FontFace, ResolvedLabel};
-use ssmap_fonts::{FALLBACK_FAMILY, FONTS};
+use starscript_core::{Align, ContentHash, Embedded, FontFace, ResolvedLabel};
+use starscript_fonts::{FALLBACK_FAMILY, FONTS};
 
 use crate::color::ColorExt as _;
 use crate::vector::{FillRule, Paint, VectorGroup, VectorShape};
@@ -45,7 +45,7 @@ impl std::fmt::Debug for Fonts {
 /// Falls back to Noto Serif only: never to another display family, and never to system fonts.
 struct BundledFallback {
     /// The display families as the fonts spell them, which can differ in case from
-    /// [`LABEL_FAMILIES`](ssmap_fonts::LABEL_FAMILIES) ("IM FELL Double Pica").
+    /// [`LABEL_FAMILIES`](starscript_fonts::LABEL_FAMILIES) ("IM FELL Double Pica").
     display: &'static [&'static str],
 }
 
@@ -540,7 +540,7 @@ impl LabelLayout {
             color: label.fill.faded(opacity),
             // Variable fonts overlap their contours, which even-odd would punch holes in.
             paint: Paint::Fill(FillRule::NonZero),
-            style: ssmap_core::FillStyle::FLAT,
+            style: starscript_core::FillStyle::FLAT,
         }];
         if label.halo.width > 0.0 {
             // The stroke is centred on the outline, and the fill hides its inner half.
@@ -550,7 +550,7 @@ impl LabelLayout {
                 paint: Paint::Stroke {
                     width: (2.0 * label.halo.width) as f32,
                 },
-                style: ssmap_core::FillStyle::FLAT,
+                style: starscript_core::FillStyle::FLAT,
             });
         }
         VectorGroup {
@@ -688,8 +688,8 @@ impl OutlinePen for Pen<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ssmap_core::FontFace;
-    use ssmap_fonts::LABEL_FAMILIES;
+    use starscript_core::FontFace;
+    use starscript_fonts::LABEL_FAMILIES;
 
     fn label(text: &str, family: &str) -> ResolvedLabel {
         ResolvedLabel {

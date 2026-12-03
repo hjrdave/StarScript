@@ -1,6 +1,6 @@
 //! The Canvas's background block: defaults, round-trip and older files.
 
-use ssmap_core::{Background, Canvas, Color, DistanceUnit, Scale};
+use starscript_core::{Background, Canvas, Color, DistanceUnit, Scale};
 
 fn canvas() -> Canvas {
     Canvas::new(800, 600, Scale::new(1.0, DistanceUnit::Miles))

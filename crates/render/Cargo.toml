@@ -1,5 +1,5 @@
 [package]
-name = "ssmap-render"
+name = "starscript-render"
 description = "wgpu Canvas rendering and PNG export."
 version.workspace = true
 edition.workspace = true
@@ -16,8 +16,8 @@ lyon.workspace = true
 pollster.workspace = true
 png.workspace = true
 resvg.workspace = true
-ssmap-core.workspace = true
-ssmap-fonts.workspace = true
+starscript-core.workspace = true
+starscript-fonts.workspace = true
 thiserror.workspace = true
 # Only for the `silhouettes` tool, which edits pack manifests without losing comments.
 toml_edit.workspace = true
@@ -31,7 +31,7 @@ profiling = ["dep:tracing"]
 
 [dev-dependencies]
 # Tests and benches build Maps from raw Ops and Commands (ADR 0004).
-ssmap-core = { workspace = true, features = ["test-support"] }
+starscript-core = { workspace = true, features = ["test-support"] }
 serde_json.workspace = true
 tempfile.workspace = true
 

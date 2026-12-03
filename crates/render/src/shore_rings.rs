@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
-use ssmap_core::{Affine, Id, MultiPolygon, ShoreStyle, land};
+use starscript_core::{Affine, Id, MultiPolygon, ShoreStyle, land};
 
 /// How many bands approximate the inward glow.
 pub(crate) const SHADING_BANDS: u32 = 6;
@@ -498,7 +498,7 @@ mod tests {
     use std::sync::mpsc;
     use std::time::Duration;
 
-    use ssmap_core::{Polygon, Roughness, roughen};
+    use starscript_core::{Polygon, Roughness, roughen};
 
     use super::*;
 

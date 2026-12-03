@@ -6,8 +6,8 @@
 )]
 
 use rusqlite::Connection;
-use ssmap_core::file::{FileError, MapFile};
-use ssmap_core::{
+use starscript_core::file::{FileError, MapFile};
+use starscript_core::{
     Canvas, Command, DistanceUnit, Group, Id, InvariantError, MAX_NESTING, Map, Node, Scale,
     Subtree,
 };
@@ -16,7 +16,7 @@ fn empty_map() -> Map {
     Map::new(Canvas::new(100, 100, Scale::new(1.0, DistanceUnit::Miles)))
 }
 
-fn empty_group(map: &mut Map, parent: Option<Id>) -> Result<Id, ssmap_core::CommandError> {
+fn empty_group(map: &mut Map, parent: Option<Id>) -> Result<Id, starscript_core::CommandError> {
     let id = Id::new();
     map.execute(&Command::CreateEmptyGroup {
         id,

@@ -13,11 +13,11 @@
 use std::convert::Infallible;
 use std::time::Duration;
 
-use ssmap_core::{
+use starscript_core::{
     Canvas, Color, Command, DistanceUnit, ExportSettings, Id, Map, MultiPolygon, Polygon,
     RoughnessCache, Scale, SizeMode,
 };
-use ssmap_render::{
+use starscript_render::{
     CanvasRenderer, CanvasScene, Fonts, GpuCapabilities, Headless, MapScene, RgbaImage,
     TiledExport, View, render_to_image,
 };

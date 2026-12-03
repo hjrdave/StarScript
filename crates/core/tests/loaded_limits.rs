@@ -8,8 +8,8 @@
 use std::path::PathBuf;
 
 use rusqlite::Connection;
-use ssmap_core::file::{FileError, MapFile};
-use ssmap_core::{
+use starscript_core::file::{FileError, MapFile};
+use starscript_core::{
     Blob, Canvas, Command, ContentHash, DistanceUnit, InvariantError, MAX_CANVAS_SIDE, Map,
     MapView, Scale,
 };

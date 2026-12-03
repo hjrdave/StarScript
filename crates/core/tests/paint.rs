@@ -5,8 +5,8 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::file::{FileError, MapFile};
-use ssmap_core::{
+use starscript_core::file::{FileError, MapFile};
+use starscript_core::{
     Canvas, Color, Command, CommandError, DistanceUnit, History, Id, InvariantError,
     MAX_PAINT_STROKES, MAX_RAW_STROKE_POINTS, MAX_STROKE_POINTS, MAX_STROKE_SIZE, Map, MapView, Op,
     OpError, PaintStroke, STROKE_TOLERANCE, Scale, Selection, StrokeError, erases_any,

@@ -25,13 +25,13 @@ Map, renders a fixed script offscreen, prints the statistics and exits.
 
 ```sh
 # One script, on the real GPU (build with --release for numbers that mean anything)
-cargo run --release -p app -- --frame-time --script paint
+cargo run --release -p starscript-desktop -- --frame-time --script paint
 
 # Every script, one after the other
-cargo run --release -p app -- --frame-time --script all
+cargo run --release -p starscript-desktop -- --frame-time --script all
 
 # A small Map on the software adapter, as CI does
-cargo run -p app -- --frame-time --software-adapter --scale 0.01 --frames 2 --script paint
+cargo run -p starscript-desktop -- --frame-time --software-adapter --scale 0.01 --frames 2 --script paint
 ```
 
 | Option | Meaning |
@@ -125,7 +125,7 @@ The render path marks six stages with `tracing` spans. They exist only in a buil
 and search it for the spans).
 
 ```sh
-cargo run --release -p app --features profiling -- --frame-time --script paint
+cargo run --release -p starscript-desktop --features profiling -- --frame-time --script paint
 ```
 
 The `stages` table then has these rows in place of `edit`, `scene` and `render`:
@@ -167,7 +167,7 @@ for the `edit`, `scene` and `render` stages, measured with the *reduced* run: th
 adapter, `--scale 0.01` and 10 frames per script. The check runs that again and compares:
 
 ```sh
-cargo run --release -p app -- --check-baseline
+cargo run --release -p starscript-desktop -- --check-baseline
 ```
 
 It prints every script against its baseline and exits with 3 if any frame percentile regressed,
@@ -188,7 +188,7 @@ feature that costs time on purpose), or when the nightly check fails with no cod
 the runner got slower:
 
 ```sh
-cargo run --release -p app -- --write-baseline
+cargo run --release -p starscript-desktop -- --write-baseline
 ```
 
 This rewrites `docs/perf-baseline.json` from a fresh reduced run. Commit it with the change and

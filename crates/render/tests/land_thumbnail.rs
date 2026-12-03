@@ -5,12 +5,12 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::asset::PackLibrary;
-use ssmap_core::{
+use starscript_core::asset::PackLibrary;
+use starscript_core::{
     Canvas, Color, Command, DistanceUnit, FillStyle, Grain, Id, Map, MultiPolygon, Node, Polygon,
     Scale, ShoreKind, ShoreStyle,
 };
-use ssmap_render::{
+use starscript_render::{
     GpuCapabilities, Headless, LandLook, LandThumbnailer, SHORE_THUMBNAIL_SCALE,
     SHORE_THUMBNAIL_SIZE, SpriteStore, land_sample_map,
 };

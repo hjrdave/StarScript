@@ -2,7 +2,7 @@
 //! sample coast with its own fill colour, Fill style and Shore style, so the panel shows what
 //! the land looks like while it is edited.
 
-use ssmap_core::{
+use starscript_core::{
     Background, Canvas, Color, Command, DistanceUnit, FillStyle, History, Id, Map, MultiPolygon,
     RoughnessCache, Scale, ShoreStyle,
 };
@@ -30,10 +30,10 @@ impl LandLook {
     /// How Landmass `id` of `map` looks, with its own settings or the Map defaults it follows.
     /// `None` if `id` is not a Landmass.
     pub fn of(map: &Map, id: Id) -> Option<Self> {
-        let ssmap_core::Node::Object(object) = map.node(id)? else {
+        let starscript_core::Node::Object(object) = map.node(id)? else {
             return None;
         };
-        let ssmap_core::ObjectKind::Landmass(landmass) = &object.kind else {
+        let starscript_core::ObjectKind::Landmass(landmass) = &object.kind else {
             return None;
         };
         Some(Self {

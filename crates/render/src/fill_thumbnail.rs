@@ -2,7 +2,7 @@
 //! for the finish and texture rows in Properties. As with the Shore thumbnails, the sample is a
 //! Map of its own, built through Commands and drawn by the same renderer as the Canvas.
 
-use ssmap_core::{
+use starscript_core::{
     Canvas, Color, Command, DistanceUnit, ExecuteError, FillStyle, History, HistoryError, Id, Map,
     MultiPolygon, Polygon, RoughnessCache, Scale,
 };

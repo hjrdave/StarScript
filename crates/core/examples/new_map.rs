@@ -1,10 +1,10 @@
 //! Writes a blank Map file, for checking that installed packages open one:
-//! `cargo run -p ssmap-core --example new_map -- <path>.ssmap`
+//! `cargo run -p starscript-core --example new_map -- <path>.ssmap`
 
 use std::path::PathBuf;
 
-use ssmap_core::file::MapFile;
-use ssmap_core::{Canvas, DistanceUnit, Map, Scale};
+use starscript_core::file::MapFile;
+use starscript_core::{Canvas, DistanceUnit, Map, Scale};
 
 fn main() {
     let Some(path) = std::env::args_os().nth(1).map(PathBuf::from) else {

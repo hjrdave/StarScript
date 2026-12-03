@@ -39,7 +39,7 @@ allow = ["OFL-1.1", "Ubuntu-font-1.0"]
 
 # Our bundled Label fonts (assets/fonts/, ADR 0006). The crate holds only font data.
 [[licenses.exceptions]]
-crate = "ssmap-fonts"
+crate = "starscript-fonts"
 allow = ["OFL-1.1"]
 
 [bans]

@@ -5,7 +5,7 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::{
+use starscript_core::{
     Canvas, Command, CommandError, DistanceUnit, History, Id, Map, MultiPolygon, Node, Polygon,
     Scale, Stamp,
 };
@@ -249,8 +249,8 @@ fn a_groups_pin_survives_a_save_and_reopen_and_older_files_have_none() {
     let (mut map, group) = map_with_group();
     let land = free_land(&mut map, group);
     pin(&mut map, group, true).unwrap();
-    ssmap_core::file::MapFile::create(&path, &map, None).unwrap();
-    let (_, reopened) = ssmap_core::file::MapFile::open(&path).unwrap();
+    starscript_core::file::MapFile::create(&path, &map, None).unwrap();
+    let (_, reopened) = starscript_core::file::MapFile::open(&path).unwrap();
     assert!(reopened.is_pinned(land));
     assert_eq!(reopened.view(), map.view());
 
@@ -262,7 +262,7 @@ fn a_groups_pin_survives_a_save_and_reopen_and_older_files_have_none() {
     )
     .unwrap();
     drop(conn);
-    let (_, old) = ssmap_core::file::MapFile::open(&path).unwrap();
+    let (_, old) = starscript_core::file::MapFile::open(&path).unwrap();
     assert!(!old.is_pinned(land));
 }
 

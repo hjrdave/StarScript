@@ -7,7 +7,7 @@ archive. Other Mesa versions differ in the antialiasing of edges and text, and s
 tolerance. To rewrite them after an intended visual change, or to move to a newer Mesa:
 
 ```sh
-SSMAP_GOLDEN_UPDATE=1 cargo test -p ssmap-render --test golden
+STARSCRIPT_GOLDEN_UPDATE=1 cargo test -p starscript-render --test golden
 ```
 
 It rewrites only the images that are missing or no longer match within the tolerance, and prints

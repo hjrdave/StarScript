@@ -178,7 +178,7 @@ mod tests {
             dpi: Some(300),
             ..PngMeta::default()
         }
-        .with_software("Star Script Map Maker", "1.2.3");
+        .with_software("StarScript", "1.2.3");
         let mut w = PngWriter::create(&path, 5, 4, &meta).unwrap();
         for y in 0..4 {
             w.write_row(&row(y, 5)).unwrap();
@@ -196,7 +196,7 @@ mod tests {
         assert!(
             info.uncompressed_latin1_text
                 .iter()
-                .any(|t| t.keyword == "Software" && t.text == "Star Script Map Maker 1.2.3")
+                .any(|t| t.keyword == "Software" && t.text == "StarScript 1.2.3")
         );
     }
 

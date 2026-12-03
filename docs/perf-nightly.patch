@@ -23,4 +23,4 @@ diff --git a/.github/workflows/nightly.yml b/.github/workflows/nightly.yml
 +          sudo apt-get update
 +          sudo apt-get install -y mesa-vulkan-drivers libvulkan1
 +      - name: Check frame time against the baseline
-+        run: cargo run --release --locked -p app -- --check-baseline
++        run: cargo run --release --locked -p starscript-desktop -- --check-baseline

@@ -14,7 +14,7 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use ssmap_core::asset::{AssetRef, PackLibrary};
+use starscript_core::asset::{AssetRef, PackLibrary};
 
 use crate::raster::Art;
 use crate::sprite::SpriteStore;

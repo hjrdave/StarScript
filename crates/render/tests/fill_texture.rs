@@ -13,12 +13,12 @@ use std::convert::Infallible;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ssmap_core::asset::{AssetRef, PackLibrary, PackRoots};
-use ssmap_core::{
+use starscript_core::asset::{AssetRef, PackLibrary, PackRoots};
+use starscript_core::{
     Canvas, Color, Command, DistanceUnit, ExportSettings, FillStyle, FillTexture, Id, Map,
     MultiPolygon, Polygon, RoughnessCache, Scale, SizeMode,
 };
-use ssmap_render::{
+use starscript_render::{
     CanvasRenderer, CanvasScene, Fonts, GpuCapabilities, Headless, MapScene, RgbaImage,
     SpriteStore, TiledExport, View, render_to_image,
 };
@@ -58,12 +58,15 @@ fn map_with(style: Option<FillStyle>) -> Map {
         Scale::new(1.0, DistanceUnit::Miles),
     ));
     let run = |map: &mut Map, command: Command| map.execute(&command).unwrap();
-    for kind in [ssmap_core::ShoreKind::Landmass, ssmap_core::ShoreKind::Lake] {
+    for kind in [
+        starscript_core::ShoreKind::Landmass,
+        starscript_core::ShoreKind::Lake,
+    ] {
         run(
             &mut map,
             Command::SetDefaultShore {
                 kind,
-                shore: ssmap_core::ShoreStyle::plain(),
+                shore: starscript_core::ShoreStyle::plain(),
             },
         );
     }

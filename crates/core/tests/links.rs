@@ -5,8 +5,8 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::file::MapFile;
-use ssmap_core::{
+use starscript_core::file::MapFile;
+use starscript_core::{
     Canvas, Command, CommandError, DistanceUnit, History, Id, Map, MultiPolygon, Node, Point,
     Polygon, Scale, Stamp, Subtree,
 };
@@ -200,7 +200,7 @@ fn transforming_applies_the_same_transform_to_the_linked_nodes() {
     let (mut map, a, b, ..) = linked_pair();
     map.execute(&Command::Transform {
         ids: vec![a],
-        transform: ssmap_core::Affine([2.0, 0.0, 0.0, 2.0, 0.0, 0.0]),
+        transform: starscript_core::Affine([2.0, 0.0, 0.0, 2.0, 0.0, 0.0]),
     })
     .unwrap();
     assert_eq!(corner(&map, a), [0.0, 0.0]);

@@ -1,6 +1,7 @@
-# StarScript Map Maker
+# StarScript
 
-Native desktop app for drawing fantasy maps, written in Rust. Start with `CONTEXT.md`.
+StarScript: an app for drawing fantasy maps, written in Rust. This repo holds StarScript Desktop
+(the native app) and, later, the StarScript CLI, MCP server and docs site. Start with `CONTEXT.md`.
 
 This file is the source of truth for every coding agent working in this repo. Agent-specific
 setup lives in that agent's own file (`CLAUDE.md` for Claude Code).
@@ -9,22 +10,22 @@ setup lives in that agent's own file (`CLAUDE.md` for Claude Code).
 
 | Change | Crate |
 | --- | --- |
-| Map model, Commands/Ops, geometry, file format (SQLite, ADR 0005) | `crates/core` (`ssmap-core`) |
+| Map model, Commands/Ops, geometry, file format (SQLite, ADR 0005) | `crates/core` (`starscript-core`) |
 | wgpu drawing, golden-image tests, render benches | `crates/render` |
 | Bundled fonts (ADR 0006) | `crates/fonts` |
-| egui UI, tools, panels, packaging, app-level tests | `apps/starscript` |
+| egui UI, tools, panels, packaging, app-level tests | `apps/desktop` (`starscript-desktop`) |
 
 - `crates/core` must never depend on egui or wgpu (ADR 0001). `scripts/check-core-deps.sh` enforces it.
-- `apps/cli` and `apps/website` are placeholders (README only), not workspace members.
+- `apps/cli`, `apps/mcp` and `apps/docs` are placeholders (README only), not workspace members.
 - Built-in Asset packs live in `assets/`. Packaging notes are in `docs/packaging.md`.
 
-### Inside `apps/starscript/src`
+### Inside `apps/desktop/src`
 
 Modules are grouped by feature. `lib.rs` declares the groups and re-exports each module at the
-crate root (`pub use chrome::theme;`), so `crate::theme` and `ssmap_app::theme` stay the same
+crate root (`pub use chrome::theme;`), so `crate::theme` and `starscript_desktop::theme` stay the same
 wherever the file lives. A new module goes in its group's `mod.rs` and gets a re-export in `lib.rs`.
 
-- `app/`: `MapMakerApp`, the eframe app that ties the groups together
+- `app/`: `DesktopApp`, the eframe app that ties the groups together
 - `workspace/`: Map documents and app state: `document`, `editor`, `shell`, `home`, `tools`,
   `clipboard`, `credits`, `recent`, `file_actions`, `update`
 - `canvas/`: the Map view: `canvas_view`, `canvas_controls`, `canvas_resize`, `overlay`, `handles`,
@@ -144,19 +145,19 @@ cargo test --workspace --locked
 
 CI (`.github/workflows/ci.yml`) runs the same checks. Do not edit `.github/`.
 
-- Golden images are `crates/render/tests/golden/*.png`. They are compared only on a software GPU (lavapipe, WARP); with a hardware adapter only, the tests are smoke tests. Rewrite them with `SSMAP_GOLDEN_UPDATE=1 cargo test -p ssmap-render --test golden`. Update them only for an intended visual change, and look at the changed PNGs first.
+- Golden images are `crates/render/tests/golden/*.png`. They are compared only on a software GPU (lavapipe, WARP); with a hardware adapter only, the tests are smoke tests. Rewrite them with `STARSCRIPT_GOLDEN_UPDATE=1 cargo test -p starscript-render --test golden`. Update them only for an intended visual change, and look at the changed PNGs first.
 - Golden images depend on the Mesa version (`crates/render/tests/golden/README.md`). On a mismatch, check the version before suspecting the change, and don't rewrite goldens for a different Mesa.
 - `insta` snapshots are in `crates/core/tests/snapshots/`. After an intended change, run `cargo insta review` (needs `cargo-insta`), or run the tests with `INSTA_UPDATE=always` and check the `.snap` diff.
-- Benches and the frame-time check read `SSMAP_BENCH_*` env vars; see `crates/*/benches/` and `apps/starscript/tests/frame_time.rs`.
+- Benches and the frame-time check read `STARSCRIPT_BENCH_*` env vars; see `crates/*/benches/` and `apps/desktop/tests/frame_time.rs`.
 
 ### Without a GPU
 
 On a machine with no GPU and no software Vulkan driver (lavapipe, `mesa-vulkan-drivers`), the
 tests in `crates/render` that need an adapter return early and pass without checking anything:
 `crates/render/tests/golden.rs` (it prints `skipping render test`), `tiled_export.rs`,
-`membership.rs` and others. `apps/starscript/tests/frame_time.rs` prints `skipping:` and passes.
+`membership.rs` and others. `apps/desktop/tests/frame_time.rs` prints `skipping:` and passes.
 To be sure golden images were compared, run
-`SSMAP_REQUIRE_SOFTWARE_GPU=1 cargo test -p ssmap-render --test golden`, which fails instead of
+`STARSCRIPT_REQUIRE_SOFTWARE_GPU=1 cargo test -p starscript-render --test golden`, which fails instead of
 skipping. macOS packaging and anything that opens a window can't be checked there either.
 
 Say which of these a change touches, so they get checked on a machine with a GPU.
@@ -182,7 +183,7 @@ few GB of memory and about 15 to 60 seconds to index this workspace.
 
 ## Lint policy
 
-`[workspace.lints.clippy]` in `Cargo.toml` warns on `unwrap_used`, `expect_used`, `too_many_lines` and `cognitive_complexity`, and `[workspace.lints.rust]` on `unreachable_pub`; CI's `-D warnings` makes them errors. Thresholds and the test exemptions are in `clippy.toml`. `apps/starscript` has its own lint table (it needs `unsafe_code = "deny"`), so keep it in step with the workspace one.
+`[workspace.lints.clippy]` in `Cargo.toml` warns on `unwrap_used`, `expect_used`, `too_many_lines` and `cognitive_complexity`, and `[workspace.lints.rust]` on `unreachable_pub`; CI's `-D warnings` makes them errors. Thresholds and the test exemptions are in `clippy.toml`. `apps/desktop` has its own lint table (it needs `unsafe_code = "deny"`), so keep it in step with the workspace one.
 
 - Source files have no blanket allows. A function that must `expect` carries `#[allow(clippy::expect_used, reason = "...")]` saying why it can't fail; don't add one to new code if a `Result` or `Option` will do. Lock guards recover from poisoning with `unwrap_or_else(PoisonError::into_inner)`.
 - A `pub` item that no other crate uses is `pub(crate)`; `unreachable_pub` flags the rest.
@@ -197,7 +198,7 @@ These apply to new and touched code. Do not rewrite existing code only to fit th
 - **Visibility:** private by default, then `pub(crate)`. Use `pub` only when another crate needs it.
 - **Errors:** library crates (`core`, `render`, `fonts`) return `thiserror` error types. No `unwrap()`/`expect()` outside tests unless a comment explains why it can't fail.
 - **Tests:** unit tests go in `#[cfg(test)] mod tests` at the bottom of the file. Tests through the public API go in the crate's `tests/` folder.
-- **Dependency direction:** `apps/starscript` → `render` → `core` (and `fonts`). Never the reverse. `core` never depends on egui or wgpu (ADR 0001).
+- **Dependency direction:** `apps/desktop` → `render` → `core` (and `fonts`). Never the reverse. `core` never depends on egui or wgpu (ADR 0001).
 - **Naming:** follow the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/naming.html) (`as_`/`to_`/`into_` conversions, no `get_` prefix on plain getters), and use the domain terms in `CONTEXT.md`.
 
 For anything not covered, see the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/) and matklad's [Large Rust Workspaces](https://matklad.github.io/2021/08/22/large-rust-workspaces.html).

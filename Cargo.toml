@@ -1,19 +1,19 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/fonts", "crates/render", "apps/starscript"]
+members = ["crates/core", "crates/fonts", "crates/render", "apps/desktop"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.97"
 license = "MIT"
-repository = "https://github.com/hjrdave/StarScriptMapMaker"
+repository = "https://github.com/hjrdave/StarScript"
 publish = false
 
 [workspace.dependencies]
-ssmap-core = { path = "crates/core" }
-ssmap-fonts = { path = "crates/fonts" }
-ssmap-render = { path = "crates/render" }
+starscript-core = { path = "crates/core" }
+starscript-fonts = { path = "crates/fonts" }
+starscript-render = { path = "crates/render" }
 bytemuck = { version = "1.25", features = ["derive"] }
 # Text shaping without system fonts; Labels use bundled fonts only (ADR 0006).
 cosmic-text = { version = "0.19", default-features = false, features = ["std"] }
@@ -30,7 +30,7 @@ muda = { version = "0.21", default-features = false }
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSButton", "NSControl", "NSResponder", "NSView", "NSWindow"] }
 png = "0.18"
-# Frame-stage spans, behind the profiling feature of ssmap-render and the app.
+# Frame-stage spans, behind the profiling feature of starscript-render and the app.
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 # Native Open and Save dialogs (NSOpenPanel on macOS, the system dialogs elsewhere).
 rfd = "0.17"

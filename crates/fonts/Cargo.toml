@@ -1,6 +1,6 @@
 [package]
-name = "ssmap-fonts"
-description = "The fonts bundled with StarScript Map Maker, under the SIL Open Font License."
+name = "starscript-fonts"
+description = "The fonts bundled with StarScript, under the SIL Open Font License."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

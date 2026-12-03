@@ -1,1 +1,1 @@
-Reserved for a command-line interface and an interface for AI agents to drive the app. Nothing here yet.
+Reserved for the StarScript CLI: a command-line interface to StarScript Maps. Nothing here yet.

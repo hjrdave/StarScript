@@ -1,4 +1,4 @@
-# StarScript Map Maker — UI redesign handoff
+# StarScript — UI redesign handoff
 
 Implementation brief for the egui (Rust) desktop app. macOS first, cross-platform later.
 Everything here reflects the **final** decisions; earlier iterations were removed.

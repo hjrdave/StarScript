@@ -1,7 +1,7 @@
 //! Generates Silhouettes for an Asset pack's outline art (ADR 0003).
 //!
 //! ```text
-//! cargo run -p ssmap-render --bin silhouettes -- <pack-folder> [--size PX] [--gap PX] [--force]
+//! cargo run -p starscript-render --bin silhouettes -- <pack-folder> [--size PX] [--gap PX] [--force]
 //! ```
 //!
 //! For each Asset without a hand-authored Silhouette, rasterises its art with the longer side
@@ -9,13 +9,13 @@
 //! edge, writes `silhouettes/<asset-id>.png`, and sets the Asset's `silhouette` field in
 //! `pack.toml`, keeping the rest of the file as written. A `silhouette` naming any other file
 //! is hand-authored and left alone. Existing generated files are kept unless `--force` is given.
-//! The work is done by [`ssmap_render::pack_silhouettes`].
+//! The work is done by [`starscript_render::pack_silhouettes`].
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use ssmap_core::asset::PACK_MANIFEST;
-use ssmap_render::pack_silhouettes::{self, Options};
+use starscript_core::asset::PACK_MANIFEST;
+use starscript_render::pack_silhouettes::{self, Options};
 
 const USAGE: &str = "usage: silhouettes <pack-folder> [--size PX] [--gap PX] [--force]";
 

@@ -9,7 +9,7 @@ use lyon::tessellation::{
     BuffersBuilder, FillOptions, FillTessellator, FillVertex, LineCap, LineJoin, StrokeOptions,
     StrokeTessellator, StrokeVertex, VertexBuffers,
 };
-use ssmap_core::{
+use starscript_core::{
     FillStyle, Id, MAX_GRAIN_SIZE, MAX_MOTTLE_SCALE, MAX_TEXTURE_SCALE, MIN_GRAIN_SIZE,
     MIN_MOTTLE_SCALE, MIN_TEXTURE_SCALE,
 };
@@ -1007,11 +1007,11 @@ mod tests {
     #[test]
     fn grain_and_mottle_reach_the_fill_vertices_and_only_those() {
         let style = FillStyle {
-            grain: Some(ssmap_core::Grain {
+            grain: Some(starscript_core::Grain {
                 amount: 0.5,
                 size: 4.0,
             }),
-            mottle: Some(ssmap_core::Mottle {
+            mottle: Some(starscript_core::Mottle {
                 color: Color::rgb(10, 20, 30),
                 scale: 100.0,
                 contrast: 1.0,
@@ -1048,7 +1048,7 @@ mod tests {
         let decode = |byte: u8, min: f64, max: f64| min * (max / min).powf(f64::from(byte) / 255.0);
         for size in [0.25, 1.0, 2.0, 7.5, 16.0] {
             let style = FillStyle {
-                grain: Some(ssmap_core::Grain { amount: 1.0, size }),
+                grain: Some(starscript_core::Grain { amount: 1.0, size }),
                 mottle: None,
                 texture: None,
             };
@@ -1062,9 +1062,9 @@ mod tests {
         for scale in [10.0, 80.0, 150.0, 1200.0, 5000.0] {
             let style = FillStyle {
                 grain: None,
-                mottle: Some(ssmap_core::Mottle {
+                mottle: Some(starscript_core::Mottle {
                     scale,
-                    ..ssmap_core::Mottle::DEFAULT
+                    ..starscript_core::Mottle::DEFAULT
                 }),
                 texture: None,
             };
@@ -1081,7 +1081,7 @@ mod tests {
     fn a_flat_style_packs_to_nothing_and_each_part_is_off_alone() {
         assert_eq!(pack_style(&FillStyle::FLAT), ([0; 4], [0; 4]));
         let grain_only = FillStyle {
-            grain: Some(ssmap_core::Grain::DEFAULT),
+            grain: Some(starscript_core::Grain::DEFAULT),
             mottle: None,
             texture: None,
         };
@@ -1089,7 +1089,7 @@ mod tests {
         assert_eq!((look[2], look[3], tint), (0, 0, [0; 4]));
         let mottle_only = FillStyle {
             grain: None,
-            mottle: Some(ssmap_core::Mottle::DEFAULT),
+            mottle: Some(starscript_core::Mottle::DEFAULT),
             texture: None,
         };
         let (look, _) = pack_style(&mottle_only);
@@ -1101,9 +1101,9 @@ mod tests {
         let offset = |seed| {
             pack_style(&FillStyle {
                 grain: None,
-                mottle: Some(ssmap_core::Mottle {
+                mottle: Some(starscript_core::Mottle {
                     seed,
-                    ..ssmap_core::Mottle::DEFAULT
+                    ..starscript_core::Mottle::DEFAULT
                 }),
                 texture: None,
             })
@@ -1123,13 +1123,13 @@ mod tests {
         assert!(cache.is_ready(a.id, 1, &flat));
         for style in [
             FillStyle {
-                grain: Some(ssmap_core::Grain::DEFAULT),
+                grain: Some(starscript_core::Grain::DEFAULT),
                 mottle: None,
                 texture: None,
             },
             FillStyle {
                 grain: None,
-                mottle: Some(ssmap_core::Mottle::DEFAULT),
+                mottle: Some(starscript_core::Mottle::DEFAULT),
                 texture: None,
             },
         ] {

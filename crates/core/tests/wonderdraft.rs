@@ -8,7 +8,7 @@
 use std::fs;
 use std::path::Path;
 
-use ssmap_core::asset::{
+use starscript_core::asset::{
     PackSource, TODO_LICENCE, WonderdraftError, plan_import, read_pack, wonderdraft_pack_id,
 };
 

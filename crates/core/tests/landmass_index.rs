@@ -6,9 +6,9 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::file::MapFile;
-use ssmap_core::land::{BrushStroke, brush_command, stroke_region};
-use ssmap_core::{
+use starscript_core::file::MapFile;
+use starscript_core::land::{BrushStroke, brush_command, stroke_region};
+use starscript_core::{
     Canvas, Command, DistanceUnit, History, Id, Map, MultiPolygon, PlacedStamp, Polygon,
     RoughnessCache, Scale, Selection, Stamp,
 };

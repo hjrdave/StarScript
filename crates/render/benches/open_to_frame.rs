@@ -6,10 +6,10 @@
 //! built and a frame drawn while tessellation and Stamp rasterisation carry on in the
 //! background. It then waits for that background work and prints how long it took, and fails
 //! if the first usable frame is over 2x the 3 s open target, like the other benchmark guards.
-//! `SSMAP_BENCH_SCALE` (default 1.0) shrinks the Map for quick local runs and turns the guard
-//! off below 1.0. `SSMAP_BENCH_ALLOW_HARDWARE=1` falls back to a real GPU.
+//! `STARSCRIPT_BENCH_SCALE` (default 1.0) shrinks the Map for quick local runs and turns the guard
+//! off below 1.0. `STARSCRIPT_BENCH_ALLOW_HARDWARE=1` falls back to a real GPU.
 //!
-//! Run with `cargo bench -p ssmap-render --bench open_to_frame`.
+//! Run with `cargo bench -p starscript-render --bench open_to_frame`.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -21,14 +21,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ssmap_core::asset::{PackLibrary, PackRoots};
-use ssmap_core::file::MapFile;
-use ssmap_core::{
+use starscript_core::asset::{PackLibrary, PackRoots};
+use starscript_core::file::MapFile;
+use starscript_core::{
     AssetRef, Canvas, Command, DistanceUnit, Group, Id, Landmass, Map, MultiPolygon, Node, Object,
     ObjectKind, Op, PlacedStamp, Polygon, RoughnessCache, Scale, ShoreKind, ShoreStyle, Stamp,
     Subtree,
 };
-use ssmap_render::{
+use starscript_render::{
     CanvasRenderer, CanvasScene, Fonts, GpuCapabilities, Headless, MapScene, SpriteStore, View,
     wgpu,
 };
@@ -41,7 +41,7 @@ const VERTICES_PER_LANDMASS: usize = 50_000;
 const OPEN_TARGET: Duration = Duration::from_secs(3);
 
 fn scale() -> f64 {
-    std::env::var("SSMAP_BENCH_SCALE")
+    std::env::var("STARSCRIPT_BENCH_SCALE")
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(1.0)
@@ -144,7 +144,7 @@ fn main() {
     let scale = scale();
     let gpu = match Headless::new(true) {
         Ok(gpu) => gpu,
-        Err(err) if std::env::var_os("SSMAP_BENCH_ALLOW_HARDWARE").is_some() => {
+        Err(err) if std::env::var_os("STARSCRIPT_BENCH_ALLOW_HARDWARE").is_some() => {
             println!("no software adapter ({err}); using a hardware adapter");
             Headless::new(false).expect("a GPU adapter")
         }

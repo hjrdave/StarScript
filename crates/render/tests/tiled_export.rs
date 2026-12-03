@@ -13,12 +13,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ssmap_core::asset::{PackLibrary, PackRoots};
-use ssmap_core::{
+use starscript_core::asset::{PackLibrary, PackRoots};
+use starscript_core::{
     Canvas, Color, Command, DistanceUnit, ExportSettings, Id, Map, MultiPolygon, Polygon,
     Roughness, RoughnessCache, Scale, SizeMode, Stamp,
 };
-use ssmap_render::{
+use starscript_render::{
     CanvasRenderer, ExportContext, ExportJob, ExportStatus, ExportStep, Fonts, GpuCapabilities,
     Headless, MapScene, PngMeta, RgbaImage, SpriteStore, TiledExport,
 };

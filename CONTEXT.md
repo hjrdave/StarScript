@@ -1,8 +1,30 @@
-# Fantasy Map Maker
+# StarScript
 
-A native, cross-platform desktop application for drawing fantasy maps. Its defining idea is Figma-style layers: everything on a map stays editable, nothing is baked into pixels.
+An application for drawing fantasy maps, native and cross-platform. Its defining idea is Figma-style layers: everything on a map stays editable, nothing is baked into pixels.
 
 ## Language
+
+### Product
+
+**StarScript**:
+The product as a whole, and the name the desktop app shows its users.
+_Avoid_: StarScript Map Maker, Map Maker, Fantasy Map Maker
+
+**StarScript Desktop**:
+The native desktop app that edits Maps. Used in the repo and on the docs site to tell it apart from the other StarScript apps; inside the app it is just StarScript.
+_Avoid_: the editor, the Mac app
+
+**StarScript CLI**:
+The planned command-line interface to StarScript Maps.
+
+**StarScript MCP server**:
+The planned interface through which AI agents drive StarScript.
+
+**StarScript docs site**:
+The planned website with StarScript's documentation and downloads.
+_Avoid_: website
+
+### Maps
 
 **Map**:
 One document the user creates and edits, made of a Canvas and a tree of Groups and Objects.

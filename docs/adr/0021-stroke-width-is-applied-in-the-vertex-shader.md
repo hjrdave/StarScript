@@ -4,7 +4,7 @@ Status: accepted (builds on ADR 0009 and ADR 0019). Issue #692. Accepted by the 
 
 ## Context
 
-Dragging a Shore slider changes the width of every Landmass outline on each frame. On the full-scale generated Map (20 Landmasses, 50k outline points each, about 3 M outline vertices), #701 made tessellation parallel, but each frame still tessellates, uploads and copies every outline again. Measured with `--frame-time` on an M1 Pro (Metal), release build with `--features profiling`, times in ms (from [#692](https://github.com/hjrdave/StarScriptMapMaker/issues/692#issuecomment-7240843690)):
+Dragging a Shore slider changes the width of every Landmass outline on each frame. On the full-scale generated Map (20 Landmasses, 50k outline points each, about 3 M outline vertices), #701 made tessellation parallel, but each frame still tessellates, uploads and copies every outline again. Measured with `--frame-time` on an M1 Pro (Metal), release build with `--features profiling`, times in ms (from [#692](https://github.com/hjrdave/StarScript/issues/692#issuecomment-7240843690)):
 
 | drag | frame p50 | frame p95 | tessellation | upload | draw |
 | --- | --- | --- | --- | --- | --- |
@@ -62,7 +62,7 @@ Those are the next steps for #692 after B.
 
 ## The Land Eraser
 
-`erase` spends about 14 ms of its 46 ms p95 re-tessellating the erased Landmass ([#696](https://github.com/hjrdave/StarScriptMapMaker/issues/696#issuecomment-7240458995)). **Neither A nor B helps it.** The eraser changes the outline's path, not its width, so the mesh has to be tessellated again whatever applies the width. What would help is tessellating only the part of the coast that changed, by splitting a long outline into pieces that are meshed and cached separately. That is a separate decision, outside this ADR.
+`erase` spends about 14 ms of its 46 ms p95 re-tessellating the erased Landmass ([#696](https://github.com/hjrdave/StarScript/issues/696#issuecomment-7240458995)). **Neither A nor B helps it.** The eraser changes the outline's path, not its width, so the mesh has to be tessellated again whatever applies the width. What would help is tessellating only the part of the coast that changed, by splitting a long outline into pieces that are meshed and cached separately. That is a separate decision, outside this ADR.
 
 ## Measuring success
 
@@ -86,5 +86,5 @@ Made while building step 1 (#718):
 
 Made while building step 2 (#719):
 
-- **`k` = 2,** from rasterizing narrowed meshes against the true stroke ([#692](https://github.com/hjrdave/StarScriptMapMaker/issues/692#issuecomment-7245084178)). At k = 3 narrowed meshes leave more gaps than fresh ones, and at k = 4 real gaps. A range's top is the smallest power of 2 at or above the width.
+- **`k` = 2,** from rasterizing narrowed meshes against the true stroke ([#692](https://github.com/hjrdave/StarScript/issues/692#issuecomment-7245084178)). At k = 3 narrowed meshes leave more gaps than fresh ones, and at k = 4 real gaps. A range's top is the smallest power of 2 at or above the width.
 - **Measured:** the outline-width drag (`slider-outline`) runs at p50 26 ms, with upload 0.6 ms and draw 4.7 ms on held frames. `slider-shore` runs at p50 37.5 ms.

@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use rusqlite::Connection;
-use ssmap_core::file::{FORMAT_VERSION, MapFile};
-use ssmap_core::{
+use starscript_core::file::{FORMAT_VERSION, MapFile};
+use starscript_core::{
     BrushSettings, Canvas, Color, DistanceUnit, LandBrushSettings, Map, MapTemplate,
     PaintBrushSettings, Scale,
 };

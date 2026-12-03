@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use lyon::math::point;
 use lyon::path::Path;
-use ssmap_core::{
+use starscript_core::{
     ContentHash, Id, Landmass, Map, Membership, MultiPolygon, Node, ObjectKind, Polygon,
     ResolvedLabel, RoughnessCache, ShoreStyle, Stamp, land,
 };
@@ -1278,7 +1278,7 @@ fn strokes(paths: Vec<Arc<Path>>, color: Color, width: f32, opacity: f32) -> Vec
                 path,
                 color: color.faded(opacity),
                 paint: Paint::Stroke { width },
-                style: ssmap_core::FillStyle::FLAT,
+                style: starscript_core::FillStyle::FLAT,
             })
             .collect(),
         effect: false,
@@ -1424,7 +1424,7 @@ fn hand_width(t: f64, taper: f64) -> f64 {
 /// (see [`hand_strength`] and [`hand_width`]). Plain lines keep [`LINE_FADE`].
 fn hand_drawn_groups(
     drawn: &[land::DrawnLine],
-    lines: &ssmap_core::ShoreLines,
+    lines: &starscript_core::ShoreLines,
     opacity: f32,
     groups: &mut Vec<VectorGroup>,
 ) {
@@ -1601,7 +1601,7 @@ fn polygon_path(polygon: &Polygon) -> Path {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ssmap_core::{Canvas, Command, DistanceUnit, Label, MultiPolygon, Polygon, Scale};
+    use starscript_core::{Canvas, Command, DistanceUnit, Label, MultiPolygon, Polygon, Scale};
 
     fn map_with_label() -> (Map, Id, Id) {
         let mut map = Map::new(Canvas::new(800, 600, Scale::new(1.0, DistanceUnit::Miles)));
@@ -1686,7 +1686,7 @@ mod tests {
         })
         .unwrap();
         map.execute(&Command::SetDefaultRoughness {
-            roughness: ssmap_core::Roughness::new(8.0, 16.0, 3),
+            roughness: starscript_core::Roughness::new(8.0, 16.0, 3),
         })
         .unwrap();
         map.execute(&Command::CreateLandmass {
@@ -1759,7 +1759,7 @@ mod tests {
                 id,
                 parent: Some(layer),
                 index: None,
-                stamp: Box::new(ssmap_core::Stamp::new(
+                stamp: Box::new(starscript_core::Stamp::new(
                     "base/tree".parse().unwrap(),
                     [i as f64 * 10.0, 50.0],
                 )),
@@ -1898,7 +1898,7 @@ mod tests {
         let inverse = map
             .execute(&Command::SetStamp {
                 id: ids[3],
-                stamp: Box::new(ssmap_core::Stamp::new(
+                stamp: Box::new(starscript_core::Stamp::new(
                     "base/tree".parse().unwrap(),
                     [1.0, 1.0],
                 )),
@@ -1933,7 +1933,7 @@ mod tests {
             id: Id::new(),
             parent: Some(layer),
             index: None,
-            stamp: Box::new(ssmap_core::Stamp::new(
+            stamp: Box::new(starscript_core::Stamp::new(
                 "base/tree".parse().unwrap(),
                 [8.0, 8.0],
             )),
@@ -2014,7 +2014,7 @@ mod tests {
                 id: Id::new(),
                 parent: Some(parent),
                 index: None,
-                stamp: Box::new(ssmap_core::Stamp::new(
+                stamp: Box::new(starscript_core::Stamp::new(
                     "base/tree".parse().unwrap(),
                     [x, 10.0],
                 )),
@@ -2119,7 +2119,7 @@ mod tests {
         let mut shore = map.shore(lands[0]).unwrap().clone();
         shore.outline.width += 1.5;
         map.execute(&Command::SetDefaultShore {
-            kind: ssmap_core::ShoreKind::Landmass,
+            kind: starscript_core::ShoreKind::Landmass,
             shore,
         })
         .unwrap();
@@ -2152,12 +2152,12 @@ mod tests {
     #[test]
     fn a_landmass_fill_carries_its_style_and_nothing_else_does() {
         let (mut map, lands) = map_with_land();
-        let style = ssmap_core::FillStyle {
-            grain: Some(ssmap_core::Grain {
+        let style = starscript_core::FillStyle {
+            grain: Some(starscript_core::Grain {
                 amount: 0.3,
                 size: 2.5,
             }),
-            mottle: Some(ssmap_core::Mottle::DEFAULT),
+            mottle: Some(starscript_core::Mottle::DEFAULT),
             texture: None,
         };
         map.execute(&Command::SetFillStyle {
@@ -2167,7 +2167,7 @@ mod tests {
         .unwrap();
         let mut scene = MapScene::new(Fonts::bundled());
         let content = scene.content(&map, &mut RoughnessCache::new());
-        let styles = |id: Id| -> Vec<ssmap_core::FillStyle> {
+        let styles = |id: Id| -> Vec<starscript_core::FillStyle> {
             content
                 .groups()
                 .iter()
@@ -2178,12 +2178,12 @@ mod tests {
         let styled = styles(lands[1]);
         // Its fill has the style; its outline and shore effects do not.
         assert!(styled.contains(&style));
-        assert!(styled.contains(&ssmap_core::FillStyle::FLAT));
+        assert!(styled.contains(&starscript_core::FillStyle::FLAT));
         assert!(styles(lands[0]).iter().all(|s| s.is_flat()));
         // Switching back to flat draws the same as a Map that never had a style.
         map.execute(&Command::SetFillStyle {
             ids: vec![lands[1]],
-            style: Some(ssmap_core::FillStyle::FLAT),
+            style: Some(starscript_core::FillStyle::FLAT),
         })
         .unwrap();
         let flat = scene.content(&map, &mut RoughnessCache::new());
@@ -2514,7 +2514,7 @@ mod tests {
     fn rings_that_land_after_an_edit_patch_only_that_landmass() {
         let (mut map, lands) = map_with_land();
         map.execute(&Command::SetDefaultRoughness {
-            roughness: ssmap_core::Roughness::new(8.0, 16.0, 3),
+            roughness: starscript_core::Roughness::new(8.0, 16.0, 3),
         })
         .unwrap();
         let (sender, landed) = std::sync::mpsc::channel();
@@ -2567,12 +2567,12 @@ mod tests {
     }
 
     fn place(map: &mut Map, parent: Id, xs: &[f64]) -> Vec<Id> {
-        let stamps: Vec<ssmap_core::PlacedStamp> = xs
+        let stamps: Vec<starscript_core::PlacedStamp> = xs
             .iter()
-            .map(|&x| ssmap_core::PlacedStamp {
+            .map(|&x| starscript_core::PlacedStamp {
                 id: Id::new(),
                 name: None,
-                stamp: ssmap_core::Stamp::new("base/tree".parse().unwrap(), [x, 33.0]),
+                stamp: starscript_core::Stamp::new("base/tree".parse().unwrap(), [x, 33.0]),
             })
             .collect();
         let ids = stamps.iter().map(|placed| placed.id).collect();
@@ -2718,10 +2718,10 @@ mod tests {
         let place_on_top = |map: &mut Map, xs: &[f64]| {
             let stamps = xs
                 .iter()
-                .map(|&x| ssmap_core::PlacedStamp {
+                .map(|&x| starscript_core::PlacedStamp {
                     id: Id::new(),
                     name: None,
-                    stamp: ssmap_core::Stamp::new("base/tree".parse().unwrap(), [x, 33.0]),
+                    stamp: starscript_core::Stamp::new("base/tree".parse().unwrap(), [x, 33.0]),
                 })
                 .collect();
             map.execute(&Command::PlaceStamps {
@@ -2755,7 +2755,7 @@ mod tests {
             id: Id::new(),
             parent: Some(layers[0]),
             index: Some(0),
-            stamp: Box::new(ssmap_core::Stamp::new(
+            stamp: Box::new(starscript_core::Stamp::new(
                 "base/tree".parse().unwrap(),
                 [1.0, 2.0],
             )),
@@ -2794,7 +2794,7 @@ mod tests {
         let before = scene.content(&map, &mut roughness);
         for (amount, scale) in [(6.0, 12.0), (9.0, 18.0)] {
             map.execute(&Command::SetDefaultRoughness {
-                roughness: ssmap_core::Roughness::new(amount, scale, 3),
+                roughness: starscript_core::Roughness::new(amount, scale, 3),
             })
             .unwrap();
             let after = assert_matches_fresh(&mut scene, &map, &mut roughness);
@@ -2809,7 +2809,7 @@ mod tests {
             .clone();
         shore.ripples.count += 2;
         map.execute(&Command::SetDefaultShore {
-            kind: ssmap_core::ShoreKind::Landmass,
+            kind: starscript_core::ShoreKind::Landmass,
             shore,
         })
         .unwrap();
@@ -2823,11 +2823,11 @@ mod tests {
         // One Landmass has its own Roughness, so a change to the default is not its.
         map.execute(&Command::SetRoughness {
             ids: vec![lands[0]],
-            roughness: Some(ssmap_core::Roughness::new(4.0, 20.0, 9)),
+            roughness: Some(starscript_core::Roughness::new(4.0, 20.0, 9)),
         })
         .unwrap();
         map.execute(&Command::SetDefaultRoughness {
-            roughness: ssmap_core::Roughness::new(6.0, 14.0, 2),
+            roughness: starscript_core::Roughness::new(6.0, 14.0, 2),
         })
         .unwrap();
         let mut scene = MapScene::new(Fonts::bundled());
@@ -2835,7 +2835,7 @@ mod tests {
         let before = scene.content(&map, &mut roughness);
         // The default changes, and a rebuild is started but not yet run.
         map.execute(&Command::SetDefaultRoughness {
-            roughness: ssmap_core::Roughness::new(11.0, 22.0, 4),
+            roughness: starscript_core::Roughness::new(11.0, 22.0, 4),
         })
         .unwrap();
         let rebuild = roughness.rebuild(&map);
@@ -2909,7 +2909,7 @@ mod tests {
 
     fn add_stroke(map: &mut Map, erase: bool) {
         map.execute(&Command::AddPaintStroke {
-            stroke: ssmap_core::PaintStroke {
+            stroke: starscript_core::PaintStroke {
                 id: Id::new(),
                 points: vec![[100.0, 100.0], [300.0, 120.0]],
                 color: Color::rgb(200, 30, 30),

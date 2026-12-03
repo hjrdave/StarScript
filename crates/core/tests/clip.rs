@@ -1,6 +1,6 @@
 //! Clip: a Group restricted to a Landmass, and how it follows the Landmass's fate.
 
-use ssmap_core::{
+use starscript_core::{
     Canvas, Command, CommandError, DistanceUnit, History, Id, Map, MultiPolygon, Node, Point,
     Polygon, Scale,
 };

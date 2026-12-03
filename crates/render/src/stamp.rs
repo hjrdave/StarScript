@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
 
-use ssmap_core::asset::AssetRef;
-use ssmap_core::{Color, Point};
+use starscript_core::asset::AssetRef;
+use starscript_core::{Color, Point};
 
 use crate::atlas::{Atlas, AtlasEntry};
 use crate::canvas::{CLIP_INSIDE, StencilUse};
@@ -775,8 +775,8 @@ impl StampRenderer {
 mod tests {
     use std::path::PathBuf;
 
-    use ssmap_core::asset::{PackLibrary, PackRoots};
-    use ssmap_core::{
+    use starscript_core::asset::{PackLibrary, PackRoots};
+    use starscript_core::{
         Canvas, Command, DistanceUnit, Id, Map, Node, ObjectKind, RoughnessCache, Scale,
         Stamp as MapStamp,
     };
@@ -895,7 +895,7 @@ mod tests {
                 s.flip = step % 2 == 1;
             });
             change(&mut map, ids[20], |s| {
-                s.tint = Some(ssmap_core::Color::rgb(200, 40 + 30 * step as u8, 40));
+                s.tint = Some(starscript_core::Color::rgb(200, 40 + 30 * step as u8, 40));
                 s.opacity = 1.0 - at as f32 * 0.2;
                 s.rotation = at * 15.0;
             });
@@ -971,7 +971,7 @@ mod tests {
         let assets = ["test-pack/tree", "test-pack/castle", "test-pack/mountain-1"];
         let place = |map: &mut Map, from: usize, count: usize| {
             let stamps = (from..from + count)
-                .map(|i| ssmap_core::PlacedStamp {
+                .map(|i| starscript_core::PlacedStamp {
                     id: Id::new(),
                     name: None,
                     stamp: stamp(
@@ -1016,7 +1016,7 @@ mod tests {
         assert_eq!(renderer.stamp_patches(), 0);
     }
 
-    fn stamp_draw(tint: Option<ssmap_core::Color>) -> super::StampDraw {
+    fn stamp_draw(tint: Option<starscript_core::Color>) -> super::StampDraw {
         super::StampDraw {
             asset: "p/a".parse().unwrap(),
             position: [0.0, 0.0],
@@ -1024,14 +1024,14 @@ mod tests {
             rotation: 0.0,
             flip: false,
             tint,
-            fill: ssmap_core::Color::rgb(255, 0, 0),
+            fill: starscript_core::Color::rgb(255, 0, 0),
             opacity: 1.0,
         }
     }
 
     #[test]
     fn art_that_takes_its_colour_from_the_fill_is_multiplied_by_it() {
-        use ssmap_core::Color;
+        use starscript_core::Color;
         // Plain art keeps its colours.
         assert_eq!(super::tint(&stamp_draw(None), false), [1.0; 4]);
         // White art turns the fill's colour, which a half-transparent fill doesn't fade.

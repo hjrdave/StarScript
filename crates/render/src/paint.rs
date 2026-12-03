@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use lyon::math::{Point, point};
 use lyon::path::{Path, Winding};
-use ssmap_core::{Id, PaintStroke};
+use starscript_core::{Id, PaintStroke};
 
 use crate::color::{Color, ColorExt as _};
 use crate::vector::{FillRule, ObjectRef, Paint, Placement, VectorGroup, VectorShape};
@@ -186,7 +186,7 @@ fn stroked(trail: &Trail, color: Color, width: f32) -> VectorShape {
         path,
         color,
         paint,
-        style: ssmap_core::FillStyle::FLAT,
+        style: starscript_core::FillStyle::FLAT,
     }
 }
 

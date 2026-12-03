@@ -115,12 +115,12 @@ pub struct Guard {
 #[cfg(feature = "profiling")]
 pub fn stage(stage: Stage) -> Guard {
     let span = match stage {
-        Stage::Input => tracing::trace_span!(target: "ssmap_stage", "input"),
-        Stage::Update => tracing::trace_span!(target: "ssmap_stage", "update"),
-        Stage::Roughness => tracing::trace_span!(target: "ssmap_stage", "roughness"),
-        Stage::Tessellation => tracing::trace_span!(target: "ssmap_stage", "tessellation"),
-        Stage::Upload => tracing::trace_span!(target: "ssmap_stage", "upload"),
-        Stage::Draw => tracing::trace_span!(target: "ssmap_stage", "draw"),
+        Stage::Input => tracing::trace_span!(target: "starscript_stage", "input"),
+        Stage::Update => tracing::trace_span!(target: "starscript_stage", "update"),
+        Stage::Roughness => tracing::trace_span!(target: "starscript_stage", "roughness"),
+        Stage::Tessellation => tracing::trace_span!(target: "starscript_stage", "tessellation"),
+        Stage::Upload => tracing::trace_span!(target: "starscript_stage", "upload"),
+        Stage::Draw => tracing::trace_span!(target: "starscript_stage", "draw"),
     };
     Guard {
         _span: span.entered(),
@@ -179,7 +179,7 @@ mod recorder {
 
     impl Subscriber for Recorder {
         fn enabled(&self, metadata: &Metadata<'_>) -> bool {
-            metadata.target() == "ssmap_stage"
+            metadata.target() == "starscript_stage"
         }
 
         // The span id says which stage it is, so no per-span state is kept.

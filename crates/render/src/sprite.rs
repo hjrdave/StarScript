@@ -12,8 +12,8 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Condvar, Mutex, PoisonError, RwLock, Weak};
 
-use ssmap_core::asset::{AssetRef, PackLibrary};
-use ssmap_core::{Embedded, SpriteShape};
+use starscript_core::asset::{AssetRef, PackLibrary};
+use starscript_core::{Embedded, SpriteShape};
 
 use crate::raster::{Art, ArtError, Raster};
 use crate::silhouette;

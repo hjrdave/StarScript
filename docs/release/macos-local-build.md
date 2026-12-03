@@ -19,12 +19,12 @@ The build is unsigned (ADR 0008), so macOS blocks it the first time.
 
 - **Open Anyway:** open the app (or the one in the DMG, dragged to Applications). macOS
   says it can't verify it; click **Done**. Go to **System Settings → Privacy & Security**,
-  scroll to Security and click **Open Anyway** next to StarScript Map Maker. Confirm with
+  scroll to Security and click **Open Anyway** next to StarScript. Confirm with
   your password. Once only.
 - **Shortcut for a build made on this machine:**
 
   ```sh
-  xattr -dr com.apple.quarantine "target/packages/StarScript Map Maker.app"
+  xattr -dr com.apple.quarantine "target/packages/StarScript.app"
   ```
 
   Use the path the script printed, or the copy in Applications. A locally built app is
@@ -33,15 +33,15 @@ The build is unsigned (ADR 0008), so macOS blocks it the first time.
 ## Native menu bar check (#199)
 
 On macOS the menus are the native menu bar, built with `muda` from the same menu model as the
-egui bar (`apps/starscript/src/chrome/menu.rs`, `native_menu/`). CI cannot build or run that code, so
+egui bar (`apps/desktop/src/chrome/menu.rs`, `native_menu/`). CI cannot build or run that code, so
 nobody has seen it yet. Check it by hand:
 
 - [ ] There is no egui menu bar under the tab strip. The menu bar at the top of the screen
-      shows StarScript Map Maker, File, Edit, View, Map, Layer, Object, Window and Help.
+      shows StarScript, File, Edit, View, Map, Layer, Object, Window and Help.
 - [ ] Open every menu. Each lists the items of the egui bar (File: New Map… to Re-export;
       Edit: Undo to Deselect; View: Zoom, panels, Home, Tab 2–9; Window: one entry per open
       Map; Help: Credits, update checks), with the shortcut shown on the right.
-- [ ] The StarScript Map Maker menu has About StarScript Map Maker (opens Credits),
+- [ ] The StarScript menu has About StarScript (opens Credits),
       Check for Updates…, Services, Hide, Hide Others, Show All and Quit. ⌘H hides the app.
       ⌘Q with unsaved changes asks what to do with them, as closing the window does.
 - [ ] On Home, only New Map…, New Tab, Open…, Open Recent, Home, Credits and the update
@@ -70,7 +70,7 @@ nobody has seen it yet. Check it by hand:
 - [ ] Save, quit, reopen the file, and confirm the Map matches.
 - [ ] Double-click a `.ssmap` file in Finder. Known gap (`docs/packaging.md`): the app
       launches but opens a blank Map. Note what happens. As a workaround,
-      `open -a "StarScript Map Maker" --args file.ssmap` should open it.
+      `open -a "StarScript" --args file.ssmap` should open it.
 - [ ] Export a PNG. Export again with a custom region (Export Region tool). Start an
       export and cancel it.
 - [ ] Title bar with tabs (#161): the tab strip is drawn in the title bar, 30 px high, with
@@ -117,5 +117,5 @@ nobody has seen it yet. Check it by hand:
 - [ ] Run the frame-time measurement and record the numbers on #92:
 
   ```sh
-  "target/packages/StarScript Map Maker.app/Contents/MacOS/starscript-map-maker" --frame-time
+  "target/packages/StarScript.app/Contents/MacOS/starscript" --frame-time
   ```

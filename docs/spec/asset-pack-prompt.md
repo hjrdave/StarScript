@@ -1,4 +1,4 @@
-# Spec: making an Asset pack for StarScript Map Maker
+# Spec: making an Asset pack for StarScript
 
 Give this file to the tool that makes the pack. The output must follow it exactly, or the app
 won't load the pack. The format is defined in `crates/core/src/asset/mod.rs`. A complete example
@@ -128,7 +128,7 @@ to ship with the app, it must be CC0 or the owner's own art (ADR 0003).
 From the repository root, generate the Silhouettes (the fill shapes under each Stamp):
 
 ```bash
-cargo run -p ssmap-render --bin silhouettes -- path/to/<pack-id>
+cargo run -p starscript-render --bin silhouettes -- path/to/<pack-id>
 ```
 
 The tool writes `silhouettes/<asset-id>.png` for each Asset and adds the `silhouette` line to

@@ -11,11 +11,11 @@
 
 use std::convert::Infallible;
 
-use ssmap_core::{
+use starscript_core::{
     Canvas, Color, Command, DistanceUnit, ExportSettings, Id, Map, MultiPolygon, PaintStroke,
     Polygon, Roughness, RoughnessCache, Scale, SizeMode,
 };
-use ssmap_render::{
+use starscript_render::{
     CanvasRenderer, CanvasScene, Fonts, GpuCapabilities, Headless, MapScene, RgbaImage,
     TiledExport, View, render_to_image,
 };
@@ -45,12 +45,15 @@ fn map_of(rough: bool) -> Map {
         1000,
         Scale::new(1.0, DistanceUnit::Miles),
     ));
-    for kind in [ssmap_core::ShoreKind::Landmass, ssmap_core::ShoreKind::Lake] {
+    for kind in [
+        starscript_core::ShoreKind::Landmass,
+        starscript_core::ShoreKind::Lake,
+    ] {
         execute(
             &mut map,
             Command::SetDefaultShore {
                 kind,
-                shore: ssmap_core::ShoreStyle::plain(),
+                shore: starscript_core::ShoreStyle::plain(),
             },
         );
     }

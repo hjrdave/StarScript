@@ -5,7 +5,7 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::{
+use starscript_core::{
     Canvas, Command, CommandError, DistanceUnit, Id, Map, Node, ObjectKind, Scale, Stamp,
 };
 
@@ -161,7 +161,7 @@ fn a_clip_follows_a_copied_landmass() {
         id: land,
         parent: Some(l),
         index: None,
-        geometry: ssmap_core::land::stroke_region(&[[10.0, 10.0], [60.0, 10.0]], 5.0),
+        geometry: starscript_core::land::stroke_region(&[[10.0, 10.0], [60.0, 10.0]], 5.0),
         fill: None,
     })
     .unwrap();

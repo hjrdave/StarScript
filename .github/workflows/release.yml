@@ -2,7 +2,7 @@ name: Release
 
 # A pushed vX.Y.Z tag builds every package (ADR 0008), checksums them, and publishes a
 # GitHub Release with the packages, SHA256SUMS.txt and the latest.json update feed
-# (apps/starscript/src/update.rs). Nothing is signed, but every package gets a GitHub build
+# (apps/desktop/src/update.rs). Nothing is signed, but every package gets a GitHub build
 # provenance attestation. A tag with a suffix (v1.2.3-rc.1) is published as a pre-release,
 # which GitHub never serves as "latest", so it does not reach the feed users read.
 on:
@@ -52,7 +52,7 @@ jobs:
       - name: Install cargo-packager
         run: cargo install cargo-packager --version "$CARGO_PACKAGER_VERSION" --locked
       - name: Build packages
-        working-directory: apps/starscript
+        working-directory: apps/desktop
         run: cargo packager --release --formats ${{ matrix.formats }}
       - name: Checksums
         working-directory: target/packages
@@ -117,5 +117,5 @@ jobs:
           flags=()
           case "$GITHUB_REF_NAME" in *-*) flags+=(--prerelease) ;; esac
           gh release create "$GITHUB_REF_NAME" dist/* \
-            --title "StarScript Map Maker ${GITHUB_REF_NAME#v}" \
+            --title "StarScript ${GITHUB_REF_NAME#v}" \
             --notes-file notes.md --generate-notes "${flags[@]}"

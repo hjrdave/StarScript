@@ -194,7 +194,7 @@ pub enum FileError {
     NotAMapFile,
     /// The file was saved by a newer major format version.
     #[error(
-        "this Map was saved by a newer StarScript Map Maker (file format {found}); this \
+        "this Map was saved by a newer version of StarScript (file format {found}); this \
          version opens format {}.x and older",
         FORMAT_VERSION.major
     )]

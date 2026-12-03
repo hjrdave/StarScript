@@ -3,7 +3,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use ssmap_render::raster::Art;
+use starscript_render::raster::Art;
 
 fuzz_target!(|data: &[u8]| {
     if let Ok(art) = Art::from_bytes(data) {
