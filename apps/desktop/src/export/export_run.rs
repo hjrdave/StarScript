@@ -26,8 +26,9 @@ pub enum Progress {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Outcome {
     Running(Progress),
-    /// The PNG is in place at the run's destination.
-    Finished(ExportSize),
+    /// The PNG is in place at the run's destination. The number is how many Assets the
+    /// credits file written beside it credits; `None` when no credits file was written.
+    Finished(ExportSize, Option<usize>),
     Failed(String),
 }
 
@@ -35,25 +36,33 @@ pub enum Outcome {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) enum Ended {
     Cancelled,
-    /// The PNG is in place at the run's destination.
-    Finished(ExportSize),
+    /// The PNG is in place at the run's destination. The number is how many Assets the
+    /// credits file written beside it credits; `None` when no credits file was written.
+    Finished(ExportSize, Option<usize>),
     Failed(String),
 }
 
 /// Tells the user, on `editor`'s toasts, how the export to `dest` ended. A finished export's
-/// toast can show the PNG in the system file manager; the credits file sits beside it.
+/// toast can show the PNG in the system file manager; the credits file sits beside it, and
+/// the toast names it when one was written.
 pub(crate) fn report(editor: &mut Editor, ended: Ended, dest: &Path) {
     match ended {
         Ended::Cancelled => editor.info("Export cancelled"),
-        Ended::Finished(size) => editor.info_with_reveal(
-            format!(
+        Ended::Finished(size, credited) => {
+            let mut text = format!(
                 "Exported {} × {} px to {}",
                 size.width,
                 size.height,
                 dest.display()
-            ),
-            dest.to_path_buf(),
-        ),
+            );
+            if let Some(assets) = credited {
+                let file = credits_file_path(dest);
+                let name = file.file_name().unwrap_or_default().to_string_lossy();
+                let noun = if assets == 1 { "Asset" } else { "Assets" };
+                text.push_str(&format!(". Saved credits for {assets} {noun} in {name}."));
+            }
+            editor.info_with_reveal(text, dest.to_path_buf());
+        }
         Ended::Failed(message) => editor.error(format!("Export failed: {message}")),
     }
 }
@@ -70,19 +79,28 @@ impl Stoppable for ExportJob {
     }
 }
 
+/// The credits file an export writes beside its PNG, `<name>.credits.txt`.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct CreditsFile {
+    /// The file's text.
+    pub text: String,
+    /// How many credit-required Assets the text credits.
+    pub assets: usize,
+}
+
 /// One export in progress.
 pub struct ExportRun<J = ExportJob> {
     job: Option<J>,
     dest: PathBuf,
     progress: Progress,
-    /// The text for `<name>.credits.txt`, written once the PNG is in place.
-    credits_file: Option<String>,
+    /// `<name>.credits.txt`, written once the PNG is in place.
+    credits_file: Option<CreditsFile>,
     /// When the first tile began rendering, for the time left.
     rendering_since: Option<Instant>,
 }
 
 impl<J: Stoppable> ExportRun<J> {
-    pub fn new(job: J, dest: PathBuf, credits_file: Option<String>) -> Self {
+    pub fn new(job: J, dest: PathBuf, credits_file: Option<CreditsFile>) -> Self {
         Self {
             job: Some(job),
             dest,
@@ -140,7 +158,7 @@ impl<J: Stoppable> ExportRun<J> {
             Ok(ExportStep::Finished(size)) => {
                 self.job = None;
                 match self.write_credits_file() {
-                    Ok(()) => Outcome::Finished(size),
+                    Ok(credited) => Outcome::Finished(size, credited),
                     Err(err) => Outcome::Failed(format!(
                         "the PNG was saved, but the credits file was not: {err}"
                     )),
@@ -160,10 +178,15 @@ impl<J: Stoppable> ExportRun<J> {
         }
     }
 
-    fn write_credits_file(&self) -> std::io::Result<()> {
+    /// Writes the credits file, if the run has one. Returns how many Assets it credits, or
+    /// `None` when there was no file to write.
+    fn write_credits_file(&self) -> std::io::Result<Option<usize>> {
         match &self.credits_file {
-            Some(text) => std::fs::write(credits_file_path(&self.dest), text),
-            None => Ok(()),
+            Some(file) => {
+                std::fs::write(credits_file_path(&self.dest), &file.text)?;
+                Ok(Some(file.assets))
+            }
+            None => Ok(None),
         }
     }
 }
@@ -269,7 +292,14 @@ mod tests {
             cancelled: cancelled.clone(),
         };
         (
-            ExportRun::new(fake, dest.to_owned(), credits.map(str::to_owned)),
+            ExportRun::new(
+                fake,
+                dest.to_owned(),
+                credits.map(|text| CreditsFile {
+                    text: text.to_owned(),
+                    assets: text.lines().count(),
+                }),
+            ),
             cancelled,
         )
     }
@@ -296,7 +326,7 @@ mod tests {
     fn a_finished_export_offers_to_show_the_png() {
         let mut editor = editor();
         let dest = Path::new("/maps/Isle.png");
-        report(&mut editor, Ended::Finished(size()), dest);
+        report(&mut editor, Ended::Finished(size(), None), dest);
         let toast = editor.notice().expect("a toast").clone();
         assert_eq!(toast.text, "Exported 10 × 10 px to /maps/Isle.png");
         assert_eq!(toast.action, Some(ToastAction::Reveal(dest.to_path_buf())));
@@ -309,10 +339,31 @@ mod tests {
     }
 
     #[test]
+    fn a_finished_export_names_the_credits_file_it_wrote() {
+        let mut editor = editor();
+        let dest = Path::new("/maps/Isle.png");
+        report(&mut editor, Ended::Finished(size(), Some(2)), dest);
+        let toast = editor.notice().expect("a toast");
+        assert_eq!(
+            toast.text,
+            "Exported 10 × 10 px to /maps/Isle.png. Saved credits for 2 Assets in Isle.credits.txt."
+        );
+        assert_eq!(toast.action, Some(ToastAction::Reveal(dest.to_path_buf())));
+
+        report(&mut editor, Ended::Finished(size(), Some(1)), dest);
+        let toast = editor.notice().expect("a toast");
+        assert!(
+            toast
+                .text
+                .ends_with("Saved credits for 1 Asset in Isle.credits.txt.")
+        );
+    }
+
+    #[test]
     fn a_reveal_that_fails_says_so() {
         let mut editor = editor();
         let dest = Path::new("/maps/Isle.png");
-        report(&mut editor, Ended::Finished(size()), dest);
+        report(&mut editor, Ended::Finished(size(), None), dest);
         let action = editor
             .notice()
             .and_then(|t| t.action.clone())
@@ -354,7 +405,7 @@ mod tests {
         );
         assert!(!run.is_over());
         let done = run.frame(|_| Ok::<_, String>(ExportStep::Finished(size())));
-        assert_eq!(done, Outcome::Finished(size()));
+        assert_eq!(done, Outcome::Finished(size(), None));
         assert!(run.is_over());
     }
 
@@ -403,6 +454,29 @@ mod tests {
         let (mut cancelled, _) = run(Some("Sword by Lorc\n"), &other);
         cancelled.cancel();
         assert!(!dir.path().join("other.credits.txt").exists());
+    }
+
+    #[test]
+    fn a_finished_run_counts_the_credited_assets_only_when_it_wrote_a_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("world.png");
+        let (mut credited, _) = run(Some("Sword by Lorc\nShield by Lorc\n"), &dest);
+        let done = credited.frame(|_| Ok::<_, String>(ExportStep::Finished(size())));
+        assert_eq!(done, Outcome::Finished(size(), Some(2)));
+
+        let (mut plain, _) = run(None, &dir.path().join("plain.png"));
+        let done = plain.frame(|_| Ok::<_, String>(ExportStep::Finished(size())));
+        assert_eq!(done, Outcome::Finished(size(), None));
+    }
+
+    #[test]
+    fn a_credits_file_that_fails_to_write_is_not_claimed() {
+        let dir = tempfile::tempdir().unwrap();
+        // The folder for the PNG does not exist, so the credits file can't be written.
+        let dest = dir.path().join("missing").join("world.png");
+        let (mut run, _) = run(Some("Sword by Lorc\n"), &dest);
+        let outcome = run.frame(|_| Ok::<_, String>(ExportStep::Finished(size())));
+        assert!(matches!(outcome, Outcome::Failed(_)), "{outcome:?}");
     }
 
     #[test]
