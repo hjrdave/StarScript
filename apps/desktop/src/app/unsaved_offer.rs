@@ -21,6 +21,11 @@ impl UnsavedOffer {
         }
     }
 
+    /// Whether no journal is left to offer or being offered.
+    pub(super) fn is_empty(&self) -> bool {
+        self.found.is_empty() && self.prompt.is_none()
+    }
+
     /// Whether a journal is being offered.
     pub(super) fn is_asking(&self) -> bool {
         self.prompt.is_some()
@@ -74,5 +79,16 @@ mod tests {
         assert_eq!(second.path, PathBuf::from("new"));
         offer.offer_next();
         assert!(!offer.is_asking());
+    }
+
+    #[test]
+    fn empty_only_once_nothing_is_left_to_offer() {
+        assert!(UnsavedOffer::new(Vec::new()).is_empty());
+        let mut offer = UnsavedOffer::new(vec![found("only")]);
+        assert!(!offer.is_empty());
+        offer.offer_next();
+        assert!(!offer.is_empty(), "being offered");
+        offer.take_prompt();
+        assert!(offer.is_empty());
     }
 }

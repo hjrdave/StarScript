@@ -66,6 +66,8 @@ struct AppState {
     /// Where packs are loaded from and added to.
     pack_roots: PackRoots,
     recent: RecentFiles,
+    /// The tabs open when the app last quit, until [`DesktopApp::restore_last_tabs`] takes them.
+    last_tabs: Option<crate::open_tabs::OpenTabs>,
     updates: UpdateCheck,
     /// Journals of Maps never saved left by a crash, offered one at a time.
     unsaved: UnsavedOffer,
@@ -245,6 +247,7 @@ impl DesktopApp {
             shortcuts: Shortcuts::default(),
             pack_roots: PackRoots::installed(),
             recent: RecentFiles::load(cc.storage),
+            last_tabs: crate::open_tabs::OpenTabs::load(cc.storage),
             // The native menu owns the ⌘ keys; the egui handler leaves them alone.
             shortcuts_off: if native_menu.is_some() {
                 native_menu::owned_commands().into_iter().collect()
@@ -390,6 +393,7 @@ impl DesktopApp {
 impl eframe::App for DesktopApp {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         self.app.recent.store(storage);
+        self.open_tabs().store(storage);
         self.win.shell.store(storage);
         self.app.updates.store(storage);
     }

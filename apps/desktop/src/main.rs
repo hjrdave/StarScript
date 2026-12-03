@@ -32,10 +32,13 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             let mut app = starscript_desktop::DesktopApp::new(cc);
-            if let Some(path) = launch_file {
-                // With no file the app starts on Home. A file that fails to open leaves Home
-                // showing and prints the error.
-                app.open_path(&path);
+            match launch_file {
+                // A file that fails to open leaves Home showing with the error.
+                Some(path) => {
+                    app.open_path(&path);
+                }
+                // With no file, the tabs open at the last quit come back, over Home.
+                None => app.restore_last_tabs(),
             }
             Ok(Box::new(app))
         }),
