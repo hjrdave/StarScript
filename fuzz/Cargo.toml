@@ -1,7 +1,7 @@
 # Fuzz targets for input from Map files and Asset packs (#637, #809). Not a workspace member:
 # normal builds, CI and the workspace's Cargo.lock are unchanged. See README.md.
 [package]
-name = "ssmap-fuzz"
+name = "starscript-fuzz"
 version = "0.0.0"
 edition = "2024"
 publish = false
@@ -12,8 +12,8 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 # `test-support` lets the seed generator build a Map from Ops; `fuzzing` exposes the decoders.
-ssmap-core = { path = "../crates/core", features = ["test-support", "fuzzing"] }
-ssmap-render = { path = "../crates/render" }
+starscript-core = { path = "../crates/core", features = ["test-support", "fuzzing"] }
+starscript-render = { path = "../crates/render" }
 tempfile = "3.27"
 
 # Its own workspace, so the root workspace doesn't claim this crate.

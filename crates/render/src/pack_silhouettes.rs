@@ -11,7 +11,7 @@
 
 use std::path::{Path, PathBuf};
 
-use ssmap_core::asset::{ManifestErrors, PACK_MANIFEST, PackSource, parse_manifest};
+use starscript_core::asset::{ManifestErrors, PACK_MANIFEST, PackSource, parse_manifest};
 
 use crate::raster::{Art, ArtError, Raster};
 use crate::silhouette;

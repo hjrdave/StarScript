@@ -3,8 +3,8 @@
 id = "test-pack"
 name = "Test pack"
 licence = "CC0-1.0"
-credits = "Test art drawn for StarScript Map Maker's test suite."
-author = "StarScript Map Maker contributors"
+credits = "Test art drawn for StarScript's test suite."
+author = "StarScript contributors"
 modified = "2026-10-13"
 
 [[asset]]
@@ -46,7 +46,7 @@ tags = ["fort"]
 file = "art/castle.svg"
 anchor = [0.5, 0.96]
 width = 48.0
-source_url = "https://github.com/hjrdave/StarScriptMapMaker"
+source_url = "https://github.com/hjrdave/StarScript"
 silhouette = "silhouettes/castle.png"
 
 [[asset]]
@@ -67,4 +67,4 @@ id = "parchment"
 name = "Parchment"
 tags = ["paper"]
 file = "art/parchment.png"
-source_url = "https://github.com/hjrdave/StarScriptMapMaker"
+source_url = "https://github.com/hjrdave/StarScript"

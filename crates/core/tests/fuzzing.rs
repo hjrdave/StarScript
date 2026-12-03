@@ -5,8 +5,8 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::file::{BlobError, decode_outline_blob};
-use ssmap_core::{MultiPolygon, Polygon};
+use starscript_core::file::{BlobError, decode_outline_blob};
+use starscript_core::{MultiPolygon, Polygon};
 
 /// The outline blob layout: little-endian `u32` counts of polygons, rings and points, then
 /// each point as two `f64`s.

@@ -642,7 +642,7 @@ mod tests {
     use crate::vector::{ObjectRef, Paint, Placement, VectorGroup, VectorShape};
     use lyon::math::point;
     use lyon::path::Path;
-    use ssmap_core::{FillStyle, Id};
+    use starscript_core::{FillStyle, Id};
     use std::cell::Cell;
 
     /// Pages as plain arrays, counting what is written.

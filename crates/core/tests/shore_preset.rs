@@ -6,8 +6,8 @@
 )]
 
 use rusqlite::Connection;
-use ssmap_core::file::{FORMAT_VERSION, MapFile};
-use ssmap_core::{
+use starscript_core::file::{FORMAT_VERSION, MapFile};
+use starscript_core::{
     Canvas, Command, DistanceUnit, Id, Map, MultiPolygon, Polygon, Scale, ShoreKind, ShoreStyle,
 };
 

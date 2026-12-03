@@ -1,6 +1,6 @@
 //! Colour conversions for the GPU. The colour type itself is the Map's ([`Color`]).
 
-pub use ssmap_core::Color;
+pub use starscript_core::Color;
 
 /// What the renderer needs from a [`Color`].
 pub(crate) trait ColorExt {

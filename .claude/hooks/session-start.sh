@@ -26,7 +26,7 @@ fi
 # Lavapipe, a software Vulkan driver, so the render tests run and compare golden images (#642).
 # Optional, so it comes last and every way it can fail leaves the session working: the tests then
 # skip. apt's output goes to a log because a SessionStart hook's stdout is added to the context.
-lavapipe_log="${TMPDIR:-/tmp}/ssmap-lavapipe-install.log"
+lavapipe_log="${TMPDIR:-/tmp}/starscript-lavapipe-install.log"
 
 # Runs a command as root without ever asking for a password.
 as_root() {

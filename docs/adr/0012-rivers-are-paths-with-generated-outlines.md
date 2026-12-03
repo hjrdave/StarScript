@@ -6,7 +6,7 @@ ADR 0002 stores every outline as polygon rings, and the water brush made rivers 
 
 ## How the outline is made
 
-`ssmap-core` (`river.rs`) smooths the path with a centripetal Catmull-Rom curve through every point, so it never loops or overshoots between points. It adds bends between points from seeded value noise that fades to nothing at every point, so the River passes through each point placed. It then offsets the banks by half the width, which tapers linearly from point to point, with a slight wobble. The source narrows to a fine point. The mouth is cut square, and the shore line and shading leave that edge out, so it opens into the water it meets. The outline is the union of the triangles between neighbouring cross-sections, so a tight bend that folds a bank over itself still makes one clean outline.
+`starscript-core` (`river.rs`) smooths the path with a centripetal Catmull-Rom curve through every point, so it never loops or overshoots between points. It adds bends between points from seeded value noise that fades to nothing at every point, so the River passes through each point placed. It then offsets the banks by half the width, which tapers linearly from point to point, with a slight wobble. The source narrows to a fine point. The mouth is cut square, and the shore line and shading leave that edge out, so it opens into the water it meets. The outline is the union of the triangles between neighbouring cross-sections, so a tight bend that folds a bank over itself still makes one clean outline.
 
 Like Roughness, the generator uses only `+ - * /` and `sqrt` and draws its randomness from an integer hash. A River therefore has the same outline on every platform, and render, picking, Clip and export all agree on it.
 

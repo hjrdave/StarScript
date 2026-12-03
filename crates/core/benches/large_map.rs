@@ -2,7 +2,7 @@
 //!
 //! The Map has 100k Stamps and about 1M coastline vertices. Criterion posts the trend
 //! numbers; afterwards a guard times save and open once and fails above 2× their targets, so
-//! the nightly run breaks only on a real regression. `SSMAP_BENCH_SCALE` (default 1.0)
+//! the nightly run breaks only on a real regression. `STARSCRIPT_BENCH_SCALE` (default 1.0)
 //! shrinks the Map for quick local runs, and turns the guard off below 1.0.
 #![allow(
     clippy::unwrap_used,
@@ -16,8 +16,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use criterion::{BatchSize, Criterion};
-use ssmap_core::file::MapFile;
-use ssmap_core::{
+use starscript_core::file::MapFile;
+use starscript_core::{
     AssetRef, Canvas, Command, DistanceUnit, Group, Id, Landmass, Map, MultiPolygon, Node, Object,
     ObjectKind, Op, PlacedStamp, Polygon, Scale, Stamp, Subtree,
 };
@@ -38,7 +38,7 @@ struct Fixture {
 }
 
 fn scale() -> f64 {
-    std::env::var("SSMAP_BENCH_SCALE")
+    std::env::var("STARSCRIPT_BENCH_SCALE")
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(1.0)

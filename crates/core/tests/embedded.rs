@@ -7,9 +7,9 @@
 
 use std::path::{Path, PathBuf};
 
-use ssmap_core::asset::{AssetRef, PackSource, read_pack};
-use ssmap_core::file::{FORMAT_VERSION, MapFile};
-use ssmap_core::{
+use starscript_core::asset::{AssetRef, PackSource, read_pack};
+use starscript_core::file::{FORMAT_VERSION, MapFile};
+use starscript_core::{
     Blob, Canvas, Command, ContentHash, DistanceUnit, EmbedAsset, EmbedFont, History, Id, Map, Op,
     OpError, Scale, Stamp,
 };
@@ -425,6 +425,6 @@ fn an_embedded_asset_keeps_tint_from_fill() {
     let json = serde_json::to_value(&well.record).unwrap();
     assert!(json.get("tint_from_fill").is_none(), "{json}");
     let json = serde_json::to_string(&tree.record).unwrap();
-    let back: ssmap_core::EmbeddedAsset = serde_json::from_str(&json).unwrap();
+    let back: starscript_core::EmbeddedAsset = serde_json::from_str(&json).unwrap();
     assert_eq!(back, tree.record);
 }

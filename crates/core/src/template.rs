@@ -219,7 +219,7 @@ impl MapTemplate {
         (templates, problems)
     }
 
-    /// The per-user templates folder, such as `~/.local/share/starscript-map-maker/templates`
+    /// The per-user templates folder, such as `~/.local/share/starscript/templates`
     /// on Linux. `None` when the platform reports no home folder.
     pub fn user_dir() -> Option<PathBuf> {
         user_data_dir().map(|dir| dir.join(USER_TEMPLATES_DIR))

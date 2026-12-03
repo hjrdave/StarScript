@@ -18,5 +18,5 @@ icon's `author` (its folder name in the repo), a `source_url` and `modified`. Th
 Silhouettes:
 
 ```
-cargo run -p ssmap-render --bin silhouettes -- assets/optional-packs/game-icons
+cargo run -p starscript-render --bin silhouettes -- assets/optional-packs/game-icons
 ```

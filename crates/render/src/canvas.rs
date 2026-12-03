@@ -47,12 +47,12 @@ pub struct Backdrop {
 
 impl Default for Backdrop {
     fn default() -> Self {
-        Self::from(&ssmap_core::Background::default())
+        Self::from(&starscript_core::Background::default())
     }
 }
 
-impl From<&ssmap_core::Background> for Backdrop {
-    fn from(background: &ssmap_core::Background) -> Self {
+impl From<&starscript_core::Background> for Backdrop {
+    fn from(background: &starscript_core::Background) -> Self {
         let texture = &background.texture;
         Self {
             water: background.water,
@@ -74,8 +74,8 @@ pub struct BoardArea {
     pub backdrop: Backdrop,
 }
 
-impl From<&ssmap_core::Canvas> for BoardArea {
-    fn from(board: &ssmap_core::Canvas) -> Self {
+impl From<&starscript_core::Canvas> for BoardArea {
+    fn from(board: &starscript_core::Canvas) -> Self {
         Self {
             size: [f64::from(board.width), f64::from(board.height)],
             origin: board.origin,
@@ -253,7 +253,7 @@ pub struct CanvasScene {
 }
 
 impl CanvasScene {
-    pub fn new(canvas: &ssmap_core::Canvas) -> Self {
+    pub fn new(canvas: &starscript_core::Canvas) -> Self {
         Self {
             canvas_size: [f64::from(canvas.width), f64::from(canvas.height)],
             canvas_origin: canvas.origin,
@@ -268,7 +268,7 @@ impl CanvasScene {
 
     /// A scene of every board of `map`: the Canvas and its Art boards, each with its own
     /// background. Export uses [`CanvasScene::new`], which has the Canvas only.
-    pub fn for_map(map: &ssmap_core::Map) -> Self {
+    pub fn for_map(map: &starscript_core::Map) -> Self {
         let mut scene = Self::new(map.canvas());
         scene.art_boards = map
             .boards()
@@ -442,7 +442,7 @@ impl CanvasRenderer {
     /// Blocks until the derived data behind a frame of `content` is complete: the Stamp art
     /// it draws is rasterised and no tessellation rebuild is running. A frame drawn afterwards
     /// has no placeholders and leaves out no Object. (Roughened outlines are part of
-    /// `content`; wait on the [`RoughnessCache`](ssmap_core::RoughnessCache) before building it.)
+    /// `content`; wait on the [`RoughnessCache`](starscript_core::RoughnessCache) before building it.)
     pub fn wait_until_ready(&self, content: &Content) {
         if let Some(store) = self.stamps.store() {
             store.prefetch(content.stamps().iter().map(|placed| &placed.draw.asset));
@@ -1081,10 +1081,10 @@ mod tests {
     use super::*;
 
     fn scene_with_water(water: Color) -> CanvasScene {
-        let mut scene = CanvasScene::new(&ssmap_core::Canvas::new(
+        let mut scene = CanvasScene::new(&starscript_core::Canvas::new(
             100,
             100,
-            ssmap_core::Scale::new(1.0, ssmap_core::DistanceUnit::Miles),
+            starscript_core::Scale::new(1.0, starscript_core::DistanceUnit::Miles),
         ));
         scene.backdrop.water = water;
         scene

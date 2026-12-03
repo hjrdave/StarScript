@@ -5,7 +5,7 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::{
+use starscript_core::{
     Canvas, Changes, Command, DistanceUnit, Id, Map, MultiPolygon, Polygon, Scale, Stamp,
 };
 
@@ -188,7 +188,7 @@ fn replacing_the_defaults_is_reported_as_such() {
     let (mut map, _, _) = with_stamps(1);
     let before = map.revision();
     map.execute(&Command::SetDefaultRoughness {
-        roughness: ssmap_core::Roughness::new(5.0, 10.0, 1),
+        roughness: starscript_core::Roughness::new(5.0, 10.0, 1),
     })
     .unwrap();
     let changes = map.changes_since(before).unwrap();

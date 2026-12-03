@@ -5,8 +5,8 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::file::MapFile;
-use ssmap_core::{
+use starscript_core::file::MapFile;
+use starscript_core::{
     Canvas, Command, CommandError, DistanceUnit, Id, Map, MultiPolygon, Polygon, Scale, ShoreStyle,
 };
 

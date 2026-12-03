@@ -17,7 +17,7 @@ Units: 1 egui point = 1 CSS px at 100% in the prototype. Every number below is a
 
 ## Tokens, in one place
 
-All values are existing constants in `apps/starscript/src/chrome/theme.rs`. Use the constant, never
+All values are existing constants in `apps/desktop/src/chrome/theme.rs`. Use the constant, never
 the number, and never a literal colour.
 
 | Use | Token | Value |

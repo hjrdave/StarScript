@@ -6,8 +6,8 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::land::{BrushStroke, brush_command, preview_area};
-use ssmap_core::{
+use starscript_core::land::{BrushStroke, brush_command, preview_area};
+use starscript_core::{
     Canvas, Command, DistanceUnit, Id, Map, MultiPolygon, Polygon, Roughness, RoughnessCache, Scale,
 };
 
@@ -166,7 +166,7 @@ fn assert_preview_is_the_cut(map: &mut Map, land: Id, island: Id, region: MultiP
 }
 
 fn disc(centre: [f64; 2], radius: f64) -> MultiPolygon {
-    ssmap_core::land::stroke_region(&[centre], radius)
+    starscript_core::land::stroke_region(&[centre], radius)
 }
 
 #[test]
@@ -175,8 +175,8 @@ fn an_erase_inside_land_previews_exactly_what_it_cuts() {
     // A hole well inside, then a stroke growing it, then one joining it to the lake.
     for region in [
         disc([300.0, 300.0], 30.0),
-        ssmap_core::land::stroke_region(&[[300.0, 300.0], [420.0, 360.0]], 30.0),
-        ssmap_core::land::stroke_region(&[[420.0, 360.0], [570.0, 570.0]], 25.0),
+        starscript_core::land::stroke_region(&[[300.0, 300.0], [420.0, 360.0]], 30.0),
+        starscript_core::land::stroke_region(&[[420.0, 360.0], [570.0, 570.0]], 25.0),
     ] {
         assert_preview_is_the_cut(&mut map, land, island, region);
     }
@@ -222,8 +222,11 @@ fn adding_along_the_coast_previews_exactly_what_it_adds() {
     let (mut map, _, island) = big_island_with_lake();
     for region in [
         disc([400.0, 100.0], 30.0),
-        ssmap_core::land::stroke_region(&[[400.0, 100.0], [600.0, 90.0], [700.0, 200.0]], 25.0),
-        ssmap_core::land::stroke_region(&[[100.0, 300.0], [100.0, 500.0]], 15.0),
+        starscript_core::land::stroke_region(
+            &[[400.0, 100.0], [600.0, 90.0], [700.0, 200.0]],
+            25.0,
+        ),
+        starscript_core::land::stroke_region(&[[100.0, 300.0], [100.0, 500.0]], 15.0),
     ] {
         assert_preview_is_the_addition(&mut map, island, region);
     }
@@ -258,7 +261,7 @@ fn an_erase_across_the_coast_previews_exactly_what_it_cuts() {
     let (mut map, land, island) = big_island_with_lake();
     for region in [
         disc([400.0, 100.0], 40.0),
-        ssmap_core::land::stroke_region(&[[700.0, 300.0], [700.0, 500.0]], 30.0),
+        starscript_core::land::stroke_region(&[[700.0, 300.0], [700.0, 500.0]], 30.0),
     ] {
         assert_preview_is_the_cut(&mut map, land, island, region);
     }

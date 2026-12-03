@@ -6,8 +6,8 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::file::MapFile;
-use ssmap_core::{
+use starscript_core::file::MapFile;
+use starscript_core::{
     Background, Board, Canvas, Command, CommandError, DistanceUnit, History, Id, Map, Membership,
     MultiPolygon, Node, Op, OpError, Polygon, Scale, Selection,
 };
@@ -143,7 +143,7 @@ fn set_board_name_and_its_inverse() {
 
 fn teal() -> Background {
     Background {
-        water: ssmap_core::Color::rgb(0, 128, 128),
+        water: starscript_core::Color::rgb(0, 128, 128),
         ..Background::default()
     }
 }

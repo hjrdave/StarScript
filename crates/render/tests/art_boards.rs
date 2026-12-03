@@ -8,11 +8,11 @@
 
 use std::convert::Infallible;
 
-use ssmap_core::{
+use starscript_core::{
     Canvas, Color, Command, DistanceUnit, ExportSettings, Id, Map, Membership, MultiPolygon,
     Polygon, RoughnessCache, Scale, ShoreKind, ShoreStyle, SizeMode,
 };
-use ssmap_render::{
+use starscript_render::{
     CanvasRenderer, CanvasScene, Fonts, GpuCapabilities, Headless, MapScene, RgbaImage,
     TiledExport, View, render_to_image,
 };

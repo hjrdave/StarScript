@@ -1,12 +1,12 @@
 # Packaging
 
 How the installable packages are built and laid out (ADR 0008). The config is
-`[package.metadata.packager]` in `apps/starscript/Cargo.toml`. Files it uses are in
-`apps/starscript/packaging/`.
+`[package.metadata.packager]` in `apps/desktop/Cargo.toml`. Files it uses are in
+`apps/desktop/packaging/`.
 
 ## Icons
 
-There are two SVGs in `apps/starscript/packaging/`:
+There are two SVGs in `apps/desktop/packaging/`:
 
 - `StarScript_Logo.svg` is the bare logo, used on the Home and Credits screens.
 - `StarScript_AppIcon.svg` is the app icon: the logo on a dark rounded-square tile, on a
@@ -16,7 +16,7 @@ There are two SVGs in `apps/starscript/packaging/`:
   from it, with no extra padding, with:
 
 ```sh
-cargo run -p app --example gen_icons -- apps/starscript/packaging/icons
+cargo run -p starscript-desktop --example gen_icons -- apps/desktop/packaging/icons
 ```
 
 No `.icns` is checked in; `cargo packager` builds the macOS icon from the PNGs. The Dock,
@@ -26,7 +26,7 @@ Finder and Windows taskbar rendering has not been checked on a real machine.
 
 ```sh
 cargo install cargo-packager --version 0.11.8 --locked
-cd apps/starscript
+cd apps/desktop
 cargo packager --release --formats deb,appimage   # Linux
 cargo packager --release --formats nsis           # Windows
 cargo packager --release --formats dmg            # macOS (arm64)
@@ -57,7 +57,7 @@ repository's `release.yml` built the file from the release's tag. To check a dow
 package with the GitHub CLI:
 
 ```sh
-gh attestation verify <downloaded package> --repo hjrdave/StarScriptMapMaker
+gh attestation verify <downloaded package> --repo hjrdave/StarScript
 ```
 
 It prints the workflow and tag that built the file, or fails if the file was changed or
@@ -67,18 +67,18 @@ warn on first launch.
 ## Install layout
 
 The repo's `assets/` (the built-in Asset packs and fonts) is copied read-only into each
-package. `ssmap_core::asset::assets_dir` is the only code that knows where it goes:
+package. `starscript_core::asset::assets_dir` is the only code that knows where it goes:
 
 | Package | Binary | Assets |
 | --- | --- | --- |
-| Windows (NSIS, per-user) | `%LOCALAPPDATA%\StarScript Map Maker\starscript-map-maker.exe` | `…\StarScript Map Maker\assets\` |
-| macOS (DMG) | `StarScript Map Maker.app/Contents/MacOS/starscript-map-maker` | `…/Contents/Resources/assets/` |
-| Linux (.deb, AppImage) | `/usr/bin/starscript-map-maker` | `/usr/lib/starscript-map-maker/assets/` |
+| Windows (NSIS, per-user) | `%LOCALAPPDATA%\StarScript\starscript.exe` | `…\StarScript\assets\` |
+| macOS (DMG) | `StarScript.app/Contents/MacOS/starscript` | `…/Contents/Resources/assets/` |
+| Linux (.deb, AppImage) | `/usr/bin/starscript` | `/usr/lib/starscript/assets/` |
 
 From a source checkout (`cargo run`, tests) it falls back to the repo's `assets/`. A release
 build does that only while the binary is inside the checkout (`cargo run --release`), so a
 packaged binary never reads the build machine's path.
-`SSMAP_ASSETS_DIR` overrides all of these.
+`STARSCRIPT_ASSETS_DIR` overrides all of these.
 
 `LICENSE` sits beside `assets/` in every package. It is a plain file, not a license the
 installer or DMG asks the user to accept.
@@ -90,11 +90,11 @@ folders.
 
 | OS | How it's registered | How the file reaches the app |
 | --- | --- | --- |
-| Windows | NSIS writes `HKCU\Software\Classes\.ssmap` → ProgID `StarScriptMapMaker.Map`, whose open command is `starscript-map-maker.exe "%1"` | command-line argument |
-| Linux | The `.desktop` file has `MimeType=application/x-starscript-map;` and `Exec=… %F`. `packaging/linux/starscript-map-maker.xml` defines the MIME type (installed to `/usr/share/mime/packages/`) | command-line argument |
+| Windows | NSIS writes `HKCU\Software\Classes\.ssmap` → ProgID `StarScript.Map`, whose open command is `starscript.exe "%1"` | command-line argument |
+| Linux | The `.desktop` file has `MimeType=application/x-starscript-map;` and `Exec=… %F`. `packaging/linux/starscript.xml` defines the MIME type (installed to `/usr/share/mime/packages/`) | command-line argument |
 | macOS | `packaging/macos/Info.plist` declares the `io.github.hjrdave.starscript-map` UTI for `.ssmap` and claims it as its editor (`CFBundleDocumentTypes`) | an open-documents Apple Event, **not handled yet** (below) |
 
-`main.rs` passes the first non-flag argument to `MapMakerApp::open_path` after startup.
+`main.rs` passes the first non-flag argument to `DesktopApp::open_path` after startup.
 
 An AppImage registers nothing by itself. Integration tools such as AppImageLauncher or Gear
 Lever pick up its `.desktop` file and MIME XML.
@@ -106,5 +106,5 @@ Finder launches the app without the file as an argument. It sends the file throu
 does not expose that event. Its docs say to register your own delegate with `objc2`,
 which needs `unsafe`, and the workspace forbids `unsafe`. Until that is decided, macOS
 registers the type and launches the app on a double-click, but the app opens a blank
-Map. `open -a "StarScript Map Maker" --args file.ssmap` and running the binary with a
+Map. `open -a "StarScript" --args file.ssmap` and running the binary with a
 path both work.

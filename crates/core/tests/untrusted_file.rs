@@ -8,8 +8,8 @@
 use std::path::PathBuf;
 
 use rusqlite::Connection;
-use ssmap_core::file::{FileError, MapFile, read_canvas, read_preview};
-use ssmap_core::{Canvas, DistanceUnit, Map, Scale};
+use starscript_core::file::{FileError, MapFile, read_canvas, read_preview};
+use starscript_core::{Canvas, DistanceUnit, Map, Scale};
 
 fn saved_map() -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();

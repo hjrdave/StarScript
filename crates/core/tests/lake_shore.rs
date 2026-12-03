@@ -5,7 +5,7 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::{Color, Lake, MapDefaults, ShoreKind, ShoreStyle};
+use starscript_core::{Color, Lake, MapDefaults, ShoreKind, ShoreStyle};
 
 /// How light a colour looks, from its channels weighted as the eye sees them.
 fn lightness(color: Color) -> f64 {

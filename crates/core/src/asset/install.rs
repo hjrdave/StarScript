@@ -8,10 +8,10 @@ use std::path::{Path, PathBuf};
 pub const PACK_MANIFEST: &str = "pack.toml";
 
 /// Overrides [`assets_dir`] when set and non-empty.
-const ASSETS_DIR_ENV: &str = "SSMAP_ASSETS_DIR";
+const ASSETS_DIR_ENV: &str = "STARSCRIPT_ASSETS_DIR";
 
 /// The application name the per-user data folder is derived from.
-const APP_NAME: &str = "StarScript Map Maker";
+const APP_NAME: &str = "StarScript";
 
 /// The read-only folder of built-in packs and bundled fonts.
 ///
@@ -20,7 +20,7 @@ const APP_NAME: &str = "StarScript Map Maker";
 /// 1. [`ASSETS_DIR_ENV`].
 /// 2. `assets/` beside the executable (the Windows installer and portable builds).
 /// 3. `../Resources/assets/` from the executable (a macOS app bundle).
-/// 4. `../lib/starscript-map-maker/assets/` from the executable (Linux `.deb` and AppImage).
+/// 4. `../lib/starscript/assets/` from the executable (Linux `.deb` and AppImage).
 /// 5. The repository's `assets/`, for development builds, and for a release build only while
 ///    the executable is inside the repository (`cargo run --release`). A packaged binary never
 ///    looks there: the path is the build machine's, which another user may be able to create.
@@ -38,7 +38,7 @@ pub(crate) fn built_in_packs_dir() -> PathBuf {
     assets_dir().join("packs")
 }
 
-/// The per-user packs folder, such as `~/.local/share/starscriptmapmaker/packs` on Linux.
+/// The per-user packs folder, such as `~/.local/share/starscript/packs` on Linux.
 /// Unsupported in v1, but packs there load. `None` when the platform reports no home folder.
 pub(crate) fn user_packs_dir() -> Option<PathBuf> {
     user_data_dir().map(|dir| dir.join("packs"))
@@ -66,7 +66,7 @@ fn resolve_assets_dir(
             [
                 bin.join("assets"),
                 bin.join("../Resources/assets"),
-                bin.join("../lib/starscript-map-maker/assets"),
+                bin.join("../lib/starscript/assets"),
             ]
         })
         .collect();

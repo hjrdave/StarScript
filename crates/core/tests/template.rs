@@ -2,9 +2,9 @@
 
 use std::path::Path;
 
-use ssmap_core::asset::{PackLibrary, PackSource, parse_manifest};
-use ssmap_core::file::MapFile;
-use ssmap_core::{
+use starscript_core::asset::{PackLibrary, PackSource, parse_manifest};
+use starscript_core::file::MapFile;
+use starscript_core::{
     Canvas, Color, Command, DistanceUnit, Id, LabelStyles, Landmass, MapTemplate, MultiPolygon,
     Node, Scale, ShoreStyle, TemplateError,
 };
@@ -58,7 +58,7 @@ fn land_painted_into_a_new_map_follows_the_default_land_colour() {
         name: "Layer 001".to_owned(),
     })
     .unwrap();
-    let square = ssmap_core::Polygon {
+    let square = starscript_core::Polygon {
         exterior: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]],
         holes: Vec::new(),
     };
@@ -71,7 +71,7 @@ fn land_painted_into_a_new_map_follows_the_default_land_colour() {
         fill: None,
     })
     .unwrap();
-    let fill = |map: &ssmap_core::Map| match map.node(id) {
+    let fill = |map: &starscript_core::Map| match map.node(id) {
         Some(Node::Object(o)) => o.kind.fill(),
         _ => None,
     };
@@ -164,7 +164,7 @@ fn a_map_remembers_its_template_and_a_background_change_keeps_it() {
     let mut map = ocean.new_map(canvas());
     assert_eq!(map.canvas().template.as_deref(), Some("Ocean"));
 
-    let mut history = ssmap_core::History::default();
+    let mut history = starscript_core::History::default();
     let original = map.canvas().background.clone();
     let background = parchment.background().clone();
     history
@@ -291,7 +291,7 @@ fn a_saved_map_reads_back_as_a_template_with_the_same_look() {
     })
     .unwrap();
     let id = Id::new();
-    let square = ssmap_core::Polygon {
+    let square = starscript_core::Polygon {
         exterior: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]],
         holes: Vec::new(),
     };

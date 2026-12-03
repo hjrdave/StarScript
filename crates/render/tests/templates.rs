@@ -9,10 +9,10 @@
 
 use std::convert::Infallible;
 
-use ssmap_core::{
+use starscript_core::{
     Canvas, DistanceUnit, ExportSettings, MapTemplate, RoughnessCache, Scale, SizeMode,
 };
-use ssmap_render::{
+use starscript_render::{
     CanvasRenderer, CanvasScene, Fonts, GpuCapabilities, Headless, MapScene, RgbaImage,
     TiledExport, View, render_to_image,
 };

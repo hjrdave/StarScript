@@ -219,33 +219,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "940b3a0ca603d1eade50a4846a2afffd5ef57a9feac2c0e2ec2e14f9ead76000"
 
 [[package]]
-name = "app"
-version = "0.1.0"
-dependencies = [
- "directories",
- "eframe",
- "egui_kittest",
- "image",
- "lyon",
- "muda",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "rfd",
- "rustls",
- "rustls-native-certs",
- "serde",
- "serde_json",
- "ssmap-core",
- "ssmap-fonts",
- "ssmap-render",
- "tempfile",
- "tracing",
- "trash",
- "ureq",
- "uuid",
-]
-
-[[package]]
 name = "approx"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4289,7 +4262,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "ssmap-core"
+name = "stable_deref_trait"
+version = "1.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
+
+[[package]]
+name = "starscript-core"
 version = "0.1.0"
 dependencies = [
  "criterion",
@@ -4302,7 +4281,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
- "ssmap-core",
+ "starscript-core",
  "tempfile",
  "thiserror 2.0.21",
  "toml",
@@ -4310,11 +4289,38 @@ dependencies = [
 ]
 
 [[package]]
-name = "ssmap-fonts"
+name = "starscript-desktop"
+version = "0.1.0"
+dependencies = [
+ "directories",
+ "eframe",
+ "egui_kittest",
+ "image",
+ "lyon",
+ "muda",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "rfd",
+ "rustls",
+ "rustls-native-certs",
+ "serde",
+ "serde_json",
+ "starscript-core",
+ "starscript-fonts",
+ "starscript-render",
+ "tempfile",
+ "tracing",
+ "trash",
+ "ureq",
+ "uuid",
+]
+
+[[package]]
+name = "starscript-fonts"
 version = "0.1.0"
 
 [[package]]
-name = "ssmap-render"
+name = "starscript-render"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
@@ -4326,8 +4332,8 @@ dependencies = [
  "pollster 1.0.1",
  "resvg",
  "serde_json",
- "ssmap-core",
- "ssmap-fonts",
+ "starscript-core",
+ "starscript-fonts",
  "tempfile",
  "thiserror 2.0.21",
  "toml_edit",
@@ -4335,12 +4341,6 @@ dependencies = [
  "unicode-script",
  "wgpu",
 ]
-
-[[package]]
-name = "stable_deref_trait"
-version = "1.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 
 [[package]]
 name = "static_assertions"

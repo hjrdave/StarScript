@@ -7,8 +7,8 @@
 
 use std::path::{Path, PathBuf};
 
-use ssmap_core::AssetRef;
-use ssmap_core::asset::{
+use starscript_core::AssetRef;
+use starscript_core::asset::{
     ArtFormat, LoadProblem, PackLibrary, PackRoots, PackSource, parse_manifest, read_pack,
 };
 
@@ -46,7 +46,7 @@ fn the_test_pack_loads() {
     assert_eq!(mountain.width, 64.0);
     assert_eq!(mountain.tags, ["peak", "rocky"]);
     // Inherited from [pack].
-    assert_eq!(mountain.author, "StarScript Map Maker contributors");
+    assert_eq!(mountain.author, "StarScript contributors");
     assert_eq!(mountain.licence, "CC0-1.0");
     assert_eq!(mountain.modified, "2026-10-13");
     assert_eq!(mountain.source_url, None);
@@ -179,7 +179,7 @@ fn the_test_pack_has_a_texture() {
     assert_eq!(texture.tags, ["paper"]);
     assert!(pack.path(&texture.file).is_file());
     // Inherited from [pack].
-    assert_eq!(texture.author, "StarScript Map Maker contributors");
+    assert_eq!(texture.author, "StarScript contributors");
     assert_eq!(texture.licence, "CC0-1.0");
     assert_eq!(texture.modified, "2026-10-13");
     assert!(pack.texture("nope").is_none());

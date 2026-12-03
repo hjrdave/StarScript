@@ -5,7 +5,7 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::{
+use starscript_core::{
     Canvas, Command, Counted, DistanceUnit, Id, Map, MultiPolygon, Node, PlacedStamp, Polygon,
     Scale, Stamp, counted_name,
 };
@@ -183,7 +183,7 @@ fn assert_numbers_match(map: &Map) {
     }
 }
 
-fn run(map: &mut Map, command: Command) -> Vec<ssmap_core::Op> {
+fn run(map: &mut Map, command: Command) -> Vec<starscript_core::Op> {
     let inverses = map.execute(&command).unwrap();
     assert_numbers_match(map);
     inverses

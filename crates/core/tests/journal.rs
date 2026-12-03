@@ -2,10 +2,10 @@
 
 use std::io::Write;
 
-use ssmap_core::file::{
+use starscript_core::file::{
     Journal, JournalBase, JournalError, MapFile, Recovered, recovery_path, remove_journal,
 };
-use ssmap_core::{Canvas, DistanceUnit, Group, Id, Map, Node, Op, Property, Scale, Subtree};
+use starscript_core::{Canvas, DistanceUnit, Group, Id, Map, Node, Op, Property, Scale, Subtree};
 use uuid::Uuid;
 
 fn empty_map() -> Map {

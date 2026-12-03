@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use ssmap_core::{
+use starscript_core::{
     Canvas, DistanceUnit, Group, Id, Landmass, Map, MapDefaults, MultiPolygon, Node, Object,
     ObjectKind, Op, Polygon, Property, Roughness, RoughnessCache, Scale, Subtree, roughen,
 };
@@ -328,7 +328,7 @@ fn a_rebuild_takes_every_outline_and_nothing_else_in_a_map_full_of_stamps() {
     let lake = insert(
         &mut map,
         Some(group),
-        Node::Object(Object::new(ObjectKind::Lake(ssmap_core::Lake {
+        Node::Object(Object::new(ObjectKind::Lake(starscript_core::Lake {
             geometry: island(2000.0),
             ..Default::default()
         }))),
@@ -337,7 +337,9 @@ fn a_rebuild_takes_every_outline_and_nothing_else_in_a_map_full_of_stamps() {
         insert(
             &mut map,
             Some(group),
-            Node::Object(Object::new(ObjectKind::Stamp(ssmap_core::Stamp::default()))),
+            Node::Object(Object::new(ObjectKind::Stamp(
+                starscript_core::Stamp::default(),
+            ))),
         );
     }
     insert(&mut map, Some(group), Node::Group(Group::new("Empty")));

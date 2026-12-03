@@ -1,7 +1,7 @@
 //! Generates the seamless textures of the built-in `textures` pack from noise (ADR 0015).
 //!
 //! ```text
-//! cargo run -p ssmap-render --bin textures -- [output-folder]
+//! cargo run -p starscript-render --bin textures -- [output-folder]
 //! ```
 //!
 //! Writes one PNG per texture (default folder `assets/packs/textures/textures`, so run it from

@@ -8,9 +8,9 @@
 
 use std::collections::HashSet;
 
-use ssmap_core::file::MapFile;
-use ssmap_core::land::{BrushStroke, brush_command, preview_area, stroke_region};
-use ssmap_core::{
+use starscript_core::file::MapFile;
+use starscript_core::land::{BrushStroke, brush_command, preview_area, stroke_region};
+use starscript_core::{
     Canvas, Command, DistanceUnit, Id, Map, MultiPolygon, Node, ObjectKind, Op, Point, Polygon,
     Property, Roughness, RoughnessCache, Scale,
 };
@@ -164,7 +164,7 @@ fn moving_the_first_vertex_changes_only_its_own_edges() {
     let before = rough(&map, island);
     map.execute(&Command::MoveNodes {
         id: island,
-        nodes: vec![ssmap_core::NodeRef {
+        nodes: vec![starscript_core::NodeRef {
             part: 0,
             ring: 0,
             index: 0,
@@ -258,7 +258,7 @@ fn a_kept_origin_moves_with_the_outline() {
 #[test]
 fn a_kept_origin_is_transformed_with_the_outline() {
     let (mut map, island, corner) = island_with_origin();
-    let transform = ssmap_core::Affine([2.0, 0.0, 0.0, 0.5, 10.0, 20.0]);
+    let transform = starscript_core::Affine([2.0, 0.0, 0.0, 0.5, 10.0, 20.0]);
     map.execute(&Command::Transform {
         ids: vec![island],
         transform,

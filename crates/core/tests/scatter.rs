@@ -5,11 +5,11 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::scatter::{
+use starscript_core::scatter::{
     Placement, ScatterBrush, ScatterStroke, Terrain, erase_command, scatter_command,
     shuffle_commands,
 };
-use ssmap_core::{
+use starscript_core::{
     AssetRef, Canvas, Command, DistanceUnit, Id, Map, MultiPolygon, Node, ObjectKind, Point,
     Polygon, RoughnessCache, Scale, Stamp,
 };
@@ -140,7 +140,7 @@ fn terrain_agrees_with_outlines_of_several_parts_with_holes() {
     .unwrap();
     // A rough default outline, so the outlines are not the shapes as drawn.
     map.execute(&Command::SetDefaultRoughness {
-        roughness: ssmap_core::Roughness::new(20.0, 80.0, 3),
+        roughness: starscript_core::Roughness::new(20.0, 80.0, 3),
     })
     .unwrap();
     assert_terrain_matches_outlines(&map);

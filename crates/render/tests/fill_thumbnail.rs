@@ -9,9 +9,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ssmap_core::asset::{AssetRef, PackLibrary, PackRoots};
-use ssmap_core::{Color, FillStyle, FillTexture, Grain, Map, Mottle, Node};
-use ssmap_render::{
+use starscript_core::asset::{AssetRef, PackLibrary, PackRoots};
+use starscript_core::{Color, FillStyle, FillTexture, Grain, Map, Mottle, Node};
+use starscript_render::{
     FILL_THUMBNAIL_PIXELS, FillThumbnailer, GpuCapabilities, Headless, RgbaImage, SpriteStore,
     fill_sample_map, fill_sample_size,
 };

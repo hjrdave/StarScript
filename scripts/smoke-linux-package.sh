@@ -14,10 +14,10 @@ case $kind in
     mimetype=$(xdg-mime query filetype "$map")
     [[ $mimetype == application/x-starscript-map ]] || { echo "filetype: $mimetype"; exit 1; }
     handler=$(xdg-mime query default application/x-starscript-map)
-    [[ $handler == starscript-map-maker.desktop ]] || { echo "handler: $handler"; exit 1; }
-    test -f /usr/lib/starscript-map-maker/assets/README.md
+    [[ $handler == starscript.desktop ]] || { echo "handler: $handler"; exit 1; }
+    test -f /usr/lib/starscript/assets/README.md
     # What the file manager runs on a double-click: the .desktop Exec line with %F filled in.
-    exec_line=$(sed -n 's/^Exec=//p' /usr/share/applications/starscript-map-maker.desktop)
+    exec_line=$(sed -n 's/^Exec=//p' /usr/share/applications/starscript.desktop)
     cmd=(${exec_line% %F} "$map")
     ;;
   appimage)

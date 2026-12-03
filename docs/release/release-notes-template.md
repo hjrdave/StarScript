@@ -1,4 +1,4 @@
-## StarScript Map Maker __VERSION__
+## StarScript __VERSION__
 
 __CHANGES__
 
@@ -22,10 +22,10 @@ repository's release workflow built.
 
 **macOS (Gatekeeper)**
 
-1. Open the DMG and drag StarScript Map Maker to Applications.
+1. Open the DMG and drag StarScript to Applications.
 2. Open the app. macOS says it can't verify it; click **Done**.
 3. Go to **System Settings → Privacy & Security**, scroll to the Security section and click
-   **Open Anyway** next to StarScript Map Maker. Confirm with your password.
+   **Open Anyway** next to StarScript. Confirm with your password.
 
 You only need to do this once.
 

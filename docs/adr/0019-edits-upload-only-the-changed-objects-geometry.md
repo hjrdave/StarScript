@@ -4,7 +4,7 @@ Status: accepted (builds on ADR 0009; touches ADR 0007). Issue #662, items (a) a
 
 ## Context
 
-On the full-scale generated Map (100k Stamps, 20 Landmasses, 220 vector groups), every editing frame takes 100–340 ms on an M1 Pro, against #245's budget of 16.6 ms. Profiling in [#662](https://github.com/hjrdave/StarScriptMapMaker/issues/662#issuecomment-7194796442) shows where an edit's frame goes:
+On the full-scale generated Map (100k Stamps, 20 Landmasses, 220 vector groups), every editing frame takes 100–340 ms on an M1 Pro, against #245's budget of 16.6 ms. Profiling in [#662](https://github.com/hjrdave/StarScript/issues/662#issuecomment-7194796442) shows where an edit's frame goes:
 
 - `CanvasRenderer::render` (`crates/render/src/canvas.rs`) calls `self.content.set_runs(...)` whenever the groups are not the very same ones (`!same_groups`), which is every edit.
 - `set_runs` (`vector/renderer.rs`) calls `build` → `merge` (`vector/chunk.rs`). That copies every Object's cached mesh into one new vertex and index array and rebases every index: about 167 MB of vertices (4.6 M × 36 B) and 56 MB of indices. **About 23 ms.**

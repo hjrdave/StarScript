@@ -3,8 +3,8 @@
     clippy::expect_used,
     reason = "tests and benches may panic on failure"
 )]
-use ssmap_core::file::MapFile;
-use ssmap_core::{
+use starscript_core::file::MapFile;
+use starscript_core::{
     Canvas, Color, Command, DistanceUnit, FontFace, History, Id, Label, LabelStyle, LabelStyles,
     Map, Scale,
 };
@@ -243,12 +243,12 @@ fn the_default_style_stays_and_names_stay_unique() {
 
 #[test]
 fn starter_styles_are_valid_and_survive_a_save() {
-    let styles = ssmap_core::LabelStyles::starter();
+    let styles = starscript_core::LabelStyles::starter();
     let names: Vec<_> = styles.iter().map(|s| s.name.as_str()).collect();
     assert_eq!(names, ["Default", "Realm", "City", "Sea", "Range"]);
     assert!(styles.iter().all(|s| s.problem().is_none()));
     let json = serde_json::to_string(&styles).unwrap();
-    let back: ssmap_core::LabelStyles = serde_json::from_str(&json).unwrap();
+    let back: starscript_core::LabelStyles = serde_json::from_str(&json).unwrap();
     assert_eq!(back, styles);
 }
 

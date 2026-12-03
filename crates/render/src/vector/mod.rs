@@ -8,7 +8,7 @@ mod resident;
 use std::sync::Arc;
 
 use lyon::path::Path;
-use ssmap_core::{FillStyle, Id};
+use starscript_core::{FillStyle, Id};
 
 pub use lyon::tessellation::FillRule;
 

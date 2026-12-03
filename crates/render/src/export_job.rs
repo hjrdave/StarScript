@@ -9,7 +9,7 @@
 
 use std::path::Path;
 
-use ssmap_core::{ExportSettings, ExportSize, ExportSizeError, Map, Rect, RoughnessCache};
+use starscript_core::{ExportSettings, ExportSize, ExportSizeError, Map, Rect, RoughnessCache};
 use thiserror::Error;
 
 use crate::canvas::{CanvasRenderer, CanvasScene, Content};

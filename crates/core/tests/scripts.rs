@@ -24,8 +24,8 @@
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use ssmap_core::land::{BrushStroke, brush_command};
-use ssmap_core::{
+use starscript_core::land::{BrushStroke, brush_command};
+use starscript_core::{
     Canvas, Command, DistanceUnit, History, Id, Map, MultiPolygon, Node, ObjectKind, Op, Point,
     RoughnessCache, Scale, Selection,
 };

@@ -11,8 +11,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use ssmap_core::asset::{AssetRef, PackLibrary, PackRoots};
-use ssmap_render::{SpriteError, SpriteState, SpriteStore};
+use starscript_core::asset::{AssetRef, PackLibrary, PackRoots};
+use starscript_render::{SpriteError, SpriteState, SpriteStore};
 
 fn library() -> Arc<PackLibrary> {
     let roots = PackRoots {

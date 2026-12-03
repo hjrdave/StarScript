@@ -9,8 +9,8 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use ssmap_core::asset::{AssetRef, PackLibrary, PackRoots};
-use ssmap_render::{SpriteState, SpriteStore, placeholder};
+use starscript_core::asset::{AssetRef, PackLibrary, PackRoots};
+use starscript_render::{SpriteState, SpriteStore, placeholder};
 
 fn test_pack_library() -> Arc<PackLibrary> {
     let roots = PackRoots {

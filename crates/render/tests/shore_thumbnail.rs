@@ -5,8 +5,8 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::{Background, Color, Map, Node, ShoreKind, ShoreStyle};
-use ssmap_render::{
+use starscript_core::{Background, Color, Map, Node, ShoreKind, ShoreStyle};
+use starscript_render::{
     GpuCapabilities, Headless, RgbaImage, SHORE_THUMBNAIL_SCALE, SHORE_THUMBNAIL_SIZE, ShoreSample,
     ShoreThumbnailer, shore_sample_map,
 };
@@ -57,10 +57,10 @@ fn the_sample_has_the_style_on_one_object_and_the_map_s_colours() {
 
 #[test]
 fn the_sample_of_a_map_takes_its_land_fill_and_background() {
-    let map = Map::new(ssmap_core::Canvas::new(
+    let map = Map::new(starscript_core::Canvas::new(
         10,
         10,
-        ssmap_core::Scale::new(1.0, ssmap_core::DistanceUnit::Miles),
+        starscript_core::Scale::new(1.0, starscript_core::DistanceUnit::Miles),
     ));
     let of = ShoreSample::of(&map);
     assert_eq!(of.land, map.defaults().land_fill);

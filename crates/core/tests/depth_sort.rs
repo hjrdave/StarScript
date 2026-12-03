@@ -5,7 +5,7 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::{Canvas, Command, CommandError, DistanceUnit, Id, Map, Scale, Stamp};
+use starscript_core::{Canvas, Command, CommandError, DistanceUnit, Id, Map, Scale, Stamp};
 
 fn stamp(y: f64) -> Stamp {
     Stamp::new("pack/asset".parse().unwrap(), [0.0, y])
@@ -114,7 +114,7 @@ fn stamps_cannot_be_reordered_by_hand_in_a_sorted_group() {
 fn toggling_depth_sort_undoes_cleanly() {
     let (mut map, group, ids) = map_with(&[30.0, 10.0]);
     let before = map.view();
-    let mut history = ssmap_core::History::new(ssmap_core::DEFAULT_BUDGET_BYTES);
+    let mut history = starscript_core::History::new(starscript_core::DEFAULT_BUDGET_BYTES);
     let toggle = Command::SetDepthSort {
         id: group,
         depth_sort: true,

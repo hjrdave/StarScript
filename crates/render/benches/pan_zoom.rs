@@ -5,10 +5,10 @@
 //! reproducible and show the cost of a frame, not what a real GPU would do. It prints where
 //! the time goes (scene build, tessellation and instance upload on the first frame, encoding,
 //! GPU execution, readback), then fails if the mean pan or zoom frame is over [`FRAME_LIMIT`].
-//! `SSMAP_BENCH_SCALE` (default 1.0) shrinks the Map for quick local runs and turns the guard
-//! off below 1.0. `SSMAP_BENCH_ALLOW_HARDWARE=1` falls back to a real GPU.
+//! `STARSCRIPT_BENCH_SCALE` (default 1.0) shrinks the Map for quick local runs and turns the guard
+//! off below 1.0. `STARSCRIPT_BENCH_ALLOW_HARDWARE=1` falls back to a real GPU.
 //!
-//! Run with `cargo bench -p ssmap-render --bench pan_zoom`.
+//! Run with `cargo bench -p starscript-render --bench pan_zoom`.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -20,13 +20,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ssmap_core::asset::{PackLibrary, PackRoots};
-use ssmap_core::{
+use starscript_core::asset::{PackLibrary, PackRoots};
+use starscript_core::{
     AssetRef, Canvas, Command, DistanceUnit, Group, Id, Landmass, Map, MultiPolygon, Node, Object,
     ObjectKind, Op, PlacedStamp, Polygon, RoughnessCache, Scale, ShoreKind, ShoreStyle, Stamp,
     Subtree,
 };
-use ssmap_render::{
+use starscript_render::{
     CanvasRenderer, CanvasScene, Fonts, GpuCapabilities, Headless, MapScene, Quality, SpriteStore,
     View, read_texture, wgpu,
 };
@@ -43,7 +43,7 @@ const FRAMES: u32 = 12;
 const FRAME_LIMIT: Duration = Duration::from_millis(1500);
 
 fn scale() -> f64 {
-    std::env::var("SSMAP_BENCH_SCALE")
+    std::env::var("STARSCRIPT_BENCH_SCALE")
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(1.0)
@@ -212,7 +212,7 @@ fn main() {
     let scale = scale();
     let gpu = match Headless::new(true) {
         Ok(gpu) => gpu,
-        Err(err) if std::env::var_os("SSMAP_BENCH_ALLOW_HARDWARE").is_some() => {
+        Err(err) if std::env::var_os("STARSCRIPT_BENCH_ALLOW_HARDWARE").is_some() => {
             println!("no software adapter ({err}); using a hardware adapter");
             Headless::new(false).expect("a GPU adapter")
         }

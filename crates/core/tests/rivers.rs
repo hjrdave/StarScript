@@ -6,9 +6,9 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::file::MapFile;
-use ssmap_core::scatter::{Placement, Terrain};
-use ssmap_core::{
+use starscript_core::file::MapFile;
+use starscript_core::scatter::{Placement, Terrain};
+use starscript_core::{
     Affine, Canvas, Color, Command, CommandError, DistanceUnit, Id, Map, MultiPolygon, Node,
     NodeRef, ObjectKind, PickIndex, Polygon, River, RiverPoint, RoughnessCache, Scale,
 };

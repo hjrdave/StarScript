@@ -2,7 +2,7 @@
 //! the preset row in Properties. The sample is a Map of its own, built through Commands and
 //! drawn by the same renderer as the Canvas, so a thumbnail shows what the preset draws.
 
-use ssmap_core::{
+use starscript_core::{
     Background, Canvas, Color, Command, DistanceUnit, ExecuteError, History, HistoryError, Id, Map,
     MultiPolygon, Polygon, RoughnessCache, Scale, ShoreKind, ShoreStyle,
 };

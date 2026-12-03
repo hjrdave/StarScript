@@ -1,15 +1,15 @@
 //! What many paint strokes cost a frame (ADR 0017).
 //!
-//! A Map with one big Landmass and `SSMAP_BENCH_STROKES` (default 5 000) soft paint strokes,
+//! A Map with one big Landmass and `STARSCRIPT_BENCH_STROKES` (default 5 000) soft paint strokes,
 //! some of them erasers, is drawn on a software adapter (lavapipe, WARP) with no strokes and
 //! then with them. It prints the first frame, which builds the scene and tessellates every
 //! stroke, and the mean steady frame, which draws them again from the kept geometry, both
 //! with the strokes and without. Nothing fails: the numbers are for comparing changes.
-//! `SSMAP_BENCH_ERASE_EVERY` (default 50, 0 for none) makes every that-many-th stroke an
+//! `STARSCRIPT_BENCH_ERASE_EVERY` (default 50, 0 for none) makes every that-many-th stroke an
 //! eraser, each of which costs the strokes before it another pass over the land.
-//! `SSMAP_BENCH_ALLOW_HARDWARE=1` falls back to a real GPU.
+//! `STARSCRIPT_BENCH_ALLOW_HARDWARE=1` falls back to a real GPU.
 //!
-//! Run with `cargo bench -p ssmap-render --bench paint`.
+//! Run with `cargo bench -p starscript-render --bench paint`.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -18,11 +18,11 @@
 
 use std::time::{Duration, Instant};
 
-use ssmap_core::{
+use starscript_core::{
     Canvas, Color, Command, DistanceUnit, Id, Map, MultiPolygon, PaintStroke, Polygon,
     RoughnessCache, Scale,
 };
-use ssmap_render::{
+use starscript_render::{
     CanvasRenderer, CanvasScene, Fonts, GpuCapabilities, Headless, MapScene, View, wgpu,
 };
 
@@ -30,7 +30,7 @@ const FRAMES: u32 = 10;
 const SIDE: u32 = 4_000;
 
 fn strokes() -> usize {
-    std::env::var("SSMAP_BENCH_STROKES")
+    std::env::var("STARSCRIPT_BENCH_STROKES")
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(5_000)
@@ -67,7 +67,7 @@ fn map_with(strokes: usize) -> Map {
         fill: None,
     })
     .unwrap();
-    let erase_every: usize = std::env::var("SSMAP_BENCH_ERASE_EVERY")
+    let erase_every: usize = std::env::var("STARSCRIPT_BENCH_ERASE_EVERY")
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(50);
@@ -147,12 +147,14 @@ fn measure(gpu: &Headless, label: &str, strokes: usize) {
 }
 
 fn main() {
-    let allow_hardware = std::env::var_os("SSMAP_BENCH_ALLOW_HARDWARE").is_some();
+    let allow_hardware = std::env::var_os("STARSCRIPT_BENCH_ALLOW_HARDWARE").is_some();
     let Some(gpu) = Headless::new(true)
         .ok()
         .or_else(|| allow_hardware.then(|| Headless::new(false).ok()).flatten())
     else {
-        println!("skipping: no software adapter (set SSMAP_BENCH_ALLOW_HARDWARE=1 to use a GPU)");
+        println!(
+            "skipping: no software adapter (set STARSCRIPT_BENCH_ALLOW_HARDWARE=1 to use a GPU)"
+        );
         return;
     };
     let n = strokes();

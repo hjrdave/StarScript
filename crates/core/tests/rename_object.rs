@@ -5,7 +5,7 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::{
+use starscript_core::{
     Canvas, Command, CommandError, DistanceUnit, History, Id, Map, Node, Scale, Stamp,
 };
 

@@ -3,7 +3,7 @@
     clippy::expect_used,
     reason = "tests and benches may panic on failure"
 )]
-use ssmap_core::{
+use starscript_core::{
     Canvas, DistanceUnit, Group, Id, Lake, Landmass, Map, MapView, MultiPolygon, Node, Object,
     ObjectKind, Op, OpError, Polygon, Property, Scale, Stamp, Subtree,
 };
@@ -268,7 +268,7 @@ fn the_read_view_has_a_json_schema() {
 
 #[test]
 fn the_canvas_is_read_through_a_getter_and_changes_only_by_command() {
-    use ssmap_core::{Command, Point};
+    use starscript_core::{Command, Point};
     let mut map = empty_map();
     assert_eq!((map.canvas().width, map.canvas().height), (1024, 768));
     map.execute(&Command::ResizeCanvas {

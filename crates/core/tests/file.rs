@@ -9,8 +9,10 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
 use serde_json::{Value, json};
-use ssmap_core::file::{FORMAT_VERSION, FileError, MapFile, SaveStats, read_canvas, read_preview};
-use ssmap_core::{
+use starscript_core::file::{
+    FORMAT_VERSION, FileError, MapFile, SaveStats, read_canvas, read_preview,
+};
+use starscript_core::{
     Canvas, Color, Command, DistanceUnit, Group, Halo, Id, Label, Lake, Landmass, Map, MapDefaults,
     MultiPolygon, Node, Object, ObjectKind, Op, Polygon, Property, Roughness, Scale, Stamp,
     Subtree,
@@ -548,8 +550,8 @@ fn a_newer_major_version_is_refused_with_a_clear_message() {
     assert_eq!(
         err.to_string(),
         format!(
-            "this Map was saved by a newer StarScript Map Maker (file format 2.0); this version \
-             opens format {}.x and older",
+            "this Map was saved by a newer version of StarScript (file format 2.0); \
+             this version opens format {}.x and older",
             FORMAT_VERSION.major
         )
     );
@@ -604,7 +606,7 @@ fn damaged_rows_are_reported() {
 
 /// Environment variable telling the child process in `killing_the_process_mid_save_*` which
 /// file to save in a loop.
-const KILL_CHILD_FILE: &str = "SSMAP_TEST_KILL_CHILD_FILE";
+const KILL_CHILD_FILE: &str = "STARSCRIPT_TEST_KILL_CHILD_FILE";
 const KILL_LANDMASSES: usize = 20_000;
 
 /// The first point of each outline records which save wrote it.

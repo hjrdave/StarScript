@@ -5,8 +5,8 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use ssmap_core::file::MapFile;
-use ssmap_core::{
+use starscript_core::file::MapFile;
+use starscript_core::{
     Canvas, Color, Command, CommandError, DistanceUnit, FillStyle, FillTexture, Grain, Id,
     MAX_TEXTURE_SCALE, MIN_TEXTURE_SCALE, Map, Mottle, MultiPolygon, Node, ObjectKind, Polygon,
     Property, Scale,
@@ -95,14 +95,18 @@ fn own_style_of(map: &Map, id: Id) -> Option<FillStyle> {
     }
 }
 
-fn set(map: &mut Map, ids: Vec<Id>, style: FillStyle) -> Result<Vec<ssmap_core::Op>, CommandError> {
+fn set(
+    map: &mut Map,
+    ids: Vec<Id>,
+    style: FillStyle,
+) -> Result<Vec<starscript_core::Op>, CommandError> {
     map.execute(&Command::SetFillStyle {
         ids,
         style: Some(style),
     })
 }
 
-fn set_default(map: &mut Map, style: FillStyle) -> Result<Vec<ssmap_core::Op>, CommandError> {
+fn set_default(map: &mut Map, style: FillStyle) -> Result<Vec<starscript_core::Op>, CommandError> {
     map.execute(&Command::SetDefaultFillStyle { style })
 }
 
@@ -197,7 +201,8 @@ fn the_default_is_left_out_of_the_file_when_flat_and_survives_saving() {
 
 #[test]
 fn defaults_from_before_the_fill_style_default_read_as_flat() {
-    let defaults: ssmap_core::MapDefaults = serde_json::from_value(serde_json::json!({})).unwrap();
+    let defaults: starscript_core::MapDefaults =
+        serde_json::from_value(serde_json::json!({})).unwrap();
     assert_eq!(defaults.fill_style, FillStyle::FLAT);
 }
 
@@ -349,7 +354,7 @@ fn a_locked_landmass_refuses_the_change() {
 fn a_group_has_no_fill_style() {
     let (mut map, ..) = map_with_land_and_lake();
     let group = map.children(None)[0];
-    let result = map.apply(ssmap_core::Op::SetProperty {
+    let result = map.apply(starscript_core::Op::SetProperty {
         id: group,
         property: Property::FillStyle(Some(FillStyle::FLAT)),
     });

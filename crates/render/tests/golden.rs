@@ -4,9 +4,9 @@
 //! `tests/golden/`, allowing a per-channel tolerance and a cap on the share of pixels that
 //! differ. With only a hardware adapter, as on macOS, each test is a render smoke test instead.
 //!
-//! - `SSMAP_GOLDEN_UPDATE=1` rewrites each golden PNG that is missing or no longer matches the
+//! - `STARSCRIPT_GOLDEN_UPDATE=1` rewrites each golden PNG that is missing or no longer matches the
 //!   current render, and prints which. A PNG that still matches is left untouched.
-//! - `SSMAP_REQUIRE_SOFTWARE_GPU=1` fails instead of falling back when there is no software
+//! - `STARSCRIPT_REQUIRE_SOFTWARE_GPU=1` fails instead of falling back when there is no software
 //!   adapter. CI sets it on Linux and Windows.
 #![allow(
     clippy::unwrap_used,
@@ -16,16 +16,16 @@
 
 use std::path::PathBuf;
 
-use ssmap_core::asset::{ArtFormat, PackSource, read_pack};
-use ssmap_core::scatter::Terrain;
-use ssmap_core::{
+use starscript_core::asset::{ArtFormat, PackSource, read_pack};
+use starscript_core::scatter::Terrain;
+use starscript_core::{
     Align, Canvas, Color, Command, DistanceUnit, FontFace, Id, Label, LabelStyle, LabelStyles,
     Lake, Landmass, Map, MultiPolygon, Polygon, River, RiverPoint, Roughness, RoughnessCache,
     Scale, ShoreKind, ShoreRipples, ShoreStyle, ending_at_shore, starting_at_shore,
 };
-use ssmap_render::atlas::{Atlas, AtlasEntry, MIN_PAGE_SIZE};
-use ssmap_render::raster::{Art, Raster};
-use ssmap_render::{
+use starscript_render::atlas::{Atlas, AtlasEntry, MIN_PAGE_SIZE};
+use starscript_render::raster::{Art, Raster};
+use starscript_render::{
     CanvasRenderer, CanvasScene, Fonts, GpuCapabilities, Headless, MapScene, RgbaImage, View,
     read_texture, render_to_image,
 };
@@ -45,8 +45,8 @@ enum Gpu {
 fn gpu() -> Option<Gpu> {
     match Headless::new(true) {
         Ok(gpu) => return Some(Gpu::Software(gpu)),
-        Err(err) if env_flag("SSMAP_REQUIRE_SOFTWARE_GPU") => {
-            panic!("SSMAP_REQUIRE_SOFTWARE_GPU is set but {err}");
+        Err(err) if env_flag("STARSCRIPT_REQUIRE_SOFTWARE_GPU") => {
+            panic!("STARSCRIPT_REQUIRE_SOFTWARE_GPU is set but {err}");
         }
         Err(_) => {}
     }
@@ -90,7 +90,7 @@ fn golden_path(name: &str) -> PathBuf {
         .join(format!("{name}.png"))
 }
 
-/// Compares a render with the golden image, or with `SSMAP_GOLDEN_UPDATE` rewrites the golden
+/// Compares a render with the golden image, or with `STARSCRIPT_GOLDEN_UPDATE` rewrites the golden
 /// image, but only one that is missing or no longer matches: a software adapter's output varies
 /// by a few pixels within the tolerance, and rewriting every image would show that noise as a
 /// change.
@@ -101,7 +101,7 @@ fn assert_matches_golden(name: &str, actual: &RgbaImage) {
         Err(err) => Some(format!("{}: {err}", path.display())),
     };
     let Some(why) = mismatch else { return };
-    if env_flag("SSMAP_GOLDEN_UPDATE") {
+    if env_flag("STARSCRIPT_GOLDEN_UPDATE") {
         save(&path, actual).expect("golden image writes");
         eprintln!("rewrote golden image {name}: {why}");
         return;
@@ -109,7 +109,7 @@ fn assert_matches_golden(name: &str, actual: &RgbaImage) {
     let failed = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}.actual.png"));
     let _ = save(&failed, actual);
     panic!(
-        "{name}: {why}; actual render saved to {}; run with SSMAP_GOLDEN_UPDATE=1 to rewrite it",
+        "{name}: {why}; actual render saved to {}; run with STARSCRIPT_GOLDEN_UPDATE=1 to rewrite it",
         failed.display()
     );
 }
@@ -234,7 +234,7 @@ fn flat_background_is_one_colour_and_follows_the_map() {
     let Some(gpu) = gpu() else { return };
     let (Gpu::Software(headless) | Gpu::Hardware(headless)) = &gpu;
     let mut canvas = Canvas::new(800, 600, Scale::new(1.0, DistanceUnit::Miles));
-    canvas.background.water = ssmap_core::Color::rgb(0xe0, 0xc8, 0x90);
+    canvas.background.water = starscript_core::Color::rgb(0xe0, 0xc8, 0x90);
     canvas.background.texture.strength = 0.0;
     let scene = CanvasScene::new(&canvas);
     let (_, view) = backdrop_scene();
@@ -318,7 +318,7 @@ fn island_with_a_hole_and_a_lake() {
     let view = land_and_water_view();
     let image = render(headless, &scene, &view);
     let at = |x: f64, y: f64| pixel(&image, (16.0 + x * 0.4) as u32, (16.0 + y * 0.4) as u32);
-    let near = |actual: [u8; 4], expected: ssmap_core::Color| {
+    let near = |actual: [u8; 4], expected: starscript_core::Color| {
         let expected = [expected.r, expected.g, expected.b, expected.a];
         actual.iter().zip(expected).all(|(a, e)| a.abs_diff(e) <= 2)
     };
@@ -469,7 +469,7 @@ fn rivers_taper_and_bend_into_the_water() {
 /// stops, on the same renderer, is the fully rendered frame.
 #[test]
 fn redraw_after_a_gesture_is_fully_rendered() {
-    use ssmap_render::Quality;
+    use starscript_render::Quality;
 
     let Some(gpu) = gpu() else { return };
     let (Gpu::Software(headless) | Gpu::Hardware(headless)) = &gpu;
@@ -570,7 +570,7 @@ fn hand_drawn_shore() {
     );
     // The image is not committed until it has been rendered on a software GPU.
     if let Gpu::Software(_) = gpu
-        && (env_flag("SSMAP_GOLDEN_UPDATE") || golden_path("hand_drawn_shore").exists())
+        && (env_flag("STARSCRIPT_GOLDEN_UPDATE") || golden_path("hand_drawn_shore").exists())
     {
         assert_matches_golden("hand_drawn_shore", &image);
     }
@@ -593,7 +593,7 @@ fn ripples_of_nearby_islands_never_cover_land() {
     })
     .expect("a Layer");
     let square = |min: [f64; 2], max: [f64; 2]| {
-        ssmap_core::MultiPolygon(vec![ssmap_core::Polygon {
+        starscript_core::MultiPolygon(vec![starscript_core::Polygon {
             exterior: vec![min, [max[0], min[1]], max, [min[0], max[1]]],
             holes: Vec::new(),
         }])
@@ -615,7 +615,7 @@ fn ripples_of_nearby_islands_never_cover_land() {
         count: 4,
         spacing: 10.0,
         width: 3.0,
-        color: ssmap_core::Color::rgb(255, 255, 255),
+        color: starscript_core::Color::rgb(255, 255, 255),
         fade: 0.0,
     };
     map.execute(&Command::SetDefaultShore {
@@ -811,7 +811,7 @@ fn labels() {
     };
     let haloed = Label {
         fill: Some(Color::rgb(0x6b, 0x16, 0x10)),
-        halo: Some(ssmap_core::Halo {
+        halo: Some(starscript_core::Halo {
             width: 5.0,
             color: Color::rgb(0xf4, 0xec, 0xd8),
             ..Default::default()
@@ -835,7 +835,7 @@ fn labels() {
 fn label_fallback() {
     let Some(gpu) = gpu() else { return };
     let (Gpu::Software(headless) | Gpu::Hardware(headless)) = &gpu;
-    let mut labels: Vec<Label> = ssmap_fonts::LABEL_FAMILIES
+    let mut labels: Vec<Label> = starscript_fonts::LABEL_FAMILIES
         .iter()
         .enumerate()
         .map(|(i, family)| label("Ærendál", family, [300.0, 70.0 + 110.0 * i as f64]))
@@ -862,7 +862,7 @@ fn halos_never_show_through_translucent_fill() {
         ..label("I", "Noto Serif", [200.0, 200.0])
     };
     let haloed = Label {
-        halo: Some(ssmap_core::Halo {
+        halo: Some(starscript_core::Halo {
             width: 12.0,
             color: Color::rgba(0xff, 0xff, 0xff, 0x80),
             ..Default::default()
@@ -935,28 +935,28 @@ fn deleting_a_style_in_use_changes_nothing_visually() {
 }
 
 /// A store over the core crate's test pack.
-fn test_sprites() -> ssmap_render::SpriteStore {
-    use ssmap_core::asset::{PackLibrary, PackRoots};
+fn test_sprites() -> starscript_render::SpriteStore {
+    use starscript_core::asset::{PackLibrary, PackRoots};
     let roots = PackRoots {
         built_in: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../core/tests/packs"),
         user: None,
     };
     let (library, problems) = PackLibrary::load(&roots);
     assert!(problems.is_empty(), "{problems:?}");
-    ssmap_render::SpriteStore::synchronous(std::sync::Arc::new(library))
+    starscript_render::SpriteStore::synchronous(std::sync::Arc::new(library))
 }
 
-fn stamp(asset: &str, position: [f64; 2]) -> ssmap_core::Stamp {
-    ssmap_core::Stamp::new(asset.parse().expect("a valid reference"), position)
+fn stamp(asset: &str, position: [f64; 2]) -> starscript_core::Stamp {
+    starscript_core::Stamp::new(asset.parse().expect("a valid reference"), position)
 }
 
-fn render_stamps(headless: &Headless, stamps: Vec<ssmap_core::Stamp>) -> RgbaImage {
+fn render_stamps(headless: &Headless, stamps: Vec<starscript_core::Stamp>) -> RgbaImage {
     render_stamps_sorted(headless, stamps, false)
 }
 
 fn render_stamps_sorted(
     headless: &Headless,
-    stamps: Vec<ssmap_core::Stamp>,
+    stamps: Vec<starscript_core::Stamp>,
     depth_sort: bool,
 ) -> RgbaImage {
     let mut map = Map::new(Canvas::new(480, 320, Scale::new(1.0, DistanceUnit::Miles)));
@@ -1034,7 +1034,7 @@ fn stamps() {
 fn depth_sorted_mountain_range() {
     let Some(gpu) = gpu() else { return };
     let (Gpu::Software(headless) | Gpu::Hardware(headless)) = &gpu;
-    let range = |order: &[usize]| -> Vec<ssmap_core::Stamp> {
+    let range = |order: &[usize]| -> Vec<starscript_core::Stamp> {
         let places = [
             [170.0, 110.0],
             [192.0, 124.0],
@@ -1066,8 +1066,8 @@ fn depth_sorted_mountain_range() {
 
 /// A square of land with a Lake in it, and a Group of Stamps over both, optionally clipped to
 /// the land.
-fn render_clipped(headless: &Headless, clip: bool, stamps: &[ssmap_core::Stamp]) -> RgbaImage {
-    use ssmap_core::{MultiPolygon, Polygon};
+fn render_clipped(headless: &Headless, clip: bool, stamps: &[starscript_core::Stamp]) -> RgbaImage {
+    use starscript_core::{MultiPolygon, Polygon};
     let square = |min: [f64; 2], max: [f64; 2]| {
         MultiPolygon(vec![Polygon {
             exterior: vec![min, [max[0], min[1]], max, [min[0], max[1]]],
@@ -1222,7 +1222,7 @@ fn missing_art_draws_placeholder() {
 
 /// 10k Stamps: renders panned and zoomed frames and reports the time per frame and per pick.
 /// The bound is loose (it must hold on a software adapter); the numbers are in the output of
-/// `cargo test -p ssmap-render --test golden ten_thousand_stamps -- --nocapture`.
+/// `cargo test -p starscript-render --test golden ten_thousand_stamps -- --nocapture`.
 #[test]
 fn ten_thousand_stamps() {
     use std::time::Instant;
@@ -1289,12 +1289,12 @@ fn ten_thousand_stamps() {
     eprintln!("10k Stamps: {per_frame:?} per frame (including readback)");
     assert!(per_frame.as_secs_f64() < 5.0, "{per_frame:?} per frame");
 
-    let shape = ssmap_core::SpriteShape {
+    let shape = starscript_core::SpriteShape {
         size: [32.0, 32.0],
         anchor: [0.5, 1.0],
     };
     let started = Instant::now();
-    let index = ssmap_core::StampIndex::build(&map, |_| Some(shape));
+    let index = starscript_core::StampIndex::build(&map, |_| Some(shape));
     eprintln!("10k Stamps: index built in {:?}", started.elapsed());
     let started = Instant::now();
     let picks = 1000;
@@ -1307,7 +1307,7 @@ fn ten_thousand_stamps() {
 /// A Map with several rough islands and a few hundred Stamps, small enough to render a dozen
 /// times in CI but with enough Objects to see them arrive one by one.
 fn progressive_map() -> Map {
-    use ssmap_core::{MultiPolygon, Polygon};
+    use starscript_core::{MultiPolygon, Polygon};
 
     let mut map = Map::new(Canvas::new(1200, 800, Scale::new(1.0, DistanceUnit::Miles)));
     map.execute(&Command::SetDefaultRoughness {
@@ -1386,7 +1386,7 @@ struct Progressive {
 /// Renders `map` as the editor does after a Map opens (a frame at once, more as tessellation
 /// completes) and as a renderer that was never in a hurry.
 fn progressive(headless: &Headless, map: &Map) -> Progressive {
-    use ssmap_core::asset::{PackLibrary, PackRoots};
+    use starscript_core::asset::{PackLibrary, PackRoots};
     use std::sync::Arc;
 
     let scene = scene_of(map);
@@ -1408,7 +1408,7 @@ fn progressive(headless: &Headless, map: &Map) -> Progressive {
     let (library, problems) = PackLibrary::load(&roots);
     assert!(problems.is_empty(), "{problems:?}");
     let mut renderer = CanvasRenderer::new(&headless.device, capabilities());
-    renderer.set_sprites(ssmap_render::SpriteStore::new(Arc::new(library)));
+    renderer.set_sprites(starscript_render::SpriteStore::new(Arc::new(library)));
     let rebuild = renderer.start_tessellation(&scene.content);
     let cache = renderer.tessellation_cache();
     assert!(rebuild.len() >= 8, "every Object is still to do");

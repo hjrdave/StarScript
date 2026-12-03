@@ -10,8 +10,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use ssmap_core::file::MapFile;
-use ssmap_core::{
+use starscript_core::file::MapFile;
+use starscript_core::{
     Canvas, DistanceUnit, Group, Id, Label, Lake, Landmass, Map, MultiPolygon, Node, Object,
     ObjectKind, Op, Polygon, River, RiverPoint, Scale, Stamp, Subtree,
 };
@@ -41,7 +41,7 @@ fn main() {
 
     let art = fuzz.join("corpus/art_bytes");
     fs::create_dir_all(&art).unwrap();
-    copy_some(&repo.join("apps/starscript/icons"), "svg", 8, &art);
+    copy_some(&repo.join("apps/desktop/icons"), "svg", 8, &art);
     copy_some(&repo.join("assets"), "png", 4, &art);
 
     println!("seeds written under {}", fuzz.join("corpus").display());

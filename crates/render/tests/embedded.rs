@@ -9,11 +9,11 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ssmap_core::asset::{AssetRef, PackLibrary, PackRoots, PackSource, read_pack};
-use ssmap_core::{
+use starscript_core::asset::{AssetRef, PackLibrary, PackRoots, PackSource, read_pack};
+use starscript_core::{
     Blob, Canvas, Command, DistanceUnit, EmbedAsset, EmbedFont, Map, ResolvedLabel, Scale,
 };
-use ssmap_render::{Fonts, LabelLayout, SpriteStore};
+use starscript_render::{Fonts, LabelLayout, SpriteStore};
 
 fn pack_source() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/packs/test-pack")
@@ -148,7 +148,7 @@ fn the_generation_moves_only_when_the_embedded_assets_change() {
 fn width(fonts: &mut Fonts, family: &str) -> f64 {
     let label = ResolvedLabel {
         text: "Hamlet".into(),
-        font: ssmap_core::FontFace {
+        font: starscript_core::FontFace {
             family: family.into(),
             ..Default::default()
         },
@@ -159,8 +159,8 @@ fn width(fonts: &mut Fonts, family: &str) -> f64 {
     max[0] - min[0]
 }
 
-fn bundled(file_prefix: &str) -> &'static ssmap_fonts::BundledFont {
-    ssmap_fonts::FONTS
+fn bundled(file_prefix: &str) -> &'static starscript_fonts::BundledFont {
+    starscript_fonts::FONTS
         .iter()
         .find(|font| font.file.starts_with(file_prefix))
         .unwrap()
@@ -207,7 +207,7 @@ fn an_embedded_font_over_the_limit_falls_back_to_the_bundled_one() {
     let noto = bundled("NotoSerif[");
     // Noto Serif under Cinzel's name, padded past the limit: the parser never sees it.
     let mut data = noto.data.to_vec();
-    data.resize(ssmap_render::MAX_EMBEDDED_FONT_BYTES + 1, 0);
+    data.resize(starscript_render::MAX_EMBEDDED_FONT_BYTES + 1, 0);
     let map = map_embedding(
         &[],
         vec![EmbedFont {

@@ -1,5 +1,5 @@
 [package]
-name = "ssmap-core"
+name = "starscript-core"
 description = "Map model, Commands, geometry and persistence. Never depends on egui or wgpu."
 version.workspace = true
 edition.workspace = true
@@ -28,7 +28,7 @@ fuzzing = []
 
 [dev-dependencies]
 # Turns the feature on for core's own integration tests and benches.
-ssmap-core = { path = ".", features = ["test-support", "fuzzing"] }
+starscript-core = { path = ".", features = ["test-support", "fuzzing"] }
 criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
 insta.workspace = true
 proptest.workspace = true

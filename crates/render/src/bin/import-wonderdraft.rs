@@ -1,13 +1,13 @@
 //! Imports a Wonderdraft asset pack as an Asset pack and generates its Silhouettes (issue 602).
 //!
 //! ```text
-//! cargo run -p ssmap-render --bin import-wonderdraft -- <wonderdraft-pack> <new-pack-folder>
+//! cargo run -p starscript-render --bin import-wonderdraft -- <wonderdraft-pack> <new-pack-folder>
 //!     [--size PX] [--gap PX] [--no-silhouettes]
 //! ```
 //!
 //! `<wonderdraft-pack>` is the pack folder (the one holding `sprites`) or a folder holding
 //! exactly one, such as an unzipped `assets/`. `<new-pack-folder>` must not exist yet, or be
-//! empty. The import is [`ssmap_core::asset::plan_import`]; the Silhouettes are made as the
+//! empty. The import is [`starscript_core::asset::plan_import`]; the Silhouettes are made as the
 //! `silhouettes` tool makes them, with the same `--size` and `--gap`.
 //!
 //! Wonderdraft packs carry no licence, so the new `pack.toml` says `TODO` for its licence and
@@ -17,8 +17,8 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use ssmap_core::asset::plan_import;
-use ssmap_render::pack_silhouettes::{self, Options};
+use starscript_core::asset::plan_import;
+use starscript_render::pack_silhouettes::{self, Options};
 
 const USAGE: &str = "usage: import-wonderdraft <wonderdraft-pack> <new-pack-folder> \
                      [--size PX] [--gap PX] [--no-silhouettes]";
@@ -87,7 +87,7 @@ fn run(args: &Args) -> Result<(), String> {
         .map_err(|err| {
             format!(
                 "{err}\nThe pack was written, but its Silhouettes are not finished. Run \
-                 `cargo run -p ssmap-render --bin silhouettes -- {}` to finish them.",
+                 `cargo run -p starscript-render --bin silhouettes -- {}` to finish them.",
                 args.dest.display()
             )
         })?;

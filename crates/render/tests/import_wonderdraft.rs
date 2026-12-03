@@ -9,7 +9,7 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
-use ssmap_core::asset::{PackSource, TODO_LICENCE, read_pack};
+use starscript_core::asset::{PackSource, TODO_LICENCE, read_pack};
 
 /// A `size`-pixel square ring of ink: the tests' own art, not a real pack's.
 fn ring(path: &Path, size: u32) {

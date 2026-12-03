@@ -1659,7 +1659,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "ssmap-core"
+name = "starscript-core"
 version = "0.1.0"
 dependencies = [
  "directories",
@@ -1675,21 +1675,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "ssmap-fonts"
+name = "starscript-fonts"
 version = "0.1.0"
 
 [[package]]
-name = "ssmap-fuzz"
+name = "starscript-fuzz"
 version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
- "ssmap-core",
- "ssmap-render",
+ "starscript-core",
+ "starscript-render",
  "tempfile",
 ]
 
 [[package]]
-name = "ssmap-render"
+name = "starscript-render"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
@@ -1700,8 +1700,8 @@ dependencies = [
  "png",
  "pollster",
  "resvg",
- "ssmap-core",
- "ssmap-fonts",
+ "starscript-core",
+ "starscript-fonts",
  "thiserror",
  "toml_edit",
  "unicode-script",

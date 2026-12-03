@@ -7,8 +7,8 @@
 
 use std::path::{Path, PathBuf};
 
-use ssmap_core::asset::{PackLibrary, PackSource, parse_manifest};
-use ssmap_core::{
+use starscript_core::asset::{PackLibrary, PackSource, parse_manifest};
+use starscript_core::{
     Canvas, DistanceUnit, Group, Id, Map, Node, Object, ObjectKind, Op, Scale, Stamp, Subtree,
 };
 
@@ -119,8 +119,8 @@ fn the_query_returns_the_attributed_assets_a_map_uses() {
 
 #[test]
 fn credit_lines_and_export_output_follow_the_options() {
-    use ssmap_core::asset::credit_lines;
-    use ssmap_core::{CreditsOptions, credits_file_path};
+    use starscript_core::asset::credit_lines;
+    use starscript_core::{CreditsOptions, credits_file_path};
 
     let library = library_of(&[credit_pack(
         "icons",

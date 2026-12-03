@@ -1,6 +1,6 @@
 //! Landmasses and Lakes: draw order, picking, and transforms that undo exactly.
 
-use ssmap_core::{
+use starscript_core::{
     Affine, Canvas, Color, Command, DistanceUnit, History, Id, Map, MultiPolygon, Node, PickIndex,
     Point, Polygon, Rect, Roughness, RoughnessCache, Scale,
 };
@@ -242,8 +242,12 @@ fn changing_roughness_is_one_undo_step() {
     );
 }
 
-fn water_stroke(region: MultiPolygon, start: Point, erase: bool) -> ssmap_core::land::BrushStroke {
-    ssmap_core::land::BrushStroke {
+fn water_stroke(
+    region: MultiPolygon,
+    start: Point,
+    erase: bool,
+) -> starscript_core::land::BrushStroke {
+    starscript_core::land::BrushStroke {
         region,
         start,
         erase,
@@ -252,7 +256,7 @@ fn water_stroke(region: MultiPolygon, start: Point, erase: bool) -> ssmap_core::
 
 #[test]
 fn the_water_brush_creates_a_lake_then_merges_and_erases() {
-    use ssmap_core::land::water_command;
+    use starscript_core::land::water_command;
 
     let mut map = empty_map();
     let water = empty_group(&mut map, "Water");
@@ -327,7 +331,7 @@ fn the_water_brush_creates_a_lake_then_merges_and_erases() {
 
 #[test]
 fn with_no_group_the_land_brush_works_at_the_top_level() {
-    use ssmap_core::land::brush_command;
+    use starscript_core::land::brush_command;
 
     let mut map = empty_map();
     let group = empty_group(&mut map, "Land");
@@ -383,7 +387,7 @@ fn with_no_group_the_land_brush_works_at_the_top_level() {
 
 #[test]
 fn the_land_brush_ignores_a_selected_lake() {
-    use ssmap_core::land::brush_command;
+    use starscript_core::land::brush_command;
 
     let mut map = empty_map();
     let layer_id = empty_group(&mut map, "Land");

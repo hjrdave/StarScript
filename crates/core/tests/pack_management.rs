@@ -8,8 +8,8 @@
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
-use ssmap_core::asset::{DeleteError, InstallError, PackLibrary, PackRoots};
-use ssmap_core::{
+use starscript_core::asset::{DeleteError, InstallError, PackLibrary, PackRoots};
+use starscript_core::{
     Canvas, DistanceUnit, Group, Id, Map, Node, Object, ObjectKind, Op, Scale, Stamp, Subtree,
 };
 
@@ -274,7 +274,8 @@ fn a_pack_over_the_size_limit_is_refused_before_copying() {
     write_pack(&s.incoming, "mine");
     // A sparse file: its length counts, but it takes no disk space.
     let big = std::fs::File::create(s.incoming.join("huge.bin")).unwrap();
-    big.set_len(ssmap_core::asset::MAX_PACK_BYTES + 1).unwrap();
+    big.set_len(starscript_core::asset::MAX_PACK_BYTES + 1)
+        .unwrap();
     assert!(matches!(
         library.install_pack(&s.incoming, &s.roots, |_| {}),
         Err(InstallError::TooLarge { .. })
@@ -288,7 +289,7 @@ fn a_pack_over_the_size_limit_is_refused_before_copying() {
 fn a_pack_with_too_many_files_is_refused() {
     let (s, mut library) = setup();
     write_pack(&s.incoming, "mine");
-    for n in 0..=ssmap_core::asset::MAX_PACK_FILES {
+    for n in 0..=starscript_core::asset::MAX_PACK_FILES {
         std::fs::write(s.incoming.join(format!("{n}.txt")), "").unwrap();
     }
     assert!(matches!(
@@ -298,7 +299,9 @@ fn a_pack_with_too_many_files_is_refused() {
 }
 
 /// A trash that moves the folder into `bin`.
-fn trash_into(bin: &Path) -> impl FnOnce(&Path) -> Result<(), ssmap_core::asset::TrashError> + '_ {
+fn trash_into(
+    bin: &Path,
+) -> impl FnOnce(&Path) -> Result<(), starscript_core::asset::TrashError> + '_ {
     move |dir: &Path| {
         std::fs::create_dir_all(bin)?;
         std::fs::rename(dir, bin.join(dir.file_name().unwrap()))?;
