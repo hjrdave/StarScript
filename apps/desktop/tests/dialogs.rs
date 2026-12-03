@@ -525,3 +525,26 @@ fn export_progress_shows_the_waiting_state() {
     harness.step();
     harness.get_by_label("Waiting for rebuild");
 }
+
+#[test]
+fn use_these_settings_next_time_takes_effect_only_on_create() {
+    let mut harness = template_dialog();
+    // Tall enough for the buttons under the template cards.
+    harness.set_size(egui::vec2(1280.0, 900.0));
+    harness.run();
+    harness.get_by_label("Use these settings next time").click();
+    harness.run();
+    assert!(harness.state().remember());
+    harness.get_by_label("Cancel").click();
+    harness.run();
+    assert!(!harness.state().remember(), "Cancel leaves it as it was");
+
+    harness.state_mut().open = true;
+    harness.run();
+    harness.get_by_label("Use these settings next time").click();
+    harness.run();
+    harness.get_by_label("Create").click();
+    harness.run();
+    assert!(!harness.state().open);
+    assert!(harness.state().remember(), "the box stays on after Create");
+}

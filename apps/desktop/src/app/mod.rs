@@ -264,6 +264,8 @@ impl DesktopApp {
             overlay: overlay::Overlay::default(),
             clipboard: None,
         };
+        let mut new_map_dialog = NewMapDialog::default();
+        new_map_dialog.load_remembered(cc.storage);
         let win = WindowState {
             home_active: tabs.is_empty(),
             tabs,
@@ -282,7 +284,7 @@ impl DesktopApp {
             asset_picker: false,
             shell: shell::Shell::load(cc.storage),
             drop_focus: false,
-            new_map_dialog: NewMapDialog::default(),
+            new_map_dialog,
             export: ExportFlow::new(launch_dialog),
             open_dialog: Pick::new(launch_dialog),
             save_dialog: Pick::new(launch_dialog),
@@ -396,6 +398,7 @@ impl eframe::App for DesktopApp {
         self.open_tabs().store(storage);
         self.win.shell.store(storage);
         self.app.updates.store(storage);
+        self.win.new_map_dialog.store(storage);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {

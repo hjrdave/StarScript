@@ -33,8 +33,7 @@ impl DesktopApp {
             _ => {}
         }
 
-        if let Some(canvas) = self.win.new_map_dialog.show(ctx) {
-            let template = self.win.new_map_dialog.chosen_template();
+        if let Some((canvas, template)) = self.win.new_map_dialog.show(ctx) {
             self.new_map_from(template, canvas);
         }
         if let Some(tab) = self.win.tabs.get_mut(self.win.active) {

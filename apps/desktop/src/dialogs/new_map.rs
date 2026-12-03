@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
+use serde::{Deserialize, Serialize};
 use starscript_core::asset::TrashError;
 use starscript_core::{
     Canvas, DefaultGroups, DistanceUnit, LabelStyles, Map, MapTemplate, Scale, TemplateError,
@@ -99,6 +100,20 @@ impl Orientation {
     }
 }
 const DEFAULT_DISTANCE: f64 = 0.25;
+const DEFAULT_UNIT: DistanceUnit = DistanceUnit::Miles;
+/// Where the remembered settings ("Use these settings next time") are stored.
+const STORAGE_KEY: &str = "new_map_settings";
+
+/// The settings remembered for the next New Map, by "Use these settings next time".
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct Remembered {
+    width: u32,
+    height: u32,
+    distance: f64,
+    unit: DistanceUnit,
+    /// The file-name id of the template; the first one is used if it is gone.
+    template: Option<String>,
+}
 
 /// A new Map from the starter template, with `canvas`, and the Groups new Objects go into at
 /// first. If the template can't be read, the Map is blank apart from the starter Label styles,
@@ -148,6 +163,10 @@ pub struct NewMapDialog {
     delete_prompt: Option<usize>,
     /// Moves a template file to the Trash; tests swap it for one that touches nothing.
     trash: fn(&Path) -> Result<(), TrashError>,
+    /// The "Use these settings next time" checkbox.
+    remember: bool,
+    /// The settings the last Create remembered, kept in the app's storage.
+    remembered: Option<Remembered>,
 }
 
 impl Default for NewMapDialog {
@@ -164,16 +183,68 @@ impl NewMapDialog {
             width: DEFAULT_SIDES.0,
             height: DEFAULT_SIDES.1,
             distance: DEFAULT_DISTANCE,
-            unit: DistanceUnit::Miles,
+            unit: DEFAULT_UNIT,
             templates: Vec::new(),
             problems: Vec::new(),
             selected: 0,
             user_dir,
             delete_prompt: None,
             trash: file_actions::move_to_trash,
+            remember: false,
+            remembered: None,
         };
         dialog.reload();
         dialog
+    }
+
+    /// Starts from the settings a Create with "Use these settings next time" stored, if there
+    /// are any and they make a Canvas. A remembered template that is gone selects the first.
+    pub fn load_remembered(&mut self, storage: Option<&dyn eframe::Storage>) {
+        let Some(remembered) = storage
+            .and_then(|storage| storage.get_string(STORAGE_KEY))
+            .and_then(|json| serde_json::from_str::<Remembered>(&json).ok())
+        else {
+            return;
+        };
+        let before = (self.width, self.height, self.distance, self.unit);
+        (self.width, self.height) = (remembered.width, remembered.height);
+        (self.distance, self.unit) = (remembered.distance, remembered.unit);
+        if self.problem().is_some() {
+            (self.width, self.height, self.distance, self.unit) = before;
+            return;
+        }
+        let found = remembered
+            .template
+            .as_deref()
+            .is_some_and(|id| self.select(id));
+        if !found {
+            self.selected = 0;
+        }
+        self.remember = true;
+        self.remembered = Some(remembered);
+    }
+
+    /// Stores the remembered settings for the next launch, or forgets them if the last Create
+    /// had "Use these settings next time" off.
+    pub fn store(&self, storage: &mut dyn eframe::Storage) {
+        let Some(remembered) = &self.remembered else {
+            storage.remove_string(STORAGE_KEY);
+            return;
+        };
+        match serde_json::to_string(remembered) {
+            Ok(json) => storage.set_string(STORAGE_KEY, json),
+            Err(err) => eprintln!("could not store the New Map settings: {err}"),
+        }
+    }
+
+    /// Whether "Use these settings next time" is ticked.
+    pub fn remember(&self) -> bool {
+        self.remember
+    }
+
+    /// Ticks or clears "Use these settings next time".
+    pub fn set_remember(&mut self, remember: bool) {
+        self.remember = remember;
     }
 
     /// The folder user templates are read from and saved to.
@@ -321,8 +392,12 @@ impl NewMapDialog {
         coverage_text(self.width, self.height, self.distance, self.unit)
     }
 
-    /// Shows the dialog while it is open. Returns the Canvas once the user presses Create.
-    pub fn show(&mut self, ctx: &egui::Context) -> Option<Canvas> {
+    /// Shows the dialog while it is open. Once the user presses Create, returns the Canvas and
+    /// the template to start the Map from.
+    pub fn show(
+        &mut self,
+        ctx: &egui::Context,
+    ) -> Option<(Canvas, Result<MapTemplate, TemplateError>)> {
         if !self.open {
             return None;
         }
@@ -401,16 +476,45 @@ impl NewMapDialog {
                 if ui.button("Cancel").clicked() {
                     cancelled = true;
                 }
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    ui.checkbox(&mut self.remember, "Use these settings next time");
+                });
             });
         });
         self.delete_dialog(ctx);
         if created.is_none() && self.delete_prompt.is_none() && dialog::enter_confirms(ctx) {
             created = self.canvas();
         }
+        if cancelled || shown.cancelled {
+            // The checkbox only takes effect on Create.
+            self.remember = self.remembered.is_some();
+        }
         if created.is_some() || cancelled || shown.cancelled {
             self.open = false;
         }
-        created
+        let canvas = created?;
+        Some((canvas, self.create()))
+    }
+
+    /// What pressing Create does besides making the Canvas: remembers the settings, or forgets
+    /// them and goes back to the built-in ones. Returns the template to start the Map from.
+    pub fn create(&mut self) -> Result<MapTemplate, TemplateError> {
+        let template = self.chosen_template();
+        if self.remember {
+            self.remembered = Some(Remembered {
+                width: self.width,
+                height: self.height,
+                distance: self.distance,
+                unit: self.unit,
+                template: self.templates.get(self.selected).map(|t| t.id().to_owned()),
+            });
+        } else {
+            self.remembered = None;
+            (self.width, self.height) = DEFAULT_SIDES;
+            (self.distance, self.unit) = (DEFAULT_DISTANCE, DEFAULT_UNIT);
+            self.selected = 0;
+        }
+        template
     }
 }
 
@@ -705,6 +809,118 @@ fn unit_name(unit: DistanceUnit) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use eframe::Storage as _;
+    use std::collections::HashMap;
+
+    #[derive(Default)]
+    struct MemoryStorage(HashMap<String, String>);
+
+    impl eframe::Storage for MemoryStorage {
+        fn get_string(&self, key: &str) -> Option<String> {
+            self.0.get(key).cloned()
+        }
+        fn set_string(&mut self, key: &str, value: String) {
+            self.0.insert(key.to_owned(), value);
+        }
+        fn remove_string(&mut self, key: &str) {
+            self.0.remove(key);
+        }
+        fn flush(&mut self) {}
+    }
+
+    /// A dialog that starts from what `storage` remembers.
+    fn loaded(storage: &MemoryStorage) -> NewMapDialog {
+        let mut dialog = NewMapDialog::with_user_dir(None);
+        dialog.load_remembered(Some(storage));
+        dialog
+    }
+
+    fn settings(dialog: &NewMapDialog) -> (u32, u32, f64, DistanceUnit, Option<&str>) {
+        let id = dialog.templates.get(dialog.selected).map(MapTemplate::id);
+        (
+            dialog.width,
+            dialog.height,
+            dialog.distance,
+            dialog.unit,
+            id,
+        )
+    }
+
+    /// Create with the box on, after choosing a size, a scale and the Parchment template.
+    fn remembered_storage() -> MemoryStorage {
+        let mut dialog = NewMapDialog::with_user_dir(None);
+        (dialog.width, dialog.height) = (2000, 1500);
+        (dialog.distance, dialog.unit) = (3.0, DistanceUnit::Kilometres);
+        assert!(dialog.select("parchment"));
+        dialog.remember = true;
+        assert_eq!(dialog.create().unwrap().id(), "parchment");
+        let mut storage = MemoryStorage::default();
+        dialog.store(&mut storage);
+        storage
+    }
+
+    #[test]
+    fn create_with_the_box_on_remembers_the_settings() {
+        let mut dialog = NewMapDialog::with_user_dir(None);
+        (dialog.width, dialog.height) = (2000, 1500);
+        dialog.remember = true;
+        dialog.create().unwrap();
+        // The same dialog, opened again in this launch, keeps them and the box stays on.
+        assert_eq!((dialog.width, dialog.height), (2000, 1500));
+        assert!(dialog.remember);
+
+        let storage = remembered_storage();
+        let dialog = loaded(&storage);
+        assert_eq!(
+            settings(&dialog),
+            (2000, 1500, 3.0, DistanceUnit::Kilometres, Some("parchment"))
+        );
+        assert!(dialog.remember);
+    }
+
+    #[test]
+    fn create_with_the_box_off_forgets_the_settings() {
+        let mut storage = remembered_storage();
+        let mut dialog = loaded(&storage);
+        dialog.remember = false;
+        assert_eq!(dialog.create().unwrap().id(), "parchment");
+        let defaults = settings(&NewMapDialog::with_user_dir(None))
+            .4
+            .map(str::to_owned);
+        let defaults = (4096, 3072, 0.25, DistanceUnit::Miles, defaults.as_deref());
+        assert_eq!(settings(&dialog), defaults);
+        dialog.store(&mut storage);
+        assert_eq!(storage.get_string(STORAGE_KEY), None);
+
+        let dialog = loaded(&storage);
+        assert_eq!(settings(&dialog), defaults);
+        assert!(!dialog.remember);
+    }
+
+    #[test]
+    fn a_remembered_template_that_is_gone_selects_the_first() {
+        let mut storage = remembered_storage();
+        let json = storage.get_string(STORAGE_KEY).unwrap();
+        storage.set_string(STORAGE_KEY, json.replace("parchment", "gone"));
+        let dialog = loaded(&storage);
+        assert_eq!(dialog.selected, 0);
+        assert_eq!((dialog.width, dialog.height), (2000, 1500));
+        assert!(dialog.remember);
+    }
+
+    #[test]
+    fn remembered_settings_that_make_no_canvas_are_ignored() {
+        let mut storage = MemoryStorage::default();
+        storage.set_string(
+            STORAGE_KEY,
+            r#"{"width":10,"height":1500,"distance":1.0,"unit":"miles","template":null}"#.into(),
+        );
+        let dialog = loaded(&storage);
+        assert_eq!((dialog.width, dialog.height), DEFAULT_SIDES);
+        assert!(!dialog.remember);
+        storage.set_string(STORAGE_KEY, "not json".into());
+        assert!(!loaded(&storage).remember);
+    }
 
     #[test]
     fn the_defaults_make_a_canvas() {
