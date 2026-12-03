@@ -82,6 +82,20 @@ impl DesktopApp {
             .collect();
         self.win.home.entered();
         self.win.home.poll(&ctx);
+        self.win
+            .home
+            .request_scans(self.app.folders.paths().iter().map(PathBuf::as_path));
+        let folders: Vec<home::Folder> = self
+            .app
+            .folders
+            .paths()
+            .iter()
+            .map(|folder| {
+                home::folder_entries(folder, self.win.home.scan(folder), &tabs, |path| {
+                    self.win.home.info(path)
+                })
+            })
+            .collect();
         let wanted: Vec<PathBuf> = self
             .app
             .recent
@@ -89,15 +103,25 @@ impl DesktopApp {
             .iter()
             .cloned()
             .chain(tabs.iter().filter_map(|tab| tab.path.clone()))
+            .chain(
+                folders
+                    .iter()
+                    .filter_map(|folder| folder.maps.as_ref())
+                    .flatten()
+                    .filter_map(|entry| entry.path.clone()),
+            )
             .collect();
         self.win.home.request(wanted.iter().map(PathBuf::as_path));
         let known = home::known_entries(self.app.recent.paths(), &tabs, |path| {
             self.win.home.info(path)
         });
+        let all = home::all_entries(&known, &folders);
         let open = home::open_entries(&tabs, |path| self.win.home.info(path));
         let data = home::Data {
             known: &known,
+            all: &all,
             open: &open,
+            folders: &folders,
             packs: self.app.credits.page().packs.len(),
             sprites: Some(&self.app.sprites),
             pack_status: self.win.pack_install.status(),
@@ -131,6 +155,12 @@ impl DesktopApp {
                         self.notify_error(format!("Couldn’t show the file: {err}"));
                     }
                 }
+                home::Action::AddFolder => {
+                    self.win
+                        .folder_dialog
+                        .folder(&ctx, "Add folder of Maps", None);
+                }
+                home::Action::RemoveFolder(folder) => self.remove_home_folder(&folder),
                 home::Action::Delete(path) => self.win.delete_prompt = Some(path),
                 home::Action::ShowHome => self.show_slot(tab_strip::Slot::Home),
                 home::Action::ShowPacks => {

@@ -7,6 +7,25 @@ use crate::open_tabs::OpenTabs;
 use crate::{dialog, document, new_map, recovery};
 
 impl DesktopApp {
+    /// Adds `folder` to Home's Folders and shows its Map files; a folder added already is
+    /// shown, not added twice. What the Add folder… dialog does, which tests call directly.
+    pub fn add_home_folder(&mut self, folder: &Path) {
+        let index = self.app.folders.add(folder);
+        self.win.home.show_folder(index);
+    }
+
+    /// Stops listing `folder` on Home. Nothing on disk is touched.
+    pub fn remove_home_folder(&mut self, folder: &Path) {
+        if let Some(index) = self.app.folders.remove(folder) {
+            self.win.home.folder_removed(folder, index);
+        }
+    }
+
+    /// The folders added to Home, in the order added.
+    pub fn home_folders(&self) -> &[PathBuf] {
+        self.app.folders.paths()
+    }
+
     /// Opens a Map file in a new tab and shows it, or shows the tab that already has that
     /// file open.
     pub fn open_path(&mut self, path: &Path) -> bool {

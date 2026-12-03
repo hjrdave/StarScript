@@ -4,7 +4,7 @@ use std::time::SystemTime;
 
 use eframe::egui::{self, Color32, Rect, vec2};
 
-use super::{Action, Entry, edited_ago, size_label};
+use super::{Action, Entry, Folder, edited_ago, size_label};
 use crate::file_actions;
 use crate::icons::{self, Icon};
 use crate::theme;
@@ -29,8 +29,56 @@ pub(super) fn rail_row(
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::click());
     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
-    paint_rail_row(ui, rect, selected, response.hovered(), label, count);
+    let note = count.map(|count| (count.to_string(), theme::palette(ui.ctx()).text_tertiary));
+    paint_rail_row(ui, rect, selected, response.hovered(), label, note);
     response
+}
+
+/// An added folder's row: its name and how many Map files it has, or that it is missing, with
+/// its path on hover and a right-click menu to show or remove it.
+pub(super) fn folder_row(
+    ui: &mut egui::Ui,
+    selected: bool,
+    folder: &Folder,
+    out: &mut Vec<Action>,
+) -> egui::Response {
+    let (rect, response) =
+        ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::click());
+    let p = theme::palette(ui.ctx());
+    let note = if folder.missing {
+        Some(("Missing".to_owned(), p.danger))
+    } else {
+        folder
+            .count()
+            .map(|count| (count.to_string(), p.text_tertiary))
+    };
+    response.widget_info(|| {
+        let mut info = egui::WidgetInfo::selected(egui::Role::Button, true, selected, &folder.name);
+        info.current_text_value = note.as_ref().map(|(text, _)| text.clone());
+        info
+    });
+    paint_rail_row(ui, rect, selected, response.hovered(), &folder.name, note);
+    response.context_menu(|ui| {
+        if ui
+            .add_enabled(
+                !folder.missing,
+                egui::Button::new(file_actions::REVEAL_LABEL),
+            )
+            .clicked()
+        {
+            out.push(Action::Reveal(folder.path.clone()));
+            ui.close();
+        }
+        if ui.button("Remove from Home").clicked() {
+            out.push(Action::RemoveFolder(folder.path.clone()));
+            ui.close();
+        }
+    });
+    if response.context_menu_opened() {
+        response
+    } else {
+        response.on_hover_text(folder.path.display().to_string())
+    }
 }
 
 fn paint_rail_row(
@@ -39,7 +87,7 @@ fn paint_rail_row(
     selected: bool,
     hovered: bool,
     label: &str,
-    count: Option<usize>,
+    note: Option<(String, Color32)>,
 ) {
     let p = theme::palette(ui.ctx());
     let painter = ui.painter();
@@ -53,20 +101,29 @@ fn paint_rail_row(
     } else {
         p.text_secondary
     };
-    painter.text(
-        egui::pos2(rect.min.x + 10.0, rect.center().y),
-        egui::Align2::LEFT_CENTER,
-        label,
+    // The name is cut short of the note, so a long folder name doesn't run under it.
+    let note_width = if note.is_some() { 64.0 } else { 0.0 };
+    let mut job = egui::text::LayoutJob::simple_singleline(
+        label.to_owned(),
         egui::FontId::new(theme::BODY, theme::ui_family()),
         color,
     );
-    if let Some(count) = count {
+    job.wrap = egui::text::TextWrapping {
+        max_width: (rect.width() - 20.0 - note_width).max(0.0),
+        max_rows: 1,
+        break_anywhere: true,
+        overflow_character: Some('…'),
+    };
+    let galley = painter.layout_job(job);
+    let at = egui::pos2(rect.min.x + 10.0, rect.center().y - galley.size().y / 2.0);
+    painter.galley(at, galley, color);
+    if let Some((note, color)) = note {
         painter.text(
             egui::pos2(rect.max.x - 10.0, rect.center().y),
             egui::Align2::RIGHT_CENTER,
-            count.to_string(),
+            note,
             egui::FontId::new(theme::CAPTION, theme::ui_family()),
-            p.text_tertiary,
+            color,
         );
     }
 }

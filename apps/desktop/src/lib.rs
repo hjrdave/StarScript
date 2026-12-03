@@ -31,7 +31,7 @@ use chrome::window_buttons;
 use chrome::{tab_strip, tool_dock, tool_section};
 use packs::pack_page;
 use panels::{asset_browser, board_list, label_styles, layer_tree, properties};
-use workspace::{file_actions, recent};
+use workspace::{file_actions, folders, recent};
 
 use eframe::egui;
 use std::ffi::OsString;

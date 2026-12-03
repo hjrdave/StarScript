@@ -326,3 +326,135 @@ fn the_version_links_to_whats_new_in_it() {
     let link = harness.get_by_label("What’s new");
     assert_eq!(link.accesskit_node().role(), egui::accesskit::Role::Link);
 }
+
+/// A folder holding two Map files, Coast and Isle, and a file that is not a Map.
+fn folder_of_maps(dir: &Path) -> PathBuf {
+    let folder = dir.join("Maps");
+    std::fs::create_dir(&folder).unwrap();
+    saved_map(&folder, "Coast.ssmap");
+    saved_map(&folder, "Isle.ssmap");
+    std::fs::write(folder.join("notes.txt"), b"not a Map").unwrap();
+    folder
+}
+
+/// The note beside the folder row named `name`: its count of Map files, or "Missing".
+fn folder_note(harness: &Harness<'static, DesktopApp>, name: &str) -> Option<String> {
+    folder_row(harness, name).value()
+}
+
+/// Runs until the folder row named `name` shows what its scan found. The scan runs on a
+/// worker thread, which a plain `run` doesn't wait for.
+fn scanned(harness: &mut Harness<'static, DesktopApp>, name: &str) {
+    let started = Instant::now();
+    loop {
+        settle(harness);
+        if harness
+            .query_by_role_and_label(egui::accesskit::Role::Button, name)
+            .is_some_and(|row| row.value().is_some())
+        {
+            return;
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "the folder was never scanned"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// The folder's row in the rail (its name is also the title of the list it shows).
+fn folder_row<'a>(
+    harness: &'a Harness<'static, DesktopApp>,
+    name: &'a str,
+) -> egui_kittest::Node<'a> {
+    harness.get_by_role_and_label(egui::accesskit::Role::Button, name)
+}
+
+#[test]
+fn add_folder_opens_the_folder_dialog() {
+    let mut harness = app();
+    harness.get_by_label("FOLDERS");
+    harness.get_by_label("Add folder…").click();
+    harness.run();
+    assert!(harness.state().folder_dialog_open());
+}
+
+#[test]
+fn an_added_folder_lists_its_two_map_files_and_counts_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = folder_of_maps(dir.path());
+    let mut harness = app();
+    harness.state_mut().add_home_folder(&folder);
+    scanned(&mut harness, "Maps");
+    assert_eq!(folder_note(&harness, "Maps").as_deref(), Some("2"));
+    // The folder shows at once, titled with its name, with a card for each Map.
+    harness.get_by_label("Open Coast");
+    harness.get_by_label("Open Isle");
+    assert!(harness.query_by_label_contains("notes").is_none());
+
+    // A card opens its Map like any other.
+    harness.get_by_label("Open Isle").click();
+    harness.run();
+    assert_eq!(harness.state().tabs().len(), 1);
+}
+
+#[test]
+fn all_maps_lists_a_folders_map_once_even_when_it_is_also_recent() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = folder_of_maps(dir.path());
+    let mut harness = app();
+    harness.state_mut().open_path(&folder.join("Isle.ssmap"));
+    harness.state_mut().close_tab(0);
+    harness.state_mut().add_home_folder(&folder);
+    scanned(&mut harness, "Maps");
+
+    harness.get_all_by_label("All maps").next().unwrap().click();
+    settle(&mut harness);
+    assert_eq!(harness.get_all_by_label("Open Isle").count(), 1);
+    assert_eq!(harness.get_all_by_label("Open Coast").count(), 1);
+    // Recent still has only the Map that was opened.
+    harness.get_by_label("Recent").click();
+    settle(&mut harness);
+    assert!(harness.query_by_label("Open Coast").is_none());
+    harness.get_by_label("Open Isle");
+}
+
+#[test]
+fn remove_from_home_forgets_the_folder_and_deletes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = folder_of_maps(dir.path());
+    let mut harness = app();
+    harness.state_mut().add_home_folder(&folder);
+    scanned(&mut harness, "Maps");
+
+    folder_row(&harness, "Maps").click_secondary();
+    harness.run();
+    harness.get_by_label_contains("Show in ");
+    harness.get_by_label("Remove from Home").click();
+    settle(&mut harness);
+    assert!(harness.state().home_folders().is_empty());
+    assert!(
+        harness
+            .query_by_role_and_label(egui::accesskit::Role::Button, "Maps")
+            .is_none()
+    );
+    assert!(harness.query_by_label("Open Isle").is_none());
+    for name in ["Coast.ssmap", "Isle.ssmap", "notes.txt"] {
+        assert!(folder.join(name).exists(), "{name}");
+    }
+}
+
+#[test]
+fn a_missing_folder_shows_as_missing_and_can_still_be_removed() {
+    let dir = tempfile::tempdir().unwrap();
+    let gone = dir.path().join("Gone");
+    let mut harness = app();
+    harness.state_mut().add_home_folder(&gone);
+    scanned(&mut harness, "Gone");
+    assert_eq!(folder_note(&harness, "Gone").as_deref(), Some("Missing"));
+    harness.get_by_label_contains("can’t be found");
+
+    harness.get_by_label("Remove from Home").click();
+    settle(&mut harness);
+    assert!(harness.state().home_folders().is_empty());
+}

@@ -11,6 +11,9 @@ impl DesktopApp {
             self.add_pack(ctx, folder);
         }
         self.finish_pack_install(ctx);
+        if let Polled::Chosen(folder) = self.win.folder_dialog.poll() {
+            self.add_home_folder(&folder);
+        }
         if let Polled::Chosen(path) = self.win.open_dialog.poll() {
             self.open_path(&path);
         }
@@ -223,6 +226,7 @@ impl DesktopApp {
                 }
                 self.app.recent.remove(&path);
                 self.win.home.forget(&path);
+                self.win.home.rescan();
             });
             if let Err(err) = result {
                 self.notify_error(format!("Couldn’t delete “{name}”: {err}"));
