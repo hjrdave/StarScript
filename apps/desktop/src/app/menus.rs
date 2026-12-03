@@ -40,6 +40,7 @@ impl DesktopApp {
                     active: !self.home_active() && index == self.win.active,
                 })
                 .collect(),
+            can_reopen_tab: self.can_reopen_tab(),
             ..menu::State::default()
         };
         if !self.map_showing() {
@@ -218,6 +219,7 @@ impl DesktopApp {
                     self.close_tab(self.win.active);
                 }
             }
+            C::ReopenClosedTab => self.reopen_closed_tab(),
             _ => self.run_map_command(command),
         }
     }
@@ -425,7 +427,9 @@ impl DesktopApp {
         for command in panels {
             self.run_command(command);
         }
-        let (new_map, number, step) = ctx.input_mut(|input| {
+        let (reopen, new_map, number, step) = ctx.input_mut(|input| {
+            // Shift first: plain Cmd+T would also match it.
+            let reopen = consume(input, off, menu::Command::ReopenClosedTab);
             let new_map = consume(input, off, menu::Command::NewTab);
             let number = (1u8..=9).find(|&n| {
                 let command = if n == 1 {
@@ -445,8 +449,11 @@ impl DesktopApp {
             } else {
                 None
             };
-            (new_map, number, step)
+            (reopen, new_map, number, step)
         });
+        if reopen {
+            self.reopen_closed_tab();
+        }
         if new_map {
             self.new_blank_tab();
         }

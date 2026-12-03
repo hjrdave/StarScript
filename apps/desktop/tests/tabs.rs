@@ -497,3 +497,107 @@ fn clicking_home_and_a_map_tab_switches_between_them() {
     assert!(!harness.state().home_active());
     assert_eq!(harness.state().active_tab(), 1);
 }
+
+fn tab_paths(harness: &Harness<'_, DesktopApp>) -> Vec<Option<PathBuf>> {
+    harness
+        .state()
+        .tabs()
+        .iter()
+        .map(|tab| tab.document().path().map(Path::to_path_buf))
+        .collect()
+}
+
+#[test]
+fn close_other_tabs_leaves_only_that_tab() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut harness = app(None);
+    open_three(&mut harness, dir.path());
+
+    harness.state_mut().close_other_tabs(1);
+    harness.run();
+    assert_eq!(tab_paths(&harness), [Some(dir.path().join("a.ssmap"))]);
+    assert_eq!(harness.state().active_tab(), 0);
+    assert!(!harness.state().home_active());
+}
+
+#[test]
+fn close_tabs_to_the_right_asks_about_an_unsaved_tab_and_cancel_keeps_the_rest() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut harness = app(None);
+    let [a, b, c] = ["a.ssmap", "b.ssmap", "c.ssmap"].map(|name| saved_map(dir.path(), name));
+    for path in [&a, &b, &c] {
+        harness.state_mut().open_path(path);
+    }
+    harness.run();
+    harness.state_mut().show_tab_number(4);
+    harness.run();
+    new_empty_group(&mut harness);
+    assert!(harness.state().tabs()[2].has_unsaved_changes());
+
+    harness.state_mut().close_tabs_to_the_right(0);
+    harness.run();
+    // a closed at once; b asks, and Cancel keeps it and c.
+    harness.get_by_label("Save changes to “b.ssmap”?");
+    harness.get_by_label("Cancel").click();
+    harness.run();
+    assert_eq!(
+        tab_paths(&harness),
+        [None, Some(b.clone()), Some(c.clone())]
+    );
+    assert!(harness.state().tabs()[1].has_unsaved_changes());
+
+    // Don't Save goes on with the tabs after it.
+    harness.state_mut().close_tabs_to_the_right(0);
+    harness.run();
+    harness.get_by_label("Don’t Save").click();
+    harness.run();
+    assert_eq!(tab_paths(&harness), [None]);
+}
+
+#[test]
+fn reopen_closed_tab_reopens_saved_maps_newest_first_but_not_an_untitled_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut harness = app(None);
+    open_three(&mut harness, dir.path());
+    let (a, b) = (dir.path().join("a.ssmap"), dir.path().join("b.ssmap"));
+    let reopen = egui::Modifiers::COMMAND | egui::Modifiers::SHIFT;
+
+    // The untitled Map, then a, then b.
+    for _ in 0..3 {
+        harness.state_mut().close_tab(0);
+        harness.run();
+    }
+    assert!(harness.state().tabs().is_empty());
+
+    harness.key_press_modifiers(reopen, egui::Key::T);
+    harness.run();
+    assert_eq!(tab_paths(&harness), [Some(b.clone())]);
+    harness.key_press_modifiers(reopen, egui::Key::T);
+    harness.run();
+    // a goes back to its place, before b.
+    assert_eq!(tab_paths(&harness), [Some(a.clone()), Some(b.clone())]);
+    assert_eq!(harness.state().active_tab(), 0);
+
+    // The untitled Map is not remembered, so there is nothing left to reopen.
+    harness.key_press_modifiers(reopen, egui::Key::T);
+    harness.run();
+    assert_eq!(tab_paths(&harness), [Some(a), Some(b)]);
+}
+
+#[test]
+fn reopen_closed_tab_skips_a_file_that_is_gone() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut harness = app(None);
+    open_three(&mut harness, dir.path());
+    let (a, b) = (dir.path().join("a.ssmap"), dir.path().join("b.ssmap"));
+    harness.state_mut().close_tabs_to_the_right(0);
+    harness.run();
+    std::fs::remove_file(&b).unwrap();
+
+    harness.key_press_modifiers(
+        egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+        egui::Key::T,
+    );
+    harness.run();
+    assert_eq!(tab_paths(&harness), [None, Some(a)]);
+}

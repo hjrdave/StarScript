@@ -104,6 +104,8 @@ impl DesktopApp {
     pub(super) fn cancel_quit(&mut self) {
         for tab in &mut self.win.tabs {
             tab.quit_decided = false;
+            // Cancelling one tab of Close Other Tabs leaves the rest open too.
+            tab.close_queued = false;
         }
         self.app.quit.cancel();
     }
@@ -221,7 +223,10 @@ impl DesktopApp {
     /// The answer to an unsaved-changes question lets `pending` go ahead.
     pub(super) fn finish(&mut self, pending: Pending, ctx: &egui::Context) {
         match pending {
-            Pending::CloseTab => self.remove_tab(self.win.active),
+            Pending::CloseTab => {
+                self.remove_tab(self.win.active);
+                self.close_queued_tabs();
+            }
             Pending::Quit => {
                 if let Some(tab) = self.tab_mut() {
                     tab.quit_decided = true;

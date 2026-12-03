@@ -55,6 +55,9 @@ pub struct MapTab {
     pub(crate) export_directory: Option<PathBuf>,
     /// While quitting: the user has already decided about this tab's unsaved changes.
     pub(crate) quit_decided: bool,
+    /// Close Other Tabs or Close Tabs to the Right is to close this tab once the tabs before
+    /// it are closed.
+    pub(crate) close_queued: bool,
     /// A new tab that shows the start page: no Map has been opened or created in it yet. Its
     /// editor holds a placeholder Map that is never shown or saved.
     pub(crate) blank: bool,
@@ -77,6 +80,7 @@ impl MapTab {
             pending: None,
             export_directory: None,
             quit_decided: false,
+            close_queued: false,
             blank: false,
         }
     }
