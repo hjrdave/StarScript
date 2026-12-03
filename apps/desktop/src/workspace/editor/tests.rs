@@ -1039,7 +1039,7 @@ fn with_random_variants_the_name_is_the_picked_assets() {
     assert_eq!(seen.len(), 2, "both variants turn up in 40 tries");
 
     let group = editor.new_empty_group().unwrap();
-    editor.scatter.random_variant = true;
+    editor.scatter.variant = VariantMode::Random;
     editor.scatter.placement = starscript_core::scatter::Placement::Anywhere;
     editor.scatter.density = 40.0;
     editor.scatter.spacing = 0.0;
@@ -1053,6 +1053,58 @@ fn with_random_variants_the_name_is_the_picked_assets() {
         .map(|n| format!("Pine Tree-{n}"))
         .collect();
     assert_eq!(names, expected);
+}
+
+#[test]
+fn a_single_click_takes_the_chosen_asset_in_cycle_and_fixed() {
+    for mode in [VariantMode::Cycle, VariantMode::Fixed] {
+        let mut editor = editor_with_named_variants();
+        editor.scatter.variant = mode;
+        for i in 0..20 {
+            let id = editor.place_stamp([f64::from(i), 0.0]).unwrap();
+            assert_eq!(
+                editor.stamp(id).unwrap().asset,
+                asset("woods/pine"),
+                "{mode:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_cycle_stroke_alternates_the_group_and_a_fixed_one_keeps_the_chosen_asset() {
+    for (mode, chosen) in [
+        (VariantMode::Cycle, "woods/pine-tall"),
+        (VariantMode::Fixed, "woods/pine-tall"),
+    ] {
+        let mut editor = editor_with_named_variants();
+        editor.selected_asset = Some(asset(chosen));
+        let group = editor.new_empty_group().unwrap();
+        editor.scatter.variant = mode;
+        editor.scatter.placement = starscript_core::scatter::Placement::Anywhere;
+        editor.scatter.density = 40.0;
+        editor.scatter.spacing = 0.0;
+        editor.brush_size = 400.0;
+        assert!(editor.scatter_stamps(&[[100.0, 100.0], [300.0, 100.0]]));
+        let stroke = *editor.map.children(Some(group)).last().unwrap();
+        let assets: Vec<AssetRef> = editor
+            .map
+            .children(Some(stroke))
+            .iter()
+            .map(|&id| editor.stamp(id).unwrap().asset.clone())
+            .collect();
+        assert!(assets.len() > 2);
+        let expected: Vec<AssetRef> = match mode {
+            VariantMode::Cycle => ["woods/pine-tall", "woods/pine"]
+                .iter()
+                .cycle()
+                .take(assets.len())
+                .map(|a| asset(a))
+                .collect(),
+            _ => vec![asset(chosen); assets.len()],
+        };
+        assert_eq!(assets, expected, "{mode:?}");
+    }
 }
 
 #[test]

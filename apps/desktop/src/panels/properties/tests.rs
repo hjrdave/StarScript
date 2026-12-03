@@ -920,15 +920,18 @@ fn stamp_shows_its_asset_and_scatter_settings_and_select_shows_no_tool_section()
         "Size",
         "Tilt jitter",
         "Place on",
-        "Random",
         "Flip",
         "Variant",
+        "Cycle",
+        "Fixed",
         "Density",
         "Spacing",
         "Size jitter",
     ] {
         assert!(harness.query_by_label(label).is_some(), "{label}");
     }
+    // "Random" labels the Flip row and is one of the Variant modes.
+    assert_eq!(harness.query_all_by_label("Random").count(), 2);
     // The picker itself is the Assets section of the sidebar.
     assert!(harness.query_by_label("Tree (test-pack/tree)").is_none());
 

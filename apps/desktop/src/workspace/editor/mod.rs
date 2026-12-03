@@ -26,7 +26,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use starscript_core::asset::{AssetRef, credit_lines};
 use starscript_core::file::Recovered;
 use starscript_core::land::{self, BrushStroke};
-use starscript_core::scatter::{self, ScatterBrush, ScatterStroke, Terrain};
+use starscript_core::scatter::{self, ScatterBrush, ScatterStroke, Terrain, VariantMode};
 use starscript_core::{
     Align, Blob, BrushSettings, Color, Command, CommandError, DefaultGroups, EmbedAsset, EmbedFont,
     ExecuteError, ExportSettings, History, Id, Label, Map, MultiPolygon, Node, NodeRef, ObjectKind,

@@ -175,10 +175,9 @@ impl Editor {
             self.error("Choose an Asset in the Asset browser first");
             return false;
         };
-        let variants = if self.scatter.random_variant {
-            self.variant_group(&selected)
-        } else {
-            Vec::new()
+        let variants = match self.scatter.variant {
+            VariantMode::Random | VariantMode::Cycle => self.variant_group(&selected),
+            VariantMode::Fixed => Vec::new(),
         };
         let terrain = Terrain::of(&self.map, self.caches.roughness());
         let name = self.asset_card(&selected).0;
@@ -305,10 +304,14 @@ impl Editor {
             .unwrap_or_default()
     }
 
-    /// The concrete Asset the next Stamp gets: the selected one, or a random sibling from its
-    /// Variant group.
+    /// The concrete Asset the next Stamp gets: with the Variant mode at Random, a random
+    /// member of the selected Asset's Variant group; otherwise (Cycle or Fixed) the selected
+    /// Asset itself.
     pub(super) fn placement_asset(&self) -> Option<AssetRef> {
         let selected = self.selected_asset.as_ref()?;
+        if self.scatter.variant != VariantMode::Random {
+            return Some(selected.clone());
+        }
         let library = self.caches.sprites()?.library();
         let (pack, asset) = library.asset(selected)?;
         let Some(group) = &asset.variant_group else {

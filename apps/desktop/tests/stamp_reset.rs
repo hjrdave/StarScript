@@ -14,7 +14,7 @@ use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use starscript_core::asset::{PackLibrary, PackRoots};
-use starscript_core::scatter::{Placement, ScatterBrush};
+use starscript_core::scatter::{Placement, ScatterBrush, VariantMode};
 use starscript_core::{
     Canvas, Color, Command, DEFAULT_BRUSH_SIZE, DistanceUnit, Id, Node, ObjectKind, Scale, Stamp,
 };
@@ -189,7 +189,7 @@ fn the_tool_reset_restores_every_stamp_tool_setting_and_keeps_the_asset() {
         spacing: 90.0,
         size_jitter: 0.6,
         random_flip: false,
-        random_variant: false,
+        variant: VariantMode::Cycle,
         rotation_jitter: 45.0,
         placement: Placement::Water,
     };
@@ -215,4 +215,34 @@ fn the_tool_reset_restores_every_stamp_tool_setting_and_keeps_the_asset() {
     assert_eq!(editor.undo_label().map(str::to_owned), undo);
     harness.run();
     assert!(is_disabled(&harness, TOOL_RESET));
+}
+
+#[test]
+fn the_variant_control_switches_modes_with_no_undo_step_and_reset_returns_it_to_random() {
+    let mut harness = app();
+    stamp_tool(&mut harness);
+    let undo = editor(&mut harness).undo_label().map(str::to_owned);
+    assert_eq!(editor(&mut harness).scatter.variant, VariantMode::Random);
+    for (label, mode) in [
+        ("Cycle", VariantMode::Cycle),
+        ("Fixed", VariantMode::Fixed),
+        ("Random", VariantMode::Random),
+        ("Cycle", VariantMode::Cycle),
+    ] {
+        harness
+            .get_by_role_and_label(egui::accesskit::Role::RadioButton, label)
+            .click();
+        harness.run();
+        assert_eq!(harness.state().editor().scatter.variant, mode, "{label}");
+        assert_eq!(
+            harness.state().editor().undo_label().map(str::to_owned),
+            undo
+        );
+    }
+    harness.get_by_label(TOOL_RESET).click();
+    harness.run();
+    assert_eq!(
+        harness.state().editor().scatter.variant,
+        VariantMode::Random
+    );
 }

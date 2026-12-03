@@ -4,7 +4,7 @@
 //! [`tool_sections`] lays them out; the Stamp's chosen Asset is [`ToolSection::stamp_asset`].
 
 use eframe::egui;
-use starscript_core::scatter::{Placement, ScatterBrush};
+use starscript_core::scatter::{Placement, ScatterBrush, VariantMode};
 
 use crate::asset_browser::{self, ThumbArt};
 use crate::editor::{DrawMode, Editor, LandMode};
@@ -312,6 +312,17 @@ fn paint_brush(ui: &mut egui::Ui, editor: &mut Editor, erase: bool) {
     }
 }
 
+/// Which Asset of the Variant group each scattered Stamp gets: Random, Cycle or Fixed.
+fn variant_mode(ui: &mut egui::Ui, brush: &mut ScatterBrush) {
+    const MODES: [VariantMode; 3] = [VariantMode::Random, VariantMode::Cycle, VariantMode::Fixed];
+    let mut mode = MODES.iter().position(|&m| m == brush.variant).unwrap_or(0);
+    prop_widgets::field_row(ui, "Variant", Provenance::Plain, |ui| {
+        if prop_widgets::segmented(ui, &["Random", "Cycle", "Fixed"], &mut mode) {
+            brush.variant = MODES[mode];
+        }
+    });
+}
+
 /// Where the Stamp tool places: on Land, on Water or Anywhere. It sits under the header, above
 /// the Asset card, because it changes what a click does.
 pub(crate) fn place_on(ui: &mut egui::Ui, editor: &mut Editor) {
@@ -407,8 +418,8 @@ pub(crate) fn scatter_sections(ui: &mut egui::Ui, editor: &mut Editor) {
         let brush = &mut editor.scatter;
         prop_widgets::field_row(ui, "Random", Provenance::Plain, |ui| {
             prop_widgets::chip_toggle(ui, "Flip", &mut brush.random_flip);
-            prop_widgets::chip_toggle(ui, "Variant", &mut brush.random_variant);
         });
+        variant_mode(ui, brush);
         let mut jitter = brush.size_jitter * 100.0;
         let spec = ScrubSpec::new("Size jitter")
             .range(0.0, 90.0)
