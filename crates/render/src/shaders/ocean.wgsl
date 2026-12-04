@@ -1,6 +1,6 @@
 // The ocean texture: soft light and dark mottling over the Canvas background fill, a fine
 // paper grain, faint wandering stain lines, and a tint towards the edges of the board (a
-// vignette).
+// vignette). The paper style draws aged paper from the same settings instead (`paper_style`).
 // Noise is evaluated in Canvas units, so it is the same on screen and in export, and it uses
 // integer hashing so software and hardware adapters agree closely.
 
@@ -14,8 +14,10 @@ struct Ocean {
     vignette_color: vec4<f32>,
     // x: grain amount, y: grain size, z: vignette strength, w: vignette width.
     paper: vec4<f32>,
-    // x: stain strength; the rest is padding.
+    // x: stain strength; y: 1 for the paper style, 0 for mottled; the rest is padding.
     stains: vec4<f32>,
+    // The water (in the paper style, the paper) colour, linear.
+    water: vec4<f32>,
 };
 
 @group(1) @binding(0) var<uniform> ocean: Ocean;
@@ -74,6 +76,11 @@ fn over(top: vec4<f32>, bottom: vec4<f32>) -> vec4<f32> {
 
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
+    // Canvas units per screen pixel, taken here where control flow is uniform.
+    let pixel = max(length(dpdx(in.canvas)), length(dpdy(in.canvas)));
+    if (ocean.stains.y > 0.5) {
+        return paper_style(in.canvas, pixel);
+    }
     let p = in.canvas / ocean.scale;
     let n = value_noise(p / 180.0) * 0.6
         + value_noise(p / 60.0) * 0.3
@@ -131,4 +138,115 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         color = over(ocean.vignette_color * (ragged * vignette), color);
     }
     return color;
+}
+
+// The paper style. Every part moves one number along a colour ramp, from `light` through the
+// paper (`water`) and the burnt edge (`vignette_color`) to `dark`, as on aged paper, where
+// the corners, specks and tide lines all turn the same warm brown. The parts are:
+// - an oval vignette, 0 in the middle, 1 at the middle of each edge and about 1.41 in the
+//   corners, whose boundary wobbles with slow noise while its amount stays smooth;
+// - soft cloudy washes from domain-warped gradient noise (`strength`, `scale`);
+// - a sandy grain clumped into patches, with sparse dark specks (`paper.x`, `paper.y`); each
+//   layer fades out once its features are smaller than a pixel, so the zoomed-out paper
+//   averages to its tone instead of turning to static;
+// - a few large water stains: where a slow, warped noise field rises above a level, a tide
+//   line hugs the edge and fades inward, and some stretches of edge are faded out.
+// Ramp colours mix in sRGB, as an image editor would.
+
+fn gradient(cell: vec2<i32>) -> vec2<f32> {
+    let a = hash(cell + vec2(23757, 314187)) * 6.2831853;
+    return vec2(cos(a), sin(a));
+}
+
+// Gradient noise, about -0.7 to 0.7.
+fn perlin(p: vec2<f32>) -> f32 {
+    let i = vec2<i32>(floor(p));
+    let f = fract(p);
+    let u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    let a = dot(gradient(i), f);
+    let b = dot(gradient(i + vec2(1, 0)), f - vec2(1.0, 0.0));
+    let c = dot(gradient(i + vec2(0, 1)), f - vec2(0.0, 1.0));
+    let d = dot(gradient(i + vec2(1, 1)), f - vec2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+fn fbm(start: vec2<f32>, octaves: i32) -> f32 {
+    var p = start;
+    var sum = 0.0;
+    var amplitude = 0.5;
+    for (var i = 0; i < octaves; i++) {
+        sum += amplitude * perlin(p);
+        p = mat2x2<f32>(1.6, 1.2, -1.2, 1.6) * p + vec2(17.1, 9.3);
+        amplitude *= 0.5;
+    }
+    return sum;
+}
+
+fn to_srgb(c: vec3<f32>) -> vec3<f32> {
+    let k = max(c, vec3(0.0));
+    return select(1.055 * pow(k, vec3(1.0 / 2.4)) - 0.055, k * 12.92, k <= vec3(0.0031308));
+}
+
+fn to_linear(c: vec3<f32>) -> vec3<f32> {
+    return select(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, c <= vec3(0.04045));
+}
+
+// Light (0), paper (0.25), edge (0.75), dark (1); sRGB in and out.
+fn ramp(amount: f32) -> vec3<f32> {
+    let t = clamp(amount, 0.0, 1.0);
+    let light = to_srgb(ocean.light.rgb);
+    let paper = to_srgb(ocean.water.rgb);
+    let edge = to_srgb(ocean.vignette_color.rgb);
+    let dark = to_srgb(ocean.dark.rgb);
+    if (t < 0.25) {
+        return mix(light, paper, t / 0.25);
+    }
+    if (t < 0.75) {
+        return mix(paper, edge, (t - 0.25) / 0.5);
+    }
+    return mix(edge, dark, (t - 0.75) / 0.25);
+}
+
+fn paper_style(canvas: vec2<f32>, pixel: f32) -> vec4<f32> {
+    let half_size = 0.5 * ocean.canvas_size;
+    let local = canvas - ocean.origin;
+    let d = (local - half_size) / half_size;
+
+    let r = length(d) + fbm(canvas / 900.0 + vec2(3.0, 7.0), 3) * 0.22;
+    let inner = max(0.0, 1.0 - 2.0 * ocean.paper.w);
+    let vignette = pow(clamp((r - inner) / (1.41421356 - inner), 0.0, 1.0), 1.35);
+
+    let ms = canvas / ocean.scale;
+    let warp = vec2(fbm(ms / 1400.0, 3), fbm(ms / 1400.0 + vec2(5.2, 1.3), 3)) * 500.0;
+    let washes = fbm((ms + warp) / 650.0, 5);
+
+    let grain_size = ocean.paper.y;
+    let gs = canvas / grain_size;
+    let fine_fade = clamp(grain_size * 1.2 / pixel - 0.2, 0.0, 1.0);
+    let mid_fade = clamp(grain_size * 5.0 / pixel - 0.2, 0.0, 1.0);
+    let clump = 0.6 + 0.8 * (perlin(gs / 9.0 + vec2(41.0, 3.0)) + 0.5);
+    let grain = (perlin(gs) * 0.6 + perlin(gs * 0.5 + vec2(9.0, 2.0)) * 0.4) * clump * fine_fade
+        + fbm(gs / 8.0 + vec2(3.0, 91.0), 3) * 0.75 * mid_fade;
+    let speck = smoothstep(0.82, 0.98, value_noise(gs * 0.7 + vec2(77.0, 31.0)))
+        * smoothstep(0.1, 0.4, perlin(canvas / 300.0 + vec2(13.0, 5.0)) + 0.3) * fine_fade;
+
+    let sw = vec2(fbm(canvas / 700.0 + vec2(19.0, 2.0), 3), fbm(canvas / 700.0 + vec2(4.0, 23.0), 3))
+        * 220.0;
+    let field = fbm((canvas + sw) / 2300.0 + vec2(9.3, 0.0), 4);
+    let slope = length(vec2(dpdx(field), dpdy(field))) / max(pixel, 1e-6);
+    // Canvas units inside the stain's edge; negative outside.
+    let dist = (field - 0.06) / max(slope, 1e-7);
+    let inside = smoothstep(-1.5 * pixel, 1.5 * pixel, dist);
+    let tide = exp(-max(dist, 0.0) / 22.0) * 0.8 + exp(-max(dist, 0.0) / 220.0) * 0.45;
+    let shown = smoothstep(-0.05, 0.2, fbm(canvas / 500.0 + vec2(61.0, 7.0), 3) + 0.1);
+    let stain = inside * (tide * shown - 0.12);
+
+    let grain_amount = ocean.paper.x;
+    let t = 0.25
+        + vignette * ocean.paper.z * 0.62
+        + washes * ocean.strength * 0.8
+        + grain * grain_amount * (0.7 + 0.1 * vignette)
+        + speck * grain_amount * 0.22
+        + stain * ocean.stains.x * 0.2;
+    return vec4(to_linear(ramp(t)), 1.0);
 }

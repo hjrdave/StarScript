@@ -71,7 +71,7 @@ fn a_map_in_leagues_round_trips_through_its_file() {
     let path = dir.path().join("realm.ssmap");
     MapFile::create(&path, &map, None).unwrap();
     let (file, opened) = MapFile::open(&path).unwrap();
-    assert_eq!(file.format_version().to_string(), "1.28");
+    assert_eq!(file.format_version().to_string(), "1.29");
     assert_eq!(
         opened.canvas().scale,
         Scale::new(0.1, DistanceUnit::Leagues)

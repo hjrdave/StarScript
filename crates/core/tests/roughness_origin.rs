@@ -317,7 +317,7 @@ fn a_kept_origin_is_saved_with_the_map() {
     let path = dir.path().join("world.ssmap");
     MapFile::create(&path, &map, None).unwrap();
     let (file, opened) = MapFile::open(&path).unwrap();
-    assert_eq!(file.format_version().to_string(), "1.28");
+    assert_eq!(file.format_version().to_string(), "1.29");
     assert_eq!(kept_origin(&opened, island), Some(corner));
     assert_eq!(rough(&opened, island), rough(&map, island));
 }

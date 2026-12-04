@@ -299,6 +299,60 @@ fn paper_grain_and_vignette() {
     assert!(darker > 0, "some stain shows");
 }
 
+/// The paper style draws the paper colour in the middle and burns towards the edge colour in
+/// the corners, more than at the middle of an edge (format 1.29).
+#[test]
+fn paper_style_burns_the_corners() {
+    let Some(gpu) = gpu() else { return };
+    let (Gpu::Software(headless) | Gpu::Hardware(headless)) = &gpu;
+    let mut canvas = Canvas::new(4096, 3072, Scale::new(1.0, DistanceUnit::Miles));
+    let background = &mut canvas.background;
+    background.water = starscript_core::Color::rgb(0xe5, 0xdd, 0xc8);
+    let texture = &mut background.texture;
+    texture.style = starscript_core::BackgroundStyle::Paper;
+    texture.grain = 0.5;
+    texture.grain_size = 2.5;
+    texture.vignette = 0.95;
+    texture.vignette_color = starscript_core::Color::rgb(0xcf, 0xa6, 0x76);
+    texture.vignette_width = 0.32;
+    texture.stains = 0.6;
+    let scene = CanvasScene::new(&canvas);
+    let view = View::whole_canvas(scene.canvas_size, 512);
+    let image = render(headless, &scene, &view);
+    // The mean of a 16-pixel square around a point, so grain and washes average out.
+    let mean = |cx: u32, cy: u32| {
+        let mut sum = [0u32; 3];
+        for y in cy - 8..cy + 8 {
+            for x in cx - 8..cx + 8 {
+                let p = pixel(&image, x, y);
+                for c in 0..3 {
+                    sum[c] += u32::from(p[c]);
+                }
+            }
+        }
+        sum.map(|v| v / 256)
+    };
+    let middle = mean(256, 192);
+    let edge = mean(256, 10);
+    let corner = mean(10, 10);
+    assert!(
+        middle[0] > 0xc8 && middle[2] > 0xa8,
+        "a pale middle: {middle:?}"
+    );
+    assert!(
+        edge[2] + 6 < middle[2],
+        "the edge is darker: {edge:?} {middle:?}"
+    );
+    assert!(
+        corner[2] + 6 < edge[2],
+        "the corner is darker still: {corner:?} {edge:?}"
+    );
+    assert!(
+        corner[0] > corner[2] + 0x30,
+        "the corner is a warm brown: {corner:?}"
+    );
+}
+
 #[test]
 fn whole_canvas_preview_shows_no_off_canvas() {
     let Some(gpu) = gpu() else { return };
