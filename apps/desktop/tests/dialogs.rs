@@ -189,7 +189,7 @@ fn template_dialog() -> Harness<'static, NewMapDialog> {
 fn new_map_offers_every_template_with_the_starter_selected() {
     let mut harness = template_dialog();
     harness.run();
-    assert!(harness.state().templates().len() >= 6);
+    assert!(harness.state().templates().len() >= 2);
     assert_eq!(harness.state().templates()[0].id(), "starter");
     let starter = harness.state().templates()[0].name().to_owned();
     assert_eq!(harness.state().selected_name(), Some(starter.as_str()));
@@ -235,7 +235,7 @@ fn user_template_dialog(user: &Path) -> Harness<'static, NewMapDialog> {
     let parchment = starscript_core::MapTemplate::load_all()
         .0
         .into_iter()
-        .find(|t| t.id() == "parchment")
+        .find(|t| t.id() == "starter")
         .unwrap();
     let map = parchment.new_map(canvas());
     starscript_core::MapTemplate::from_map("Moonlit Atlas", &map, parchment.default_groups())
@@ -269,7 +269,7 @@ fn new_map_lists_a_user_template_beside_the_built_in_ones() {
     let (map, _, problem) = starscript_desktop::new_map::start_map_from(Ok(template), canvas());
     assert_eq!(problem, None);
     let parchment = starscript_core::MapTemplate::load_all().0;
-    let parchment = parchment.iter().find(|t| t.id() == "parchment").unwrap();
+    let parchment = parchment.iter().find(|t| t.id() == "starter").unwrap();
     assert_same_look(&map.canvas().background, parchment.background());
     assert_eq!(map.defaults(), parchment.defaults());
 }

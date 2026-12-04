@@ -871,14 +871,14 @@ mod tests {
         )
     }
 
-    /// Create with the box on, after choosing a size, a scale and the Parchment template.
+    /// Create with the box on, after choosing a size, a scale and the Flat Colour template.
     fn remembered_storage() -> MemoryStorage {
         let mut dialog = NewMapDialog::with_user_dir(None);
         (dialog.width, dialog.height) = (2000, 1500);
         (dialog.distance, dialog.unit) = (3.0, DistanceUnit::Kilometres);
-        assert!(dialog.select("parchment"));
+        assert!(dialog.select("flat-colour"));
         dialog.remember = true;
-        assert_eq!(dialog.create().unwrap().id(), "parchment");
+        assert_eq!(dialog.create().unwrap().id(), "flat-colour");
         let mut storage = MemoryStorage::default();
         dialog.store(&mut storage);
         storage
@@ -898,7 +898,13 @@ mod tests {
         let dialog = loaded(&storage);
         assert_eq!(
             settings(&dialog),
-            (2000, 1500, 3.0, DistanceUnit::Kilometres, Some("parchment"))
+            (
+                2000,
+                1500,
+                3.0,
+                DistanceUnit::Kilometres,
+                Some("flat-colour")
+            )
         );
         assert!(dialog.remember);
     }
@@ -908,7 +914,7 @@ mod tests {
         let mut storage = remembered_storage();
         let mut dialog = loaded(&storage);
         dialog.remember = false;
-        assert_eq!(dialog.create().unwrap().id(), "parchment");
+        assert_eq!(dialog.create().unwrap().id(), "flat-colour");
         let defaults = settings(&NewMapDialog::with_user_dir(None))
             .4
             .map(str::to_owned);
@@ -926,7 +932,7 @@ mod tests {
     fn a_remembered_template_that_is_gone_selects_the_first() {
         let mut storage = remembered_storage();
         let json = storage.get_string(STORAGE_KEY).unwrap();
-        storage.set_string(STORAGE_KEY, json.replace("parchment", "gone"));
+        storage.set_string(STORAGE_KEY, json.replace("flat-colour", "gone"));
         let dialog = loaded(&storage);
         assert_eq!(dialog.selected, 0);
         assert_eq!((dialog.width, dialog.height), (2000, 1500));
@@ -1047,7 +1053,8 @@ mod tests {
         assert_eq!(problem, None);
         assert_eq!(groups, starscript_core::DefaultGroups::default());
         let mut expected = Canvas {
-            template: Some("Ocean".to_owned()),
+            background: MapTemplate::starter().unwrap().background().clone(),
+            template: Some("Parchment".to_owned()),
             ..canvas
         };
         // A new Map rolls its own sheet of the background.

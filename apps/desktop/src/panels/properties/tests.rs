@@ -697,7 +697,7 @@ fn a_lake_s_shore_tab_offers_only_what_lakes_draw() {
 
 #[test]
 fn the_default_lake_shore_offers_only_what_lakes_draw() {
-    let mut harness = map_harness(ocean_fixture());
+    let mut harness = map_harness(parchment_fixture());
     click(&mut harness, "Shores");
     for group in LANDMASS_ONLY_GROUPS {
         harness.get_by_label(group);
@@ -1713,10 +1713,11 @@ fn type_into(harness: &mut Harness<'static, Fixture>, shown: &str, text: &str) {
     harness.run();
 }
 
-fn ocean_fixture() -> Fixture {
+fn parchment_fixture() -> Fixture {
     let (mut fixture, _, _) = fixture();
     let mut canvas = fixture.editor.map().canvas().clone();
-    canvas.template = Some("Ocean".to_owned());
+    canvas.background = look_of("Parchment");
+    canvas.template = Some("Parchment".to_owned());
     fixture.editor.map_mut().set_canvas(canvas);
     fixture
 }
@@ -1729,21 +1730,21 @@ fn look_of(name: &str) -> starscript_core::Background {
 
 #[test]
 fn the_style_tab_shows_the_template_cards_and_no_template_row() {
-    let mut harness = map_harness(ocean_fixture());
+    let mut harness = map_harness(parchment_fixture());
     click(&mut harness, "Style");
     // The card of the current look is the one sign of which template it is.
-    let ocean = harness.get_by_label("Ocean look");
+    let parchment = harness.get_by_label("Parchment look");
     assert_eq!(
-        ocean.accesskit_node().toggled(),
+        parchment.accesskit_node().toggled(),
         Some(egui::accesskit::Toggled::True)
     );
     assert!(harness.query_by_label("Template").is_none());
-    assert!(harness.query_by_label("Ocean").is_none());
+    assert!(harness.query_by_label("Parchment").is_none());
 }
 
 #[test]
 fn the_style_tab_keeps_every_field_findable_by_its_whole_name() {
-    let mut harness = map_harness(ocean_fixture());
+    let mut harness = map_harness(parchment_fixture());
     click(&mut harness, "Style");
     // The rows show "Colour", "Light", "Dark" and the numbers carry "Strength" and "Scale" in
     // the box, but assistive tools and tests still find them by the whole name.
@@ -1772,7 +1773,7 @@ fn the_style_tab_keeps_every_field_findable_by_its_whole_name() {
 /// changes only its own setting, as one undo step.
 #[test]
 fn paper_and_vignette_fields_edit_the_background_as_percentages() {
-    let fixture = ocean_fixture();
+    let fixture = parchment_fixture();
     let mut canvas = fixture.editor.map().canvas().clone();
     let texture = &mut canvas.background.texture;
     texture.grain = 0.11;
@@ -1812,7 +1813,7 @@ fn paper_and_vignette_fields_edit_the_background_as_percentages() {
 /// The Texture's Mottled / Paper switch sets the background's style, as one undo step.
 #[test]
 fn the_paper_switch_sets_the_background_style() {
-    let fixture = ocean_fixture();
+    let fixture = parchment_fixture();
     let original = fixture.editor.map().canvas().background.clone();
     assert_eq!(
         original.texture.style,
@@ -1884,16 +1885,19 @@ fn a_long_label_does_not_move_its_field() {
 
 #[test]
 fn taking_another_templates_look_is_one_undo_step_and_keeps_the_template() {
-    let fixture = ocean_fixture();
+    let fixture = parchment_fixture();
     let original = fixture.editor.map().canvas().background.clone();
     let mut harness = map_harness(fixture);
     click(&mut harness, "Style");
-    click(&mut harness, "Parchment look");
+    click(&mut harness, "Flat Colour look");
     let state = harness.state();
-    assert_eq!(state.editor.map().canvas().background, look_of("Parchment"));
+    assert_eq!(
+        state.editor.map().canvas().background,
+        look_of("Flat Colour")
+    );
     assert_eq!(
         state.editor.map().canvas().template.as_deref(),
-        Some("Ocean")
+        Some("Parchment")
     );
     assert_eq!(state.editor.undo_label(), Some("Change Background"));
 
@@ -1901,16 +1905,16 @@ fn taking_another_templates_look_is_one_undo_step_and_keeps_the_template() {
     harness.state_mut().editor.undo();
     let canvas = &harness.state().editor.map().canvas();
     assert_eq!(canvas.background, original);
-    assert_eq!(canvas.template.as_deref(), Some("Ocean"));
+    assert_eq!(canvas.template.as_deref(), Some("Parchment"));
 }
 
 #[test]
 fn changing_one_background_field_leaves_the_rest_and_is_one_undo_step() {
-    let fixture = ocean_fixture();
+    let fixture = parchment_fixture();
     let original = fixture.editor.map().canvas().background.clone();
     let mut harness = map_harness(fixture);
     click(&mut harness, "Style");
-    type_into(&mut harness, "1.0", "2.5");
+    type_into(&mut harness, "1.2", "2.5");
     let state = harness.state();
     let background = &state.editor.map().canvas().background;
     assert_eq!(background.texture.scale, 2.5);
@@ -1918,7 +1922,7 @@ fn changing_one_background_field_leaves_the_rest_and_is_one_undo_step() {
     assert_eq!(background.texture.strength, original.texture.strength);
     assert_eq!(
         state.editor.map().canvas().template.as_deref(),
-        Some("Ocean")
+        Some("Parchment")
     );
 
     // One undo step puts the whole background back.
@@ -1938,10 +1942,10 @@ fn changing_one_background_field_leaves_the_rest_and_is_one_undo_step() {
 
 #[test]
 fn a_changed_background_and_the_template_name_survive_save_and_reopen() {
-    let mut harness = map_harness(ocean_fixture());
+    let mut harness = map_harness(parchment_fixture());
     click(&mut harness, "Style");
-    click(&mut harness, "Winter look");
-    let shown = format!("{:.1}", look_of("Winter").texture.scale);
+    click(&mut harness, "Flat Colour look");
+    let shown = format!("{:.1}", look_of("Flat Colour").texture.scale);
     type_into(&mut harness, &shown, "2.5");
     let map = &harness.state().editor.map();
 
@@ -1950,8 +1954,8 @@ fn a_changed_background_and_the_template_name_survive_save_and_reopen() {
     starscript_core::file::MapFile::create(&path, map, None).unwrap();
     let (_, reopened) = starscript_core::file::MapFile::open(&path).unwrap();
     assert_eq!(reopened.canvas().background, map.canvas().background);
-    assert_ne!(reopened.canvas().background, look_of("Ocean"));
-    assert_eq!(reopened.canvas().template.as_deref(), Some("Ocean"));
+    assert_ne!(reopened.canvas().background, look_of("Flat Colour"));
+    assert_eq!(reopened.canvas().template.as_deref(), Some("Parchment"));
 }
 
 /// A Stamp of the test pack's tree on the fixture's Group, at `x`.
@@ -2341,7 +2345,7 @@ fn board_size(harness: &Harness<'static, Fixture>) -> (u32, u32) {
 
 #[test]
 fn the_map_panel_has_style_and_shores_tabs_and_no_canvas_tab() {
-    let mut harness = map_harness(ocean_fixture());
+    let mut harness = map_harness(parchment_fixture());
     for tab in ["Style", "Shores"] {
         harness.get_by_role_and_label(egui::accesskit::Role::Button, tab);
     }
@@ -2429,7 +2433,7 @@ const SHORE_FIELDS: [&str; 10] = [
 #[test]
 fn the_shores_tab_has_the_preset_row_and_a_pick_sets_the_default_without_a_name() {
     use starscript_core::{ShoreKind, ShoreStyle};
-    let mut harness = map_harness(ocean_fixture());
+    let mut harness = map_harness(parchment_fixture());
     click(&mut harness, "Shores");
     // The fixture's Landmass default is the look from before issue 860, now called Waves.
     assert!(preset_picked(&harness, "Waves"));
@@ -2463,7 +2467,7 @@ fn the_shores_tab_has_the_preset_row_and_a_pick_sets_the_default_without_a_name(
 #[test]
 fn the_shores_tab_edits_one_shore_and_the_mode_buttons_pick_which() {
     use egui::accesskit::Toggled;
-    let mut harness = map_harness(ocean_fixture());
+    let mut harness = map_harness(parchment_fixture());
     click(&mut harness, "Shores");
     for label in SHORE_FIELDS {
         harness.get_by_label(label);
@@ -2500,7 +2504,7 @@ fn the_shores_tab_edits_one_shore_and_the_mode_buttons_pick_which() {
 #[test]
 fn editing_the_lake_shore_leaves_the_landmass_shore_alone() {
     use starscript_core::ShoreKind;
-    let mut harness = map_harness(ocean_fixture());
+    let mut harness = map_harness(parchment_fixture());
     click(&mut harness, "Shores");
     click(&mut harness, "Lake");
     let before = |harness: &Harness<'_, Fixture>, kind| {
@@ -2575,7 +2579,7 @@ fn the_shores_tab_lines_up_its_colours_and_pairs_its_numbers_at_every_width() {
 
 #[test]
 fn a_translucent_shore_colour_shows_its_opacity_after_the_hex() {
-    let mut harness = map_harness(ocean_fixture());
+    let mut harness = map_harness(parchment_fixture());
     click(&mut harness, "Shores");
     // The hex and opacity are painted inside the colour field, which reads them as its value.
     let shown: Vec<String> = harness
@@ -3009,7 +3013,7 @@ fn a_landmass_override_drops_an_old_map_default_texture_until_reset() {
 /// nothing else about the background.
 #[test]
 fn re_rolling_the_background_draws_a_new_sheet_in_one_step() {
-    let fixture = ocean_fixture();
+    let fixture = parchment_fixture();
     let original = fixture.editor.map().canvas().background.clone();
     let mut harness = map_harness(fixture);
     click(&mut harness, "Style");
