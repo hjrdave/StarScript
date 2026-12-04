@@ -5,7 +5,7 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use starscript_core::{CLASSIC_GLOW_FALLOFF, ShoreKind, ShoreStyle, falloff_strength};
+use starscript_core::{CLASSIC_GLOW_FALLOFF, ShoreGlow, ShoreKind, ShoreStyle, falloff_strength};
 
 fn close(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-12
@@ -70,9 +70,20 @@ fn out_of_range_values_are_clamped() {
     assert!(close(falloff_strength(0.5, 1.5), 0.0));
 }
 
+/// A Landmass style with an Outer glow, and both Falloffs at the look from before they existed.
+fn glowing() -> ShoreStyle {
+    ShoreStyle {
+        glow: ShoreGlow {
+            width: 26.0,
+            ..ShoreGlow::default()
+        },
+        ..ShoreStyle::landmass_waves()
+    }
+}
+
 #[test]
 fn a_falloff_survives_a_round_trip() {
-    let mut style = ShoreStyle::soft_glow();
+    let mut style = glowing();
     style.shading.falloff = 0.7;
     style.glow.falloff = 0.9;
     let json = serde_json::to_value(&style).unwrap();
@@ -84,20 +95,20 @@ fn a_falloff_survives_a_round_trip() {
 
 #[test]
 fn the_falloff_is_left_out_of_the_file_at_the_old_look() {
-    let json = serde_json::to_value(ShoreStyle::soft_glow()).unwrap();
+    let json = serde_json::to_value(glowing()).unwrap();
     assert!(json["shading"].get("falloff").is_none());
     assert!(json["glow"].get("falloff").is_none());
 }
 
 #[test]
 fn a_style_saved_before_the_falloff_reads_the_old_look() {
-    let mut json = serde_json::to_value(ShoreStyle::soft_glow()).unwrap();
+    let mut json = serde_json::to_value(glowing()).unwrap();
     json["shading"].as_object_mut().unwrap().remove("falloff");
     json["glow"].as_object_mut().unwrap().remove("falloff");
     let style: ShoreStyle = serde_json::from_value(json).unwrap();
     assert_eq!(style.shading.falloff, 0.0);
     assert_eq!(style.glow.falloff, CLASSIC_GLOW_FALLOFF);
-    assert_eq!(style, ShoreStyle::soft_glow());
+    assert_eq!(style, glowing());
 
     // A file with no glow at all reads the default one, Falloff included.
     let mut json = serde_json::to_value(ShoreStyle::landmass_default()).unwrap();
@@ -110,7 +121,6 @@ fn a_style_saved_before_the_falloff_reads_the_old_look() {
 fn a_changed_falloff_is_no_longer_its_preset() {
     for kind in [ShoreKind::Landmass, ShoreKind::Lake] {
         for (name, preset) in ShoreStyle::presets(kind) {
-            // Picked, so "Gradient" reads as itself and not as "Default", which looks the same.
             let picked = ShoreStyle::picked(kind, name).unwrap();
             assert_eq!(picked.preset_name(kind), Some(name));
 

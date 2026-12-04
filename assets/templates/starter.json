@@ -14,10 +14,16 @@
       "mottle": { "color": "#dcc69c", "scale": 400.0, "contrast": 0.3, "seed": 1 }
     },
     "shore": {
-      "outline": { "color": "#3e362e", "width": 1.2 },
+      "outline": { "color": "#3a2e20", "width": 2.0 },
       "ripples": { "color": "#ffffff90", "count": 0, "fade": 0.6, "spacing": 12.0, "width": 1.5 },
-      "shading": { "color": "#8a643880", "width": 30.0, "falloff": 0.8 },
-      "glow": { "color": "#1e323ab0", "width": 36.0, "falloff": 0.8 }
+      "shading": { "color": "#6a543698", "width": 30.0 },
+      "glow": { "color": "#88beacb0", "width": 38.0, "falloff": 0.0 },
+      "lines": {
+        "spacing": 7.0, "length": 34.0, "width": 2.6, "color": "#342a1ef0",
+        "taper": 0.3, "variation": 0.6, "length_spread": 0.3, "seed": 1
+      },
+      "waves": { "density": 0.0, "size": 14.0, "color": "#3a3024b0", "seed": 1 },
+      "preset": "Inked"
     },
     "lake_shore": {
       "outline": { "color": "#3a6a8a", "width": 1.0 },

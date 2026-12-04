@@ -386,7 +386,7 @@ pub(super) fn edit(script: Script, frame: usize, world: &mut World) {
             }
         }
         Script::SliderShore | Script::SliderOutline => {
-            let mut shore = ShoreStyle::landmass_default();
+            let mut shore = ShoreStyle::landmass_gradient();
             shore.outline.width = 1.0 + 20.0 * t;
             // One Shore slider changes only the outline width (ADR 0021): its strokes keep
             // their paths, so only their widths change.

@@ -112,12 +112,13 @@ pub(super) fn shared_preset(kind: ShoreKind, members: &[ShoreStyle]) -> Option<&
         .filter(|first| names.all(|n| n == Some(*first)))
 }
 
-/// The preset the members were last given, if they all were given the same one.
-fn last_picked(members: &[ShoreStyle]) -> Option<&str> {
-    let first = members.first()?.preset.as_deref()?;
+/// The preset the members were last given, by its current name, if they all were given the
+/// same one.
+fn last_picked(kind: ShoreKind, members: &[ShoreStyle]) -> Option<&str> {
+    let first = members.first()?.last_preset(kind)?;
     members
         .iter()
-        .all(|s| s.preset.as_deref() == Some(first))
+        .all(|s| s.last_preset(kind) == Some(first))
         .then_some(first)
 }
 
@@ -139,7 +140,7 @@ pub(super) fn preset_row(
                 .color(palette.text_secondary),
         );
         if current.is_none() {
-            let custom = match last_picked(members) {
+            let custom = match last_picked(kind, members) {
                 Some(name) => format!("Custom, from {name}"),
                 None => "Custom".to_owned(),
             };

@@ -7,8 +7,8 @@
 
 use starscript_core::file::MapFile;
 use starscript_core::{
-    Canvas, Color, Command, CommandError, DistanceUnit, Id, Map, MultiPolygon, Polygon, Scale,
-    ShoreGlow, ShoreKind, ShoreLines, ShoreStyle,
+    Canvas, Color, Command, CommandError, DistanceUnit, Id, Map, MapDefaults, MultiPolygon,
+    Polygon, Scale, ShoreGlow, ShoreKind, ShoreLines, ShoreStyle,
 };
 
 fn square() -> MultiPolygon {
@@ -47,7 +47,7 @@ fn shore_json(style: &ShoreStyle) -> serde_json::Value {
 #[test]
 fn the_existing_styles_have_neither_glow_nor_lines() {
     for style in [
-        ShoreStyle::landmass_classic(),
+        ShoreStyle::landmass_waves(),
         ShoreStyle::lake_default(),
         ShoreStyle::plain(),
     ] {
@@ -57,8 +57,8 @@ fn the_existing_styles_have_neither_glow_nor_lines() {
 }
 
 #[test]
-fn the_soft_glow_preset_has_both_and_is_valid() {
-    let style = ShoreStyle::soft_glow();
+fn the_inked_preset_has_both_and_is_valid() {
+    let style = ShoreStyle::inked();
     assert!(style.glow.width > 0.0 && style.lines.length > 0.0);
     assert_eq!(style.ripples.count, 0);
     assert_eq!(style.problem(), None);
@@ -66,26 +66,26 @@ fn the_soft_glow_preset_has_both_and_is_valid() {
 
 #[test]
 fn an_off_glow_and_off_lines_are_left_out_of_the_file() {
-    let json = shore_json(&ShoreStyle::landmass_classic());
+    let json = shore_json(&ShoreStyle::landmass_waves());
     assert!(json.get("glow").is_none() && json.get("lines").is_none());
-    let json = shore_json(&ShoreStyle::soft_glow());
+    let json = shore_json(&ShoreStyle::inked());
     assert!(json.get("glow").is_some() && json.get("lines").is_some());
     let back: ShoreStyle = serde_json::from_value(json).unwrap();
-    assert_eq!(back, ShoreStyle::soft_glow());
+    assert_eq!(back, ShoreStyle::inked());
 }
 
 #[test]
 fn a_shore_style_from_before_glow_and_lines_reads_as_having_neither() {
-    let mut json = shore_json(&ShoreStyle::landmass_classic());
+    let mut json = shore_json(&ShoreStyle::landmass_waves());
     json.as_object_mut().unwrap().remove("glow");
     let style: ShoreStyle = serde_json::from_value(json).unwrap();
-    assert_eq!(style, ShoreStyle::landmass_classic());
+    assert_eq!(style, ShoreStyle::landmass_waves());
 }
 
 #[test]
 fn out_of_range_glow_and_lines_are_problems() {
     let with = |change: &dyn Fn(&mut ShoreStyle)| {
-        let mut style = ShoreStyle::soft_glow();
+        let mut style = ShoreStyle::inked();
         change(&mut style);
         style.problem()
     };
@@ -104,15 +104,15 @@ fn out_of_range_glow_and_lines_are_problems() {
 }
 
 #[test]
-fn a_landmass_can_take_the_soft_glow_and_undo_it() {
+fn a_landmass_can_take_the_inked_look_and_undo_it() {
     let (mut map, land) = map_with_land();
     let inverses = map
         .execute(&Command::SetShore {
             ids: vec![land],
-            shore: Some(ShoreStyle::soft_glow()),
+            shore: Some(ShoreStyle::inked()),
         })
         .unwrap();
-    assert_eq!(map.shore(land), Some(&ShoreStyle::soft_glow()));
+    assert_eq!(map.shore(land), Some(&ShoreStyle::inked()));
     map.revert(inverses);
     assert_eq!(map.shore(land), Some(&ShoreStyle::landmass_default()));
 }
@@ -120,7 +120,7 @@ fn a_landmass_can_take_the_soft_glow_and_undo_it() {
 #[test]
 fn an_invalid_glow_is_refused_by_the_command() {
     let (mut map, land) = map_with_land();
-    let mut bad = ShoreStyle::soft_glow();
+    let mut bad = ShoreStyle::inked();
     bad.lines.spacing = 0.1;
     let result = map.execute(&Command::SetShore {
         ids: vec![land],
@@ -162,7 +162,7 @@ fn the_map_wide_default_and_a_landmass_override_survive_the_file() {
     .unwrap();
     map.execute(&Command::SetDefaultShore {
         kind: ShoreKind::Lake,
-        shore: ShoreStyle::soft_glow(),
+        shore: ShoreStyle::inked(),
     })
     .unwrap();
     let dir = tempfile::tempdir().unwrap();
@@ -172,7 +172,7 @@ fn the_map_wide_default_and_a_landmass_override_survive_the_file() {
     assert_eq!(reopened.shore(land), Some(&own));
     assert_eq!(
         reopened.defaults().shore_for(ShoreKind::Lake),
-        &ShoreStyle::soft_glow()
+        &ShoreStyle::inked()
     );
 }
 
@@ -185,12 +185,7 @@ fn every_preset_is_valid_and_named_once_and_lakes_have_no_water_lines() {
             assert_eq!(style.problem(), None, "{name}");
             let picked = ShoreStyle::picked(kind, name).unwrap();
             assert_eq!(picked.preset_name(kind), Some(*name));
-            // "Gradient" is the Default look under its own name; no other two look the same.
-            assert!(
-                presets[..i]
-                    .iter()
-                    .all(|(n, s)| n != name && (s != style || *name == "Gradient"))
-            );
+            assert!(presets[..i].iter().all(|(n, s)| n != name && s != style));
         }
     }
     assert!(
@@ -202,22 +197,27 @@ fn every_preset_is_valid_and_named_once_and_lakes_have_no_water_lines() {
         .into_iter()
         .map(|(n, _)| n)
         .collect();
-    assert_eq!(
-        names,
-        [
-            "Default",
-            "Gradient",
-            "Classic",
-            "Soft glow",
-            "Hand drawn",
-            "Inked"
-        ]
-    );
+    assert_eq!(names, ["Waves", "Inked"]);
 }
 
 #[test]
-fn the_landmass_default_is_the_gradient_look() {
+fn the_landmass_default_is_the_inked_preset_picked() {
+    let kind = ShoreKind::Landmass;
     let style = ShoreStyle::landmass_default();
+    assert!(style.same_look(&ShoreStyle::inked()));
+    assert_eq!(style, ShoreStyle::picked(kind, "Inked").unwrap());
+    assert_eq!(style.preset_name(kind), Some("Inked"));
+    assert_eq!(style.changed_from_preset(kind), None);
+    assert_eq!(Map::new(square_canvas()).defaults().shore, style);
+}
+
+fn square_canvas() -> Canvas {
+    Canvas::new(400, 400, Scale::new(1.0, DistanceUnit::Miles))
+}
+
+#[test]
+fn the_gradient_look_is_valid_and_no_longer_a_preset() {
+    let style = ShoreStyle::landmass_gradient();
     // A wide soft inner shade and a wide soft dark glow; no ripples, water lines or marks.
     assert!((25.0..=35.0).contains(&style.shading.width));
     assert!((30.0..=40.0).contains(&style.glow.width));
@@ -227,44 +227,60 @@ fn the_landmass_default_is_the_gradient_look() {
     assert_eq!(style.lines.length, 0.0);
     assert_eq!(style.waves.density, 0.0);
     assert_eq!(style.problem(), None);
-    // Written to the file whole, so a Map keeps it if the default changes again.
-    let json = shore_json(&style);
-    assert!(json.get("glow").is_some());
-    assert_eq!(json["shading"]["falloff"], 0.8);
+    assert_eq!(style.preset_name(ShoreKind::Landmass), None);
+    assert_eq!(ShoreStyle::picked(ShoreKind::Landmass, "Gradient"), None);
 }
 
 #[test]
-fn gradient_and_classic_are_named_and_picked() {
+fn map_defaults_saved_without_a_landmass_shore_read_the_gradient_look() {
+    let mut json = serde_json::to_value(Map::new(square_canvas()).defaults()).unwrap();
+    json.as_object_mut().unwrap().remove("shore");
+    let defaults: MapDefaults = serde_json::from_value(json).unwrap();
+    assert_eq!(defaults.shore, ShoreStyle::landmass_gradient());
+}
+
+#[test]
+fn a_landmass_style_saved_as_classic_reads_as_waves() {
     let kind = ShoreKind::Landmass;
-    // The default is listed as "Default"; picking "Gradient" gives the same look by that name.
-    assert_eq!(
-        ShoreStyle::landmass_default().preset_name(kind),
-        Some("Default")
-    );
-    let gradient = ShoreStyle::picked(kind, "Gradient").unwrap();
-    assert!(gradient.same_look(&ShoreStyle::landmass_default()));
-    assert_eq!(gradient.preset.as_deref(), Some("Gradient"));
-    assert_eq!(gradient.preset_name(kind), Some("Gradient"));
-    assert_eq!(gradient.changed_from_preset(kind), None);
-    // The default before issue 860 reads as "Classic", picked or not.
-    let classic = ShoreStyle::picked(kind, "Classic").unwrap();
-    assert!(classic.same_look(&ShoreStyle::landmass_classic()));
-    assert_eq!(classic.preset_name(kind), Some("Classic"));
-    assert_eq!(
-        ShoreStyle::landmass_classic().preset_name(kind),
-        Some("Classic")
-    );
-    assert_eq!(ShoreStyle::landmass_classic().ripples.count, 3);
+    let mut saved = ShoreStyle::landmass_waves();
+    saved.preset = Some("Classic".into());
+    assert_eq!(saved.preset_name(kind), Some("Waves"));
+    assert_eq!(saved.last_preset(kind), Some("Waves"));
+    assert_eq!(saved.changed_from_preset(kind), None);
+    let picked = ShoreStyle::picked(kind, "Classic").unwrap();
+    assert_eq!(picked.preset.as_deref(), Some("Waves"));
+    assert!(picked.same_look(&ShoreStyle::landmass_waves()));
+    // Edited, it is changed from Waves, and going back gives Waves by its new name.
+    saved.outline.width += 1.0;
+    assert_eq!(saved.preset_name(kind), None);
+    assert_eq!(saved.changed_from_preset(kind), Some(picked));
+    // A Lake's "Classic" keeps its name.
+    let mut lake = ShoreStyle::lake_classic();
+    lake.preset = Some("Classic".into());
+    assert_eq!(lake.last_preset(ShoreKind::Lake), Some("Classic"));
+    assert_eq!(lake.preset_name(ShoreKind::Lake), Some("Classic"));
+}
+
+#[test]
+fn a_style_from_a_dropped_preset_keeps_its_name_and_look() {
+    let kind = ShoreKind::Landmass;
+    let mut style = ShoreStyle::landmass_gradient();
+    style.preset = Some("Gradient".into());
+    assert_eq!(style.preset_name(kind), None);
+    assert_eq!(style.last_preset(kind), Some("Gradient"));
+    assert_eq!(style.changed_from_preset(kind), None);
+    let back: ShoreStyle = serde_json::from_value(shore_json(&style)).unwrap();
+    assert_eq!(back, style);
     // A preset name that no longer looks like its preset falls back to the one it looks like.
-    let mut named_gradient = ShoreStyle::landmass_classic();
-    named_gradient.preset = Some("Gradient".into());
-    assert_eq!(named_gradient.preset_name(kind), Some("Classic"));
+    let mut named_inked = ShoreStyle::landmass_waves();
+    named_inked.preset = Some("Inked".into());
+    assert_eq!(named_inked.preset_name(kind), Some("Waves"));
 }
 
 #[test]
 fn a_style_matching_no_preset_has_no_name() {
-    let mut style = ShoreStyle::soft_glow();
-    assert_eq!(style.preset_name(ShoreKind::Landmass), Some("Soft glow"));
+    let mut style = ShoreStyle::inked();
+    assert_eq!(style.preset_name(ShoreKind::Landmass), Some("Inked"));
     assert_eq!(style.preset_name(ShoreKind::Lake), None);
     style.outline.width += 1.0;
     assert_eq!(style.preset_name(ShoreKind::Landmass), None);

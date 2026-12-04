@@ -249,12 +249,20 @@ fn is_default_waves(waves: &ShoreWaves) -> bool {
 }
 
 impl ShoreStyle {
-    /// The Map-wide default for Landmasses, in the classic Wonderdraft style (issue 860): a
-    /// thin dark outline, a wide soft warm shade that darkens the land toward the coast and a
-    /// wide soft dark blue-grey glow fading out over the water. No ripples, water lines or
-    /// wave marks. It is also the "Gradient" preset.
+    /// The Map-wide default for Landmasses in new Maps (issue 916): the "Inked" preset, picked.
     pub fn landmass_default() -> Self {
-        let classic = Self::landmass_classic();
+        Self {
+            preset: Some(INKED.to_owned()),
+            ..Self::inked()
+        }
+    }
+
+    /// The Map-wide Landmass default from issue 860 until issue 916, in the classic Wonderdraft
+    /// style: a thin dark outline, a wide soft warm shade that darkens the land toward the coast
+    /// and a wide soft dark blue-grey glow fading out over the water. No ripples, water lines or
+    /// wave marks. A file saved without a Landmass default reads with it, so it looks as it did.
+    pub fn landmass_gradient() -> Self {
+        let waves = Self::landmass_waves();
         Self {
             outline: ShoreOutline {
                 // One decimal, as the panel shows it, so editing it loses nothing.
@@ -263,7 +271,7 @@ impl ShoreStyle {
             },
             ripples: ShoreRipples {
                 count: 0,
-                ..classic.ripples
+                ..waves.ripples
             },
             shading: ShoreShading {
                 width: 30.0,
@@ -275,14 +283,15 @@ impl ShoreStyle {
                 color: Color::rgba(0x1e, 0x32, 0x3a, 0xb0),
                 falloff: 0.8,
             },
-            ..classic
+            ..waves
         }
     }
 
-    /// The Landmass default before issue 860: a thin outline, three soft ripples and a warm
-    /// inner glow. Maps saved with it keep it as their Landmass default, and it reads as the
-    /// "Classic" preset.
-    pub fn landmass_classic() -> Self {
+    /// The "Waves" preset for Landmasses, the Landmass default before issue 860: a thin
+    /// outline, three soft ripples and a warm inner glow. Maps saved with it keep it as their
+    /// Landmass default. It was called "Classic" before issue 916, and a style saved with that
+    /// name reads as Waves.
+    pub fn landmass_waves() -> Self {
         Self {
             outline: ShoreOutline {
                 width: 1.5,
@@ -319,7 +328,7 @@ impl ShoreStyle {
             },
             ripples: ShoreRipples {
                 count: 0,
-                ..Self::landmass_classic().ripples
+                ..Self::landmass_waves().ripples
             },
             shading: ShoreShading {
                 width: 24.0,
@@ -349,7 +358,7 @@ impl ShoreStyle {
 
     /// No effects at all: a bare fill.
     pub fn plain() -> Self {
-        let none = Self::landmass_classic();
+        let none = Self::landmass_waves();
         Self {
             outline: ShoreOutline {
                 width: 0.0,
@@ -371,94 +380,19 @@ impl ShoreStyle {
         }
     }
 
-    /// A soft look for Landmasses: a thin dark outline, a pale glow over the water and short
-    /// horizontal lines beside the coast, with no ripples and a little inner shade.
-    pub fn soft_glow() -> Self {
-        let base = Self::landmass_classic();
-        Self {
-            outline: ShoreOutline {
-                width: 1.0,
-                color: Color::rgb(0x4a, 0x3a, 0x2a),
-            },
-            ripples: ShoreRipples {
-                count: 0,
-                ..base.ripples
-            },
-            shading: ShoreShading {
-                width: 12.0,
-                color: Color::rgba(0x8a, 0x6a, 0x38, 0x50),
-                falloff: 0.0,
-            },
-            glow: ShoreGlow {
-                width: 26.0,
-                ..ShoreGlow::default()
-            },
-            lines: ShoreLines {
-                length: 44.0,
-                ..ShoreLines::default()
-            },
-            waves: ShoreWaves::default(),
-            preset: None,
-            extra: Extra::new(),
-        }
-    }
-
-    /// A hand-drawn look for Landmasses, like pen hatching: a thin dark outline, many thin
-    /// short water lines close together that taper and fade, a narrow faint teal glow and a
-    /// soft warm inner shade. No ripples or wave marks; its wave marks are off but keep a
-    /// matching colour and size, for when someone turns them on.
-    pub fn hand_drawn() -> Self {
-        let base = Self::landmass_classic();
-        Self {
-            outline: ShoreOutline {
-                width: 1.25,
-                color: Color::rgb(0x1e, 0x18, 0x12),
-            },
-            ripples: ShoreRipples {
-                count: 0,
-                ..base.ripples
-            },
-            shading: ShoreShading {
-                width: 16.0,
-                color: Color::rgba(0x8a, 0x6a, 0x38, 0x60),
-                falloff: 0.0,
-            },
-            glow: ShoreGlow {
-                width: 9.0,
-                color: Color::rgba(0x3c, 0x96, 0x8c, 0x80),
-                falloff: CLASSIC_GLOW_FALLOFF,
-            },
-            lines: ShoreLines {
-                spacing: 3.0,
-                length: 40.0,
-                width: 1.0,
-                color: Color::rgba(0x2a, 0x20, 0x16, 0xe0),
-                taper: 0.8,
-                variation: 0.4,
-                length_spread: 0.95,
-                seed: 1,
-            },
-            waves: ShoreWaves {
-                density: 0.0,
-                size: 14.0,
-                color: Color::rgba(0x3a, 0x30, 0x24, 0xb0),
-                seed: 1,
-            },
-            preset: None,
-            extra: Extra::new(),
-        }
-    }
-
     /// An inked look for Landmasses on a parchment sea, after Wonderdraft's default coast: a
     /// firm dark brown outline, a strong brown shade that darkens the land well inside the
     /// coast, a pale mint glow over the water and thick, short, well-spaced dark hatching beside
     /// the coast, heavier than the outline. No ripples or wave marks.
     pub fn inked() -> Self {
-        let base = Self::hand_drawn();
         Self {
             outline: ShoreOutline {
                 width: 2.0,
                 color: Color::rgb(0x3a, 0x2e, 0x20),
+            },
+            ripples: ShoreRipples {
+                count: 0,
+                ..Self::landmass_waves().ripples
             },
             shading: ShoreShading {
                 width: 30.0,
@@ -480,7 +414,15 @@ impl ShoreStyle {
                 length_spread: 0.3,
                 seed: 1,
             },
-            ..base
+            // Off, with a matching colour and size for when someone turns them on.
+            waves: ShoreWaves {
+                density: 0.0,
+                size: 14.0,
+                color: Color::rgba(0x3a, 0x30, 0x24, 0xb0),
+                seed: 1,
+            },
+            preset: None,
+            extra: Extra::new(),
         }
     }
 
@@ -488,14 +430,7 @@ impl ShoreStyle {
     /// Landmass-only looks (those with water lines) are not offered for Lakes.
     pub fn presets(kind: ShoreKind) -> Vec<(&'static str, Self)> {
         match kind {
-            ShoreKind::Landmass => vec![
-                ("Default", Self::landmass_default()),
-                ("Gradient", Self::landmass_default()),
-                ("Classic", Self::landmass_classic()),
-                ("Soft glow", Self::soft_glow()),
-                ("Hand drawn", Self::hand_drawn()),
-                ("Inked", Self::inked()),
-            ],
+            ShoreKind::Landmass => vec![(WAVES, Self::landmass_waves()), (INKED, Self::inked())],
             ShoreKind::Lake => vec![
                 ("Default", Self::lake_default()),
                 ("Classic", Self::lake_classic()),
@@ -504,23 +439,31 @@ impl ShoreStyle {
     }
 
     /// The name of the preset for `kind` whose fields equal this style's, if any: the preset
-    /// last picked if it still looks like it, since two presets can look the same ("Default"
-    /// and "Gradient"), or else the first in the list. Fields from a newer file format are not
-    /// compared.
+    /// last picked if it still looks like it, since two presets could look the same, or else
+    /// the first in the list. Fields from a newer file format are not compared.
     pub fn preset_name(&self, kind: ShoreKind) -> Option<&'static str> {
         let presets = Self::presets(kind);
         let looks_like =
             |(name, preset): &(&'static str, Self)| preset.same_look(self).then_some(*name);
+        let last = self.last_preset(kind);
         presets
             .iter()
-            .filter(|(name, _)| self.preset.as_deref() == Some(*name))
+            .filter(|(name, _)| last == Some(*name))
             .find_map(looks_like)
             .or_else(|| presets.iter().find_map(looks_like))
     }
 
-    /// The preset for `kind` called `name`, with `preset` set to that name: the style a pick
-    /// of it gives.
+    /// The name of the preset last picked for this style, under the name `kind` gives it
+    /// now: a Landmass style saved with "Classic" gives "Waves". It may name a preset that is
+    /// no longer offered.
+    pub fn last_preset(&self, kind: ShoreKind) -> Option<&str> {
+        self.preset.as_deref().map(|name| current_name(kind, name))
+    }
+
+    /// The preset for `kind` called `name`, or once called it, with `preset` set to its name:
+    /// the style a pick of it gives.
     pub fn picked(kind: ShoreKind, name: &str) -> Option<Self> {
+        let name = current_name(kind, name);
         Self::presets(kind)
             .into_iter()
             .find(|(preset, _)| *preset == name)
@@ -593,6 +536,21 @@ impl ShoreStyle {
                     )
                 })
             })
+    }
+}
+
+/// The Landmass preset with ripples over the water.
+const WAVES: &str = "Waves";
+
+/// The Landmass preset with dark hatching, the default for new Maps.
+const INKED: &str = "Inked";
+
+/// The name the preset for `kind` once called `name` has now: the Landmass "Classic" became
+/// "Waves" in issue 916. Any other name is its own.
+fn current_name(kind: ShoreKind, name: &str) -> &str {
+    match (kind, name) {
+        (ShoreKind::Landmass, "Classic") => WAVES,
+        _ => name,
     }
 }
 

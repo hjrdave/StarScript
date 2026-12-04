@@ -19,9 +19,10 @@ use std::path::PathBuf;
 use starscript_core::asset::{ArtFormat, PackSource, read_pack};
 use starscript_core::scatter::Terrain;
 use starscript_core::{
-    Align, Canvas, Color, Command, DistanceUnit, FillStyle, FontFace, Id, Label, LabelStyle,
-    LabelStyles, Lake, Landmass, Map, MultiPolygon, Polygon, River, RiverPoint, Roughness,
-    RoughnessCache, Scale, ShoreKind, ShoreRipples, ShoreStyle, ending_at_shore, starting_at_shore,
+    Align, CLASSIC_GLOW_FALLOFF, Canvas, Color, Command, DistanceUnit, FillStyle, FontFace, Id,
+    Label, LabelStyle, LabelStyles, Lake, Landmass, Map, MultiPolygon, Polygon, River, RiverPoint,
+    Roughness, RoughnessCache, Scale, ShoreGlow, ShoreKind, ShoreLines, ShoreOutline, ShoreRipples,
+    ShoreShading, ShoreStyle, ending_at_shore, starting_at_shore,
 };
 use starscript_render::atlas::{Atlas, AtlasEntry, MIN_PAGE_SIZE};
 use starscript_render::raster::{Art, Raster};
@@ -553,7 +554,18 @@ fn rivers() -> Map {
             },
         );
     }
+    pin_gradient_shore(&mut map);
     map
+}
+
+/// Sets the Landmass default to the one these scenes were drawn with before Inked became the
+/// default (issue 916), so their golden images stay as they are.
+fn pin_gradient_shore(map: &mut Map) {
+    map.execute(&Command::SetDefaultShore {
+        kind: ShoreKind::Landmass,
+        shore: ShoreStyle::landmass_gradient(),
+    })
+    .expect("a valid Shore style");
 }
 
 #[test]
@@ -584,7 +596,7 @@ fn redraw_after_a_gesture_is_fully_rendered() {
     let (Gpu::Software(headless) | Gpu::Hardware(headless)) = &gpu;
     let mut map = land_and_water();
     for (kind, shore) in [
-        (ShoreKind::Landmass, ShoreStyle::landmass_default()),
+        (ShoreKind::Landmass, ShoreStyle::landmass_gradient()),
         (ShoreKind::Lake, ShoreStyle::lake_default()),
     ] {
         map.execute(&Command::SetDefaultShore { kind, shore })
@@ -648,9 +660,42 @@ fn rough_coastlines() {
     }
 }
 
-/// The Hand drawn Shore preset on every Landmass: a thin dark outline, dense short tapered
-/// water lines, a narrow glow and a soft inner shade, and no wave marks, none of which may
-/// cover the middle of the land.
+/// The Hand drawn look, dropped as a preset in issue 916: pen hatching of many thin, short,
+/// tapered water lines close together.
+fn hand_drawn() -> ShoreStyle {
+    ShoreStyle {
+        outline: ShoreOutline {
+            width: 1.25,
+            color: Color::rgb(0x1e, 0x18, 0x12),
+        },
+        shading: ShoreShading {
+            width: 16.0,
+            color: Color::rgba(0x8a, 0x6a, 0x38, 0x60),
+            falloff: 0.0,
+        },
+        glow: ShoreGlow {
+            width: 9.0,
+            color: Color::rgba(0x3c, 0x96, 0x8c, 0x80),
+            falloff: CLASSIC_GLOW_FALLOFF,
+        },
+        lines: ShoreLines {
+            spacing: 3.0,
+            length: 40.0,
+            width: 1.0,
+            color: Color::rgba(0x2a, 0x20, 0x16, 0xe0),
+            taper: 0.8,
+            variation: 0.4,
+            length_spread: 0.95,
+            seed: 1,
+        },
+        preset: None,
+        ..ShoreStyle::inked()
+    }
+}
+
+/// The Hand drawn Shore look (a preset until issue 916) on every Landmass: a thin dark
+/// outline, dense short tapered water lines, a narrow glow and a soft inner shade, and no wave
+/// marks, none of which may cover the middle of the land.
 #[test]
 fn hand_drawn_shore() {
     let Some(gpu) = gpu() else { return };
@@ -658,7 +703,7 @@ fn hand_drawn_shore() {
     let mut map = land_and_water();
     map.execute(&Command::SetDefaultShore {
         kind: ShoreKind::Landmass,
-        shore: ShoreStyle::hand_drawn(),
+        shore: hand_drawn(),
     })
     .expect("a valid Shore style");
     let image = render(headless, &scene_of(&map), &land_and_water_view());
@@ -683,6 +728,44 @@ fn hand_drawn_shore() {
         && (env_flag("STARSCRIPT_GOLDEN_UPDATE") || golden_path("hand_drawn_shore").exists())
     {
         assert_matches_golden("hand_drawn_shore", &image);
+    }
+}
+
+/// The Inked Shore preset, the Landmass default, on every Landmass: a firm dark outline,
+/// thick short hatching, a pale glow and a strong inner shade, none of which may cover the
+/// middle of the land.
+#[test]
+fn inked_shore() {
+    let Some(gpu) = gpu() else { return };
+    let (Gpu::Software(headless) | Gpu::Hardware(headless)) = &gpu;
+    let mut map = land_and_water();
+    map.execute(&Command::SetDefaultShore {
+        kind: ShoreKind::Landmass,
+        shore: ShoreStyle::landmass_default(),
+    })
+    .expect("a valid Shore style");
+    let image = render(headless, &scene_of(&map), &land_and_water_view());
+    let plain = render(
+        headless,
+        &scene_of(&land_and_water()),
+        &land_and_water_view(),
+    );
+    assert_ne!(image.pixels, plain.pixels, "the preset draws something");
+    let at = |x: f64, y: f64| pixel(&image, (16.0 + x * 0.4) as u32, (16.0 + y * 0.4) as u32);
+    assert_eq!(
+        at(450.0, 650.0),
+        pixel(
+            &plain,
+            (16.0 + 450.0 * 0.4) as u32,
+            (16.0 + 650.0 * 0.4) as u32
+        ),
+        "the middle of the land is unchanged"
+    );
+    // The image is not committed until it has been rendered on a software GPU.
+    if let Gpu::Software(_) = gpu
+        && (env_flag("STARSCRIPT_GOLDEN_UPDATE") || golden_path("inked_shore").exists())
+    {
+        assert_matches_golden("inked_shore", &image);
     }
 }
 
@@ -1551,6 +1634,7 @@ fn progressive_map() -> Map {
         })
         .unwrap();
     }
+    pin_gradient_shore(&mut map);
     let assets = ["test-pack/mountain-1", "test-pack/castle", "test-pack/tree"];
     for i in 0..300usize {
         map.execute(&Command::CreateStamp {

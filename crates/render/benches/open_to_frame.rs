@@ -85,7 +85,7 @@ fn large_map(scale: f64) -> Map {
     ));
     // Outline only, as in the pan and zoom benchmark: ripples and shading on 1M vertices make
     // building the scene take many minutes.
-    let mut outline_only = ShoreStyle::landmass_default();
+    let mut outline_only = ShoreStyle::landmass_gradient();
     outline_only.ripples.count = 0;
     outline_only.shading.width = 0.0;
     map.execute(&Command::SetDefaultShore {
