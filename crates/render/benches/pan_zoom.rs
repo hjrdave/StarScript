@@ -92,7 +92,7 @@ fn large_map(scale: f64) -> Map {
     // The big coastlines have an outline only: ripples and shading offset every vertex into
     // several more rings, which makes building the scene take many minutes at this size. The
     // small islands below carry the full Shore style so the effects are in view.
-    let mut outline_only = ShoreStyle::landmass_default();
+    let mut outline_only = ShoreStyle::landmass_gradient();
     outline_only.ripples.count = 0;
     outline_only.shading.width = 0.0;
     map.execute(&Command::SetDefaultShore {
@@ -118,7 +118,7 @@ fn large_map(scale: f64) -> Map {
     }
     map.execute(&Command::SetShore {
         ids: islands,
-        shore: Some(ShoreStyle::landmass_default()),
+        shore: Some(ShoreStyle::landmass_gradient()),
     })
     .unwrap();
     for i in 0..LANDMASSES {

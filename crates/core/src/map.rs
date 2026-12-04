@@ -248,8 +248,10 @@ pub struct MapDefaults {
     /// with the Fill style flat, reads as flat.
     #[serde(default, skip_serializing_if = "FillStyle::is_flat")]
     pub fill_style: FillStyle,
-    /// The Shore style of every Landmass without its own.
-    #[serde(default = "ShoreStyle::landmass_default")]
+    /// The Shore style of every Landmass without its own. New Maps start with
+    /// [`ShoreStyle::landmass_default`]; a file saved without one reads with
+    /// [`ShoreStyle::landmass_gradient`], the default it was drawn with.
+    #[serde(default = "ShoreStyle::landmass_gradient")]
     pub shore: ShoreStyle,
     /// The Shore style of every Lake without its own.
     #[serde(default = "ShoreStyle::lake_default")]

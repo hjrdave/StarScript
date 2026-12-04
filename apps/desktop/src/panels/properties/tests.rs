@@ -13,7 +13,7 @@ struct Fixture {
     panel: PropertiesPanel,
 }
 
-/// A Map with one Group holding one Landmass, in the Classic Shore look with a flat fill
+/// A Map with one Group holding one Landmass, in the Waves Shore look with a flat fill
 /// that these tests were written for; nothing is selected.
 fn fixture() -> (Fixture, Id, Id) {
     let mut editor = Editor::new(Map::new(Canvas::new(
@@ -24,7 +24,7 @@ fn fixture() -> (Fixture, Id, Id) {
     for command in [
         Command::SetDefaultShore {
             kind: starscript_core::ShoreKind::Landmass,
-            shore: starscript_core::ShoreStyle::landmass_classic(),
+            shore: starscript_core::ShoreStyle::landmass_waves(),
         },
         Command::SetDefaultFillStyle {
             style: starscript_core::FillStyle::FLAT,
@@ -408,14 +408,14 @@ fn re_rolling_the_mottle_changes_only_its_seed() {
 }
 
 #[test]
-fn the_shore_style_has_glow_and_water_lines_and_a_soft_glow_preset() {
+fn the_shore_style_has_glow_and_water_lines_and_an_inked_preset() {
     use starscript_core::{ShoreKind, ShoreStyle};
     let (mut fixture, _, island) = fixture();
     fixture.editor.select(vec![island]);
     let mut harness = harness(fixture);
     // The default style has neither: their groups are one line each, with a box to turn
     // them on.
-    let default = ShoreStyle::landmass_classic();
+    let default = ShoreStyle::landmass_waves();
     assert_eq!(harness.state().editor.map().shore(island), Some(&default));
     for group in ["Outer glow", "Water lines", "Wave marks"] {
         assert!(!is_on(&harness, group), "{group} is off");
@@ -427,11 +427,11 @@ fn the_shore_style_has_glow_and_water_lines_and_a_soft_glow_preset() {
         );
     }
 
-    pick_preset(&mut harness, "Soft glow");
+    pick_preset(&mut harness, "Inked");
     let editor = &harness.state().editor;
     assert_eq!(
         editor.map().shore(island),
-        ShoreStyle::picked(ShoreKind::Landmass, "Soft glow").as_ref()
+        ShoreStyle::picked(ShoreKind::Landmass, "Inked").as_ref()
     );
     assert_eq!(editor.undo_label(), Some("Change Shore Style"));
     for label in [
@@ -450,10 +450,10 @@ fn the_shore_style_has_glow_and_water_lines_and_a_soft_glow_preset() {
         harness.get_by_label(label);
     }
 
-    pick_preset(&mut harness, "Hand drawn");
+    pick_preset(&mut harness, "Waves");
     assert_eq!(
         harness.state().editor.map().shore(island),
-        ShoreStyle::picked(ShoreKind::Landmass, "Hand drawn").as_ref()
+        ShoreStyle::picked(ShoreKind::Landmass, "Waves").as_ref()
     );
 }
 
@@ -485,7 +485,7 @@ fn only_the_shore_fields_that_override_the_map_default_show_a_reset_arrow() {
         assert!(harness.query_by_label(label).is_none(), "{label}");
     }
 
-    let mut own = starscript_core::ShoreStyle::landmass_classic();
+    let mut own = starscript_core::ShoreStyle::landmass_waves();
     own.outline.width += 2.0;
     set_shore(harness.state_mut(), island, Some(own));
     harness.run();
@@ -546,7 +546,7 @@ fn a_shore_group_turns_on_with_a_width_and_folds_to_one_line_when_off() {
     assert_eq!(shore(&harness).glow.width, 0.0);
     assert!(harness.query_by_label("Glow width").is_none());
     // Every other group kept its settings.
-    let mut expected = starscript_core::ShoreStyle::landmass_classic();
+    let mut expected = starscript_core::ShoreStyle::landmass_waves();
     expected.glow.width = 0.0;
     expected.glow.falloff = 0.8;
     assert!(shore(&harness).same_look(&expected));
@@ -560,26 +560,79 @@ fn reset_to_preset_shows_after_an_edit_and_goes_back_to_the_preset_last_picked()
     let mut harness = harness(fixture);
     assert!(harness.query_by_label("Reset to preset").is_none());
 
-    pick_preset(&mut harness, "Soft glow");
+    pick_preset(&mut harness, "Inked");
     // Just picked: nothing to go back to.
     assert!(harness.query_by_label("Reset to preset").is_none());
 
-    let mut edited = ShoreStyle::picked(ShoreKind::Landmass, "Soft glow").expect("a preset");
+    let mut edited = ShoreStyle::picked(ShoreKind::Landmass, "Inked").expect("a preset");
     edited.outline.width += 3.0;
     set_shore(harness.state_mut(), island, Some(edited));
     harness.run();
     // Custom now, naming the preset it came from, with none of them ringed.
-    harness.get_by_label("Custom, from Soft glow");
-    assert!(!preset_picked(&harness, "Soft glow"));
+    harness.get_by_label("Custom, from Inked");
+    assert!(!preset_picked(&harness, "Inked"));
 
     click(&mut harness, "Reset to preset");
     let editor = &harness.state().editor;
     assert_eq!(
         editor.map().shore(island),
-        ShoreStyle::picked(ShoreKind::Landmass, "Soft glow").as_ref()
+        ShoreStyle::picked(ShoreKind::Landmass, "Inked").as_ref()
     );
     assert_eq!(editor.undo_label(), Some("Change Shore Style"));
     assert!(harness.query_by_label("Reset to preset").is_none());
+}
+
+#[test]
+fn an_edited_landmass_style_saved_as_classic_reads_custom_from_waves() {
+    use starscript_core::{ShoreKind, ShoreStyle};
+    let (mut fixture, _, island) = fixture();
+    // As a Map saved before issue 916 has it: picked as "Classic", then edited.
+    let mut saved = ShoreStyle::landmass_waves();
+    saved.preset = Some("Classic".into());
+    saved.outline.width += 3.0;
+    set_shore(&mut fixture, island, Some(saved));
+    fixture.editor.select(vec![island]);
+    let mut harness = harness(fixture);
+    harness.get_by_label("Custom, from Waves");
+    click(&mut harness, "Reset to preset");
+    assert_eq!(
+        harness.state().editor.map().shore(island),
+        ShoreStyle::picked(ShoreKind::Landmass, "Waves").as_ref()
+    );
+    assert!(preset_picked(&harness, "Waves"));
+}
+
+#[test]
+fn a_new_maps_landmasses_are_inked_with_its_thumbnail_ringed() {
+    use starscript_core::ShoreStyle;
+    let mut editor = Editor::new(Map::new(Canvas::new(
+        100,
+        100,
+        Scale::new(1.0, DistanceUnit::Miles),
+    )));
+    let group = editor.new_empty_group().expect("a Layer");
+    let island = Id::new();
+    assert!(
+        editor
+            .run(Command::CreateLandmass {
+                id: island,
+                parent: Some(group),
+                index: None,
+                geometry: square(0.0, 40.0),
+                fill: None,
+            })
+            .is_ok()
+    );
+    assert_eq!(
+        editor.map().shore(island),
+        Some(&ShoreStyle::landmass_default())
+    );
+    editor.select(vec![island]);
+    let panel = PropertiesPanel::default();
+    let harness = harness(Fixture { editor, panel });
+    assert!(preset_picked(&harness, "Inked"));
+    assert!(!preset_picked(&harness, "Waves"));
+    assert!(harness.query_by_label("Custom").is_none());
 }
 
 /// Whether the group box named `group` is ticked.
@@ -590,7 +643,7 @@ fn is_on(harness: &Harness<'static, Fixture>, group: &str) -> bool {
 #[test]
 fn the_shore_preset_picker_shows_custom_when_no_preset_matches() {
     let (mut fixture, _, island) = fixture();
-    let mut custom = starscript_core::ShoreStyle::landmass_classic();
+    let mut custom = starscript_core::ShoreStyle::landmass_waves();
     custom.outline.width = 7.0;
     assert!(
         fixture
@@ -604,19 +657,18 @@ fn the_shore_preset_picker_shows_custom_when_no_preset_matches() {
     fixture.editor.select(vec![island]);
     let mut harness = harness(fixture);
     // No preset is ringed, and with none picked before, nothing names one.
-    for name in ["Default", "Soft glow", "Hand drawn"] {
+    for name in ["Waves", "Inked"] {
         assert!(!preset_picked(&harness, name), "{name}");
     }
     harness.get_by_label("Custom");
-    pick_preset(&mut harness, "Soft glow");
+    pick_preset(&mut harness, "Inked");
     assert_eq!(
         harness.state().editor.map().shore(island),
-        starscript_core::ShoreStyle::picked(starscript_core::ShoreKind::Landmass, "Soft glow")
-            .as_ref()
+        starscript_core::ShoreStyle::picked(starscript_core::ShoreKind::Landmass, "Inked").as_ref()
     );
     // The row now rings the preset, and no longer says "Custom".
-    assert!(preset_picked(&harness, "Soft glow"));
-    assert!(!preset_picked(&harness, "Default"));
+    assert!(preset_picked(&harness, "Inked"));
+    assert!(!preset_picked(&harness, "Waves"));
     assert!(harness.query_by_label("Custom").is_none());
 }
 
@@ -1066,13 +1118,13 @@ fn the_land_brush_edits_the_landmass_it_paints_into() {
     assert_eq!(editor.land_brush_target(), Some(island));
 
     open_tab(&mut harness, "Shore");
-    harness.get_by_label("Soft glow").click();
+    harness.get_by_label("Inked").click();
     harness.run();
     let editor = &harness.state().editor;
     assert_eq!(editor.undo_label(), Some("Change Shore Style"));
     assert_eq!(
         editor.map().shore(island).and_then(|s| s.preset.as_deref()),
-        Some("Soft glow")
+        Some("Inked")
     );
     // One Undo step each.
     harness.state_mut().editor.undo();
@@ -2379,14 +2431,14 @@ fn the_shores_tab_has_the_preset_row_and_a_pick_sets_the_default_without_a_name(
     use starscript_core::{ShoreKind, ShoreStyle};
     let mut harness = map_harness(ocean_fixture());
     click(&mut harness, "Shores");
-    // The fixture's Landmass default is the look from before issue 860.
-    assert!(preset_picked(&harness, "Classic"));
-    pick_preset(&mut harness, "Hand drawn");
+    // The fixture's Landmass default is the look from before issue 860, now called Waves.
+    assert!(preset_picked(&harness, "Waves"));
+    pick_preset(&mut harness, "Inked");
     let defaults = harness.state().editor.map().defaults().clone();
-    assert_eq!(defaults.shore, ShoreStyle::hand_drawn());
+    assert_eq!(defaults.shore, ShoreStyle::inked());
     // The Map defaults don't remember a pick, so they never offer Reset to preset.
     assert_eq!(defaults.shore.preset, None);
-    assert!(preset_picked(&harness, "Hand drawn"));
+    assert!(preset_picked(&harness, "Inked"));
     assert!(harness.query_by_label("Reset to preset").is_none());
 
     // A Lake has its own presets: only Default for now.
@@ -2394,7 +2446,7 @@ fn the_shores_tab_has_the_preset_row_and_a_pick_sets_the_default_without_a_name(
     assert!(preset_picked(&harness, "Default"));
     assert!(
         harness
-            .query_by_role_and_label(egui::accesskit::Role::RadioButton, "Hand drawn")
+            .query_by_role_and_label(egui::accesskit::Role::RadioButton, "Inked")
             .is_none()
     );
     assert_eq!(

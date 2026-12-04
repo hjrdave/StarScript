@@ -1801,6 +1801,12 @@ mod tests {
             roughness: starscript_core::Roughness::new(8.0, 16.0, 3),
         })
         .unwrap();
+        // Ripples and shade, which wait for rings; Inked's water lines would draw at once.
+        map.execute(&Command::SetDefaultShore {
+            kind: starscript_core::ShoreKind::Landmass,
+            shore: ShoreStyle::landmass_waves(),
+        })
+        .unwrap();
         map.execute(&Command::CreateLandmass {
             id: Id::new(),
             parent: Some(layer),
@@ -2108,12 +2114,12 @@ mod tests {
     }
 
     /// Stamps under, three Landmasses in the middle and Stamps above with a Label, in the
-    /// Classic Shore look and a flat fill these tests were written for.
+    /// Waves Shore look and a flat fill these tests were written for.
     fn map_with_land() -> (Map, Vec<Id>) {
         let mut map = Map::new(Canvas::new(800, 600, Scale::new(1.0, DistanceUnit::Miles)));
         map.execute(&Command::SetDefaultShore {
             kind: starscript_core::ShoreKind::Landmass,
-            shore: ShoreStyle::landmass_classic(),
+            shore: ShoreStyle::landmass_waves(),
         })
         .unwrap();
         map.execute(&Command::SetDefaultFillStyle {
@@ -2318,7 +2324,7 @@ mod tests {
     }
 
     #[test]
-    fn the_soft_glow_adds_its_bands_and_lines_beneath_the_land_and_nothing_else_changes() {
+    fn a_glow_and_lines_add_their_bands_and_lines_beneath_the_land_and_nothing_else_changes() {
         let (mut map, lands) = map_with_land();
         let mut scene = MapScene::new(Fonts::bundled());
         let before = scene.content(&map, &mut RoughnessCache::new());
@@ -2329,7 +2335,7 @@ mod tests {
                 .filter(|g| g.object.is_some_and(|o| o.id == id) && g.effect)
                 .count()
         };
-        let style = ShoreStyle::soft_glow();
+        let style = glow_and_lines();
         map.execute(&Command::SetShore {
             ids: vec![lands[1]],
             shore: Some(style.clone()),
@@ -2351,8 +2357,33 @@ mod tests {
                 && matches!(g.shapes[0].paint, Paint::Shaded(_))
         }));
         // The styles from before glow and lines draw neither.
-        let plain = ShoreStyle::landmass_classic();
+        let plain = ShoreStyle::landmass_waves();
         assert!(glow_rings(&plain).is_empty());
+    }
+
+    /// A thin outline, a little inner shade, an Outer glow and plain water lines (no taper,
+    /// variation or seed), with no ripples.
+    fn glow_and_lines() -> ShoreStyle {
+        let waves = ShoreStyle::landmass_waves();
+        ShoreStyle {
+            ripples: starscript_core::ShoreRipples {
+                count: 0,
+                ..waves.ripples
+            },
+            shading: starscript_core::ShoreShading {
+                width: 12.0,
+                ..waves.shading
+            },
+            glow: starscript_core::ShoreGlow {
+                width: 26.0,
+                ..Default::default()
+            },
+            lines: starscript_core::ShoreLines {
+                length: 44.0,
+                ..Default::default()
+            },
+            ..waves
+        }
     }
 
     /// The strengths at the points of each of `id`'s shaded fills of `color`, in drawing
@@ -2387,7 +2418,7 @@ mod tests {
     #[test]
     fn inner_shade_and_outer_glow_fade_in_fills_between_rings() {
         let (mut map, lands) = map_with_land();
-        let mut style = ShoreStyle::soft_glow();
+        let mut style = glow_and_lines();
         style.glow.width = 300.0;
         style.shading.width = 24.0;
         let mut fills = |style: &ShoreStyle| {
@@ -2432,7 +2463,7 @@ mod tests {
     #[test]
     fn tapered_irregular_water_lines_are_filled_and_follow_the_seed() {
         let (mut map, lands) = map_with_land();
-        let mut style = ShoreStyle::soft_glow();
+        let mut style = glow_and_lines();
         // Without the shade and glow, whose inlets and points are filled too.
         style.shading.width = 0.0;
         style.glow.width = 0.0;
@@ -2465,8 +2496,8 @@ mod tests {
         assert_ne!(effect_shapes(&style), first);
     }
 
-    /// Issue #636: only hand-drawn lines fade smoothly. Plain lines (no taper and no variation,
-    /// as in Default and Soft glow) are still three strokes at [`LINE_FADE`]'s strengths, and
+    /// Issue #636: only hand-drawn lines fade smoothly. Plain lines (no taper and no
+    /// variation) are still three strokes at [`LINE_FADE`]'s strengths, and
     /// hand-drawn ink fades from full at the coast, slice by slice, with no slice brighter
     /// than the one before.
     #[test]
@@ -2491,7 +2522,7 @@ mod tests {
                 .map(|s| (s.color, matches!(s.paint, Paint::Stroke { .. })))
                 .collect::<Vec<_>>()
         };
-        let plain = ShoreStyle::soft_glow();
+        let plain = glow_and_lines();
         let strokes = line_colors(&plain);
         let expected: Vec<_> = LINE_FADE
             .iter()
@@ -2500,7 +2531,7 @@ mod tests {
         assert_eq!(strokes, expected);
 
         // Opaque ink, so the fade alone sets each slice's alpha.
-        let mut hand = ShoreStyle::hand_drawn();
+        let mut hand = ShoreStyle::inked();
         hand.lines.color.a = 255;
         let slices = line_colors(&hand);
         assert_eq!(slices.len(), HAND_SLICES);
@@ -2536,7 +2567,7 @@ mod tests {
     #[test]
     fn wave_marks_are_one_effect_stroke_that_follows_the_seed_and_density() {
         let (mut map, lands) = map_with_land();
-        let mut style = ShoreStyle::hand_drawn();
+        let mut style = ShoreStyle::inked();
         style.waves.density = 6.0;
         let mut marks = |style: &ShoreStyle| {
             map.execute(&Command::SetShore {

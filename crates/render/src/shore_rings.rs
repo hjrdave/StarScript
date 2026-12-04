@@ -568,9 +568,9 @@ mod tests {
         Arc::new(roughen(&square, &Roughness::new(8.0, 16.0, seed)))
     }
 
-    /// The Classic look: its ripples and narrow shade give the ring keys below.
+    /// The Waves look: its ripples and narrow shade give the ring keys below.
     fn shore() -> ShoreStyle {
-        ShoreStyle::landmass_classic()
+        ShoreStyle::landmass_waves()
     }
 
     fn keys() -> Vec<RingKey> {
@@ -677,7 +677,7 @@ mod tests {
 
     #[test]
     fn the_glow_and_shading_fade_from_a_rounded_coast_through_a_ring_every_gap() {
-        let style = ShoreStyle::soft_glow();
+        let style = ShoreStyle::inked();
         let gap = style.glow.width / f64::from(GLOW_BANDS);
         let glow = glow_rings(&style);
         assert_eq!(glow.len(), GLOW_BANDS as usize + 1);
@@ -701,7 +701,7 @@ mod tests {
         let river = shading_rings(&style, false);
         assert_eq!(river.len(), SHADING_BANDS as usize);
         assert!(river.iter().all(|key| key.back == 0.0));
-        assert!(glow_rings(&ShoreStyle::landmass_classic()).is_empty());
+        assert!(glow_rings(&ShoreStyle::landmass_waves()).is_empty());
     }
 
     #[test]

@@ -46,28 +46,28 @@ fn meta(path: &std::path::Path, key: &str) -> Option<String> {
 
 #[test]
 fn a_picked_preset_carries_its_name_and_still_reads_as_that_preset() {
-    let picked = ShoreStyle::picked(ShoreKind::Landmass, "Hand drawn").unwrap();
-    assert_eq!(picked.preset.as_deref(), Some("Hand drawn"));
-    assert!(picked.same_look(&ShoreStyle::hand_drawn()));
-    assert_eq!(picked.preset_name(ShoreKind::Landmass), Some("Hand drawn"));
+    let picked = ShoreStyle::picked(ShoreKind::Landmass, "Inked").unwrap();
+    assert_eq!(picked.preset.as_deref(), Some("Inked"));
+    assert!(picked.same_look(&ShoreStyle::inked()));
+    assert_eq!(picked.preset_name(ShoreKind::Landmass), Some("Inked"));
     // Nothing changed since the pick.
     assert_eq!(picked.changed_from_preset(ShoreKind::Landmass), None);
     // Not a preset for Lakes, and no such preset at all.
-    assert_eq!(ShoreStyle::picked(ShoreKind::Lake, "Hand drawn"), None);
+    assert_eq!(ShoreStyle::picked(ShoreKind::Lake, "Inked"), None);
     assert_eq!(ShoreStyle::picked(ShoreKind::Landmass, "Stormy"), None);
 }
 
 #[test]
 fn an_edit_after_a_pick_offers_the_preset_back() {
-    let mut style = ShoreStyle::picked(ShoreKind::Landmass, "Soft glow").unwrap();
+    let mut style = ShoreStyle::picked(ShoreKind::Landmass, "Waves").unwrap();
     style.outline.width = 7.0;
     assert_eq!(style.preset_name(ShoreKind::Landmass), None, "Custom now");
     let back = style.changed_from_preset(ShoreKind::Landmass).unwrap();
-    assert!(back.same_look(&ShoreStyle::soft_glow()));
-    assert_eq!(back.preset.as_deref(), Some("Soft glow"));
+    assert!(back.same_look(&ShoreStyle::landmass_waves()));
+    assert_eq!(back.preset.as_deref(), Some("Waves"));
 
     // A style with no preset picked, or one naming a preset that isn't there, offers nothing.
-    let mut plain = ShoreStyle::landmass_default();
+    let mut plain = ShoreStyle::landmass_waves();
     plain.outline.width = 7.0;
     assert_eq!(plain.changed_from_preset(ShoreKind::Landmass), None);
     plain.preset = Some("Stormy".into());
@@ -76,7 +76,7 @@ fn an_edit_after_a_pick_offers_the_preset_back() {
 
 #[test]
 fn the_name_is_left_out_of_the_json_until_a_preset_is_picked() {
-    let json = serde_json::to_value(ShoreStyle::landmass_default()).unwrap();
+    let json = serde_json::to_value(ShoreStyle::landmass_waves()).unwrap();
     assert!(json.get("preset").is_none());
     let picked = ShoreStyle::picked(ShoreKind::Lake, "Default").unwrap();
     let json = serde_json::to_value(&picked).unwrap();
@@ -93,7 +93,7 @@ fn the_name_is_left_out_of_the_json_until_a_preset_is_picked() {
 #[test]
 fn the_pick_is_part_of_the_set_shore_command_and_undoes_with_it() {
     let (mut map, land) = map_with_land();
-    let mut edited = ShoreStyle::picked(ShoreKind::Landmass, "Hand drawn").unwrap();
+    let mut edited = ShoreStyle::picked(ShoreKind::Landmass, "Inked").unwrap();
     edited.outline.width = 9.0;
     let inverses = map
         .execute(&Command::SetShore {
@@ -104,7 +104,10 @@ fn the_pick_is_part_of_the_set_shore_command_and_undoes_with_it() {
     assert_eq!(map.shore(land), Some(&edited));
     map.revert(inverses);
     assert_eq!(map.shore(land), Some(&ShoreStyle::landmass_default()));
-    assert_eq!(map.shore(land).and_then(|s| s.preset.clone()), None);
+    assert_eq!(
+        map.shore(land).and_then(|s| s.preset.as_deref()),
+        Some("Inked")
+    );
 }
 
 #[test]
@@ -112,7 +115,7 @@ fn the_last_preset_survives_save_and_open_on_a_landmass_and_the_defaults() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("preset.ssmap");
     let (mut map, land) = map_with_land();
-    let mut own = ShoreStyle::picked(ShoreKind::Landmass, "Soft glow").unwrap();
+    let mut own = ShoreStyle::picked(ShoreKind::Landmass, "Waves").unwrap();
     own.glow.width = 40.0;
     map.execute(&Command::SetShore {
         ids: vec![land],
@@ -134,7 +137,7 @@ fn the_last_preset_survives_save_and_open_on_a_landmass_and_the_defaults() {
         opened
             .shore(land)
             .and_then(|s| s.changed_from_preset(ShoreKind::Landmass)),
-        ShoreStyle::picked(ShoreKind::Landmass, "Soft glow")
+        ShoreStyle::picked(ShoreKind::Landmass, "Waves")
     );
     assert_eq!(opened.defaults().shore_for(ShoreKind::Lake), &lake);
 }
@@ -147,7 +150,7 @@ fn an_older_file_opens_with_no_preset_and_saves_as_the_current_version() {
     // What a format 1.21 app wrote: a Shore style of its own, with no preset name.
     map.execute(&Command::SetShore {
         ids: vec![land],
-        shore: Some(ShoreStyle::hand_drawn()),
+        shore: Some(ShoreStyle::inked()),
     })
     .unwrap();
     MapFile::create(&path, &map, None).unwrap();
@@ -163,7 +166,7 @@ fn an_older_file_opens_with_no_preset_and_saves_as_the_current_version() {
     let shore = opened.shore(land).unwrap();
     assert_eq!(shore.preset, None);
     // It still reads as the preset it matches, with nothing to go back to.
-    assert_eq!(shore.preset_name(ShoreKind::Landmass), Some("Hand drawn"));
+    assert_eq!(shore.preset_name(ShoreKind::Landmass), Some("Inked"));
     assert_eq!(shore.changed_from_preset(ShoreKind::Landmass), None);
     file.save(&opened, None).unwrap();
     assert_eq!(

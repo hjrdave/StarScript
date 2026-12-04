@@ -68,3 +68,12 @@ The owner supplied a Wonderdraft reference for the hand-drawn coast: a thin dark
 ## Amendment: smooth gradients (issue #859)
 
 The glow is no longer bands: ADR 0023 draws it, and the Inner shade, as fills between its rings with the strength interpolated across each, fading from the coast closed by one gap, with a Falloff setting (format 1.26).
+
+## Amendment: two Landmass presets, Inked by default (issue #916)
+
+The Landmass Shore presets are cut to **Waves** (the former Classic, renamed) and **Inked**, and new Maps start with Inked as their Landmass default (`ShoreStyle::landmass_default()`, with `preset` set to "Inked"). The starter template follows it. Lake presets don't change.
+
+- **Dropped.** Default, Gradient, Soft glow and Hand drawn are no longer presets, and `soft_glow()` and `hand_drawn()` are gone. The file format doesn't change: a Map that used one draws the same, and its Preset row shows "Custom, from <name>" or Custom.
+- **Gradient.** The Landmass default from issue #860 is kept as `ShoreStyle::landmass_gradient()`, the fallback when a file has no Landmass default, so old files look the same.
+- **Renamed.** A Landmass style saved with `preset: "Classic"` reads as Waves (`ShoreStyle::last_preset`), so an edited one shows "Custom, from Waves" and Reset to preset gives Waves.
+- The golden scenes drawn in the old default pin `landmass_gradient()`, and `hand_drawn_shore` keeps the Hand drawn look as a test fixture, so their images don't change. `inked_shore.png` is not committed yet: it needs a software GPU.

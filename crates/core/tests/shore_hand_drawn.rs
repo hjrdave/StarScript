@@ -7,7 +7,8 @@
 
 use starscript_core::file::MapFile;
 use starscript_core::{
-    Canvas, Command, CommandError, DistanceUnit, Id, Map, MultiPolygon, Polygon, Scale, ShoreStyle,
+    Canvas, Command, CommandError, DistanceUnit, Id, Map, MultiPolygon, Polygon, Scale, ShoreLines,
+    ShoreStyle,
 };
 
 fn map_with_land() -> (Map, Id) {
@@ -35,15 +36,26 @@ fn map_with_land() -> (Map, Id) {
     (map, land)
 }
 
+/// A Landmass style with water lines that are even, untapered and unseeded.
+fn plain_lines() -> ShoreStyle {
+    ShoreStyle {
+        lines: ShoreLines {
+            length: 44.0,
+            ..ShoreLines::default()
+        },
+        ..ShoreStyle::landmass_waves()
+    }
+}
+
 fn shore_json(style: &ShoreStyle) -> serde_json::Value {
     serde_json::to_value(style).unwrap()
 }
 
 #[test]
 fn taper_variation_and_seed_are_off_by_default_and_left_out_of_the_file() {
-    let soft = ShoreStyle::soft_glow().lines;
-    assert_eq!((soft.taper, soft.variation, soft.seed), (0.0, 0.0, 0));
-    let json = shore_json(&ShoreStyle::soft_glow());
+    let plain = plain_lines().lines;
+    assert_eq!((plain.taper, plain.variation, plain.seed), (0.0, 0.0, 0));
+    let json = shore_json(&plain_lines());
     let lines = json.get("lines").unwrap().as_object().unwrap();
     assert!(!lines.contains_key("taper"));
     assert!(!lines.contains_key("variation"));
@@ -52,18 +64,18 @@ fn taper_variation_and_seed_are_off_by_default_and_left_out_of_the_file() {
 
 #[test]
 fn lines_from_before_taper_variation_and_seed_read_with_defaults() {
-    let mut old = shore_json(&ShoreStyle::soft_glow());
+    let mut old = shore_json(&plain_lines());
     let lines = old.get_mut("lines").unwrap().as_object_mut().unwrap();
     lines.remove("taper");
     lines.remove("variation");
     lines.remove("seed");
     let style: ShoreStyle = serde_json::from_value(old).unwrap();
-    assert_eq!(style, ShoreStyle::soft_glow());
+    assert_eq!(style, plain_lines());
 }
 
 #[test]
 fn taper_variation_and_seed_round_trip_through_json_and_the_file() {
-    let mut style = ShoreStyle::soft_glow();
+    let mut style = plain_lines();
     style.lines.taper = 1.0;
     style.lines.variation = 0.5;
     style.lines.seed = 42;
@@ -86,7 +98,7 @@ fn taper_variation_and_seed_round_trip_through_json_and_the_file() {
 #[test]
 fn out_of_range_taper_and_variation_are_problems_and_the_command_refuses_them() {
     let with = |change: &dyn Fn(&mut ShoreStyle)| {
-        let mut style = ShoreStyle::soft_glow();
+        let mut style = plain_lines();
         change(&mut style);
         style.problem()
     };
@@ -99,7 +111,7 @@ fn out_of_range_taper_and_variation_are_problems_and_the_command_refuses_them() 
     assert_eq!(with(&|s| s.lines.taper = 0.0), None);
 
     let (mut map, land) = map_with_land();
-    let mut bad = ShoreStyle::soft_glow();
+    let mut bad = plain_lines();
     bad.lines.taper = 3.0;
     let result = map.execute(&Command::SetShore {
         ids: vec![land],
@@ -110,8 +122,8 @@ fn out_of_range_taper_and_variation_are_problems_and_the_command_refuses_them() 
 
 #[test]
 fn length_spread_is_off_by_default_left_out_of_the_file_and_old_files_read_as_off() {
-    assert_eq!(ShoreStyle::soft_glow().lines.length_spread, 0.0);
-    let json = shore_json(&ShoreStyle::soft_glow());
+    assert_eq!(plain_lines().lines.length_spread, 0.0);
+    let json = shore_json(&plain_lines());
     assert!(
         !json["lines"]
             .as_object()
@@ -119,21 +131,18 @@ fn length_spread_is_off_by_default_left_out_of_the_file_and_old_files_read_as_of
             .contains_key("length_spread")
     );
 
-    // Lines saved before it existed, Hand drawn ones included, read with none.
-    let mut old = shore_json(&ShoreStyle::hand_drawn());
+    // Lines saved before it existed, uneven ones included, read with none.
+    let mut old = shore_json(&ShoreStyle::inked());
     let lines = old.get_mut("lines").unwrap().as_object_mut().unwrap();
     assert!(lines.remove("length_spread").is_some());
     let style: ShoreStyle = serde_json::from_value(old).unwrap();
     assert_eq!(style.lines.length_spread, 0.0);
-    assert_eq!(
-        style.lines.variation,
-        ShoreStyle::hand_drawn().lines.variation
-    );
+    assert_eq!(style.lines.variation, ShoreStyle::inked().lines.variation);
 }
 
 #[test]
 fn length_spread_round_trips_through_json_and_the_file() {
-    let mut style = ShoreStyle::soft_glow();
+    let mut style = plain_lines();
     style.lines.length_spread = 0.35;
     let json = shore_json(&style);
     assert_eq!(json["lines"]["length_spread"], 0.35);
@@ -156,7 +165,7 @@ fn length_spread_round_trips_through_json_and_the_file() {
 #[test]
 fn out_of_range_length_spread_is_a_problem_and_the_command_refuses_it() {
     let with = |spread: f64| {
-        let mut style = ShoreStyle::soft_glow();
+        let mut style = plain_lines();
         style.lines.length_spread = spread;
         style.problem()
     };
@@ -167,7 +176,7 @@ fn out_of_range_length_spread_is_a_problem_and_the_command_refuses_it() {
     assert_eq!(with(1.0), None);
 
     let (mut map, land) = map_with_land();
-    let mut bad = ShoreStyle::soft_glow();
+    let mut bad = plain_lines();
     bad.lines.length_spread = f64::NAN;
     let result = map.execute(&Command::SetShore {
         ids: vec![land],
@@ -178,11 +187,11 @@ fn out_of_range_length_spread_is_a_problem_and_the_command_refuses_it() {
 
 #[test]
 fn a_changed_length_spread_no_longer_matches_its_preset() {
-    let mut style = ShoreStyle::hand_drawn();
+    let mut style = ShoreStyle::inked();
     style.lines.length_spread = 0.1;
     assert_eq!(
         style.preset_name(starscript_core::ShoreKind::Landmass),
         None
     );
-    assert!(!style.same_look(&ShoreStyle::hand_drawn()));
+    assert!(!style.same_look(&ShoreStyle::inked()));
 }

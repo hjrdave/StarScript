@@ -275,14 +275,25 @@ input_file: crates/core/tests/scripts/land_brush.json
             },
             "shore": {
               "glow": {
-                "color": "#1e323ab0",
-                "falloff": 0.8,
-                "width": 36.0
+                "color": "#88beacb0",
+                "falloff": 0.0,
+                "width": 38.0
+              },
+              "lines": {
+                "color": "#342a1ef0",
+                "length": 34.0,
+                "length_spread": 0.3,
+                "seed": 1,
+                "spacing": 7.0,
+                "taper": 0.3,
+                "variation": 0.6,
+                "width": 2.6
               },
               "outline": {
-                "color": "#3e362e",
-                "width": 1.2
+                "color": "#3a2e20",
+                "width": 2.0
               },
+              "preset": "Inked",
               "ripples": {
                 "color": "#ffffff90",
                 "count": 0,
@@ -291,9 +302,14 @@ input_file: crates/core/tests/scripts/land_brush.json
                 "width": 1.5
               },
               "shading": {
-                "color": "#8a643880",
-                "falloff": 0.8,
+                "color": "#6a543698",
                 "width": 30.0
+              },
+              "waves": {
+                "color": "#3a3024b0",
+                "density": 0.0,
+                "seed": 1,
+                "size": 14.0
               }
             }
           },
@@ -679,14 +695,25 @@ input_file: crates/core/tests/scripts/land_brush.json
             },
             "shore": {
               "glow": {
-                "color": "#1e323ab0",
-                "falloff": 0.8,
-                "width": 36.0
+                "color": "#88beacb0",
+                "falloff": 0.0,
+                "width": 38.0
+              },
+              "lines": {
+                "color": "#342a1ef0",
+                "length": 34.0,
+                "length_spread": 0.3,
+                "seed": 1,
+                "spacing": 7.0,
+                "taper": 0.3,
+                "variation": 0.6,
+                "width": 2.6
               },
               "outline": {
-                "color": "#3e362e",
-                "width": 1.2
+                "color": "#3a2e20",
+                "width": 2.0
               },
+              "preset": "Inked",
               "ripples": {
                 "color": "#ffffff90",
                 "count": 0,
@@ -695,9 +722,14 @@ input_file: crates/core/tests/scripts/land_brush.json
                 "width": 1.5
               },
               "shading": {
-                "color": "#8a643880",
-                "falloff": 0.8,
+                "color": "#6a543698",
                 "width": 30.0
+              },
+              "waves": {
+                "color": "#3a3024b0",
+                "density": 0.0,
+                "seed": 1,
+                "size": 14.0
               }
             }
           },
@@ -1436,14 +1468,25 @@ input_file: crates/core/tests/scripts/land_brush.json
             },
             "shore": {
               "glow": {
-                "color": "#1e323ab0",
-                "falloff": 0.8,
-                "width": 36.0
+                "color": "#88beacb0",
+                "falloff": 0.0,
+                "width": 38.0
+              },
+              "lines": {
+                "color": "#342a1ef0",
+                "length": 34.0,
+                "length_spread": 0.3,
+                "seed": 1,
+                "spacing": 7.0,
+                "taper": 0.3,
+                "variation": 0.6,
+                "width": 2.6
               },
               "outline": {
-                "color": "#3e362e",
-                "width": 1.2
+                "color": "#3a2e20",
+                "width": 2.0
               },
+              "preset": "Inked",
               "ripples": {
                 "color": "#ffffff90",
                 "count": 0,
@@ -1452,9 +1495,14 @@ input_file: crates/core/tests/scripts/land_brush.json
                 "width": 1.5
               },
               "shading": {
-                "color": "#8a643880",
-                "falloff": 0.8,
+                "color": "#6a543698",
                 "width": 30.0
+              },
+              "waves": {
+                "color": "#3a3024b0",
+                "density": 0.0,
+                "seed": 1,
+                "size": 14.0
               }
             }
           },
@@ -1727,14 +1775,25 @@ input_file: crates/core/tests/scripts/land_brush.json
       },
       "shore": {
         "glow": {
-          "color": "#1e323ab0",
-          "falloff": 0.8,
-          "width": 36.0
+          "color": "#88beacb0",
+          "falloff": 0.0,
+          "width": 38.0
+        },
+        "lines": {
+          "color": "#342a1ef0",
+          "length": 34.0,
+          "length_spread": 0.3,
+          "seed": 1,
+          "spacing": 7.0,
+          "taper": 0.3,
+          "variation": 0.6,
+          "width": 2.6
         },
         "outline": {
-          "color": "#3e362e",
-          "width": 1.2
+          "color": "#3a2e20",
+          "width": 2.0
         },
+        "preset": "Inked",
         "ripples": {
           "color": "#ffffff90",
           "count": 0,
@@ -1743,9 +1802,14 @@ input_file: crates/core/tests/scripts/land_brush.json
           "width": 1.5
         },
         "shading": {
-          "color": "#8a643880",
-          "falloff": 0.8,
+          "color": "#6a543698",
           "width": 30.0
+        },
+        "waves": {
+          "color": "#3a3024b0",
+          "density": 0.0,
+          "seed": 1,
+          "size": 14.0
         }
       }
     },
