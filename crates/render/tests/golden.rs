@@ -697,6 +697,7 @@ fn hand_drawn() -> ShoreStyle {
             width: 16.0,
             color: Color::rgba(0x8a, 0x6a, 0x38, 0x60),
             falloff: 0.0,
+            bands: 0,
         },
         glow: ShoreGlow {
             width: 9.0,
@@ -712,6 +713,8 @@ fn hand_drawn() -> ShoreStyle {
             variation: 0.4,
             length_spread: 0.95,
             seed: 1,
+            hug: 0.0,
+            wobble: 0.0,
         },
         preset: None,
         ..ShoreStyle::inked()

@@ -75,6 +75,11 @@ pub struct Mottle {
     pub contrast: f64,
     /// Picks which patches there are. The same seed gives the same patches.
     pub seed: u32,
+    /// Soft clouds instead of patches (issue 921): noise at several sizes with no edge to it,
+    /// lightening a little as well as darkening, like the tone of old paper. Files saved before
+    /// it existed have patches.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cloudy: bool,
 }
 
 impl Mottle {
@@ -84,6 +89,7 @@ impl Mottle {
         scale: 150.0,
         contrast: 0.5,
         seed: 1,
+        cloudy: false,
     };
 
     /// Why these settings cannot be used, if they cannot.
@@ -169,16 +175,17 @@ impl FillStyle {
         texture: None,
     };
 
-    /// The Fill style new Maps give their Landmasses (issues 860, 915): the Mottled finish,
-    /// large, cloudy, slightly darker patches over the parchment
+    /// The Fill style new Maps give their Landmasses (issues 860, 915, 921): the Mottled
+    /// finish as soft wide clouds a little darker than the parchment
     /// [`Landmass::DEFAULT_FILL`](crate::Landmass::DEFAULT_FILL), with no grain.
     pub const LANDMASS_DEFAULT: FillStyle = FillStyle {
         grain: None,
         mottle: Some(Mottle {
-            color: Color::rgb(0xdc, 0xc6, 0x9c),
-            scale: 400.0,
-            contrast: 0.3,
+            color: Color::rgb(0xdc, 0xb9, 0x8a),
+            scale: 480.0,
+            contrast: 0.38,
             seed: 1,
+            cloudy: true,
         }),
         texture: None,
     };

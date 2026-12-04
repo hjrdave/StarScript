@@ -54,6 +54,17 @@ pub struct ShoreShading {
     /// it existed have 0, the linear fade they were drawn with.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub falloff: f64,
+    /// How many flat steps the shading fades in, like an inked shade (issue 921), at most
+    /// [`MAX_SHADING_BANDS`]. 0, as in files saved before it existed, fades smoothly.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub bands: u32,
+}
+
+/// The most steps an Inner shade can fade in.
+pub const MAX_SHADING_BANDS: u32 = 12;
+
+fn is_zero_u32(value: &u32) -> bool {
+    *value == 0
 }
 
 /// The Falloff of an Outer glow in files saved before it existed: the fade it was drawn with.
@@ -136,6 +147,18 @@ pub struct ShoreLines {
     /// Picks which lines are uneven and how. The same seed gives the same lines.
     #[serde(default, skip_serializing_if = "is_zero_seed")]
     pub seed: u32,
+    /// How far off a level coast the lines reach, in Canvas units (issue 921). Above 0 the
+    /// lines hug the coast: a row draws wherever the water's stretched distance to land,
+    /// √((dx / length)² + (dy / hug)²), is under the row's reach, so a steep coast throws lines
+    /// straight out and a level one gets long lines lying along it. At 0, as in files saved
+    /// before it existed, a line starts where a row crosses the coast.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub hug: f64,
+    /// How much a hugging row's reach rises and falls along its length, from 0 (steady) to 1,
+    /// breaking long lines on a level coast into overlapping strokes. Files saved before it
+    /// existed have 0.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub wobble: f64,
 }
 
 fn is_zero(value: &f64) -> bool {
@@ -158,6 +181,8 @@ impl Default for ShoreLines {
             variation: 0.0,
             length_spread: 0.0,
             seed: 0,
+            hug: 0.0,
+            wobble: 0.0,
         }
     }
 }
@@ -277,6 +302,7 @@ impl ShoreStyle {
                 width: 30.0,
                 color: Color::rgba(0x8a, 0x64, 0x38, 0x80),
                 falloff: 0.8,
+                bands: 0,
             },
             glow: ShoreGlow {
                 width: 36.0,
@@ -308,6 +334,7 @@ impl ShoreStyle {
                 width: 18.0,
                 color: Color::rgba(0x8a, 0x6a, 0x38, 0x70),
                 falloff: 0.0,
+                bands: 0,
             },
             glow: ShoreGlow::default(),
             lines: ShoreLines::default(),
@@ -334,6 +361,7 @@ impl ShoreStyle {
                 width: 24.0,
                 color: Color::rgba(0xa8, 0xd8, 0xea, 0xb0),
                 falloff: 0.0,
+                bands: 0,
             },
             glow: ShoreGlow::default(),
             lines: ShoreLines::default(),
@@ -351,6 +379,7 @@ impl ShoreStyle {
                 width: 8.0,
                 color: Color::rgba(0x2a, 0x5a, 0x7a, 0x60),
                 falloff: 0.0,
+                bands: 0,
             },
             ..Self::lake_default()
         }
@@ -380,39 +409,43 @@ impl ShoreStyle {
         }
     }
 
-    /// An inked look for Landmasses on a parchment sea, after Wonderdraft's default coast: a
-    /// firm dark brown outline, a strong brown shade that darkens the land well inside the
-    /// coast, a pale mint glow over the water and thick, short, well-spaced dark hatching beside
-    /// the coast, heavier than the outline. No ripples or wave marks.
+    /// An inked look for Landmasses on a parchment sea, after Wonderdraft's default coast
+    /// (issue 921): a thin dark outline, a brown shade that darkens the land inside the coast in
+    /// six flat steps, a wide pale mint glow over the water, and dark water lines that hug the
+    /// coast, standing straight out from steep coasts and lying long along level ones. No
+    /// ripples or wave marks.
     pub fn inked() -> Self {
         Self {
             outline: ShoreOutline {
-                width: 2.0,
-                color: Color::rgb(0x3a, 0x2e, 0x20),
+                width: 1.7,
+                color: Color::rgb(0x4a, 0x42, 0x32),
             },
             ripples: ShoreRipples {
                 count: 0,
                 ..Self::landmass_waves().ripples
             },
             shading: ShoreShading {
-                width: 30.0,
-                color: Color::rgba(0x6a, 0x54, 0x36, 0x98),
-                falloff: 0.0,
+                width: 28.0,
+                color: Color::rgba(0x7d, 0x6a, 0x50, 0x91),
+                falloff: 0.45,
+                bands: 6,
             },
             glow: ShoreGlow {
-                width: 38.0,
-                color: Color::rgba(0x88, 0xbe, 0xac, 0xb0),
-                falloff: 0.0,
+                width: 45.0,
+                color: Color::rgba(0x9c, 0xc6, 0xb6, 0xd1),
+                falloff: 0.4,
             },
             lines: ShoreLines {
-                spacing: 7.0,
-                length: 34.0,
-                width: 2.6,
-                color: Color::rgba(0x34, 0x2a, 0x1e, 0xf0),
-                taper: 0.3,
-                variation: 0.6,
-                length_spread: 0.3,
+                spacing: 8.5,
+                length: 47.0,
+                width: 3.2,
+                color: Color::rgba(0x2e, 0x2a, 0x20, 0xbd),
+                taper: 0.5,
+                variation: 0.75,
+                length_spread: 0.5,
                 seed: 1,
+                hug: 29.5,
+                wobble: 0.75,
             },
             // Off, with a matching colour and size for when someone turns them on.
             waves: ShoreWaves {
@@ -512,6 +545,10 @@ impl ShoreStyle {
             })
             .or_else(|| unit_problem("the shading falloff", self.shading.falloff))
             .or_else(|| unit_problem("the glow falloff", self.glow.falloff))
+            .or_else(|| {
+                (self.shading.bands > MAX_SHADING_BANDS)
+                    .then(|| format!("the shading can have at most {MAX_SHADING_BANDS} bands"))
+            })
             .or_else(|| self.lines.problem())
             .or_else(|| self.waves.problem())
             .or_else(|| {
@@ -576,6 +613,8 @@ impl ShoreLines {
             .or_else(|| unit("taper", self.taper))
             .or_else(|| unit("variation", self.variation))
             .or_else(|| unit("length spread", self.length_spread))
+            .or_else(|| reach("hug", self.hug, MAX_REACH))
+            .or_else(|| unit("wobble", self.wobble))
             .or_else(|| {
                 (!(self.spacing.is_finite()
                     && (MIN_LINE_SPACING..=MAX_REACH).contains(&self.spacing)))

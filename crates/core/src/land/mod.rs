@@ -10,6 +10,7 @@ use geo::{BooleanOps, Buffer, Intersects, LineString, Orient, Simplify, buffer::
 use crate::geometry::{MultiPolygon, Point, Polygon};
 
 mod brush;
+mod hugging_lines;
 mod keep_coast;
 mod local_cut;
 mod nodes;
@@ -22,6 +23,7 @@ pub use brush::{
     BrushStroke, MAX_IRREGULARITY, brush_command, brush_region, irregular_region, lasso_region,
     preview_area, simplify_tolerance, stroke_region, water_command,
 };
+pub use hugging_lines::{InkLine, InkPoint, MAX_INK_POINTS, hugging_lines};
 pub use nodes::{NodeEditError, delete_nodes, insert_node, move_nodes, signed_area};
 pub use shore_lines::{DrawnLine, MAX_LINE_ROWS, ShoreLine, hand_drawn, shore_lines};
 pub use wave_marks::{MAX_WAVE_MARKS, WaveMark, wave_marks};

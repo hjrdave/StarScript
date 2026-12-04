@@ -40,7 +40,7 @@ fn the_starter_template_is_a_ready_group_stack() {
 fn the_starter_template_sets_the_map_wide_defaults() {
     let map = MapTemplate::starter().unwrap().new_map(canvas());
     let defaults = map.defaults();
-    assert_eq!(defaults.land_fill, Color::rgb(0xfd, 0xe9, 0xc6));
+    assert_eq!(defaults.land_fill, Color::rgb(0xf3, 0xd9, 0xb0));
     assert!(defaults.shore.same_look(&ShoreStyle::inked()));
     assert_eq!(defaults.lake_shore, ShoreStyle::lake_default());
     assert_eq!(defaults.roughness, Default::default());
@@ -86,7 +86,7 @@ fn a_template_can_set_the_land_colour() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/templates/starter.json"),
     )
     .unwrap()
-    .replace("#fde9c6", "#102030");
+    .replace("#f3d9b0", "#102030");
     let map = MapTemplate::parse(&text).unwrap().new_map(canvas());
     assert_eq!(map.defaults().land_fill, Color::rgb(0x10, 0x20, 0x30));
 }
@@ -198,12 +198,12 @@ fn bad_templates_are_refused() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/templates/starter.json"),
     )
     .unwrap();
-    let newer = starter.replace("\"1.28\"", "\"2.0\"");
+    let newer = starter.replace("\"1.31\"", "\"2.0\"");
     assert!(matches!(
         MapTemplate::parse(&newer),
         Err(TemplateError::UnsupportedVersion { .. })
     ));
-    let garbled = starter.replace("\"1.28\"", "\"one\"");
+    let garbled = starter.replace("\"1.31\"", "\"one\"");
     assert!(matches!(
         MapTemplate::parse(&garbled),
         Err(TemplateError::BadVersion(_))
@@ -388,12 +388,16 @@ fn the_parchment_template_is_the_inked_shore_on_textured_parchment() {
         defaults.shore.changed_from_preset(ShoreKind::Landmass),
         None
     );
-    // Pale parchment land, Mottled with soft, small blotches and no grain (issue 915).
-    assert_eq!(defaults.land_fill, Color::rgb(0xfd, 0xe9, 0xc6));
+    // Parchment land, Mottled as soft clouds with no grain (issues 915, 921).
+    assert_eq!(defaults.land_fill, Color::rgb(0xf3, 0xd9, 0xb0));
     assert_eq!(defaults.fill_style.grain, None);
-    let mottle = defaults.fill_style.mottle.as_ref().unwrap();
-    let plain = FillStyle::LANDMASS_DEFAULT;
-    assert!(mottle.scale < plain.mottle.as_ref().unwrap().scale);
+    assert_eq!(defaults.fill_style, FillStyle::LANDMASS_DEFAULT);
+    assert!(
+        defaults
+            .fill_style
+            .mottle
+            .is_some_and(|mottle| mottle.cloudy)
+    );
     assert_eq!(defaults.fill_style.problem(), None);
     // A parchment sea, not blue water, with a paper grain and warm, aged edges.
     let water = inked.background().water;

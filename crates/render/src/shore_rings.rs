@@ -11,6 +11,15 @@ use starscript_core::{Affine, Id, MultiPolygon, ShoreStyle, land};
 /// How many stretches the inward glow fades in, one between each ring and the next.
 pub(crate) const SHADING_BANDS: u32 = 6;
 
+/// How many stretches `shore`'s shading fades in: its own band count when it is banded (each
+/// stretch then one flat strength), else [`SHADING_BANDS`].
+pub(crate) fn shading_bands(shore: &ShoreStyle) -> u32 {
+    match shore.shading.bands {
+        0 => SHADING_BANDS,
+        bands => bands.min(starscript_core::MAX_SHADING_BANDS),
+    }
+}
+
 /// How many stretches the outward glow fades in, one between each ring and the next.
 pub(crate) const GLOW_BANDS: u32 = 10;
 
@@ -74,9 +83,10 @@ pub(crate) fn shading_rings(shore: &ShoreStyle, rounded: bool) -> Vec<RingKey> {
     if shading.width <= 0.0 || shading.color.a == 0 {
         return Vec::new();
     }
-    let gap = shading.width / f64::from(SHADING_BANDS);
+    let bands = shading_bands(shore);
+    let gap = shading.width / f64::from(bands);
     if !rounded {
-        return (0..SHADING_BANDS)
+        return (0..bands)
             .map(|k| RingKey::plain(-gap * (f64::from(k) + 0.5)))
             .collect();
     }
@@ -84,7 +94,7 @@ pub(crate) fn shading_rings(shore: &ShoreStyle, rounded: bool) -> Vec<RingKey> {
         distance: -gap,
         back: gap,
     })
-    .chain((1..=SHADING_BANDS).map(|k| RingKey::plain(-gap * f64::from(k))))
+    .chain((1..=bands).map(|k| RingKey::plain(-gap * f64::from(k))))
     .collect()
 }
 

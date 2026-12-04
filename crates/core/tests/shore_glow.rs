@@ -152,6 +152,8 @@ fn the_map_wide_default_and_a_landmass_override_survive_the_file() {
             variation: 0.4,
             length_spread: 0.6,
             seed: 11,
+            hug: 0.0,
+            wobble: 0.0,
         },
         ..ShoreStyle::landmass_default()
     };

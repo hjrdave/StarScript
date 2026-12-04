@@ -92,9 +92,10 @@ input_file: crates/core/tests/scripts/transactions.json
           "defaults": {
             "fill_style": {
               "mottle": {
-                "color": "#dcc69c",
-                "contrast": 0.3,
-                "scale": 400.0,
+                "cloudy": true,
+                "color": "#dcb98a",
+                "contrast": 0.38,
+                "scale": 480.0,
                 "seed": 1
               }
             },
@@ -144,23 +145,25 @@ input_file: crates/core/tests/scripts/transactions.json
             },
             "shore": {
               "glow": {
-                "color": "#88beacb0",
-                "falloff": 0.0,
-                "width": 38.0
+                "color": "#9cc6b6d1",
+                "falloff": 0.4,
+                "width": 45.0
               },
               "lines": {
-                "color": "#342a1ef0",
-                "length": 34.0,
-                "length_spread": 0.3,
+                "color": "#2e2a20bd",
+                "hug": 29.5,
+                "length": 47.0,
+                "length_spread": 0.5,
                 "seed": 1,
-                "spacing": 7.0,
-                "taper": 0.3,
-                "variation": 0.6,
-                "width": 2.6
+                "spacing": 8.5,
+                "taper": 0.5,
+                "variation": 0.75,
+                "width": 3.2,
+                "wobble": 0.75
               },
               "outline": {
-                "color": "#3a2e20",
-                "width": 2.0
+                "color": "#4a4232",
+                "width": 1.7
               },
               "preset": "Inked",
               "ripples": {
@@ -171,8 +174,10 @@ input_file: crates/core/tests/scripts/transactions.json
                 "width": 1.5
               },
               "shading": {
-                "color": "#6a543698",
-                "width": 30.0
+                "bands": 6,
+                "color": "#7d6a5091",
+                "falloff": 0.45,
+                "width": 28.0
               },
               "waves": {
                 "color": "#3a3024b0",
@@ -275,9 +280,10 @@ input_file: crates/core/tests/scripts/transactions.json
           "defaults": {
             "fill_style": {
               "mottle": {
-                "color": "#dcc69c",
-                "contrast": 0.3,
-                "scale": 400.0,
+                "cloudy": true,
+                "color": "#dcb98a",
+                "contrast": 0.38,
+                "scale": 480.0,
                 "seed": 1
               }
             },
@@ -327,23 +333,25 @@ input_file: crates/core/tests/scripts/transactions.json
             },
             "shore": {
               "glow": {
-                "color": "#88beacb0",
-                "falloff": 0.0,
-                "width": 38.0
+                "color": "#9cc6b6d1",
+                "falloff": 0.4,
+                "width": 45.0
               },
               "lines": {
-                "color": "#342a1ef0",
-                "length": 34.0,
-                "length_spread": 0.3,
+                "color": "#2e2a20bd",
+                "hug": 29.5,
+                "length": 47.0,
+                "length_spread": 0.5,
                 "seed": 1,
-                "spacing": 7.0,
-                "taper": 0.3,
-                "variation": 0.6,
-                "width": 2.6
+                "spacing": 8.5,
+                "taper": 0.5,
+                "variation": 0.75,
+                "width": 3.2,
+                "wobble": 0.75
               },
               "outline": {
-                "color": "#3a2e20",
-                "width": 2.0
+                "color": "#4a4232",
+                "width": 1.7
               },
               "preset": "Inked",
               "ripples": {
@@ -354,8 +362,10 @@ input_file: crates/core/tests/scripts/transactions.json
                 "width": 1.5
               },
               "shading": {
-                "color": "#6a543698",
-                "width": 30.0
+                "bands": 6,
+                "color": "#7d6a5091",
+                "falloff": 0.45,
+                "width": 28.0
               },
               "waves": {
                 "color": "#3a3024b0",
@@ -427,9 +437,10 @@ input_file: crates/core/tests/scripts/transactions.json
           "defaults": {
             "fill_style": {
               "mottle": {
-                "color": "#dcc69c",
-                "contrast": 0.3,
-                "scale": 400.0,
+                "cloudy": true,
+                "color": "#dcb98a",
+                "contrast": 0.38,
+                "scale": 480.0,
                 "seed": 1
               }
             },
@@ -479,23 +490,25 @@ input_file: crates/core/tests/scripts/transactions.json
             },
             "shore": {
               "glow": {
-                "color": "#88beacb0",
-                "falloff": 0.0,
-                "width": 38.0
+                "color": "#9cc6b6d1",
+                "falloff": 0.4,
+                "width": 45.0
               },
               "lines": {
-                "color": "#342a1ef0",
-                "length": 34.0,
-                "length_spread": 0.3,
+                "color": "#2e2a20bd",
+                "hug": 29.5,
+                "length": 47.0,
+                "length_spread": 0.5,
                 "seed": 1,
-                "spacing": 7.0,
-                "taper": 0.3,
-                "variation": 0.6,
-                "width": 2.6
+                "spacing": 8.5,
+                "taper": 0.5,
+                "variation": 0.75,
+                "width": 3.2,
+                "wobble": 0.75
               },
               "outline": {
-                "color": "#3a2e20",
-                "width": 2.0
+                "color": "#4a4232",
+                "width": 1.7
               },
               "preset": "Inked",
               "ripples": {
@@ -506,8 +519,10 @@ input_file: crates/core/tests/scripts/transactions.json
                 "width": 1.5
               },
               "shading": {
-                "color": "#6a543698",
-                "width": 30.0
+                "bands": 6,
+                "color": "#7d6a5091",
+                "falloff": 0.45,
+                "width": 28.0
               },
               "waves": {
                 "color": "#3a3024b0",
@@ -611,9 +626,10 @@ input_file: crates/core/tests/scripts/transactions.json
     "defaults": {
       "fill_style": {
         "mottle": {
-          "color": "#dcc69c",
-          "contrast": 0.3,
-          "scale": 400.0,
+          "cloudy": true,
+          "color": "#dcb98a",
+          "contrast": 0.38,
+          "scale": 480.0,
           "seed": 1
         }
       },
@@ -663,23 +679,25 @@ input_file: crates/core/tests/scripts/transactions.json
       },
       "shore": {
         "glow": {
-          "color": "#88beacb0",
-          "falloff": 0.0,
-          "width": 38.0
+          "color": "#9cc6b6d1",
+          "falloff": 0.4,
+          "width": 45.0
         },
         "lines": {
-          "color": "#342a1ef0",
-          "length": 34.0,
-          "length_spread": 0.3,
+          "color": "#2e2a20bd",
+          "hug": 29.5,
+          "length": 47.0,
+          "length_spread": 0.5,
           "seed": 1,
-          "spacing": 7.0,
-          "taper": 0.3,
-          "variation": 0.6,
-          "width": 2.6
+          "spacing": 8.5,
+          "taper": 0.5,
+          "variation": 0.75,
+          "width": 3.2,
+          "wobble": 0.75
         },
         "outline": {
-          "color": "#3a2e20",
-          "width": 2.0
+          "color": "#4a4232",
+          "width": 1.7
         },
         "preset": "Inked",
         "ripples": {
@@ -690,8 +708,10 @@ input_file: crates/core/tests/scripts/transactions.json
           "width": 1.5
         },
         "shading": {
-          "color": "#6a543698",
-          "width": 30.0
+          "bands": 6,
+          "color": "#7d6a5091",
+          "falloff": 0.45,
+          "width": 28.0
         },
         "waves": {
           "color": "#3a3024b0",

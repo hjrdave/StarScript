@@ -19,7 +19,7 @@ use crate::color::ColorExt as _;
 use crate::paint::PaintLayer;
 use crate::profile::{self, Stage};
 use crate::shore_rings::{
-    GLOW_BANDS, RingKey, RingStore, SHADING_BANDS, glow_rings, ripple_rings, shading_rings,
+    GLOW_BANDS, RingKey, RingStore, glow_rings, ripple_rings, shading_bands, shading_rings,
 };
 use crate::stamp::{PlacedStamp, StampDraw};
 use crate::text::{Fonts, LabelLayout, LayoutKey};
@@ -1064,7 +1064,7 @@ impl MapScene {
                     };
                     self.rings
                         .prepare(id, &outline, shore, river.is_none(), self.complete);
-                    let reach = shore.shading.width / f64::from(SHADING_BANDS);
+                    let reach = shore.shading.width / f64::from(shading_bands(shore));
                     let land = if river.is_some() {
                         Vec::new()
                     } else {
@@ -1333,15 +1333,17 @@ fn glow_groups(
     let color = glow.color.faded(opacity);
     groups.push(VectorGroup::fill(region_path(coast), color, FillRule::EvenOdd).with_effect());
     let strength = |k: usize| falloff_strength(glow.falloff, k as f64 / f64::from(GLOW_BANDS));
-    gradient_groups(&rings, strength, color, groups);
+    gradient_groups(&rings, strength, false, color, groups);
 }
 
 /// The fills between each ring of `rings` and the next, the first ring's points at strength
-/// 1, the next ring's at `strength(1)` and so on. A fill next to a ring still being computed,
-/// with nothing to stand in for it, is left out for now.
+/// 1, the next ring's at `strength(1)` and so on. `stepped`, each fill is instead flat at the
+/// strength of its nearer ring. A fill next to a ring still being computed, with nothing to
+/// stand in for it, is left out for now.
 fn gradient_groups(
     rings: &[Option<Arc<MultiPolygon>>],
     strength: impl Fn(usize) -> f64,
+    stepped: bool,
     color: Color,
     groups: &mut Vec<VectorGroup>,
 ) {
@@ -1349,7 +1351,12 @@ fn gradient_groups(
         let [Some(near), Some(far)] = pair else {
             continue;
         };
-        let path = shaded_path(&[(near, strength(k)), (far, strength(k + 1))]);
+        let far_strength = if stepped {
+            strength(k)
+        } else {
+            strength(k + 1)
+        };
+        let path = shaded_path(&[(near, strength(k)), (far, far_strength)]);
         groups.push(
             VectorGroup {
                 shapes: vec![VectorShape {
@@ -1405,6 +1412,10 @@ fn line_groups(
 ) {
     let lines = &shore.lines;
     if lines.length <= 0.0 || lines.width <= 0.0 || lines.color.a == 0 {
+        return;
+    }
+    if lines.hug > 0.0 {
+        ink_groups(&land::hugging_lines(outline, lines), lines, opacity, groups);
         return;
     }
     let found = land::shore_lines(outline, lines.spacing, lines.length);
@@ -1539,6 +1550,54 @@ fn hand_drawn_groups(
     }
 }
 
+/// How many strengths the ink of hugging water lines is drawn in. One fill has one colour,
+/// so a line's ink steps between them; at 16 the steps don't show.
+const INK_LEVELS: usize = 16;
+
+/// Water lines that hug the coast (issue 921): each stretch between neighbouring points of a
+/// line is a quad, as wide as the line is there, filled with the ink of its middle, rounded to
+/// one of [`INK_LEVELS`] strengths. A level's quads are one fill.
+fn ink_groups(
+    drawn: &[land::InkLine],
+    lines: &starscript_core::ShoreLines,
+    opacity: f32,
+    groups: &mut Vec<VectorGroup>,
+) {
+    let mut builders: Vec<Option<lyon::path::path::Builder>> =
+        (0..INK_LEVELS).map(|_| None).collect();
+    for line in drawn {
+        let y = line.y;
+        for pair in line.points.windows(2) {
+            let [p, q] = [pair[0], pair[1]];
+            let level = ((p.strength + q.strength) / 2.0 * INK_LEVELS as f64).round() as usize;
+            let Some(slot) = level.checked_sub(1).and_then(|k| builders.get_mut(k)) else {
+                continue;
+            };
+            let builder = slot.get_or_insert_with(Path::builder);
+            let (hp, hq) = (lines.width * 0.5 * p.width, lines.width * 0.5 * q.width);
+            builder.begin(point(p.x as f32, (y - hp) as f32));
+            builder.line_to(point(q.x as f32, (y - hq) as f32));
+            builder.line_to(point(q.x as f32, (y + hq) as f32));
+            builder.line_to(point(p.x as f32, (y + hp) as f32));
+            builder.close();
+        }
+    }
+    for (k, builder) in builders.into_iter().enumerate() {
+        let Some(builder) = builder else {
+            continue;
+        };
+        let strength = (k + 1) as f64 / INK_LEVELS as f64;
+        groups.push(
+            VectorGroup::fill(
+                builder.build(),
+                faded(lines.color, strength).faded(opacity),
+                FillRule::NonZero,
+            )
+            .with_effect(),
+        );
+    }
+}
+
 /// Lines stepping outward from the coast, each fainter than the last.
 fn ripple_groups(
     ring: &mut impl FnMut(RingKey) -> Option<Arc<MultiPolygon>>,
@@ -1586,10 +1645,11 @@ fn shading_groups(
     if keys.is_empty() {
         return;
     }
-    let strength = |k: f64| falloff_strength(shading.falloff, k / f64::from(SHADING_BANDS));
+    let bands = shading_bands(shore);
+    let strength = |k: f64| falloff_strength(shading.falloff, k / f64::from(bands));
     let color = shading.color.faded(opacity);
     if river {
-        let band = shading.width / f64::from(SHADING_BANDS);
+        let band = shading.width / f64::from(bands);
         for (k, key) in keys.into_iter().enumerate() {
             let Some(ring) = ring(key) else {
                 continue;
@@ -1617,7 +1677,9 @@ fn shading_groups(
     if coast.is_empty() {
         return;
     }
-    gradient_groups(&rings, |k| strength(k as f64), color, groups);
+    // Banded, each stretch is one flat strength (issue 921).
+    let stepped = shading.bands > 0;
+    gradient_groups(&rings, |k| strength(k as f64), stepped, color, groups);
 }
 
 /// The land of `land` (fill paths) outside `ring`, filled with `color`: a group whose first
@@ -2435,7 +2497,7 @@ mod tests {
         };
         let (glow, shading) = fills(&style);
         assert_eq!(glow.len(), GLOW_BANDS as usize);
-        assert_eq!(shading.len(), SHADING_BANDS as usize);
+        assert_eq!(shading.len(), crate::shore_rings::SHADING_BANDS as usize);
         for fills in [&glow, &shading] {
             // Full at the coast, nothing at the far edge, and each fill starts where the one
             // before it ends.
@@ -2496,6 +2558,69 @@ mod tests {
         assert_ne!(effect_shapes(&style), first);
     }
 
+    /// Issue 921: a banded Inner shade is flat fills, one per band, each at the strength of
+    /// its coast side, stepping down from full at the coast.
+    #[test]
+    fn a_banded_inner_shade_steps_down_in_flat_fills() {
+        let (mut map, lands) = map_with_land();
+        let mut style = glow_and_lines();
+        style.shading.width = 24.0;
+        style.shading.bands = 4;
+        map.execute(&Command::SetShore {
+            ids: vec![lands[1]],
+            shore: Some(style.clone()),
+        })
+        .unwrap();
+        let content = MapScene::new(Fonts::bundled()).content(&map, &mut RoughnessCache::new());
+        let shading = gradients(&content, lands[1], style.shading.color);
+        assert_eq!(shading.len(), 4);
+        assert!(shading.iter().all(|fill| fill.len() == 1), "{shading:?}");
+        assert_eq!(shading[0][0], 1.0);
+        assert!(shading.windows(2).all(|w| w[1][0] < w[0][0]), "{shading:?}");
+    }
+
+    /// Issue 921: hugging water lines are filled quads at a few ink levels, never strokes; the
+    /// same seed draws the same lines and another seed other ones.
+    #[test]
+    fn hugging_lines_are_filled_at_ink_levels() {
+        let (mut map, lands) = map_with_land();
+        let mut style = ShoreStyle::inked();
+        style.shading.width = 0.0;
+        style.glow.width = 0.0;
+        style.lines.color.a = 255;
+        let mut ink = |style: &ShoreStyle| {
+            map.execute(&Command::SetShore {
+                ids: vec![lands[1]],
+                shore: Some(style.clone()),
+            })
+            .unwrap();
+            let content = MapScene::new(Fonts::bundled()).content(&map, &mut RoughnessCache::new());
+            content
+                .groups()
+                .iter()
+                .filter(|g| g.object.is_some_and(|o| o.id == lands[1]) && g.effect)
+                .flat_map(|g| g.shapes.iter())
+                .filter(|s| {
+                    let ink = style.lines.color;
+                    (s.color.r, s.color.g, s.color.b) == (ink.r, ink.g, ink.b)
+                })
+                .map(|s| {
+                    assert!(matches!(s.paint, Paint::Fill(_)), "filled, not stroked");
+                    (s.color.a, format!("{:?}", s.path))
+                })
+                .collect::<Vec<_>>()
+        };
+        let first = ink(&style);
+        assert!(!first.is_empty() && first.len() <= INK_LEVELS);
+        assert!(
+            first.windows(2).all(|w| w[0].0 < w[1].0),
+            "one fill per level"
+        );
+        assert_eq!(ink(&style), first);
+        style.lines.seed = 2;
+        assert_ne!(ink(&style), first);
+    }
+
     /// Issue #636: only hand-drawn lines fade smoothly. Plain lines (no taper and no
     /// variation) are still three strokes at [`LINE_FADE`]'s strengths, and
     /// hand-drawn ink fades from full at the coast, slice by slice, with no slice brighter
@@ -2530,9 +2655,11 @@ mod tests {
             .collect();
         assert_eq!(strokes, expected);
 
-        // Opaque ink, so the fade alone sets each slice's alpha.
+        // Opaque ink, so the fade alone sets each slice's alpha; lines that cross the coast,
+        // not hugging ones.
         let mut hand = ShoreStyle::inked();
         hand.lines.color.a = 255;
+        hand.lines.hug = 0.0;
         let slices = line_colors(&hand);
         assert_eq!(slices.len(), HAND_SLICES);
         assert!(
