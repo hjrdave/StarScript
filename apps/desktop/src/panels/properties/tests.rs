@@ -199,24 +199,23 @@ fn fill_style_of(editor: &Editor, id: Id) -> starscript_core::FillStyle {
 #[test]
 fn a_landmass_override_can_be_cleared_back_to_the_map_default() {
     let (mut fixture, _, island) = fixture();
-    let grained = starscript_core::FillStyle {
-        grain: Some(starscript_core::Grain::DEFAULT),
-        mottle: None,
-        texture: None,
+    let mottled = starscript_core::FillStyle {
+        mottle: Some(starscript_core::Mottle::DEFAULT),
+        ..starscript_core::FillStyle::FLAT
     };
     assert!(
         fixture
             .editor
             .run(Command::SetDefaultFillStyle {
-                style: grained.clone()
+                style: mottled.clone()
             })
             .is_ok()
     );
     fixture.editor.select(vec![island]);
     let mut harness = harness(fixture);
     open_tab(&mut harness, "Fill");
-    // Following the default: the default's grain shows, and there is nothing to clear.
-    harness.get_by_label("Grain amount");
+    // Following the default: the default's mottle shows, and there is nothing to clear.
+    harness.get_by_label("Mottle scale");
     assert!(harness.query_by_label("Use Map default").is_none());
 
     // Switching to Flat is an override, not a change to the default.
@@ -224,17 +223,17 @@ fn a_landmass_override_can_be_cleared_back_to_the_map_default() {
     harness.run();
     let editor = &harness.state().editor;
     assert!(fill_style_of(editor, island).is_flat());
-    assert_eq!(editor.map().defaults().fill_style, grained);
+    assert_eq!(editor.map().defaults().fill_style, mottled);
 
     harness.get_by_label("Use Map default").click();
     harness.run();
     let editor = &harness.state().editor;
-    assert_eq!(fill_style_of(editor, island), grained);
+    assert_eq!(fill_style_of(editor, island), mottled);
     assert_eq!(editor.undo_label(), Some("Change Fill Style"));
     assert!(harness.query_by_label("Use Map default").is_none());
 }
 
-/// Whether the thumbnail button `name` (a finish or a texture) is ringed as the one picked.
+/// Whether the finish button `name` is ringed as the one picked.
 fn finish_picked(harness: &Harness<'static, Fixture>, name: &str) -> bool {
     harness
         .get_by_role_and_label(egui::accesskit::Role::RadioButton, name)
@@ -243,47 +242,43 @@ fn finish_picked(harness: &Harness<'static, Fixture>, name: &str) -> bool {
         == Some(egui::accesskit::Toggled::True)
 }
 
+/// Issue 915: the Finish row is Flat and Mottled, with no Grain and no texture row.
 #[test]
-fn a_landmass_fill_finish_is_one_switch_of_flat_grain_and_mottled() {
+fn a_landmass_fill_finish_is_one_switch_of_flat_and_mottled() {
     let (mut fixture, _, island) = fixture();
+    install_test_pack(&mut fixture.editor, false);
     fixture.editor.select(vec![island]);
     let mut harness = harness(fixture);
     open_tab(&mut harness, "Fill");
     // Flat to begin with, and no fields.
     assert!(finish_picked(&harness, "Flat"));
-    assert!(harness.query_by_label("Grain amount").is_none());
+    assert!(!finish_picked(&harness, "Mottled"));
     assert!(harness.query_by_label("Mottle scale").is_none());
+    // Grain and the installed pack's textures are not offered.
+    for label in [
+        "Grain",
+        "Grain amount",
+        "None",
+        "Parchment",
+        "Texture amount",
+    ] {
+        assert!(harness.query_by_label(label).is_none(), "{label}");
+    }
 
-    harness.get_by_label("Grain").click();
+    harness.get_by_label("Mottled").click();
     harness.run();
     let editor = &harness.state().editor;
     assert_eq!(
         fill_style_of(editor, island),
-        starscript_core::FillStyle {
-            grain: Some(starscript_core::Grain::DEFAULT),
-            mottle: None,
-            texture: None,
-        }
-    );
-    assert_eq!(editor.undo_label(), Some("Change Fill Style"));
-    assert!(finish_picked(&harness, "Grain"));
-    harness.get_by_label("Grain amount");
-    harness.get_by_label("Grain size");
-    assert!(harness.query_by_label("Mottle scale").is_none());
-
-    // Mottled turns the grain off.
-    harness.get_by_label("Mottled").click();
-    harness.run();
-    assert_eq!(
-        fill_style_of(&harness.state().editor, island),
         starscript_core::FillStyle {
             grain: None,
             mottle: Some(starscript_core::Mottle::DEFAULT),
             texture: None,
         }
     );
+    assert_eq!(editor.undo_label(), Some("Change Fill Style"));
     assert!(finish_picked(&harness, "Mottled"));
-    assert!(harness.query_by_label("Grain amount").is_none());
+    harness.get_by_label("Mottle colour");
     harness.get_by_label("Mottle scale");
     harness.get_by_label("Mottle contrast");
     harness.get_by_label("Mottle seed");
@@ -292,10 +287,12 @@ fn a_landmass_fill_finish_is_one_switch_of_flat_grain_and_mottled() {
     harness.get_by_label("Flat").click();
     harness.run();
     assert!(fill_style_of(&harness.state().editor, island).is_flat());
+    assert!(finish_picked(&harness, "Flat"));
+    assert!(harness.query_by_label("Mottle scale").is_none());
 }
 
 #[test]
-fn a_fill_with_both_grain_and_mottle_shows_mottled_and_both_settings() {
+fn a_fill_with_both_grain_and_mottle_shows_mottled_and_flat_clears_both() {
     let (mut fixture, _, island) = fixture();
     let mut grain = starscript_core::Grain::DEFAULT;
     grain.amount = 0.3;
@@ -317,14 +314,63 @@ fn a_fill_with_both_grain_and_mottle_shows_mottled_and_both_settings() {
     let mut harness = harness(fixture);
     open_tab(&mut harness, "Fill");
     assert!(finish_picked(&harness, "Mottled"));
-    harness.get_by_label("Grain amount");
     harness.get_by_label("Mottle scale");
+    assert!(harness.query_by_label("Grain amount").is_none());
 
-    // Picking Grain keeps the grain as it was and turns the mottle off.
-    harness.get_by_label("Grain").click();
+    harness.get_by_label("Flat").click();
     harness.run();
-    let style = fill_style_of(&harness.state().editor, island);
-    assert_eq!((style.grain, style.mottle), (Some(grain), None));
+    assert!(fill_style_of(&harness.state().editor, island).is_flat());
+}
+
+/// A style saved with grain or a texture but no mottle (before issue 915) shows Flat, and
+/// picking Mottled replaces it, clearing the grain and the texture.
+#[test]
+fn a_grain_or_texture_without_a_mottle_shows_flat_and_mottled_clears_it() {
+    let asset: starscript_core::AssetRef = "test-pack/parchment".parse().unwrap();
+    let old_styles = [
+        starscript_core::FillStyle {
+            grain: Some(starscript_core::Grain::DEFAULT),
+            ..starscript_core::FillStyle::FLAT
+        },
+        starscript_core::FillStyle {
+            texture: Some(starscript_core::FillTexture::new(asset)),
+            ..starscript_core::FillStyle::FLAT
+        },
+    ];
+    for old in old_styles {
+        let (mut fixture, _, island) = fixture();
+        install_test_pack(&mut fixture.editor, false);
+        assert!(
+            fixture
+                .editor
+                .run(Command::SetFillStyle {
+                    ids: vec![island],
+                    style: Some(old.clone()),
+                })
+                .is_ok()
+        );
+        fixture.editor.select(vec![island]);
+        let mut harness = harness(fixture);
+        open_tab(&mut harness, "Fill");
+        assert!(finish_picked(&harness, "Flat"), "{old:?}");
+        for label in ["Grain amount", "Texture amount", "Mottle scale"] {
+            assert!(harness.query_by_label(label).is_none(), "{label}");
+        }
+        // Flat is already picked: clicking it leaves the old style as it was.
+        harness.get_by_label("Flat").click();
+        harness.run();
+        assert_eq!(fill_style_of(&harness.state().editor, island), old);
+
+        harness.get_by_label("Mottled").click();
+        harness.run();
+        assert_eq!(
+            fill_style_of(&harness.state().editor, island),
+            starscript_core::FillStyle {
+                mottle: Some(starscript_core::Mottle::DEFAULT),
+                ..starscript_core::FillStyle::FLAT
+            }
+        );
+    }
 }
 
 #[test]
@@ -633,7 +679,7 @@ fn a_lake_has_no_fill_style() {
     let mut harness = harness(fixture);
     open_tab(&mut harness, "Fill");
     harness.get_by_label("Fill colour");
-    for label in ["Flat", "Grain", "Mottled"] {
+    for label in ["Flat", "Mottled"] {
         assert!(harness.query_by_label(label).is_none(), "{label}");
     }
 }
@@ -1010,10 +1056,10 @@ fn the_land_brush_edits_the_landmass_it_paints_into() {
     let name = node_name(harness.state().editor.map(), island);
     assert!(harness.query_by_label(&name).is_none(), "{name}");
     open_tab(&mut harness, "Fill");
-    harness.get_by_label("Grain").click();
+    harness.get_by_label("Mottled").click();
     harness.run();
     let editor = &harness.state().editor;
-    assert!(fill_style_of(editor, island).grain.is_some());
+    assert!(fill_style_of(editor, island).mottle.is_some());
     assert_eq!(editor.undo_label(), Some("Change Fill Style"));
     // Still painting, with the Landmass still the one a stroke adds to.
     assert_eq!(editor.active_tool, ToolId::LandBrush);
@@ -1391,9 +1437,10 @@ fn a_landmass_opens_on_the_shore_tab_and_each_tab_holds_its_settings() {
     }
 
     open_tab(&mut harness, "Fill");
-    for label in ["Fill colour", "Flat", "Grain", "Mottled"] {
+    for label in ["Fill colour", "Flat", "Mottled"] {
         harness.get_by_label(label);
     }
+    assert!(harness.query_by_label("Grain").is_none());
     assert!(harness.query_by_label("Outline width").is_none());
 
     open_tab(&mut harness, "Shape");
@@ -2853,77 +2900,6 @@ fn the_map_panel_tabs_fit_down_to_the_sidebar_minimum() {
 }
 
 #[test]
-fn a_landmass_texture_is_picked_and_cleared() {
-    let (mut fixture, _, island) = fixture();
-    install_test_pack(&mut fixture.editor, false);
-    fixture.editor.select(vec![island]);
-    let mut harness = harness(fixture);
-    open_tab(&mut harness, "Fill");
-    // No texture to begin with: None is ringed and there are no fields.
-    assert!(finish_picked(&harness, "None"));
-    assert!(!finish_picked(&harness, "Parchment"));
-    assert!(harness.query_by_label("Texture amount").is_none());
-    harness.get_by_label("Parchment").click();
-    harness.run();
-    let editor = &harness.state().editor;
-    let texture = fill_style_of(editor, island).texture.expect("a texture");
-    assert_eq!(texture.asset.to_string(), "test-pack/parchment");
-    assert_eq!(texture.amount, 0.5);
-    assert_eq!(editor.undo_label(), Some("Change Fill Style"));
-    assert!(finish_picked(&harness, "Parchment"));
-    assert!(!finish_picked(&harness, "None"));
-    harness.get_by_label("Texture amount");
-    harness.get_by_label("Texture scale");
-
-    // None goes back to a flat fill.
-    harness.get_by_label("None").click();
-    harness.run();
-    assert!(fill_style_of(&harness.state().editor, island).is_flat());
-    assert!(finish_picked(&harness, "None"));
-}
-
-#[test]
-fn picking_another_texture_keeps_its_amount_and_scale() {
-    let (mut fixture, _, island) = fixture();
-    install_test_pack(&mut fixture.editor, false);
-    // A texture from a pack that isn't installed, with its own Amount and Scale.
-    let missing: starscript_core::AssetRef = "gone-pack/sand".parse().unwrap();
-    let set = starscript_core::FillTexture {
-        amount: 0.3,
-        scale: 64.0,
-        ..starscript_core::FillTexture::new(missing.clone())
-    };
-    assert!(
-        fixture
-            .editor
-            .run(Command::SetFillStyle {
-                ids: vec![island],
-                style: Some(starscript_core::FillStyle {
-                    texture: Some(set),
-                    ..starscript_core::FillStyle::FLAT
-                }),
-            })
-            .is_ok()
-    );
-    fixture.editor.select(vec![island]);
-    let mut harness = harness(fixture);
-    open_tab(&mut harness, "Fill");
-    // It still shows, ringed, under its Asset name.
-    assert!(finish_picked(&harness, "gone-pack/sand"));
-    assert!(!finish_picked(&harness, "None"));
-
-    harness.get_by_label("Parchment").click();
-    harness.run();
-    let texture = fill_style_of(&harness.state().editor, island)
-        .texture
-        .expect("a texture");
-    assert_eq!(texture.asset.to_string(), "test-pack/parchment");
-    assert_eq!((texture.amount, texture.scale), (0.3, 64.0));
-    // Once it is no longer set, a texture that isn't installed is not offered.
-    assert!(harness.query_by_label("gone-pack/sand").is_none());
-}
-
-#[test]
 fn clicking_the_finish_already_picked_changes_nothing() {
     let (mut fixture, _, island) = fixture();
     fixture.editor.select(vec![island]);
@@ -2939,8 +2915,10 @@ fn clicking_the_finish_already_picked_changes_nothing() {
     assert!(fill_style_of(&harness.state().editor, island).is_flat());
 }
 
+/// A Map default from before issue 915 with a texture shows Flat; a Landmass's override drops
+/// the texture, and going back to the Map default brings it back.
 #[test]
-fn a_landmass_override_keeps_the_map_default_texture_until_reset() {
+fn a_landmass_override_drops_an_old_map_default_texture_until_reset() {
     let (mut fixture, _, island) = fixture();
     install_test_pack(&mut fixture.editor, false);
     let asset: starscript_core::AssetRef = "test-pack/parchment".parse().unwrap();
@@ -2959,16 +2937,16 @@ fn a_landmass_override_keeps_the_map_default_texture_until_reset() {
     fixture.editor.select(vec![island]);
     let mut harness = harness(fixture);
     open_tab(&mut harness, "Fill");
-    // Following the default: its texture shows and there is nothing to clear.
-    harness.get_by_label("Texture amount");
+    assert!(finish_picked(&harness, "Flat"));
+    assert!(harness.query_by_label("Texture amount").is_none());
     assert!(harness.query_by_label("Use Map default").is_none());
 
-    // Grain is an override that keeps the default's texture.
-    harness.get_by_label("Grain").click();
+    harness.get_by_label("Mottled").click();
     harness.run();
     let own = fill_style_of(&harness.state().editor, island);
-    assert!(own.grain.is_some());
-    assert_eq!(own.texture, textured.texture);
+    assert!(own.mottle.is_some());
+    assert_eq!(own.texture, None);
+    assert_eq!(harness.state().editor.map().defaults().fill_style, textured);
 
     harness.get_by_label("Use Map default").click();
     harness.run();

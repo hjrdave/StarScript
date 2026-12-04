@@ -410,13 +410,12 @@ fn the_inked_template_is_the_inked_shore_on_textured_parchment() {
         defaults.shore.changed_from_preset(ShoreKind::Landmass),
         None
     );
-    // Pale parchment land with a visible paper speckle and soft, small blotches.
+    // Pale parchment land, Mottled with soft, small blotches and no grain (issue 915).
     assert_eq!(defaults.land_fill, Color::rgb(0xfd, 0xe9, 0xc6));
-    let grain = defaults.fill_style.grain.as_ref().unwrap();
+    assert_eq!(defaults.fill_style.grain, None);
     let mottle = defaults.fill_style.mottle.as_ref().unwrap();
     let starter = MapTemplate::starter().unwrap();
     let starter_fill = &starter.defaults().fill_style;
-    assert!(grain.amount > starter_fill.grain.as_ref().unwrap().amount);
     assert!(mottle.scale < starter_fill.mottle.as_ref().unwrap().scale);
     assert_eq!(defaults.fill_style.problem(), None);
     // A parchment sea, not blue water, with a paper grain and warm, aged edges.

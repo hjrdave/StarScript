@@ -3,12 +3,11 @@
 
 use eframe::egui;
 use starscript_core::{
-    AssetRef, Color, Command, FillStyle, FillTexture, Grain, Id, MAX_GRAIN_SIZE, MAX_MOTTLE_SCALE,
-    MAX_TEXTURE_SCALE, MIN_GRAIN_SIZE, MIN_MOTTLE_SCALE, MIN_TEXTURE_SCALE, Mottle, Node,
-    ObjectKind, Roughness,
+    Color, Command, FillStyle, Id, MAX_MOTTLE_SCALE, MIN_MOTTLE_SCALE, Mottle, Node, ObjectKind,
+    Roughness,
 };
 
-use super::fill_thumbnails::{self, TextureChoice};
+use super::fill_thumbnails;
 use super::{Inherit, PropertiesPanel};
 use crate::editor::Editor;
 use crate::icons::{self, Icon};
@@ -79,10 +78,10 @@ impl PropertiesPanel {
             .apply_all(editor, edit, group.label, || group.commands(apply));
     }
 
-    /// How a Landmass's fill is drawn: a row of Flat, Grain and Mottled thumbnails, the settings
-    /// of the finish picked, then the texture row. Picking a finish turns the other off. A style with both
-    /// (made before the switch) shows Mottled and the settings of both. Each scrub of a value
-    /// is one Undo step. A Landmass with an override of its own also gets a button that returns
+    /// How a Landmass's fill is drawn: a row of Flat and Mottled thumbnails, then the mottle's
+    /// settings when it is Mottled. Picking a finish replaces the style with that finish at its
+    /// defaults, clearing any grain or texture from before issue 915. Each scrub of a value is
+    /// one Undo step. A Landmass with an override of its own also gets a button that returns
     /// it to the Map default.
     pub(super) fn fill_style(
         &mut self,
@@ -110,195 +109,15 @@ impl PropertiesPanel {
         if let Some(finish) = fill_thumbnails::finish_row(ui, current, land)
             && finish != current
         {
-            // The finish picked keeps its settings if it already had them.
-            let next = FillStyle {
-                grain: (finish == 1).then(|| style.grain.unwrap_or(Grain::DEFAULT)),
-                mottle: (finish == 2).then(|| style.mottle.unwrap_or(Mottle::DEFAULT)),
-                ..style.clone()
-            };
+            let next = fill_thumbnails::finish_sample(finish);
             self.live
                 .apply(editor, Edit::instant(), "Change Fill Style", || {
                     target.set(next)
                 });
-        }
-        if let Some(grain) = style.grain {
-            self.grain_fields(ui, editor, target, style.clone(), grain);
         }
         if let Some(mottle) = style.mottle {
-            self.mottle_fields(ui, editor, target, style.clone(), mottle);
+            self.mottle_fields(ui, editor, target, style, mottle);
         }
-        self.texture_fields(ui, editor, target, style);
-    }
-
-    /// The texture row (None, then each texture Asset of the installed packs) and, with one
-    /// picked, its Amount and Scale.
-    fn texture_fields(
-        &mut self,
-        ui: &mut egui::Ui,
-        editor: &mut Editor,
-        target: FillTarget,
-        style: FillStyle,
-    ) {
-        let textures: Vec<TextureChoice> = editor
-            .sprites()
-            .map(|sprites| {
-                let library = sprites.library();
-                library
-                    .packs()
-                    .iter()
-                    .flat_map(|pack| {
-                        pack.textures.iter().filter_map(|texture| {
-                            let reference = AssetRef::new(&pack.id, &texture.id).ok()?;
-                            Some(TextureChoice {
-                                asset: Some(reference),
-                                name: texture.name.clone(),
-                            })
-                        })
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        let current = style.texture.clone();
-        if textures.is_empty() && current.is_none() {
-            return;
-        }
-        let mut choices = vec![TextureChoice {
-            asset: None,
-            name: "None".to_owned(),
-        }];
-        // A texture that is set but not in an installed pack still shows, under its Asset name.
-        if let Some(t) = &current
-            && !textures.iter().any(|c| c.asset.as_ref() == Some(&t.asset))
-        {
-            choices.push(TextureChoice {
-                asset: Some(t.asset.clone()),
-                name: t.asset.to_string(),
-            });
-        }
-        choices.extend(textures);
-        let land = target.land(editor);
-        let now = current.as_ref().map(|t| &t.asset);
-        let picked = fill_thumbnails::texture_row(ui, &choices, now, land)
-            .map(|choice| choice.asset.clone())
-            .filter(|pick| pick.as_ref() != now);
-        if let Some(pick) = picked {
-            // Changing the texture keeps the Amount and Scale already set.
-            let texture = pick.map(|asset| match &current {
-                Some(t) => FillTexture { asset, ..t.clone() },
-                None => FillTexture::new(asset),
-            });
-            let next = FillStyle {
-                texture,
-                ..style.clone()
-            };
-            self.live
-                .apply(editor, Edit::instant(), "Change Fill Style", || {
-                    target.set(next)
-                });
-        }
-        let Some(texture) = current else {
-            return;
-        };
-        // The amount is shown as a percentage and stored as a fraction.
-        let (mut amount, mut scale) = (texture.amount * 100.0, texture.scale);
-        let (amount_edit, scale_edit) = prop_widgets::pair(
-            ui,
-            |ui| {
-                prop_widgets::scrub_field(
-                    ui,
-                    &mut amount,
-                    &ScrubSpec::new("Texture amount")
-                        .prefix("Amount")
-                        .unit("%")
-                        .range(0.0, 100.0)
-                        .step(1.0)
-                        .decimals(0),
-                )
-            },
-            |ui| {
-                prop_widgets::scrub_field(
-                    ui,
-                    &mut scale,
-                    &ScrubSpec::new("Texture scale")
-                        .prefix("Scale")
-                        .unit(" u")
-                        .range(MIN_TEXTURE_SCALE, MAX_TEXTURE_SCALE)
-                        .logarithmic()
-                        .step(5.0)
-                        .decimals(0),
-                )
-            },
-        );
-        let textured = |amount: f64, scale: f64| {
-            target.set(FillStyle {
-                texture: Some(FillTexture {
-                    amount: amount / 100.0,
-                    scale,
-                    ..texture.clone()
-                }),
-                ..style.clone()
-            })
-        };
-        self.live.apply(editor, amount_edit, "Change Texture", || {
-            textured(amount, scale)
-        });
-        self.live.apply(editor, scale_edit, "Change Texture", || {
-            textured(amount, scale)
-        });
-    }
-
-    /// Amount and size of the grain of `style`.
-    fn grain_fields(
-        &mut self,
-        ui: &mut egui::Ui,
-        editor: &mut Editor,
-        target: FillTarget,
-        style: FillStyle,
-        grain: Grain,
-    ) {
-        // The amount is shown as a percentage and stored as a fraction.
-        let (mut amount, mut size) = (grain.amount * 100.0, grain.size);
-        let (amount_edit, size_edit) = prop_widgets::pair(
-            ui,
-            |ui| {
-                prop_widgets::scrub_field(
-                    ui,
-                    &mut amount,
-                    &ScrubSpec::new("Grain amount")
-                        .prefix("Amount")
-                        .unit("%")
-                        .range(0.0, 100.0)
-                        .step(1.0)
-                        .decimals(0),
-                )
-            },
-            |ui| {
-                prop_widgets::scrub_field(
-                    ui,
-                    &mut size,
-                    &ScrubSpec::new("Grain size")
-                        .prefix("Size")
-                        .unit(" u")
-                        .range(MIN_GRAIN_SIZE, MAX_GRAIN_SIZE)
-                        .step(0.25)
-                        .decimals(2),
-                )
-            },
-        );
-        let grained = |amount: f64, size: f64| {
-            target.set(FillStyle {
-                grain: Some(Grain {
-                    amount: amount / 100.0,
-                    size,
-                }),
-                ..style.clone()
-            })
-        };
-        self.live.apply(editor, amount_edit, "Change Grain", || {
-            grained(amount, size)
-        });
-        self.live
-            .apply(editor, size_edit, "Change Grain", || grained(amount, size));
     }
 
     /// Colour, scale, contrast and seed of the mottle of `style`.

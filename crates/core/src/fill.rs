@@ -169,14 +169,11 @@ impl FillStyle {
         texture: None,
     };
 
-    /// The Fill style new Maps give their Landmasses (issue 860): large, cloudy, slightly
-    /// darker patches and a light grain over the parchment
-    /// [`Landmass::DEFAULT_FILL`](crate::Landmass::DEFAULT_FILL).
+    /// The Fill style new Maps give their Landmasses (issues 860, 915): the Mottled finish,
+    /// large, cloudy, slightly darker patches over the parchment
+    /// [`Landmass::DEFAULT_FILL`](crate::Landmass::DEFAULT_FILL), with no grain.
     pub const LANDMASS_DEFAULT: FillStyle = FillStyle {
-        grain: Some(Grain {
-            amount: 0.08,
-            size: 1.5,
-        }),
+        grain: None,
         mottle: Some(Mottle {
             color: Color::rgb(0xdc, 0xc6, 0x9c),
             scale: 400.0,

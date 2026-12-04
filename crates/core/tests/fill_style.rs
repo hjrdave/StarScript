@@ -110,6 +110,16 @@ fn set_default(map: &mut Map, style: FillStyle) -> Result<Vec<starscript_core::O
     map.execute(&Command::SetDefaultFillStyle { style })
 }
 
+/// Issue 915: new Landmasses are Mottled, with no grain or texture.
+#[test]
+fn the_landmass_default_is_mottled_with_no_grain() {
+    let default = FillStyle::LANDMASS_DEFAULT;
+    assert!(default.mottle.is_some());
+    assert_eq!(default.grain, None);
+    assert_eq!(default.texture, None);
+    assert_eq!(default.problem(), None);
+}
+
 #[test]
 fn the_map_default_is_parchment_and_new_landmasses_follow_it() {
     let (mut map, land, lake) = map_with_land_and_lake();
