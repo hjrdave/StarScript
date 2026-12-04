@@ -175,20 +175,26 @@ impl FillStyle {
         texture: None,
     };
 
-    /// The Fill style new Maps give their Landmasses (issues 860, 915, 921): the Mottled
-    /// finish as soft wide clouds a little darker than the parchment
-    /// [`Landmass::DEFAULT_FILL`](crate::Landmass::DEFAULT_FILL), with no grain.
-    pub const LANDMASS_DEFAULT: FillStyle = FillStyle {
-        grain: None,
+    /// The Aged finish: soft wide clouds a little darker than the parchment
+    /// [`Landmass::DEFAULT_FILL`](crate::Landmass::DEFAULT_FILL), with a fine grain over them,
+    /// like the tone of old paper. The owner tuned it against Wonderdraft's land.
+    pub const AGED: FillStyle = FillStyle {
+        grain: Some(Grain {
+            amount: 0.07,
+            size: 2.0,
+        }),
         mottle: Some(Mottle {
             color: Color::rgb(0xdc, 0xb9, 0x8a),
-            scale: 480.0,
-            contrast: 0.38,
+            scale: 460.0,
+            contrast: 0.73,
             seed: 1,
             cloudy: true,
         }),
         texture: None,
     };
+
+    /// The Fill style new Maps give their Landmasses (issues 860, 915, 921): the Aged finish.
+    pub const LANDMASS_DEFAULT: FillStyle = FillStyle::AGED;
 
     /// Whether this is the plain colour. Flat is the default, so it is left out of the file.
     pub fn is_flat(&self) -> bool {

@@ -110,12 +110,13 @@ fn set_default(map: &mut Map, style: FillStyle) -> Result<Vec<starscript_core::O
     map.execute(&Command::SetDefaultFillStyle { style })
 }
 
-/// Issue 915: new Landmasses are Mottled, with no grain or texture.
+/// New Landmasses are Aged: a cloudy mottle with a fine grain over it, and no texture.
 #[test]
-fn the_landmass_default_is_mottled_with_no_grain() {
+fn the_landmass_default_is_aged() {
     let default = FillStyle::LANDMASS_DEFAULT;
-    assert!(default.mottle.is_some());
-    assert_eq!(default.grain, None);
+    assert_eq!(default, FillStyle::AGED);
+    assert!(default.mottle.is_some_and(|mottle| mottle.cloudy));
+    assert!(default.grain.is_some());
     assert_eq!(default.texture, None);
     assert_eq!(default.problem(), None);
 }

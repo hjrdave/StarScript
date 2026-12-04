@@ -1,4 +1,4 @@
-//! The Fill finish row (issues 740, 915): one button per finish (Flat, Mottled), each a
+//! The Fill finish row (issues 740, 915): one button per finish (Flat, Aged), each a
 //! thumbnail of it on a sample patch of land in the Landmass's fill colour. Thumbnails are
 //! rendered by `starscript_render` on first use and kept as textures, one for each style and fill
 //! colour. Without a GPU (UI tests) the buttons show the names alone.
@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use eframe::egui;
 use eframe::egui_wgpu::RenderState;
-use starscript_core::{Color, FillStyle, Mottle};
+use starscript_core::{Color, FillStyle};
 use starscript_render::{
     FILL_THUMBNAIL_PIXELS, FillThumbnailer, GpuCapabilities, SpriteStore, Suitability,
 };
@@ -17,7 +17,7 @@ use super::shore_presets::{thumbnail_button, thumbnail_grid, thumbnail_size};
 use crate::theme;
 
 /// The finishes of a Landmass's fill, in the order of the row.
-pub(super) const FINISHES: [&str; 2] = ["Flat", "Mottled"];
+pub(super) const FINISHES: [&str; 2] = ["Flat", "Aged"];
 
 /// Where the thumbnails are kept in egui's memory.
 fn store_id() -> egui::Id {
@@ -102,17 +102,20 @@ fn render(
     Some(ctx.load_texture(key, pixels, egui::TextureOptions::LINEAR))
 }
 
-/// The finish `style` shows as picked: Mottled if it has a mottle, otherwise Flat. A style
-/// from before issue 915 with grain or a texture but no mottle shows Flat.
+/// The finish `style` shows as picked: Aged if it has a mottle, otherwise Flat. A style
+/// from before issue 915 with grain or a texture but no mottle shows Flat, and a mottle
+/// saved before Aged replaced Mottled shows Aged.
 pub(super) fn finish_of(style: &FillStyle) -> usize {
     usize::from(style.mottle.is_some())
 }
 
-/// What finish `index` of [`FINISHES`] looks like at its defaults, with no grain or texture.
+/// What finish `index` of [`FINISHES`] looks like at its defaults: Flat is the plain colour,
+/// Aged its cloudy mottle and grain.
 pub(super) fn finish_sample(index: usize) -> FillStyle {
-    FillStyle {
-        mottle: (index == 1).then_some(Mottle::DEFAULT),
-        ..FillStyle::FLAT
+    if index == 1 {
+        FillStyle::AGED
+    } else {
+        FillStyle::FLAT
     }
 }
 
@@ -146,18 +149,25 @@ pub(super) fn finish_row(ui: &mut egui::Ui, current: usize, land: Color) -> Opti
 #[cfg(test)]
 mod tests {
     use super::*;
+    use starscript_core::Mottle;
 
     #[test]
-    fn only_a_mottle_shows_mottled() {
+    fn a_mottle_shows_aged() {
         use starscript_core::{FillTexture, Grain};
         let both = FillStyle {
             grain: Some(Grain::DEFAULT),
             mottle: Some(Mottle::DEFAULT),
             texture: None,
         };
-        assert_eq!(FINISHES[finish_of(&both)], "Mottled");
+        assert_eq!(FINISHES[finish_of(&both)], "Aged");
         assert_eq!(FINISHES[finish_of(&FillStyle::FLAT)], "Flat");
-        assert_eq!(FINISHES[finish_of(&FillStyle::LANDMASS_DEFAULT)], "Mottled");
+        assert_eq!(FINISHES[finish_of(&FillStyle::LANDMASS_DEFAULT)], "Aged");
+        // A mottle alone, saved when the finish was Mottled, shows Aged.
+        let mottle = FillStyle {
+            mottle: Some(Mottle::DEFAULT),
+            ..FillStyle::FLAT
+        };
+        assert_eq!(FINISHES[finish_of(&mottle)], "Aged");
         // Grain or a texture without a mottle, from before the row lost them, shows Flat.
         let grain = FillStyle {
             grain: Some(Grain::DEFAULT),
@@ -172,11 +182,11 @@ mod tests {
     }
 
     #[test]
-    fn each_finish_sample_is_that_finish_alone() {
+    fn each_finish_sample_is_that_finish() {
         for index in 0..FINISHES.len() {
-            let sample = finish_sample(index);
-            assert_eq!(finish_of(&sample), index);
-            assert!(sample.grain.is_none() && sample.texture.is_none());
+            assert_eq!(finish_of(&finish_sample(index)), index);
         }
+        assert_eq!(finish_sample(0), FillStyle::FLAT);
+        assert_eq!(finish_sample(1), FillStyle::AGED);
     }
 }
