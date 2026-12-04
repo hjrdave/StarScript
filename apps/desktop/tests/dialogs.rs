@@ -210,6 +210,9 @@ fn picking_a_template_card_updates_the_preview_and_the_map() {
         .map(|t| t.name().to_owned())
         .collect();
     for name in names {
+        // Cards past the second row are scrolled out of view until scrolled to.
+        harness.get_by_label(&name).scroll_to_me();
+        harness.run();
         harness.get_by_label(&name).click();
         harness.run();
         harness.get_by_label(&format!("Preview: {name}"));
@@ -255,6 +258,8 @@ fn new_map_lists_a_user_template_beside_the_built_in_ones() {
     harness.run();
     assert!(harness.state().problems().is_empty());
     harness.get_by_label("Parchment");
+    harness.get_by_label("Moonlit Atlas").scroll_to_me();
+    harness.run();
     harness.get_by_label("Moonlit Atlas").click();
     harness.run();
     harness.get_by_label("Preview: Moonlit Atlas");
@@ -293,6 +298,8 @@ fn a_user_template_is_deleted_after_confirming_and_built_in_ones_have_no_delete(
     harness.run();
     assert!(harness.query_by_label("Delete…").is_none());
 
+    harness.get_by_label("Moonlit Atlas").scroll_to_me();
+    harness.run();
     harness.get_by_label("Moonlit Atlas").click();
     harness.run();
     harness.get_by_label("Delete…").click();

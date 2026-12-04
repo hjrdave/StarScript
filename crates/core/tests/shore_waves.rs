@@ -82,14 +82,21 @@ fn the_hand_drawn_preset_has_the_look_and_is_valid() {
     assert!(style.shading.color.r > style.shading.color.b);
     assert_eq!(style.waves.density, 0.0, "no wave marks");
     assert_ne!(style.waves.color, ShoreWaves::default().color);
-    // It is offered for Landmasses after Soft glow, not for Lakes, and Soft glow is unchanged.
+    // It is offered for Landmasses after Soft glow (Inked follows it), not for Lakes, and Soft glow is unchanged.
     let names: Vec<_> = ShoreStyle::presets(ShoreKind::Landmass)
         .into_iter()
         .map(|(n, _)| n)
         .collect();
     assert_eq!(
         names,
-        ["Default", "Gradient", "Classic", "Soft glow", "Hand drawn"]
+        [
+            "Default",
+            "Gradient",
+            "Classic",
+            "Soft glow",
+            "Hand drawn",
+            "Inked"
+        ]
     );
     assert_eq!(style.preset_name(ShoreKind::Landmass), Some("Hand drawn"));
     let picked = ShoreStyle::picked(ShoreKind::Landmass, "Hand drawn").unwrap();
@@ -143,4 +150,36 @@ fn out_of_range_waves_are_problems_and_the_command_refuses_them() {
         shore: Some(bad),
     });
     assert!(matches!(result, Err(CommandError::InvalidShore(_))));
+}
+
+#[test]
+fn the_inked_preset_has_the_look_and_is_valid() {
+    let style = ShoreStyle::inked();
+    assert_eq!(style.problem(), None);
+    // A firm dark outline, heavier than Hand drawn's, and no ripples or wave marks.
+    assert!(style.outline.width > ShoreStyle::hand_drawn().outline.width);
+    assert!(style.outline.color.r < 0x50 && style.outline.color.r > style.outline.color.b);
+    assert_eq!(style.ripples.count, 0);
+    assert_eq!(style.waves.density, 0.0);
+    // A strong, wide brown shade on the land.
+    assert!((25.0..=35.0).contains(&style.shading.width));
+    assert!(style.shading.color.r > style.shading.color.b && style.shading.color.a >= 0x70);
+    // A wide pale mint glow on the water.
+    let glow = style.glow;
+    assert!((25.0..=40.0).contains(&glow.width));
+    assert!(glow.color.g > glow.color.r && glow.color.g > glow.color.b);
+    assert!(glow.color.r > 0x70, "pale, not deep teal");
+    // Thick, short, well-spaced dark hatching, heavier than the outline and than Hand drawn's.
+    let lines = style.lines;
+    assert!((15.0..=35.0).contains(&lines.length) && (6.0..=12.0).contains(&lines.spacing));
+    assert!(lines.width > style.outline.width);
+    assert!(lines.spacing > 2.0 * ShoreStyle::hand_drawn().lines.spacing);
+    assert!(lines.taper < ShoreStyle::hand_drawn().lines.taper);
+    assert!(lines.variation > 0.0 && lines.length_spread > 0.0);
+    assert!(lines.color.a >= 0xc0, "dark ink");
+    // Offered for Landmasses only, and it reads back as itself.
+    assert_eq!(style.preset_name(ShoreKind::Landmass), Some("Inked"));
+    let picked = ShoreStyle::picked(ShoreKind::Landmass, "Inked").unwrap();
+    assert!(picked.same_look(&style));
+    assert_eq!(ShoreStyle::picked(ShoreKind::Lake, "Inked"), None);
 }

@@ -43,13 +43,10 @@ pub(super) fn set_default_fill_style(
     }])
 }
 
-/// Replaces the Canvas's background. The texture strength must be 0 to 1 and its scale above 0.
+/// Replaces the Canvas's background. Its texture must have no
+/// [`problem`](crate::BackgroundTexture::problem).
 pub(super) fn set_background(background: &Background) -> Result<Vec<Op>, CommandError> {
-    let texture = &background.texture;
-    if !(0.0..=1.0).contains(&texture.strength)
-        || !texture.scale.is_finite()
-        || texture.scale <= 0.0
-    {
+    if background.texture.problem().is_some() {
         return Err(CommandError::InvalidBackground);
     }
     Ok(vec![Op::SetBackground {

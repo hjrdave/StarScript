@@ -248,6 +248,57 @@ fn flat_background_is_one_colour_and_follows_the_map() {
     }
 }
 
+/// A vignette tints the corners towards its colour and leaves the middle alone, grain
+/// speckles a flat background and stains darken some of it. Neither changes the default background (format 1.28).
+#[test]
+fn paper_grain_and_vignette() {
+    let Some(gpu) = gpu() else { return };
+    let (Gpu::Software(headless) | Gpu::Hardware(headless)) = &gpu;
+    let flat = || {
+        let mut canvas = Canvas::new(800, 600, Scale::new(1.0, DistanceUnit::Miles));
+        canvas.background.water = starscript_core::Color::rgb(0xe0, 0xd4, 0xbc);
+        canvas.background.texture.strength = 0.0;
+        canvas
+    };
+    let (_, view) = backdrop_scene();
+    let middle = (176, 132);
+    let corner = (18, 14);
+
+    let mut canvas = flat();
+    canvas.background.texture.vignette = 1.0;
+    canvas.background.texture.vignette_color = starscript_core::Color::rgb(0xa0, 0x60, 0x20);
+    canvas.background.texture.vignette_width = 0.3;
+    let image = render(headless, &CanvasScene::new(&canvas), &view);
+    assert_eq!(pixel(&image, middle.0, middle.1), [0xe0, 0xd4, 0xbc, 0xff]);
+    let tinted = pixel(&image, corner.0, corner.1);
+    assert!(
+        tinted[2] < 0xa0 && tinted[0] > tinted[2] + 0x30,
+        "the corner is tinted brown: {tinted:?}"
+    );
+
+    let mut canvas = flat();
+    canvas.background.texture.grain = 0.5;
+    let image = render(headless, &CanvasScene::new(&canvas), &view);
+    let row: Vec<[u8; 4]> = (100..140).map(|x| pixel(&image, x, 132)).collect();
+    assert!(
+        row.iter().any(|p| *p != row[0]),
+        "grain speckles a flat background"
+    );
+
+    // Stains darken some of a flat background and never lighten it.
+    let mut canvas = flat();
+    canvas.background.texture.stains = 1.0;
+    let image = render(headless, &CanvasScene::new(&canvas), &view);
+    let plain = [0xe0, 0xd4, 0xbc, 0xff];
+    let inside = (16..336).flat_map(|x| (12..252).map(move |y| (x, y)));
+    let darker = inside
+        .map(|(x, y)| pixel(&image, x, y))
+        .inspect(|p| assert!(p[0] <= plain[0] && p[2] <= plain[2], "lightened: {p:?}"))
+        .filter(|p| *p != plain)
+        .count();
+    assert!(darker > 0, "some stain shows");
+}
+
 #[test]
 fn whole_canvas_preview_shows_no_off_canvas() {
     let Some(gpu) = gpu() else { return };

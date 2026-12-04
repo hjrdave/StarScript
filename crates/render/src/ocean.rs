@@ -15,6 +15,12 @@ pub(crate) struct OceanUniform {
     /// Linear, premultiplied colours the noise lightens and darkens towards.
     pub(crate) light: [f32; 4],
     pub(crate) dark: [f32; 4],
+    /// Linear, premultiplied colour the edges are tinted towards.
+    pub(crate) vignette_color: [f32; 4],
+    /// Grain amount, grain size, vignette strength and vignette width.
+    pub(crate) paper: [f32; 4],
+    /// Stain strength, then padding.
+    pub(crate) stains: [f32; 4],
 }
 
 /// The ocean texture of every board in view: one uniform and bind group each.

@@ -6,7 +6,7 @@ use starscript_core::asset::{PackLibrary, PackSource, parse_manifest};
 use starscript_core::file::MapFile;
 use starscript_core::{
     Canvas, Color, Command, DistanceUnit, FillStyle, Id, LabelStyles, Landmass, MapTemplate,
-    MultiPolygon, Node, Scale, ShoreStyle, TemplateError,
+    MultiPolygon, Node, Scale, ShoreKind, ShoreStyle, TemplateError,
 };
 
 fn canvas() -> Canvas {
@@ -111,6 +111,7 @@ fn every_bundled_template_loads_validates_and_round_trips() {
             "starter",
             "dark-ink",
             "flat-colour",
+            "inked",
             "parchment",
             "tropical",
             "winter"
@@ -123,6 +124,7 @@ fn every_bundled_template_loads_validates_and_round_trips() {
             "Ocean",
             "Dark Ink",
             "Flat Colour",
+            "Inked",
             "Parchment",
             "Tropical",
             "Winter"
@@ -161,7 +163,8 @@ fn a_map_takes_the_templates_background_and_the_chosen_canvas() {
 #[test]
 fn a_map_remembers_its_template_and_a_background_change_keeps_it() {
     let templates = MapTemplate::load_all().0;
-    let (ocean, parchment) = (&templates[0], &templates[3]);
+    let ocean = &templates[0];
+    let parchment = templates.iter().find(|t| t.id() == "parchment").unwrap();
     let mut map = ocean.new_map(canvas());
     assert_eq!(map.canvas().template.as_deref(), Some("Ocean"));
 
@@ -359,15 +362,15 @@ fn user_templates_follow_the_built_in_ones_and_a_broken_one_is_reported() {
     let (templates, problems) = MapTemplate::load_all_from(&built_in_dir(), Some(user.path()));
     assert_eq!(problems.len(), 1);
     let names: Vec<&str> = templates.iter().map(|t| t.name()).collect();
-    assert_eq!(names.len(), 7);
+    assert_eq!(names.len(), 8);
     assert_eq!(names.last(), Some(&"Mine"));
     assert!(templates[0].is_built_in());
-    assert!(!templates[6].is_built_in());
+    assert!(!templates[7].is_built_in());
 
     // A user folder that doesn't exist yet is not a problem.
     let missing = user.path().join("nope");
     let (templates, problems) = MapTemplate::load_all_from(&built_in_dir(), Some(&missing));
-    assert_eq!((templates.len(), problems.len()), (6, 0));
+    assert_eq!((templates.len(), problems.len()), (7, 0));
 }
 
 #[test]
@@ -390,4 +393,37 @@ fn user_templates_are_trashed_and_built_in_ones_are_refused() {
     })
     .unwrap();
     assert_eq!(trashed, Some(user.path().join("mine.json")));
+}
+
+#[test]
+fn the_inked_template_is_the_inked_shore_on_textured_parchment() {
+    let (templates, _) = MapTemplate::load_all();
+    let inked = templates.iter().find(|t| t.id() == "inked").unwrap();
+    let defaults = inked.defaults();
+    // The coast is the Inked Shore preset, and the panel shows it as picked.
+    assert!(defaults.shore.same_look(&ShoreStyle::inked()));
+    assert_eq!(
+        defaults.shore.preset_name(ShoreKind::Landmass),
+        Some("Inked")
+    );
+    assert_eq!(
+        defaults.shore.changed_from_preset(ShoreKind::Landmass),
+        None
+    );
+    // Pale parchment land with a visible paper speckle and soft, small blotches.
+    assert_eq!(defaults.land_fill, Color::rgb(0xfd, 0xe9, 0xc6));
+    let grain = defaults.fill_style.grain.as_ref().unwrap();
+    let mottle = defaults.fill_style.mottle.as_ref().unwrap();
+    let starter = MapTemplate::starter().unwrap();
+    let starter_fill = &starter.defaults().fill_style;
+    assert!(grain.amount > starter_fill.grain.as_ref().unwrap().amount);
+    assert!(mottle.scale < starter_fill.mottle.as_ref().unwrap().scale);
+    assert_eq!(defaults.fill_style.problem(), None);
+    // A parchment sea, not blue water, with a paper grain and warm, aged edges.
+    let water = inked.background().water;
+    assert!(water.r > water.b && water.g > water.b);
+    let texture = &inked.background().texture;
+    assert!(texture.grain > 0.0 && texture.vignette > 0.0 && texture.stains > 0.0);
+    assert!(texture.vignette_color.r > texture.vignette_color.b);
+    assert_eq!(texture.problem(), None);
 }

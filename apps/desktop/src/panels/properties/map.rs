@@ -154,8 +154,8 @@ impl PropertiesPanel {
         caption(ui, &format!("The {} stays put.", stays_put(x, y)));
     }
 
-    /// The Style tab's Background: the template looks as cards, then the Water colour and the
-    /// Texture, each group under a quiet caption. Picking a card or editing a field changes
+    /// The Style tab's Background: the template looks as cards, then the Water colour, the
+    /// Texture, the Paper (grain and stains) and the Vignette, each group under a quiet caption. Picking a card or editing a field changes
     /// the background; the card of the current look has the gold ring.
     pub(super) fn background_fields(
         &mut self,
@@ -196,24 +196,8 @@ impl PropertiesPanel {
             edit.changed |= next_edit.changed;
             edit.finished |= next_edit.finished;
         };
-        // The group caption says "Water" or "Texture", so the row only says what it is; the
-        // accessible name keeps the whole of it.
-        let colour_field = |ui: &mut egui::Ui, label: &str, shown: &str, colour: &mut Color| {
-            let mut value = Some(*colour);
-            let edit = prop_widgets::swatch_shown_as(
-                ui,
-                label,
-                shown,
-                &mut value,
-                false,
-                Provenance::Plain,
-            )
-            .edit;
-            *colour = value.unwrap_or(*colour);
-            edit
-        };
         group_caption(ui, "Water");
-        merge(colour_field(ui, "Water colour", "Colour", &mut next.water));
+        merge(colour_row(ui, "Water colour", "Colour", &mut next.water));
         group_caption(ui, "Texture");
         let mut strength = f64::from(next.texture.strength);
         let mut scale = f64::from(next.texture.scale);
@@ -246,18 +230,19 @@ impl PropertiesPanel {
         merge(scale_edit);
         next.texture.strength = strength as f32;
         next.texture.scale = scale as f32;
-        merge(colour_field(
+        merge(colour_row(
             ui,
             "Texture light",
             "Light",
             &mut next.texture.light,
         ));
-        merge(colour_field(
+        merge(colour_row(
             ui,
             "Texture dark",
             "Dark",
             &mut next.texture.dark,
         ));
+        merge(paper_fields(ui, &mut next.texture));
         self.live
             .apply(editor, edit, "Change Background", || set(next.clone()));
     }
@@ -426,6 +411,81 @@ fn look_card(
         text,
     );
     response.on_hover_text(label)
+}
+
+/// A colour row under a group caption. The caption says "Water" or "Texture", so the row only
+/// shows what it is (`shown`); the accessible name (`label`) keeps the whole of it.
+fn colour_row(ui: &mut egui::Ui, label: &str, shown: &str, colour: &mut Color) -> Edit {
+    let mut value = Some(*colour);
+    let edit =
+        prop_widgets::swatch_shown_as(ui, label, shown, &mut value, false, Provenance::Plain).edit;
+    *colour = value.unwrap_or(*colour);
+    edit
+}
+
+/// A 0 to 1 setting shown as a percentage in a scrub field.
+fn percent_field(ui: &mut egui::Ui, value: &mut f32, spec: ScrubSpec<'_>) -> Edit {
+    let mut shown = f64::from(*value) * 100.0;
+    let edit = prop_widgets::scrub_field(
+        ui,
+        &mut shown,
+        &spec.range(0.0, 100.0).step(1.0).decimals(0).unit("%"),
+    );
+    *value = (shown / 100.0) as f32;
+    edit
+}
+
+/// The background's Paper (a fine grain and faint stain lines) and Vignette (a tint towards
+/// the edges), each under a quiet caption. All of them are off at 0%.
+fn paper_fields(ui: &mut egui::Ui, texture: &mut starscript_core::BackgroundTexture) -> Edit {
+    group_caption(ui, "Paper");
+    let mut grain_size = f64::from(texture.grain_size);
+    let (grain, size) = prop_widgets::pair(
+        ui,
+        |ui| {
+            percent_field(
+                ui,
+                &mut texture.grain,
+                ScrubSpec::new("Paper grain").prefix("Grain"),
+            )
+        },
+        |ui| {
+            prop_widgets::scrub_field(
+                ui,
+                &mut grain_size,
+                &ScrubSpec::new("Paper grain size")
+                    .prefix("Size")
+                    .range(0.5, 50.0)
+                    .step(0.1)
+                    .decimals(1),
+            )
+        },
+    );
+    texture.grain_size = grain_size as f32;
+    let stains = percent_field(ui, &mut texture.stains, ScrubSpec::new("Stains"));
+
+    group_caption(ui, "Vignette");
+    let (strength, reach) = prop_widgets::pair(
+        ui,
+        |ui| {
+            percent_field(
+                ui,
+                &mut texture.vignette,
+                ScrubSpec::new("Vignette strength").prefix("Strength"),
+            )
+        },
+        |ui| {
+            percent_field(
+                ui,
+                &mut texture.vignette_width,
+                ScrubSpec::new("Vignette reach").prefix("Reach"),
+            )
+        },
+    );
+    let colour = colour_row(ui, "Vignette colour", "Colour", &mut texture.vignette_color);
+    [grain, size, stains, strength, reach, colour]
+        .into_iter()
+        .fold(Edit::default(), merge_edits)
 }
 
 /// Two edits made in one frame as one: began or changed or finished if either did.

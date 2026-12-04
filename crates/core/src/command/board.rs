@@ -92,8 +92,7 @@ pub(super) fn rename_board(map: &Map, id: Id, name: Option<&str>) -> Result<Vec<
     }])
 }
 
-/// Replaces the background of a board. The texture strength must be 0 to 1 and its scale
-/// above 0, as for the Canvas.
+/// Replaces the background of a board. Its texture must be valid, as for the Canvas.
 pub(super) fn set_board_background(
     map: &Map,
     id: Id,
