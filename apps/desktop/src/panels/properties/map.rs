@@ -1,7 +1,7 @@
 //! The Map section: the Canvas, its background and the Map-wide defaults.
 
 use eframe::egui;
-use starscript_core::{Canvas, Color, Command, Id, MapTemplate, ShoreKind};
+use starscript_core::{BackgroundStyle, Canvas, Color, Command, Id, MapTemplate, ShoreKind};
 
 use crate::icons::Icon;
 
@@ -199,6 +199,7 @@ impl PropertiesPanel {
         group_caption(ui, "Water");
         merge(colour_row(ui, "Water colour", "Colour", &mut next.water));
         group_caption(ui, "Texture");
+        merge(style_row(ui, &mut next.texture.style));
         let mut strength = f64::from(next.texture.strength);
         let mut scale = f64::from(next.texture.scale);
         let (strength_edit, scale_edit) = prop_widgets::pair(
@@ -421,6 +422,18 @@ fn colour_row(ui: &mut egui::Ui, label: &str, shown: &str, colour: &mut Color) -
         prop_widgets::swatch_shown_as(ui, label, shown, &mut value, false, Provenance::Plain).edit;
     *colour = value.unwrap_or(*colour);
     edit
+}
+
+/// The texture's style: Mottled water, or aged Paper drawn from the same settings.
+fn style_row(ui: &mut egui::Ui, style: &mut BackgroundStyle) -> Edit {
+    const STYLES: [BackgroundStyle; 2] = [BackgroundStyle::Mottled, BackgroundStyle::Paper];
+    let mut chosen = STYLES.iter().position(|s| s == style).unwrap_or(0);
+    if prop_widgets::segmented(ui, &["Mottled", "Paper"], &mut chosen) {
+        *style = STYLES[chosen];
+        Edit::instant()
+    } else {
+        Edit::default()
+    }
 }
 
 /// A 0 to 1 setting shown as a percentage in a scrub field.

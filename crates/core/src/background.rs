@@ -20,11 +20,30 @@ pub struct Background {
     pub extra: Extra,
 }
 
+/// How the texture is drawn.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BackgroundStyle {
+    /// Light and dark mottling over the flat water colour, plus the optional grain, stain
+    /// lines and vignette.
+    #[default]
+    Mottled,
+    /// Aged paper: every part moves the colour along one ramp, from `light` through the water
+    /// colour (the paper) and `vignette_color` (the burnt edge) to `dark`. `strength` and
+    /// `scale` set soft cloudy washes, `grain` a clumped sandy tooth with dark specks, `stains`
+    /// a few large water stains with tide lines, and the vignette an oval burn that is
+    /// strongest in the corners.
+    Paper,
+}
+
 /// The mottling over the water: noise that lightens and darkens it. Fields left out take
 /// their defaults.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
 pub struct BackgroundTexture {
+    /// How the texture is drawn. Files saved before it existed are `mottled`.
+    #[serde(skip_serializing_if = "is_mottled")]
+    pub style: BackgroundStyle,
     /// How strongly the texture shows, from 0 to 1. At 0 the background is the flat colour.
     pub strength: f32,
     /// Stretches the noise: 1 is the default size, 2 makes the mottling twice as large.
@@ -71,6 +90,10 @@ const DEFAULT_VIGNETTE_COLOR: Color = Color::rgb(0xb0, 0x84, 0x50);
 /// How far a switched-on vignette reaches, as a share of the Canvas's width and height.
 const DEFAULT_VIGNETTE_WIDTH: f32 = 0.35;
 
+fn is_mottled(style: &BackgroundStyle) -> bool {
+    *style == BackgroundStyle::Mottled
+}
+
 fn is_zero(value: &f32) -> bool {
     *value == 0.0
 }
@@ -100,6 +123,7 @@ impl Default for Background {
 impl Default for BackgroundTexture {
     fn default() -> Self {
         Self {
+            style: BackgroundStyle::Mottled,
             strength: 0.3,
             scale: 1.0,
             light: Color::WHITE,

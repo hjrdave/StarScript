@@ -99,3 +99,33 @@ fn out_of_range_grain_vignette_and_stains_are_problems_and_the_command_refuses_t
         assert!(map.execute(&Command::SetBackground { background }).is_err());
     }
 }
+
+#[test]
+fn the_style_is_mottled_and_left_out_unless_set() {
+    use starscript_core::BackgroundStyle;
+    assert_eq!(
+        Background::default().texture.style,
+        BackgroundStyle::Mottled
+    );
+    // A texture from before format 1.29 reads as mottled.
+    let old = r##"{"water":"#112233","texture":{"strength":0.5,"grain":0.2}}"##;
+    let background: Background = serde_json::from_str(old).unwrap();
+    assert_eq!(background.texture.style, BackgroundStyle::Mottled);
+    let mut c = canvas();
+    c.background.water = Color::rgb(0xe8, 0xd8, 0xb0);
+    let json = serde_json::to_string(&c).unwrap();
+    assert!(!json.contains("style"), "{json}");
+}
+
+#[test]
+fn the_paper_style_round_trips() {
+    use starscript_core::BackgroundStyle;
+    let mut c = canvas();
+    c.background.texture.style = BackgroundStyle::Paper;
+    let json = serde_json::to_string(&c).unwrap();
+    assert!(json.contains("\"style\":\"paper\""), "{json}");
+    let back: Canvas = serde_json::from_str(&json).unwrap();
+    assert_eq!(back, c);
+    let bad = r##"{"water":"#112233","texture":{"style":"watercolour"}}"##;
+    assert!(serde_json::from_str::<Background>(bad).is_err());
+}

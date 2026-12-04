@@ -62,6 +62,8 @@
 //!   Format 1.28 adds the optional `grain`, `grain_size`, `vignette`, `vignette_color`,
 //!   `vignette_width` and `stains` to a background's `texture`: a fine paper speckle, a tint
 //!   towards the edges and faint stain lines. Older files have none of them.
+//!   Format 1.29 adds the optional `style` to a background's `texture`: `mottled`, or `paper`
+//!   for an aged-paper look drawn from the same settings. Older files are `mottled`.
 //!   Format 1.6 stores Groups: Groups nested inside Groups, with `parent` pointing at the
 //!   enclosing Group. There is no compatibility with older files.
 //!
@@ -112,7 +114,7 @@ use crate::paint::PaintStroke;
 /// anything else, and needs a migration.
 pub const FORMAT_VERSION: FormatVersion = FormatVersion {
     major: 1,
-    minor: 28,
+    minor: 29,
 };
 
 /// What the `boards` meta key holds.

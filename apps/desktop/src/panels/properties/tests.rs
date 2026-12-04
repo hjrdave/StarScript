@@ -1710,6 +1710,32 @@ fn paper_and_vignette_fields_edit_the_background_as_percentages() {
     assert_eq!(harness.state().editor.map().canvas().background, original);
 }
 
+/// The Texture's Mottled / Paper switch sets the background's style, as one undo step.
+#[test]
+fn the_paper_switch_sets_the_background_style() {
+    let fixture = ocean_fixture();
+    let original = fixture.editor.map().canvas().background.clone();
+    assert_eq!(
+        original.texture.style,
+        starscript_core::BackgroundStyle::Mottled
+    );
+    let mut harness = map_harness(fixture);
+    click(&mut harness, "Style");
+    click(&mut harness, "Paper");
+    let background = &harness.state().editor.map().canvas().background;
+    assert_eq!(
+        background.texture.style,
+        starscript_core::BackgroundStyle::Paper
+    );
+    assert_eq!(background.water, original.water);
+    assert_eq!(
+        harness.state().editor.undo_label(),
+        Some("Change Background")
+    );
+    harness.state_mut().editor.undo();
+    assert_eq!(harness.state().editor.map().canvas().background, original);
+}
+
 #[test]
 fn the_style_tab_swatches_start_at_one_x_at_every_width() {
     for width in [480.0, 320.0, 240.0, 200.0] {

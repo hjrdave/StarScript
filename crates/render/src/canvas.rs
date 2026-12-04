@@ -55,6 +55,8 @@ pub struct Backdrop {
     pub vignette_width: f32,
     /// How strongly faint stain lines show, from 0 to 1.
     pub stains: f32,
+    /// Mottled water, or aged paper drawn from the same settings.
+    pub style: starscript_core::BackgroundStyle,
 }
 
 impl Default for Backdrop {
@@ -78,6 +80,7 @@ impl From<&starscript_core::Background> for Backdrop {
             vignette_color: texture.vignette_color,
             vignette_width: texture.vignette_width,
             stains: texture.stains,
+            style: texture.style,
         }
     }
 }
@@ -833,7 +836,16 @@ impl CanvasRenderer {
                     board.backdrop.vignette.clamp(0.0, 1.0),
                     board.backdrop.vignette_width.clamp(0.001, 1.0),
                 ],
-                stains: [board.backdrop.stains.clamp(0.0, 1.0), 0.0, 0.0, 0.0],
+                stains: [
+                    board.backdrop.stains.clamp(0.0, 1.0),
+                    match board.backdrop.style {
+                        starscript_core::BackgroundStyle::Mottled => 0.0,
+                        starscript_core::BackgroundStyle::Paper => 1.0,
+                    },
+                    0.0,
+                    0.0,
+                ],
+                water: board.backdrop.water.to_linear_premultiplied(),
             })
             .collect();
         self.ocean.set(device, queue, &oceans);

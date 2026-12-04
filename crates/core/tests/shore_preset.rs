@@ -126,7 +126,7 @@ fn the_last_preset_survives_save_and_open_on_a_landmass_and_the_defaults() {
     })
     .unwrap();
     MapFile::create(&path, &map, None).unwrap();
-    assert_eq!(meta(&path, "format_version").as_deref(), Some("1.28"));
+    assert_eq!(meta(&path, "format_version").as_deref(), Some("1.29"));
 
     let (_, opened) = MapFile::open(&path).unwrap();
     assert_eq!(opened.shore(land), Some(&own));

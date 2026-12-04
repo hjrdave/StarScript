@@ -427,3 +427,19 @@ fn the_inked_template_is_the_inked_shore_on_textured_parchment() {
     assert!(texture.vignette_color.r > texture.vignette_color.b);
     assert_eq!(texture.problem(), None);
 }
+
+#[test]
+fn the_parchment_template_draws_aged_paper() {
+    use starscript_core::BackgroundStyle;
+    let (templates, problems) = MapTemplate::load_all();
+    assert!(problems.is_empty(), "{problems:?}");
+    let parchment = templates.iter().find(|t| t.id() == "parchment").unwrap();
+    let background = parchment.background();
+    let texture = &background.texture;
+    assert_eq!(texture.style, BackgroundStyle::Paper);
+    // A cream paper that warms to a brown edge, with grain, stains and a vignette.
+    let (paper, edge) = (background.water, texture.vignette_color);
+    assert!(paper.r > paper.b && edge.r > edge.b && edge.b < paper.b);
+    assert!(texture.grain > 0.0 && texture.vignette > 0.0 && texture.stains > 0.0);
+    assert_eq!(texture.problem(), None);
+}

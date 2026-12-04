@@ -19,8 +19,10 @@ pub(crate) struct OceanUniform {
     pub(crate) vignette_color: [f32; 4],
     /// Grain amount, grain size, vignette strength and vignette width.
     pub(crate) paper: [f32; 4],
-    /// Stain strength, then padding.
+    /// Stain strength, 1 for the paper style (0 for mottled), then padding.
     pub(crate) stains: [f32; 4],
+    /// Linear, premultiplied water colour: in the paper style, the paper on its ramp.
+    pub(crate) water: [f32; 4],
 }
 
 /// The ocean texture of every board in view: one uniform and bind group each.
