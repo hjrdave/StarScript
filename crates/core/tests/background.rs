@@ -129,3 +129,36 @@ fn the_paper_style_round_trips() {
     let bad = r##"{"water":"#112233","texture":{"style":"watercolour"}}"##;
     assert!(serde_json::from_str::<Background>(bad).is_err());
 }
+
+#[test]
+fn the_seed_is_0_and_left_out_unless_set() {
+    assert_eq!(Background::default().texture.seed, 0);
+    // A texture from before format 1.30 reads with seed 0, the sheet it was drawn with.
+    let old = r##"{"water":"#112233","texture":{"strength":0.5,"stains":0.7}}"##;
+    let background: Background = serde_json::from_str(old).unwrap();
+    assert_eq!(background.texture.seed, 0);
+    let mut c = canvas();
+    c.background.water = Color::rgb(0xe8, 0xd8, 0xb0);
+    let json = serde_json::to_string(&c).unwrap();
+    assert!(!json.contains("seed"), "{json}");
+}
+
+#[test]
+fn the_seed_round_trips() {
+    let mut c = canvas();
+    c.background.texture.seed = 3_141_592_653;
+    let json = serde_json::to_string(&c).unwrap();
+    assert!(json.contains("\"seed\":3141592653"), "{json}");
+    let back: Canvas = serde_json::from_str(&json).unwrap();
+    assert_eq!(back, c);
+}
+
+#[test]
+fn a_random_seed_is_never_0_and_differs_from_one_roll_to_the_next() {
+    use starscript_core::BackgroundTexture;
+    let seeds: std::collections::HashSet<u32> =
+        (0..64).map(|_| BackgroundTexture::random_seed()).collect();
+    assert!(!seeds.contains(&0));
+    // 64 rolls of 31 random bits: a repeat is all but impossible.
+    assert!(seeds.len() > 60, "{}", seeds.len());
+}

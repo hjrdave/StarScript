@@ -7,7 +7,8 @@ use eframe::egui;
 use serde::{Deserialize, Serialize};
 use starscript_core::asset::TrashError;
 use starscript_core::{
-    Canvas, DefaultGroups, DistanceUnit, LabelStyles, Map, MapTemplate, Scale, TemplateError,
+    BackgroundTexture, Canvas, DefaultGroups, DistanceUnit, LabelStyles, Map, MapTemplate, Scale,
+    TemplateError,
 };
 
 use crate::{dialog, file_actions, theme};
@@ -128,7 +129,12 @@ pub fn start_map_from(
     canvas: Canvas,
 ) -> (Map, DefaultGroups, Option<String>) {
     match template {
-        Ok(template) => (template.new_map(canvas), template.default_groups(), None),
+        // Each new Map draws its own sheet of the template's background, so no two match.
+        Ok(template) => (
+            template.new_map_with_seed(canvas, BackgroundTexture::random_seed()),
+            template.default_groups(),
+            None,
+        ),
         Err(err) => (
             Map::new(canvas).with_label_styles(LabelStyles::starter()),
             DefaultGroups::default(),
@@ -1040,10 +1046,14 @@ mod tests {
         let (map, groups, problem) = start_map(canvas.clone());
         assert_eq!(problem, None);
         assert_eq!(groups, starscript_core::DefaultGroups::default());
-        let expected = Canvas {
+        let mut expected = Canvas {
             template: Some("Ocean".to_owned()),
             ..canvas
         };
+        // A new Map rolls its own sheet of the background.
+        let seed = map.canvas().background.texture.seed;
+        assert_ne!(seed, 0);
+        expected.background.texture.seed = seed;
         assert_eq!(map.canvas(), &expected);
         assert!(map.children(None).is_empty());
         assert_eq!(map.label_styles().len(), 5);

@@ -346,9 +346,16 @@ impl MapTemplate {
 
     /// A new Map from the template with the given Canvas, which takes on the template's
     /// background.
+    pub fn new_map(&self, canvas: Canvas) -> Map {
+        self.new_map_with_seed(canvas, self.view.canvas.background.texture.seed)
+    }
+
+    /// Like [`MapTemplate::new_map`], with the background texture drawn from `seed`, so a new
+    /// Map gets a sheet of its own instead of the template's.
     #[allow(clippy::expect_used, reason = "the template was checked when loaded")]
-    pub fn new_map(&self, mut canvas: Canvas) -> Map {
+    pub fn new_map_with_seed(&self, mut canvas: Canvas, seed: u32) -> Map {
         canvas.background = self.view.canvas.background.clone();
+        canvas.background.texture.seed = seed;
         canvas.template = Some(self.name.clone());
         let view = MapView {
             canvas,

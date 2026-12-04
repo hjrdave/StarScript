@@ -3004,3 +3004,23 @@ fn a_landmass_override_drops_an_old_map_default_texture_until_reset() {
     harness.run();
     assert_eq!(fill_style_of(&harness.state().editor, island), textured);
 }
+
+/// The dice beside the Background seed roll a new sheet, as one undo step, and change
+/// nothing else about the background.
+#[test]
+fn re_rolling_the_background_draws_a_new_sheet_in_one_step() {
+    let fixture = ocean_fixture();
+    let original = fixture.editor.map().canvas().background.clone();
+    let mut harness = map_harness(fixture);
+    click(&mut harness, "Style");
+    click(&mut harness, "Re-roll background");
+
+    let background = harness.state().editor.map().canvas().background.clone();
+    assert_ne!(background.texture.seed, original.texture.seed);
+    let mut look = original.clone();
+    look.texture.seed = background.texture.seed;
+    assert_eq!(background, look);
+
+    harness.state_mut().editor.undo();
+    assert_eq!(harness.state().editor.map().canvas().background, original);
+}
