@@ -15,7 +15,11 @@ Comparisons allow a per-pixel tolerance and a cap on the share of pixels that di
 
 - **`core`:** unit tests; proptest that every Op's inverse restores the Map (ADR 0004); JSON Command-script tests with insta snapshots of the read view; determinism tests showing booleans and Roughness are identical on all three OSes.
 - **`render`:** golden images, including export tile seams and Silhouette fills.
-- **`app`:** a few egui_kittest smoke tests only (launch, open a Map, run a tool). Logic belongs in `core`.
+- **`app`:** egui_kittest tests of UI behaviour. Logic belongs in `core`.
+  - *Amended after acceptance, to match the tests:* this layer began as a few smoke tests (launch, open a Map, run a tool) and grew into feature-level UI tests.
+  - Integration tests in `apps/desktop/tests/` drive the whole app through `Harness::builder`. They cover tabs, menus, dialogs, recovery, tools and the tool dock, selection and nudging, Art Boards, Labels, brush settings, and adding, reloading and deleting Asset packs.
+  - Unit tests in the panel, canvas and chrome modules render a single panel or widget.
+  - Tests find and act on widgets through the accessibility tree (kittest `Queryable`). They don't compare screenshots; rendering is checked by the `render` golden images.
 
 ## Gates
 
