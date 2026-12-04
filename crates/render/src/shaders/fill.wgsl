@@ -14,8 +14,9 @@
 // this must agree with):
 //   look = (grain amount, grain size, mottle contrast, mottle scale), each 0..1;
 //   tint = (mottle colour in sRGB, a byte that moves the patches about);
-//   tex = (texture slot, texture amount, texture scale, unused). The slot is 0 for no texture,
-//         else slot * 255 is one more than its layer in the texture array.
+//   tex = (texture slot, texture amount, texture scale, kind). The slot is 0 for no texture,
+//         else slot * 255 is one more than its layer in the texture array. The kind byte is 1
+//         for a stroke (read in the vertex stage), 2 for a fill whose mottle is cloudy, else 0.
 // The sizes and the scales are on log scales: min * pow(max / min, value).
 // The three attributes arrive as u32s, their first byte lowest, and a fill's are unpacked here.
 
@@ -98,6 +99,23 @@ fn smooth_noise(p: vec2<f32>) -> f32 {
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
+// Smooth noise at five sizes, each turned against the last so the grid doesn't show; 0 to 1,
+// bunched around 0.5.
+fn cloud_noise(start: vec2<f32>) -> f32 {
+    let turn = mat2x2<f32>(vec2<f32>(0.8, 0.6), vec2<f32>(-0.6, 0.8));
+    var p = start;
+    var sum = 0.0;
+    var amplitude = 0.5;
+    var total = 0.0;
+    for (var i = 0; i < 5; i++) {
+        sum += amplitude * smooth_noise(p + vec2<f32>(f32(i) * 31.0, f32(i) * 17.0));
+        total += amplitude;
+        p = turn * p * 2.03 + vec2<f32>(17.3, 9.1);
+        amplitude *= 0.5;
+    }
+    return sum / total;
+}
+
 fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
     return select(pow((c + vec3<f32>(0.055)) / 1.055, vec3<f32>(2.4)), c / 12.92, c <= vec3<f32>(0.04045));
 }
@@ -138,11 +156,23 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         let scale = 10.0 * pow(500.0, in.look.w);
         let shift = in.tint.w * 255.0 * 7.31;
         let q = in.canvas / scale + vec2<f32>(shift, shift * 0.618);
-        let n = 0.7 * smooth_noise(q) + 0.3 * smooth_noise(q * 2.3 + vec2<f32>(11.0, 5.0));
-        let blot = smoothstep(0.3, 0.7, n) * contrast;
         // The patch colour takes the fill's alpha, as the fill colour does.
         let other = srgb_to_linear(in.tint.rgb) * color.a;
-        color = vec4<f32>(mix(color.rgb, other, blot), color.a);
+        if (round(in.tex.w * 255.0) == 2.0) {
+            // Cloudy (issue 921): five sizes of noise with no edge, so it reads as the soft
+            // tone of old paper; the darker clouds go towards the mottle colour and the
+            // lightest lift a little towards a pale cream.
+            let n = cloud_noise(q);
+            let dark = clamp((n - 0.5) * 2.4 + 0.5, 0.0, 1.0) * contrast;
+            color = vec4<f32>(mix(color.rgb, other, dark), color.a);
+            let lift = clamp((0.42 - n) * 3.0, 0.0, 1.0) * contrast * 0.25;
+            let cream = srgb_to_linear(vec3<f32>(1.0, 0.98, 0.91)) * color.a;
+            color = vec4<f32>(mix(color.rgb, cream, lift), color.a);
+        } else {
+            let n = 0.7 * smooth_noise(q) + 0.3 * smooth_noise(q * 2.3 + vec2<f32>(11.0, 5.0));
+            let blot = smoothstep(0.3, 0.7, n) * contrast;
+            color = vec4<f32>(mix(color.rgb, other, blot), color.a);
+        }
     }
 
     if (grain_amount > 0.0) {

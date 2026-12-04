@@ -243,6 +243,7 @@ fn each_style_can_be_set_and_undone() {
                 scale: 400.0,
                 contrast: 0.8,
                 seed: 77,
+                cloudy: false,
             }),
             texture: None,
         },
@@ -388,6 +389,7 @@ fn it_survives_saving_and_opening_the_file() {
             scale: 321.0,
             contrast: 0.25,
             seed: 4_000_000_000,
+            cloudy: false,
         }),
         texture: None,
     };

@@ -34,13 +34,18 @@ pub(super) struct Vertex {
     /// slot, as a little-endian `u32`: an index into the width buffer.
     tint: [u8; 4],
     /// A fill's texture: its slot (0 for none), its amount and its scale (see
-    /// [`pack_texture`]). The fourth byte is [`STROKE`] for a stroke vertex, else 0.
+    /// [`pack_texture`]). The fourth byte is [`STROKE`] for a stroke vertex, [`CLOUDY`] for a
+    /// fill with a cloudy mottle, else 0.
     texture: [u8; 4],
 }
 
 /// The fourth byte of a stroke vertex's `texture`, which tells the shader to read `look` and
 /// `tint` as a normal and a width slot. `fill.wgsl` checks for the same value.
 const STROKE: u8 = 1;
+
+/// The fourth byte of a fill vertex's `texture` when its mottle is cloudy (issue 921), which
+/// `fill.wgsl` also checks for.
+const CLOUDY: u8 = 2;
 
 impl Vertex {
     /// A stroke vertex at `on_path`, moved out along `normal` by half the width in `slot`.
@@ -199,20 +204,25 @@ pub(super) fn pack_style(style: &FillStyle) -> ([u8; 4], [u8; 4]) {
 
 /// Packs a fill's texture into a vertex attribute: the slot of its image (see
 /// `fill_texture::slot_for`; 0 means none), the amount, and the scale on a log scale, as the
-/// shader unpacks them. The fourth byte is unused.
+/// shader unpacks them. The fourth byte is [`CLOUDY`] when the fill's mottle is cloudy.
 pub(super) fn pack_texture(style: &FillStyle) -> [u8; 4] {
+    let kind = if style.mottle.is_some_and(|mottle| mottle.cloudy) {
+        CLOUDY
+    } else {
+        0
+    };
     let Some(texture) = &style.texture else {
-        return [0; 4];
+        return [0, 0, 0, kind];
     };
     let slot = slot_for(&texture.asset);
     if slot == 0 || texture.amount <= 0.0 {
-        return [0; 4];
+        return [0, 0, 0, kind];
     }
     [
         slot,
         unit_byte(texture.amount),
         log_byte(texture.scale, MIN_TEXTURE_SCALE, MAX_TEXTURE_SCALE),
-        0,
+        kind,
     ]
 }
 
@@ -1132,6 +1142,7 @@ mod tests {
                 scale: 100.0,
                 contrast: 1.0,
                 seed: 9,
+                cloudy: false,
             }),
             texture: None,
         };

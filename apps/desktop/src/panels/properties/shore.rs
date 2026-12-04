@@ -6,8 +6,8 @@
 
 use eframe::egui;
 use starscript_core::{
-    Color, Command, MAX_REACH, MAX_RIPPLES, MAX_WAVE_DENSITY, MAX_WAVE_SIZE, MIN_LINE_SPACING,
-    Node, ShoreKind, ShoreStyle,
+    Color, Command, MAX_REACH, MAX_RIPPLES, MAX_SHADING_BANDS, MAX_WAVE_DENSITY, MAX_WAVE_SIZE,
+    MIN_LINE_SPACING, Node, ShoreKind, ShoreStyle,
 };
 
 use super::object_style::Frame;
@@ -229,21 +229,33 @@ fn ripples() -> Group {
 fn inner_shade() -> Group {
     Group {
         name: "Inner shade",
-        rows: vec![(
-            Number::length(
-                "Shade width",
-                "W",
-                |s| s.shading.width,
-                |s, v| s.shading.width = v,
-                500.0,
+        rows: vec![
+            (
+                Number::length(
+                    "Shade width",
+                    "W",
+                    |s| s.shading.width,
+                    |s, v| s.shading.width = v,
+                    500.0,
+                ),
+                Some(Number::percent(
+                    "Shade falloff",
+                    "Falloff",
+                    |s| s.shading.falloff,
+                    |s, v| s.shading.falloff = v,
+                )),
             ),
-            Some(Number::percent(
-                "Shade falloff",
-                "Falloff",
-                |s| s.shading.falloff,
-                |s, v| s.shading.falloff = v,
-            )),
-        )],
+            (
+                Number::whole(
+                    "Shade bands",
+                    "Bands",
+                    |s| f64::from(s.shading.bands),
+                    |s, v| s.shading.bands = v as u32,
+                    f64::from(MAX_SHADING_BANDS),
+                ),
+                None,
+            ),
+        ],
         colour: Colour {
             label: "Shade colour",
             get: |s| s.shading.color,
@@ -340,6 +352,21 @@ fn water_lines() -> Group {
                     "Spread",
                     |s| s.lines.length_spread,
                     |s, v| s.lines.length_spread = v,
+                )),
+            ),
+            (
+                Number::length(
+                    "Water line hug",
+                    "Hug",
+                    |s| s.lines.hug,
+                    |s, v| s.lines.hug = v,
+                    MAX_REACH,
+                ),
+                Some(Number::percent(
+                    "Water line wobble",
+                    "Wobble",
+                    |s| s.lines.wobble,
+                    |s, v| s.lines.wobble = v,
                 )),
             ),
             (

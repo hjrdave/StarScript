@@ -78,9 +78,9 @@ pub use river::{
 };
 pub use roughness::{Rebuild, Roughness, RoughnessCache, roughen, roughen_from};
 pub use shore::{
-    CLASSIC_GLOW_FALLOFF, MAX_REACH, MAX_RIPPLES, MAX_WAVE_DENSITY, MAX_WAVE_SIZE,
-    MIN_LINE_SPACING, ShoreGlow, ShoreKind, ShoreLines, ShoreOutline, ShoreRipples, ShoreShading,
-    ShoreStyle, ShoreWaves, falloff_strength,
+    CLASSIC_GLOW_FALLOFF, MAX_REACH, MAX_RIPPLES, MAX_SHADING_BANDS, MAX_WAVE_DENSITY,
+    MAX_WAVE_SIZE, MIN_LINE_SPACING, ShoreGlow, ShoreKind, ShoreLines, ShoreOutline, ShoreRipples,
+    ShoreShading, ShoreStyle, ShoreWaves, falloff_strength,
 };
 pub use stamp_pick::{SpriteShape, StampIndex};
 pub use template::{DefaultGroups, MapTemplate, TemplateError};

@@ -120,7 +120,7 @@ impl PropertiesPanel {
         }
     }
 
-    /// Colour, scale, contrast and seed of the mottle of `style`.
+    /// Colour, scale, contrast, seed and cloudiness of the mottle of `style`.
     fn mottle_fields(
         &mut self,
         ui: &mut egui::Ui,
@@ -209,6 +209,14 @@ impl PropertiesPanel {
             self.live
                 .apply(editor, Edit::instant(), "Change Mottle", || {
                     with(Mottle { seed, ..mottle })
+                });
+        }
+        // Soft clouds instead of patches (issue 921).
+        let mut cloudy = mottle.cloudy;
+        if prop_widgets::checkbox_row(ui, "Cloudy", &mut cloudy) {
+            self.live
+                .apply(editor, Edit::instant(), "Change Mottle", || {
+                    with(Mottle { cloudy, ..mottle })
                 });
         }
     }

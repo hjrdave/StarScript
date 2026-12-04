@@ -67,6 +67,10 @@
 //!   Format 1.30 adds the optional `seed` to a background's `texture`: which of countless
 //!   sheets its noise draws, so two Maps with the same settings still differ. Older files
 //!   have 0, the sheet they were drawn with.
+//!   Format 1.31 adds the optional `hug` and `wobble` to a Shore style's `lines` (water lines
+//!   that hug the coast), `bands` to its `shading` (a stepped shade) and `cloudy` to a Fill
+//!   style's `mottle` (soft clouds, not patches). Older files have 0, 0, 0 and patches, and
+//!   look as they did.
 //!   Format 1.6 stores Groups: Groups nested inside Groups, with `parent` pointing at the
 //!   enclosing Group. There is no compatibility with older files.
 //!
@@ -117,7 +121,7 @@ use crate::paint::PaintStroke;
 /// anything else, and needs a migration.
 pub const FORMAT_VERSION: FormatVersion = FormatVersion {
     major: 1,
-    minor: 30,
+    minor: 31,
 };
 
 /// What the `boards` meta key holds.
