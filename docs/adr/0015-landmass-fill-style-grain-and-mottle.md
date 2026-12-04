@@ -58,6 +58,6 @@ Issue #615 asks for a texture image under the fill colour. This is part 1 (core 
 
 The owner tuned the default Landmass fill against Wonderdraft's land and wanted the cloudy mottle and a fine grain together, as one finish.
 
-- **`FillStyle::AGED`**: a cloudy mottle, `#dcb98a`, scale 460, contrast 0.73, seed 1, with `Grain { amount: 0.07, size: 2.0 }`. `FillStyle::LANDMASS_DEFAULT` is `AGED`, and the starter (Parchment) template uses the same values. This brings grain back to the default, which issue 915 had taken off.
+- **`FillStyle::AGED`**: a cloudy mottle, `#dcb98a`, scale 680, contrast 0.45, seed 1, with `Grain { amount: 0.07, size: 6.0 }`. The owner tuned it at 1:1 on a thin ring; these values are scaled so a big Landmass at about ⅓ zoom looks as it did there, and the grain's 6-unit specks still show at that zoom (the shader fades specks under 2 screen pixels). `FillStyle::LANDMASS_DEFAULT` is `AGED`, and the starter (Parchment) template uses the same values. This brings grain back to the default, which issue 915 had taken off.
 - **Properties.** The Finish row is Flat and Aged. Picking Aged sets `FillStyle::AGED`, grain and all. The mottle fields still show under it; the grain has no fields of its own, so picking a finish is the way to reset it.
 - **Existing Maps.** No format change. A style with a mottle, with or without grain, shows as Aged and draws as it was saved until a finish is picked.

@@ -181,12 +181,12 @@ impl FillStyle {
     pub const AGED: FillStyle = FillStyle {
         grain: Some(Grain {
             amount: 0.07,
-            size: 2.0,
+            size: 6.0,
         }),
         mottle: Some(Mottle {
             color: Color::rgb(0xdc, 0xb9, 0x8a),
-            scale: 460.0,
-            contrast: 0.73,
+            scale: 680.0,
+            contrast: 0.45,
             seed: 1,
             cloudy: true,
         }),

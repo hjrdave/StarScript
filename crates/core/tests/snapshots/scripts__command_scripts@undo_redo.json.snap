@@ -105,13 +105,13 @@ input_file: crates/core/tests/scripts/undo_redo.json
             "fill_style": {
               "grain": {
                 "amount": 0.07,
-                "size": 2.0
+                "size": 6.0
               },
               "mottle": {
                 "cloudy": true,
                 "color": "#dcb98a",
-                "contrast": 0.73,
-                "scale": 460.0,
+                "contrast": 0.45,
+                "scale": 680.0,
                 "seed": 1
               }
             },
@@ -308,13 +308,13 @@ input_file: crates/core/tests/scripts/undo_redo.json
             "fill_style": {
               "grain": {
                 "amount": 0.07,
-                "size": 2.0
+                "size": 6.0
               },
               "mottle": {
                 "cloudy": true,
                 "color": "#dcb98a",
-                "contrast": 0.73,
-                "scale": 460.0,
+                "contrast": 0.45,
+                "scale": 680.0,
                 "seed": 1
               }
             },
@@ -456,13 +456,13 @@ input_file: crates/core/tests/scripts/undo_redo.json
             "fill_style": {
               "grain": {
                 "amount": 0.07,
-                "size": 2.0
+                "size": 6.0
               },
               "mottle": {
                 "cloudy": true,
                 "color": "#dcb98a",
-                "contrast": 0.73,
-                "scale": 460.0,
+                "contrast": 0.45,
+                "scale": 680.0,
                 "seed": 1
               }
             },
@@ -668,13 +668,13 @@ input_file: crates/core/tests/scripts/undo_redo.json
       "fill_style": {
         "grain": {
           "amount": 0.07,
-          "size": 2.0
+          "size": 6.0
         },
         "mottle": {
           "cloudy": true,
           "color": "#dcb98a",
-          "contrast": 0.73,
-          "scale": 460.0,
+          "contrast": 0.45,
+          "scale": 680.0,
           "seed": 1
         }
       },
