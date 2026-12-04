@@ -442,3 +442,17 @@ fn the_parchment_template_draws_aged_paper() {
     assert!(texture.grain > 0.0 && texture.vignette > 0.0 && texture.stains > 0.0);
     assert_eq!(texture.problem(), None);
 }
+
+#[test]
+fn a_map_with_a_seed_takes_the_templates_look_on_its_own_sheet() {
+    let template = MapTemplate::starter().unwrap();
+    let map = template.new_map_with_seed(canvas(), 77);
+    let background = &map.canvas().background;
+    assert_eq!(background.texture.seed, 77);
+    let mut look = template.background().clone();
+    look.texture.seed = 77;
+    assert_eq!(*background, look);
+    // Without one, the Map takes the template's own seed.
+    let plain = template.new_map(canvas());
+    assert_eq!(plain.canvas().background, *template.background());
+}

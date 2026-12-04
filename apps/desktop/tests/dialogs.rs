@@ -222,7 +222,7 @@ fn picking_a_template_card_updates_the_preview_and_the_map() {
         let (map, _, problem) =
             starscript_desktop::new_map::start_map_from(Ok(template.clone()), canvas());
         assert_eq!(problem, None);
-        assert_eq!(map.canvas().background, *template.background());
+        assert_same_look(&map.canvas().background, template.background());
     }
 }
 
@@ -270,7 +270,7 @@ fn new_map_lists_a_user_template_beside_the_built_in_ones() {
     assert_eq!(problem, None);
     let parchment = starscript_core::MapTemplate::load_all().0;
     let parchment = parchment.iter().find(|t| t.id() == "parchment").unwrap();
-    assert_eq!(map.canvas().background, *parchment.background());
+    assert_same_look(&map.canvas().background, parchment.background());
     assert_eq!(map.defaults(), parchment.defaults());
 }
 
@@ -333,9 +333,9 @@ fn creating_from_each_template_opens_a_map_with_its_background() {
         harness.run();
         assert_eq!(harness.state().tabs().len(), before + 1);
         let tab = harness.state().tabs().last().unwrap();
-        assert_eq!(
-            tab.editor().map().canvas().background,
-            *template.background()
+        assert_same_look(
+            &tab.editor().map().canvas().background,
+            template.background(),
         );
     }
 }
@@ -554,4 +554,16 @@ fn use_these_settings_next_time_takes_effect_only_on_create() {
     harness.run();
     assert!(!harness.state().open);
     assert!(harness.state().remember(), "the box stays on after Create");
+}
+
+/// A new Map has the template's background on a sheet of its own: the same in all but a
+/// fresh, non-zero seed.
+fn assert_same_look(
+    background: &starscript_core::Background,
+    template: &starscript_core::Background,
+) {
+    assert_ne!(background.texture.seed, 0);
+    let mut look = template.clone();
+    look.texture.seed = background.texture.seed;
+    assert_eq!(*background, look);
 }

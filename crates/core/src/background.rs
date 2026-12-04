@@ -76,6 +76,11 @@ pub struct BackgroundTexture {
     /// none.
     #[serde(skip_serializing_if = "is_zero")]
     pub stains: f32,
+    /// Picks one of countless sheets: every random part of the texture (the mottling, grain,
+    /// stains and the vignette's ragged edge) differs from one seed to the next, so no two
+    /// Maps look alike. A new Map gets a random one. Files saved before it existed have 0.
+    #[serde(skip_serializing_if = "is_zero_seed")]
+    pub seed: u32,
     /// Fields from a newer file format that this version keeps without reading.
     #[serde(flatten)]
     pub extra: Extra,
@@ -96,6 +101,10 @@ fn is_mottled(style: &BackgroundStyle) -> bool {
 
 fn is_zero(value: &f32) -> bool {
     *value == 0.0
+}
+
+fn is_zero_seed(value: &u32) -> bool {
+    *value == 0
 }
 
 fn is_default_grain_size(value: &f32) -> bool {
@@ -134,12 +143,19 @@ impl Default for BackgroundTexture {
             vignette_color: DEFAULT_VIGNETTE_COLOR,
             vignette_width: DEFAULT_VIGNETTE_WIDTH,
             stains: 0.0,
+            seed: 0,
             extra: Extra::new(),
         }
     }
 }
 
 impl BackgroundTexture {
+    /// A fresh seed for a new sheet, never 0 (the seed of files saved before seeds existed).
+    /// It takes the random low bits of a new [`Id`](crate::Id), as the Re-roll buttons do.
+    pub fn random_seed() -> u32 {
+        (crate::Id::new().as_uuid().as_u128() as u32) | 1
+    }
+
     /// Why these settings cannot be used, if they cannot.
     pub fn problem(&self) -> Option<String> {
         let unit = |name: &str, value: f32| {

@@ -9,6 +9,8 @@ struct Ocean {
     strength: f32,
     scale: f32,
     origin: vec2<f32>,
+    // Picks the sheet: mixed into every hash, so each seed draws different noise.
+    seed: u32,
     light: vec4<f32>,
     dark: vec4<f32>,
     vignette_color: vec4<f32>,
@@ -42,7 +44,8 @@ fn vs_main(@builtin(vertex_index) i: u32) -> VertexOut {
 }
 
 fn hash(cell: vec2<i32>) -> f32 {
-    var h = bitcast<u32>(cell.x) * 374761393u + bitcast<u32>(cell.y) * 668265263u;
+    var h = bitcast<u32>(cell.x) * 374761393u + bitcast<u32>(cell.y) * 668265263u
+        + ocean.seed * 2654435761u;
     h = (h ^ (h >> 13u)) * 1274126177u;
     h = h ^ (h >> 16u);
     return f32(h & 0xffffffu) / 16777216.0;
@@ -57,6 +60,26 @@ fn value_noise(p: vec2<f32>) -> f32 {
     let c = hash(cell + vec2(0, 1));
     let d = hash(cell + vec2(1, 1));
     return mix(mix(a, b, s.x), mix(c, d, s.x), s.y);
+}
+
+// How many stain rims the mottled style's field is cut into: few, so the tide marks are sparse.
+const STAIN_BANDS: f32 = 2.88;
+
+// Value noise over four octaves, each turned against the last so the lattice doesn't show;
+// 0 to 1, bunched around 0.5.
+fn value_fbm(start: vec2<f32>) -> f32 {
+    let turn = mat2x2<f32>(vec2(0.8, -0.6), vec2(0.6, 0.8));
+    var p = start;
+    var sum = 0.0;
+    var amplitude = 0.5;
+    var total = 0.0;
+    for (var i = 0; i < 4; i++) {
+        sum += amplitude * value_noise(p + vec2(f32(i) * 17.3));
+        total += amplitude;
+        p = turn * p * 2.03;
+        amplitude *= 0.5;
+    }
+    return sum / total;
 }
 
 // Lightens towards `light` for a positive amount and darkens towards `dark` for a negative
@@ -94,33 +117,39 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         color = over(tone((speck - 0.5) * 2.0 * grain), color);
     }
 
-    // Stains: the faint tide marks of old parchment. They are contour lines of a slow noise
-    // field, warped by finer noise so they wobble, so they wander, curve and close on
-    // themselves. Each line is darkest at its edge and fades into a faint stain on one side,
-    // varies in width, and is speckled; a second noise fades whole stretches out, so only
-    // some of each line shows. Widths are kept in Canvas units.
+    // Stains: the faint tide marks of old parchment, the dried edges of water stains. They
+    // are contour lines of a slow noise field that is warped at a large and a medium scale and
+    // jittered finely, so the few lines there are wander, curl and close into loops. Each is a
+    // thin rim, firm on its outer side and softer inside, with a faint wash fading from it
+    // into the stain; its strength drifts along its length, and a second noise fades whole
+    // stretches out, so only some of each rim shows. Widths are kept in Canvas units.
     let stains = ocean.stains.x;
-    let warp = vec2(value_noise(p / 45.0), value_noise(p / 45.0 + vec2(31.0, 71.0))) - vec2(0.5);
-    let fine = vec2(value_noise(p / 11.0 + vec2(5.0, 3.0)), value_noise(p / 11.0 + vec2(17.0, 29.0)))
+    let w1 = vec2(value_fbm(p / 380.0), value_fbm(p / 380.0 + vec2(19.0, 7.0))) - vec2(0.5);
+    var r = p + w1 * 320.0;
+    let w2 = vec2(value_fbm(r / 90.0 + vec2(3.0, 9.0)), value_fbm(r / 90.0 + vec2(41.0, 13.0)))
         - vec2(0.5);
-    let q = p + warp * 40.0 + fine * 7.0;
-    let field = (value_noise(q / 520.0) * 0.75 + value_noise(q / 190.0) * 0.25) * 4.5;
+    r += w2 * 35.0;
+    r += (vec2(value_noise(r / 14.0), value_noise(r / 14.0 + vec2(77.0, 23.0))) - vec2(0.5)) * 3.0;
+    // The fbm bunches around 0.5, so it is stretched before being cut into bands; the offset
+    // keeps the field positive.
+    let field = (value_fbm(r / 700.0) - 0.5) * STAIN_BANDS + 10.0;
     let slope = length(vec2(dpdx(field), dpdy(field)))
         / max(length(vec2(dpdx(in.canvas.x), dpdy(in.canvas.y))), 1e-6);
     if (stains > 0.0) {
         let band = fract(field);
-        // Distance in Canvas units to the line on the band's low side, and to the one above.
-        let below = band / max(slope, 1e-6);
-        let above = (1.0 - band) / max(slope, 1e-6);
-        let width = mix(4.0, 14.0, value_noise(p / 90.0 + vec2(11.0, 5.0)));
-        let edge = 1.0 - smoothstep(width * 0.2, width, min(below, above));
-        // The faint stain spreads from each line into the band above it.
-        let wash = (1.0 - smoothstep(0.0, 70.0, below)) * 0.35;
-        let shown = smoothstep(0.38, 0.68, value_noise(p / 340.0 + vec2(53.0, 17.0)));
-        let speckle = 0.25 + 1.5 * hash(vec2<i32>(floor(in.canvas / 2.0)) + vec2(4241, 977));
-        // Patchy along its length, like a smudge rather than a drawn line.
-        let patchy = smoothstep(0.2, 0.8, value_noise(p / 55.0 + vec2(91.0, 13.0)));
-        let mark = max(edge * (0.35 + 0.65 * patchy), wash) * speckle * shown * stains * 0.4;
+        // Canvas units into the stain from its rim, and to the next rim the other way.
+        let inside = band / max(slope, 1e-6);
+        let outside = (1.0 - band) / max(slope, 1e-6);
+        let width = mix(3.0, 10.8, value_fbm(p / 160.0 + vec2(11.0, 5.0)));
+        let rim = max(
+            1.0 - smoothstep(0.0, width * 0.35, outside),
+            1.0 - smoothstep(width * 0.2, width, inside),
+        );
+        let wash = exp(-inside / 45.0) * 0.3;
+        let shown = smoothstep(0.444, 0.624, value_fbm(p / 520.0 + vec2(53.0, 17.0)));
+        let drift = mix(0.35, 1.0, smoothstep(0.25, 0.75, value_noise(p / 140.0 + vec2(91.0, 13.0))));
+        let speckle = 0.7 + 0.6 * hash(vec2<i32>(floor(in.canvas / 2.0)) + vec2(4241, 977));
+        let mark = max(rim * drift, wash) * speckle * shown * stains * 0.6;
         color = over(ocean.dark * clamp(mark, 0.0, 1.0), color);
     }
 

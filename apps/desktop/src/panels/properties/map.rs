@@ -3,7 +3,7 @@
 use eframe::egui;
 use starscript_core::{BackgroundStyle, Canvas, Color, Command, Id, MapTemplate, ShoreKind};
 
-use crate::icons::Icon;
+use crate::icons::{self, Icon};
 
 use super::object_style::FillTarget;
 use super::{Inherit, PropertiesPanel, caption, group_caption};
@@ -182,9 +182,13 @@ impl PropertiesPanel {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
             for template in templates.iter() {
-                let same = *template.background() == canvas.background;
+                // A template's look, on this Map's own sheet: the seed is the Map's, so the
+                // card matches whatever the seed, and picking it keeps the Map's sheet.
+                let mut look = template.background().clone();
+                look.texture.seed = canvas.background.texture.seed;
+                let same = look == canvas.background;
                 if look_card(ui, template.name(), template.background(), same).clicked() {
-                    let _ = editor.run(set(template.background().clone()));
+                    let _ = editor.run(set(look));
                 }
             }
         });
@@ -476,6 +480,7 @@ fn paper_fields(ui: &mut egui::Ui, texture: &mut starscript_core::BackgroundText
     );
     texture.grain_size = grain_size as f32;
     let stains = percent_field(ui, &mut texture.stains, ScrubSpec::new("Stains"));
+    let seed = seed_row(ui, &mut texture.seed);
 
     group_caption(ui, "Vignette");
     let (strength, reach) = prop_widgets::pair(
@@ -496,9 +501,37 @@ fn paper_fields(ui: &mut egui::Ui, texture: &mut starscript_core::BackgroundText
         },
     );
     let colour = colour_row(ui, "Vignette colour", "Colour", &mut texture.vignette_color);
-    [grain, size, stains, strength, reach, colour]
+    [grain, size, stains, seed, strength, reach, colour]
         .into_iter()
         .fold(Edit::default(), merge_edits)
+}
+
+/// The sheet the texture is drawn from: a seed field with the dice beside it, which rolls a
+/// new sheet, as the Mottle seed of a Landmass does.
+fn seed_row(ui: &mut egui::Ui, seed: &mut u32) -> Edit {
+    let mut shown = f64::from(*seed);
+    let (edit, reroll) = prop_widgets::pair(
+        ui,
+        |ui| {
+            prop_widgets::scrub_field(
+                ui,
+                &mut shown,
+                &ScrubSpec::new("Background seed")
+                    .prefix("Seed")
+                    .range(0.0, f64::from(u32::MAX)),
+            )
+        },
+        |ui| {
+            ui.horizontal(|ui| icons::icon_button(ui, Icon::ReRoll, "Re-roll background").clicked())
+                .inner
+        },
+    );
+    if reroll {
+        *seed = starscript_core::BackgroundTexture::random_seed();
+        return Edit::instant();
+    }
+    *seed = shown as u32;
+    edit
 }
 
 /// Two edits made in one frame as one: began or changed or finished if either did.

@@ -57,6 +57,8 @@ pub struct Backdrop {
     pub stains: f32,
     /// Mottled water, or aged paper drawn from the same settings.
     pub style: starscript_core::BackgroundStyle,
+    /// Picks which sheet of noise the texture draws.
+    pub seed: u32,
 }
 
 impl Default for Backdrop {
@@ -81,6 +83,7 @@ impl From<&starscript_core::Background> for Backdrop {
             vignette_width: texture.vignette_width,
             stains: texture.stains,
             style: texture.style,
+            seed: texture.seed,
         }
     }
 }
@@ -822,7 +825,8 @@ impl CanvasRenderer {
             .map(|board| OceanUniform {
                 canvas_size: board.size.map(|v| v as f32),
                 origin: board.origin.map(|v| v as f32),
-                _pad: [0.0; 2],
+                seed: board.backdrop.seed,
+                _pad: 0.0,
                 strength: board.backdrop.texture_strength.clamp(0.0, 1.0),
                 // Keeps the shader's division finite.
                 scale: board.backdrop.texture_scale.max(0.01),

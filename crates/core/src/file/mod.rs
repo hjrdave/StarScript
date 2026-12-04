@@ -64,6 +64,9 @@
 //!   towards the edges and faint stain lines. Older files have none of them.
 //!   Format 1.29 adds the optional `style` to a background's `texture`: `mottled`, or `paper`
 //!   for an aged-paper look drawn from the same settings. Older files are `mottled`.
+//!   Format 1.30 adds the optional `seed` to a background's `texture`: which of countless
+//!   sheets its noise draws, so two Maps with the same settings still differ. Older files
+//!   have 0, the sheet they were drawn with.
 //!   Format 1.6 stores Groups: Groups nested inside Groups, with `parent` pointing at the
 //!   enclosing Group. There is no compatibility with older files.
 //!
@@ -114,7 +117,7 @@ use crate::paint::PaintStroke;
 /// anything else, and needs a migration.
 pub const FORMAT_VERSION: FormatVersion = FormatVersion {
     major: 1,
-    minor: 29,
+    minor: 30,
 };
 
 /// What the `boards` meta key holds.

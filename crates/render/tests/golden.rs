@@ -300,6 +300,31 @@ fn paper_grain_and_vignette() {
     assert!(darker > 0, "some stain shows");
 }
 
+/// The background's seed picks the sheet: the same settings on another seed draw different
+/// mottling, grain and stains (format 1.30).
+#[test]
+fn another_seed_draws_another_sheet() {
+    let Some(gpu) = gpu() else { return };
+    let (Gpu::Software(headless) | Gpu::Hardware(headless)) = &gpu;
+    let (_, view) = backdrop_scene();
+    let sheet = |seed| {
+        let mut canvas = Canvas::new(800, 600, Scale::new(1.0, DistanceUnit::Miles));
+        let texture = &mut canvas.background.texture;
+        texture.grain = 0.3;
+        texture.stains = 1.0;
+        texture.seed = seed;
+        render(headless, &CanvasScene::new(&canvas), &view)
+    };
+    let (a, b) = (sheet(0), sheet(1));
+    let row = |image: &_| (0..336).map(|x| pixel(image, x, 132)).collect::<Vec<_>>();
+    assert_ne!(row(&a), row(&b));
+    assert_eq!(
+        row(&a),
+        row(&sheet(0)),
+        "a seed always draws the same sheet"
+    );
+}
+
 /// The paper style draws the paper colour in the middle and burns towards the edge colour in
 /// the corners, more than at the middle of an edge (format 1.29).
 #[test]
