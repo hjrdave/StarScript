@@ -1,15 +1,14 @@
-//! The Fill finish and texture rows (issue 740): one button per finish (Flat, Grain, Mottled)
-//! and per texture, each a thumbnail of it on a sample patch of land in the Landmass's fill
-//! colour. Thumbnails are rendered by `starscript_render` on first use and kept as textures, one for
-//! each style, fill colour and set of installed packs. Without a GPU (UI tests) the buttons
-//! show the names alone.
+//! The Fill finish row (issues 740, 915): one button per finish (Flat, Mottled), each a
+//! thumbnail of it on a sample patch of land in the Landmass's fill colour. Thumbnails are
+//! rendered by `starscript_render` on first use and kept as textures, one for each style and fill
+//! colour. Without a GPU (UI tests) the buttons show the names alone.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use eframe::egui;
 use eframe::egui_wgpu::RenderState;
-use starscript_core::{AssetRef, Color, FillStyle, FillTexture, Grain, Mottle};
+use starscript_core::{Color, FillStyle, Mottle};
 use starscript_render::{
     FILL_THUMBNAIL_PIXELS, FillThumbnailer, GpuCapabilities, SpriteStore, Suitability,
 };
@@ -18,7 +17,7 @@ use super::shore_presets::{thumbnail_button, thumbnail_grid, thumbnail_size};
 use crate::theme;
 
 /// The finishes of a Landmass's fill, in the order of the row.
-pub(super) const FINISHES: [&str; 3] = ["Flat", "Grain", "Mottled"];
+pub(super) const FINISHES: [&str; 2] = ["Flat", "Mottled"];
 
 /// Where the thumbnails are kept in egui's memory.
 fn store_id() -> egui::Id {
@@ -37,8 +36,8 @@ struct FillThumbnails {
 
 type Shared = Arc<Mutex<FillThumbnails>>;
 
-/// Lets the finish and texture rows render thumbnails on `render_state`'s device, with
-/// textures from `sprites`' packs.
+/// Lets the finish row render thumbnails on `render_state`'s device, with textures from
+/// `sprites`' packs.
 pub(crate) fn install(ctx: &egui::Context, render_state: &RenderState, sprites: SpriteStore) {
     let shared: Shared = Arc::new(Mutex::new(FillThumbnails {
         render_state: render_state.clone(),
@@ -49,10 +48,9 @@ pub(crate) fn install(ctx: &egui::Context, render_state: &RenderState, sprites: 
     ctx.data_mut(|d| d.insert_temp(store_id(), shared));
 }
 
-/// What a thumbnail depends on: the style, the fill colour and, for a texture, the installed
-/// packs, so a pack that is installed again is drawn again.
-fn key(style: &FillStyle, land: Color, generation: u64) -> String {
-    format!("{style:?}/{land:?}/{generation}")
+/// What a thumbnail depends on: the style and the fill colour.
+fn key(style: &FillStyle, land: Color) -> String {
+    format!("{style:?}/{land:?}")
 }
 
 /// The thumbnail of `style` on land of colour `land`, rendered now if it is the first time.
@@ -60,12 +58,7 @@ fn key(style: &FillStyle, land: Color, generation: u64) -> String {
 fn thumbnail(ctx: &egui::Context, style: &FillStyle, land: Color) -> Option<egui::TextureHandle> {
     let shared: Shared = ctx.data(|d| d.get_temp(store_id()))?;
     let mut store = shared.lock().unwrap_or_else(PoisonError::into_inner);
-    let generation = if style.texture.is_some() {
-        store.sprites.generation()
-    } else {
-        0
-    };
-    let key = key(style, land, generation);
+    let key = key(style, land);
     if let Some(made) = store.made.get(&key) {
         return made.clone();
     }
@@ -109,22 +102,17 @@ fn render(
     Some(ctx.load_texture(key, pixels, egui::TextureOptions::LINEAR))
 }
 
-/// The finish `style` shows as picked: Mottled if it has a mottle (a style with both, made
-/// before the row, shows Mottled), Grain if it has grain, otherwise Flat.
+/// The finish `style` shows as picked: Mottled if it has a mottle, otherwise Flat. A style
+/// from before issue 915 with grain or a texture but no mottle shows Flat.
 pub(super) fn finish_of(style: &FillStyle) -> usize {
-    match (&style.grain, &style.mottle) {
-        (_, Some(_)) => 2,
-        (Some(_), None) => 1,
-        (None, None) => 0,
-    }
+    usize::from(style.mottle.is_some())
 }
 
-/// What finish `index` of [`FINISHES`] looks like at its defaults, with no texture.
-fn finish_sample(index: usize) -> FillStyle {
+/// What finish `index` of [`FINISHES`] looks like at its defaults, with no grain or texture.
+pub(super) fn finish_sample(index: usize) -> FillStyle {
     FillStyle {
-        grain: (index == 1).then_some(Grain::DEFAULT),
-        mottle: (index == 2).then_some(Mottle::DEFAULT),
-        texture: None,
+        mottle: (index == 1).then_some(Mottle::DEFAULT),
+        ..FillStyle::FLAT
     }
 }
 
@@ -155,49 +143,13 @@ pub(super) fn finish_row(ui: &mut egui::Ui, current: usize, land: Color) -> Opti
     picked
 }
 
-/// One choice on the texture row: no texture, or a texture Asset under its name.
-pub(super) struct TextureChoice {
-    /// The texture, or `None` for none.
-    pub(super) asset: Option<AssetRef>,
-    /// What the button says.
-    pub(super) name: String,
-}
-
-/// The "Texture" caption, then a thumbnail button for each of `choices` on land of colour
-/// `land`, wrapping onto more rows when there are more than three, with the one whose asset is
-/// `current` ringed. A texture's thumbnail is it at the default Amount and Scale over a flat
-/// fill. Returns the choice clicked.
-pub(super) fn texture_row<'a>(
-    ui: &mut egui::Ui,
-    choices: &'a [TextureChoice],
-    current: Option<&AssetRef>,
-    land: Color,
-) -> Option<&'a TextureChoice> {
-    caption(ui, "Texture");
-    let size = thumbnail_size(ui, FILL_THUMBNAIL_PIXELS);
-    let mut picked = None;
-    thumbnail_grid(ui, |ui| {
-        for choice in choices {
-            let sample = FillStyle {
-                texture: choice.asset.clone().map(FillTexture::new),
-                ..FillStyle::FLAT
-            };
-            let texture = thumbnail(ui.ctx(), &sample, land);
-            let on = choice.asset.as_ref() == current;
-            if thumbnail_button(ui, &choice.name, texture.as_ref(), size, on) {
-                picked = Some(choice);
-            }
-        }
-    });
-    picked
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn a_style_with_grain_and_mottle_shows_mottled() {
+    fn only_a_mottle_shows_mottled() {
+        use starscript_core::{FillTexture, Grain};
         let both = FillStyle {
             grain: Some(Grain::DEFAULT),
             mottle: Some(Mottle::DEFAULT),
@@ -205,7 +157,18 @@ mod tests {
         };
         assert_eq!(FINISHES[finish_of(&both)], "Mottled");
         assert_eq!(FINISHES[finish_of(&FillStyle::FLAT)], "Flat");
-        assert_eq!(FINISHES[finish_of(&finish_sample(1))], "Grain");
+        assert_eq!(FINISHES[finish_of(&FillStyle::LANDMASS_DEFAULT)], "Mottled");
+        // Grain or a texture without a mottle, from before the row lost them, shows Flat.
+        let grain = FillStyle {
+            grain: Some(Grain::DEFAULT),
+            ..FillStyle::FLAT
+        };
+        let texture = FillStyle {
+            texture: Some(FillTexture::new("pack/sand".parse().unwrap())),
+            ..FillStyle::FLAT
+        };
+        assert_eq!(FINISHES[finish_of(&grain)], "Flat");
+        assert_eq!(FINISHES[finish_of(&texture)], "Flat");
     }
 
     #[test]
@@ -213,7 +176,7 @@ mod tests {
         for index in 0..FINISHES.len() {
             let sample = finish_sample(index);
             assert_eq!(finish_of(&sample), index);
-            assert!(sample.texture.is_none());
+            assert!(sample.grain.is_none() && sample.texture.is_none());
         }
     }
 }

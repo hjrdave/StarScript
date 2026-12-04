@@ -10,7 +10,6 @@
     "land_fill": "#ecd9b4",
     "roughness": { "amount": 0.0, "scale": 32.0, "seed": 0 },
     "fill_style": {
-      "grain": { "amount": 0.08, "size": 1.5 },
       "mottle": { "color": "#dcc69c", "scale": 400.0, "contrast": 0.3, "seed": 1 }
     },
     "shore": {

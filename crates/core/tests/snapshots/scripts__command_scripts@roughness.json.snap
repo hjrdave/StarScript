@@ -59,10 +59,6 @@ input_file: crates/core/tests/scripts/roughness.json
           },
           "defaults": {
             "fill_style": {
-              "grain": {
-                "amount": 0.08,
-                "size": 1.5
-              },
               "mottle": {
                 "color": "#dcc69c",
                 "contrast": 0.3,
@@ -385,10 +381,6 @@ input_file: crates/core/tests/scripts/roughness.json
           },
           "defaults": {
             "fill_style": {
-              "grain": {
-                "amount": 0.08,
-                "size": 1.5
-              },
               "mottle": {
                 "color": "#dcc69c",
                 "contrast": 0.3,
@@ -629,10 +621,6 @@ input_file: crates/core/tests/scripts/roughness.json
     },
     "defaults": {
       "fill_style": {
-        "grain": {
-          "amount": 0.08,
-          "size": 1.5
-        },
         "mottle": {
           "color": "#dcc69c",
           "contrast": 0.3,
