@@ -5,8 +5,8 @@ use std::path::Path;
 use starscript_core::asset::{PackLibrary, PackSource, parse_manifest};
 use starscript_core::file::MapFile;
 use starscript_core::{
-    Canvas, Color, Command, DistanceUnit, FillStyle, Id, LabelStyles, Landmass, MapTemplate,
-    MultiPolygon, Node, Scale, ShoreKind, ShoreStyle, TemplateError,
+    Canvas, Color, Command, DistanceUnit, FillStyle, Id, Landmass, MapTemplate, MultiPolygon, Node,
+    Scale, ShoreKind, ShoreStyle, TemplateError,
 };
 
 fn canvas() -> Canvas {
@@ -15,9 +15,11 @@ fn canvas() -> Canvas {
 
 #[test]
 fn the_starter_template_is_a_ready_group_stack() {
-    let map = MapTemplate::starter().unwrap().new_map(canvas());
+    let starter = MapTemplate::starter().unwrap();
+    let map = starter.new_map(canvas());
     let expected = Canvas {
-        template: Some("Ocean".to_owned()),
+        background: starter.background().clone(),
+        template: Some("Parchment".to_owned()),
         ..canvas()
     };
     assert_eq!(map.canvas(), &expected);
@@ -38,12 +40,10 @@ fn the_starter_template_is_a_ready_group_stack() {
 fn the_starter_template_sets_the_map_wide_defaults() {
     let map = MapTemplate::starter().unwrap().new_map(canvas());
     let defaults = map.defaults();
-    assert_eq!(defaults.land_fill, Landmass::DEFAULT_FILL);
-    assert_eq!(defaults.fill_style, FillStyle::LANDMASS_DEFAULT);
-    assert_eq!(defaults.shore, ShoreStyle::landmass_default());
+    assert_eq!(defaults.land_fill, Color::rgb(0xfd, 0xe9, 0xc6));
+    assert!(defaults.shore.same_look(&ShoreStyle::inked()));
     assert_eq!(defaults.lake_shore, ShoreStyle::lake_default());
     assert_eq!(defaults.roughness, Default::default());
-    assert_eq!(*map.label_styles(), LabelStyles::starter());
     let names: Vec<&str> = map.label_styles().iter().map(|s| s.name.as_str()).collect();
     assert_eq!(names, ["Default", "Realm", "City", "Sea", "Range"]);
 }
@@ -76,7 +76,8 @@ fn land_painted_into_a_new_map_follows_the_default_land_colour() {
         Some(Node::Object(o)) => o.kind.fill(),
         _ => None,
     };
-    assert_eq!(fill(&map), Some(Landmass::DEFAULT_FILL));
+    assert_eq!(fill(&map), Some(map.defaults().land_fill));
+    assert_ne!(map.defaults().land_fill, Landmass::DEFAULT_FILL);
 }
 
 #[test]
@@ -85,7 +86,7 @@ fn a_template_can_set_the_land_colour() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/templates/starter.json"),
     )
     .unwrap()
-    .replace("#ecd9b4", "#102030");
+    .replace("#fde9c6", "#102030");
     let map = MapTemplate::parse(&text).unwrap().new_map(canvas());
     assert_eq!(map.defaults().land_fill, Color::rgb(0x10, 0x20, 0x30));
 }
@@ -105,31 +106,9 @@ fn every_bundled_template_loads_validates_and_round_trips() {
     let (templates, problems) = MapTemplate::load_all();
     assert!(problems.is_empty(), "{problems:?}");
     let ids: Vec<&str> = templates.iter().map(|t| t.id()).collect();
-    assert_eq!(
-        ids,
-        [
-            "starter",
-            "dark-ink",
-            "flat-colour",
-            "inked",
-            "parchment",
-            "tropical",
-            "winter"
-        ]
-    );
+    assert_eq!(ids, ["starter", "flat-colour"]);
     let names: Vec<&str> = templates.iter().map(|t| t.name()).collect();
-    assert_eq!(
-        names,
-        [
-            "Ocean",
-            "Dark Ink",
-            "Flat Colour",
-            "Inked",
-            "Parchment",
-            "Tropical",
-            "Winter"
-        ]
-    );
+    assert_eq!(names, ["Parchment", "Flat Colour"]);
 
     let dir = tempfile::tempdir().unwrap();
     let mut backgrounds = Vec::new();
@@ -163,26 +142,26 @@ fn a_map_takes_the_templates_background_and_the_chosen_canvas() {
 #[test]
 fn a_map_remembers_its_template_and_a_background_change_keeps_it() {
     let templates = MapTemplate::load_all().0;
-    let ocean = &templates[0];
-    let parchment = templates.iter().find(|t| t.id() == "parchment").unwrap();
-    let mut map = ocean.new_map(canvas());
-    assert_eq!(map.canvas().template.as_deref(), Some("Ocean"));
+    let parchment = &templates[0];
+    let flat = templates.iter().find(|t| t.id() == "flat-colour").unwrap();
+    let mut map = parchment.new_map(canvas());
+    assert_eq!(map.canvas().template.as_deref(), Some("Parchment"));
 
     let mut history = starscript_core::History::default();
     let original = map.canvas().background.clone();
-    let background = parchment.background().clone();
+    let background = flat.background().clone();
     history
         .execute_step(&mut map, &Command::SetBackground { background }, Vec::new())
         .unwrap();
-    assert_eq!(map.canvas().background, *parchment.background());
-    assert_eq!(map.canvas().template.as_deref(), Some("Ocean"));
+    assert_eq!(map.canvas().background, *flat.background());
+    assert_eq!(map.canvas().template.as_deref(), Some("Parchment"));
 
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("changed.ssmap");
     MapFile::create(&path, &map, None).unwrap();
     let (_, reopened) = MapFile::open(&path).unwrap();
-    assert_eq!(reopened.canvas().background, *parchment.background());
-    assert_eq!(reopened.canvas().template.as_deref(), Some("Ocean"));
+    assert_eq!(reopened.canvas().background, *flat.background());
+    assert_eq!(reopened.canvas().template.as_deref(), Some("Parchment"));
 
     history.undo(&mut map).unwrap();
     assert_eq!(map.canvas().background, original);
@@ -219,12 +198,12 @@ fn bad_templates_are_refused() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/templates/starter.json"),
     )
     .unwrap();
-    let newer = starter.replace("\"1.26\"", "\"2.0\"");
+    let newer = starter.replace("\"1.28\"", "\"2.0\"");
     assert!(matches!(
         MapTemplate::parse(&newer),
         Err(TemplateError::UnsupportedVersion { .. })
     ));
-    let garbled = starter.replace("\"1.26\"", "\"one\"");
+    let garbled = starter.replace("\"1.28\"", "\"one\"");
     assert!(matches!(
         MapTemplate::parse(&garbled),
         Err(TemplateError::BadVersion(_))
@@ -284,7 +263,7 @@ fn built_in_dir() -> std::path::PathBuf {
 #[test]
 fn a_saved_map_reads_back_as_a_template_with_the_same_look() {
     let templates = MapTemplate::load_all().0;
-    let parchment = templates.iter().find(|t| t.id() == "parchment").unwrap();
+    let parchment = templates.iter().find(|t| t.id() == "starter").unwrap();
     let mut map = parchment.new_map(canvas());
     let land = Id::new();
     map.execute(&Command::CreateEmptyGroup {
@@ -362,15 +341,15 @@ fn user_templates_follow_the_built_in_ones_and_a_broken_one_is_reported() {
     let (templates, problems) = MapTemplate::load_all_from(&built_in_dir(), Some(user.path()));
     assert_eq!(problems.len(), 1);
     let names: Vec<&str> = templates.iter().map(|t| t.name()).collect();
-    assert_eq!(names.len(), 8);
+    assert_eq!(names.len(), 3);
     assert_eq!(names.last(), Some(&"Mine"));
     assert!(templates[0].is_built_in());
-    assert!(!templates[7].is_built_in());
+    assert!(!templates[2].is_built_in());
 
     // A user folder that doesn't exist yet is not a problem.
     let missing = user.path().join("nope");
     let (templates, problems) = MapTemplate::load_all_from(&built_in_dir(), Some(&missing));
-    assert_eq!((templates.len(), problems.len()), (7, 0));
+    assert_eq!((templates.len(), problems.len()), (2, 0));
 }
 
 #[test]
@@ -396,9 +375,8 @@ fn user_templates_are_trashed_and_built_in_ones_are_refused() {
 }
 
 #[test]
-fn the_inked_template_is_the_inked_shore_on_textured_parchment() {
-    let (templates, _) = MapTemplate::load_all();
-    let inked = templates.iter().find(|t| t.id() == "inked").unwrap();
+fn the_parchment_template_is_the_inked_shore_on_textured_parchment() {
+    let inked = MapTemplate::starter().unwrap();
     let defaults = inked.defaults();
     // The coast is the Inked Shore preset, and the panel shows it as picked.
     assert!(defaults.shore.same_look(&ShoreStyle::inked()));
@@ -414,9 +392,8 @@ fn the_inked_template_is_the_inked_shore_on_textured_parchment() {
     assert_eq!(defaults.land_fill, Color::rgb(0xfd, 0xe9, 0xc6));
     assert_eq!(defaults.fill_style.grain, None);
     let mottle = defaults.fill_style.mottle.as_ref().unwrap();
-    let starter = MapTemplate::starter().unwrap();
-    let starter_fill = &starter.defaults().fill_style;
-    assert!(mottle.scale < starter_fill.mottle.as_ref().unwrap().scale);
+    let plain = FillStyle::LANDMASS_DEFAULT;
+    assert!(mottle.scale < plain.mottle.as_ref().unwrap().scale);
     assert_eq!(defaults.fill_style.problem(), None);
     // A parchment sea, not blue water, with a paper grain and warm, aged edges.
     let water = inked.background().water;
@@ -424,22 +401,6 @@ fn the_inked_template_is_the_inked_shore_on_textured_parchment() {
     let texture = &inked.background().texture;
     assert!(texture.grain > 0.0 && texture.vignette > 0.0 && texture.stains > 0.0);
     assert!(texture.vignette_color.r > texture.vignette_color.b);
-    assert_eq!(texture.problem(), None);
-}
-
-#[test]
-fn the_parchment_template_draws_aged_paper() {
-    use starscript_core::BackgroundStyle;
-    let (templates, problems) = MapTemplate::load_all();
-    assert!(problems.is_empty(), "{problems:?}");
-    let parchment = templates.iter().find(|t| t.id() == "parchment").unwrap();
-    let background = parchment.background();
-    let texture = &background.texture;
-    assert_eq!(texture.style, BackgroundStyle::Paper);
-    // A cream paper that warms to a brown edge, with grain, stains and a vignette.
-    let (paper, edge) = (background.water, texture.vignette_color);
-    assert!(paper.r > paper.b && edge.r > edge.b && edge.b < paper.b);
-    assert!(texture.grain > 0.0 && texture.vignette > 0.0 && texture.stains > 0.0);
     assert_eq!(texture.problem(), None);
 }
 

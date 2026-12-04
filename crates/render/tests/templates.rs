@@ -31,7 +31,7 @@ fn every_template_renders_and_screen_and_export_match() {
     };
     let (templates, problems) = MapTemplate::load_all();
     assert!(problems.is_empty(), "{problems:?}");
-    assert!(templates.len() >= 6);
+    assert!(templates.len() >= 2);
 
     let mut waters = Vec::new();
     for template in &templates {

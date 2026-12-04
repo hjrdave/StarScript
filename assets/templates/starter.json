@@ -1,16 +1,25 @@
 {
-  "format_version": "1.26",
-  "name": "Ocean",
+  "format_version": "1.28",
+  "name": "Parchment",
   "canvas": {
     "width": 4096,
     "height": 3072,
-    "scale": { "distance_per_unit": 0.25, "unit": "miles" }
+    "scale": { "distance_per_unit": 0.25, "unit": "miles" },
+    "background": {
+      "water": "#ded4bc",
+      "texture": {
+        "strength": 0.25, "scale": 1.2, "light": "#f6eedc", "dark": "#a07a48",
+        "grain": 0.25, "grain_size": 1.5,
+        "vignette": 0.6, "vignette_color": "#bc8448", "vignette_width": 0.3,
+        "stains": 0.7
+      }
+    }
   },
   "defaults": {
-    "land_fill": "#ecd9b4",
+    "land_fill": "#fde9c6",
     "roughness": { "amount": 0.0, "scale": 32.0, "seed": 0 },
     "fill_style": {
-      "mottle": { "color": "#dcc69c", "scale": 400.0, "contrast": 0.3, "seed": 1 }
+      "mottle": { "color": "#dcc49a", "scale": 140.0, "contrast": 0.45, "seed": 1 }
     },
     "shore": {
       "outline": { "color": "#3a2e20", "width": 2.0 },
