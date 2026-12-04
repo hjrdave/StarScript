@@ -59,6 +59,9 @@
 //!   fades, from linear to soft. Older files read the fade they were drawn with (ADR 0023).
 //!   Format 1.27 adds the optional `leagues` to the Canvas's and boards' `scale`: a scale in
 //!   leagues, written beside the same distance in miles, which older apps read instead.
+//!   Format 1.28 adds the optional `grain`, `grain_size`, `vignette`, `vignette_color`,
+//!   `vignette_width` and `stains` to a background's `texture`: a fine paper speckle, a tint
+//!   towards the edges and faint stain lines. Older files have none of them.
 //!   Format 1.6 stores Groups: Groups nested inside Groups, with `parent` pointing at the
 //!   enclosing Group. There is no compatibility with older files.
 //!
@@ -109,7 +112,7 @@ use crate::paint::PaintStroke;
 /// anything else, and needs a migration.
 pub const FORMAT_VERSION: FormatVersion = FormatVersion {
     major: 1,
-    minor: 27,
+    minor: 28,
 };
 
 /// What the `boards` meta key holds.

@@ -204,7 +204,14 @@ fn every_preset_is_valid_and_named_once_and_lakes_have_no_water_lines() {
         .collect();
     assert_eq!(
         names,
-        ["Default", "Gradient", "Classic", "Soft glow", "Hand drawn"]
+        [
+            "Default",
+            "Gradient",
+            "Classic",
+            "Soft glow",
+            "Hand drawn",
+            "Inked"
+        ]
     );
 }
 

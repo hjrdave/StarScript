@@ -449,6 +449,41 @@ impl ShoreStyle {
         }
     }
 
+    /// An inked look for Landmasses on a parchment sea, after Wonderdraft's default coast: a
+    /// firm dark brown outline, a strong brown shade that darkens the land well inside the
+    /// coast, a pale mint glow over the water and thick, short, well-spaced dark hatching beside
+    /// the coast, heavier than the outline. No ripples or wave marks.
+    pub fn inked() -> Self {
+        let base = Self::hand_drawn();
+        Self {
+            outline: ShoreOutline {
+                width: 2.0,
+                color: Color::rgb(0x3a, 0x2e, 0x20),
+            },
+            shading: ShoreShading {
+                width: 30.0,
+                color: Color::rgba(0x6a, 0x54, 0x36, 0x98),
+                falloff: 0.0,
+            },
+            glow: ShoreGlow {
+                width: 38.0,
+                color: Color::rgba(0x88, 0xbe, 0xac, 0xb0),
+                falloff: 0.0,
+            },
+            lines: ShoreLines {
+                spacing: 7.0,
+                length: 34.0,
+                width: 2.6,
+                color: Color::rgba(0x34, 0x2a, 0x1e, 0xf0),
+                taper: 0.3,
+                variation: 0.6,
+                length_spread: 0.3,
+                seed: 1,
+            },
+            ..base
+        }
+    }
+
     /// The named presets offered for a kind of Object, in the order a picker lists them.
     /// Landmass-only looks (those with water lines) are not offered for Lakes.
     pub fn presets(kind: ShoreKind) -> Vec<(&'static str, Self)> {
@@ -459,6 +494,7 @@ impl ShoreStyle {
                 ("Classic", Self::landmass_classic()),
                 ("Soft glow", Self::soft_glow()),
                 ("Hand drawn", Self::hand_drawn()),
+                ("Inked", Self::inked()),
             ],
             ShoreKind::Lake => vec![
                 ("Default", Self::lake_default()),

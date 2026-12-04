@@ -194,8 +194,8 @@ pub enum CommandError {
     /// The Canvas origin is not finite.
     #[error("the Canvas origin {0:?} is not finite")]
     InvalidCanvasOrigin(Point),
-    /// The background's texture strength or scale is out of range.
-    #[error("the background's texture strength must be 0 to 1 and its scale above 0")]
+    /// A setting of the background's texture is out of range; see `BackgroundTexture::problem`.
+    #[error("a setting of the background's texture is out of range")]
     InvalidBackground,
     /// The Assets or fonts to embed are not valid.
     #[error("cannot embed: {0}")]

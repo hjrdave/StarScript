@@ -43,6 +43,18 @@ pub struct Backdrop {
     pub texture_light: Color,
     /// The colour the texture darkens towards.
     pub texture_dark: Color,
+    /// How strongly a fine paper speckle shows, from 0 to 1.
+    pub grain: f32,
+    /// The width of one speck, in Canvas units.
+    pub grain_size: f32,
+    /// How strongly the edges are tinted towards `vignette_color`, from 0 to 1.
+    pub vignette: f32,
+    /// The colour the edges are tinted towards.
+    pub vignette_color: Color,
+    /// How far in the tint reaches, as a share of the board's width and height.
+    pub vignette_width: f32,
+    /// How strongly faint stain lines show, from 0 to 1.
+    pub stains: f32,
 }
 
 impl Default for Backdrop {
@@ -60,6 +72,12 @@ impl From<&starscript_core::Background> for Backdrop {
             texture_scale: texture.scale,
             texture_light: texture.light,
             texture_dark: texture.dark,
+            grain: texture.grain,
+            grain_size: texture.grain_size,
+            vignette: texture.vignette,
+            vignette_color: texture.vignette_color,
+            vignette_width: texture.vignette_width,
+            stains: texture.stains,
         }
     }
 }
@@ -807,6 +825,15 @@ impl CanvasRenderer {
                 scale: board.backdrop.texture_scale.max(0.01),
                 light: board.backdrop.texture_light.to_linear_premultiplied(),
                 dark: board.backdrop.texture_dark.to_linear_premultiplied(),
+                vignette_color: board.backdrop.vignette_color.to_linear_premultiplied(),
+                paper: [
+                    board.backdrop.grain.clamp(0.0, 1.0),
+                    // Keeps the shader's division finite.
+                    board.backdrop.grain_size.max(0.01),
+                    board.backdrop.vignette.clamp(0.0, 1.0),
+                    board.backdrop.vignette_width.clamp(0.001, 1.0),
+                ],
+                stains: [board.backdrop.stains.clamp(0.0, 1.0), 0.0, 0.0, 0.0],
             })
             .collect();
         self.ocean.set(device, queue, &oceans);

@@ -142,6 +142,10 @@ const CARD_WIDTH: f32 = 128.0;
 const CARD_GAP: f32 = 8.0;
 const CARDS_PER_ROW: usize = 3;
 const CARD_THUMB_HEIGHT: f32 = 80.0;
+/// The height of a template card: its thumbnail and its name.
+const CARD_HEIGHT: f32 = CARD_THUMB_HEIGHT + 26.0;
+/// How many rows of template cards show before the rest scroll.
+const CARD_ROWS_SHOWN: usize = 2;
 const PREVIEW_HEIGHT: f32 = 170.0;
 
 pub struct NewMapDialog {
@@ -654,16 +658,25 @@ impl NewMapDialog {
         ui.add_space(8.0);
         ui.spacing_mut().item_spacing = egui::vec2(CARD_GAP, CARD_GAP);
         let mut chosen = self.selected;
-        for (row, templates) in self.templates.chunks(CARDS_PER_ROW).enumerate() {
-            ui.horizontal(|ui| {
-                for (i, template) in templates.iter().enumerate() {
-                    let index = row * CARDS_PER_ROW + i;
-                    if template_card(ui, template, index == self.selected).clicked() {
-                        chosen = index;
-                    }
+        // At most this many rows show at once; more scroll, so the dialog's buttons stay on
+        // screen however many templates there are.
+        let rows_shown = CARD_ROWS_SHOWN as f32;
+        let max_height = CARD_HEIGHT * rows_shown + CARD_GAP * (rows_shown - 1.0);
+        egui::ScrollArea::vertical()
+            .id_salt("template cards")
+            .max_height(max_height)
+            .show(ui, |ui| {
+                for (row, templates) in self.templates.chunks(CARDS_PER_ROW).enumerate() {
+                    ui.horizontal(|ui| {
+                        for (i, template) in templates.iter().enumerate() {
+                            let index = row * CARDS_PER_ROW + i;
+                            if template_card(ui, template, index == self.selected).clicked() {
+                                chosen = index;
+                            }
+                        }
+                    });
                 }
             });
-        }
         self.selected = chosen;
     }
 }
@@ -680,7 +693,7 @@ fn fit(outer: egui::Rect, aspect: f32) -> egui::Rect {
 /// One selectable card: the template's look and its name.
 fn template_card(ui: &mut egui::Ui, template: &MapTemplate, selected: bool) -> egui::Response {
     let p = theme::palette(ui.ctx());
-    let size = egui::vec2(CARD_WIDTH, CARD_THUMB_HEIGHT + 26.0);
+    let size = egui::vec2(CARD_WIDTH, CARD_HEIGHT);
     let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
     response.widget_info(|| {
         egui::WidgetInfo::selected(egui::Role::RadioButton, true, selected, template.name())

@@ -1654,6 +1654,12 @@ fn the_style_tab_keeps_every_field_findable_by_its_whole_name() {
         "Texture scale",
         "Texture light",
         "Texture dark",
+        "Paper grain",
+        "Paper grain size",
+        "Stains",
+        "Vignette strength",
+        "Vignette reach",
+        "Vignette colour",
         "Amount",
         "Scale",
         "Seed",
@@ -1661,6 +1667,47 @@ fn the_style_tab_keeps_every_field_findable_by_its_whole_name() {
     ] {
         assert!(harness.query_by_label(name).is_some(), "{name}");
     }
+}
+
+/// The Paper and Vignette fields show their 0 to 1 settings as percentages, and each edit
+/// changes only its own setting, as one undo step.
+#[test]
+fn paper_and_vignette_fields_edit_the_background_as_percentages() {
+    let fixture = ocean_fixture();
+    let mut canvas = fixture.editor.map().canvas().clone();
+    let texture = &mut canvas.background.texture;
+    texture.grain = 0.11;
+    texture.stains = 0.22;
+    texture.vignette = 0.33;
+    texture.vignette_width = 0.44;
+    let mut fixture = fixture;
+    fixture.editor.map_mut().set_canvas(canvas);
+    let original = fixture.editor.map().canvas().background.clone();
+    let mut harness = map_harness(fixture);
+    click(&mut harness, "Style");
+
+    for (shown, typed) in [("11%", "25"), ("22%", "70"), ("33%", "60"), ("44%", "30")] {
+        type_into(&mut harness, shown, typed);
+    }
+    let texture = &harness.state().editor.map().canvas().background.texture;
+    let near = |a: f32, b: f32| (a - b).abs() < 1e-6;
+    assert!(near(texture.grain, 0.25), "{}", texture.grain);
+    assert!(near(texture.stains, 0.7), "{}", texture.stains);
+    assert!(near(texture.vignette, 0.6), "{}", texture.vignette);
+    assert!(
+        near(texture.vignette_width, 0.3),
+        "{}",
+        texture.vignette_width
+    );
+    assert_eq!(texture.strength, original.texture.strength);
+    assert_eq!(texture.grain_size, original.texture.grain_size);
+    assert_eq!(texture.vignette_color, original.texture.vignette_color);
+
+    // Each field was its own step; undoing all four puts the background back.
+    for _ in 0..4 {
+        harness.state_mut().editor.undo();
+    }
+    assert_eq!(harness.state().editor.map().canvas().background, original);
 }
 
 #[test]

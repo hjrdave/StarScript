@@ -40,3 +40,62 @@ fn a_partial_texture_block_takes_defaults_for_the_rest() {
     assert_eq!(background.texture.strength, 0.5);
     assert_eq!(background.texture.scale, 1.0);
 }
+
+#[test]
+fn grain_vignette_and_stains_are_off_and_left_out_unless_set() {
+    let texture = Background::default().texture;
+    assert_eq!(
+        (texture.grain, texture.vignette, texture.stains),
+        (0.0, 0.0, 0.0)
+    );
+    // A texture from before format 1.28 reads with neither.
+    let old = r##"{"water":"#112233","texture":{"strength":0.5,"scale":1.0,"light":"#ffffff","dark":"#000000"}}"##;
+    let background: Background = serde_json::from_str(old).unwrap();
+    assert_eq!(background.texture.grain, 0.0);
+    assert_eq!(background.texture.vignette, 0.0);
+    assert_eq!(background.texture.stains, 0.0);
+    // Switched off, they are not written, so the file reads the same in an older app.
+    let mut c = canvas();
+    c.background.water = Color::rgb(0xe8, 0xd8, 0xb0);
+    let json = serde_json::to_string(&c).unwrap();
+    for field in ["grain", "vignette", "stains"] {
+        assert!(!json.contains(field), "{field} in {json}");
+    }
+}
+
+#[test]
+fn grain_vignette_and_stains_round_trip() {
+    let mut c = canvas();
+    let texture = &mut c.background.texture;
+    texture.grain = 0.25;
+    texture.grain_size = 2.0;
+    texture.vignette = 0.6;
+    texture.vignette_color = Color::rgb(0xbc, 0x84, 0x48);
+    texture.vignette_width = 0.3;
+    texture.stains = 0.7;
+    assert_eq!(texture.problem(), None);
+    let json = serde_json::to_string(&c).unwrap();
+    assert!(json.contains("\"vignette_color\":\"#bc8448\""));
+    let back: Canvas = serde_json::from_str(&json).unwrap();
+    assert_eq!(back, c);
+}
+
+#[test]
+fn out_of_range_grain_vignette_and_stains_are_problems_and_the_command_refuses_them() {
+    use starscript_core::{Command, Map};
+    let bad: [fn(&mut starscript_core::BackgroundTexture); 6] = [
+        |t| t.grain = 1.5,
+        |t| t.grain_size = 0.0,
+        |t| t.vignette = -0.1,
+        |t| t.vignette_width = f32::NAN,
+        |t| t.strength = 2.0,
+        |t| t.stains = 1.2,
+    ];
+    for spoil in bad {
+        let mut background = Background::default();
+        spoil(&mut background.texture);
+        assert!(background.texture.problem().is_some());
+        let mut map = Map::new(canvas());
+        assert!(map.execute(&Command::SetBackground { background }).is_err());
+    }
+}
