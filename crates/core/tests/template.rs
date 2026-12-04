@@ -388,9 +388,9 @@ fn the_parchment_template_is_the_inked_shore_on_textured_parchment() {
         defaults.shore.changed_from_preset(ShoreKind::Landmass),
         None
     );
-    // Parchment land, Mottled as soft clouds with no grain (issues 915, 921).
+    // Parchment land, Aged: soft clouds with a fine grain over them.
     assert_eq!(defaults.land_fill, Color::rgb(0xf3, 0xd9, 0xb0));
-    assert_eq!(defaults.fill_style.grain, None);
+    assert_eq!(defaults.fill_style, FillStyle::AGED);
     assert_eq!(defaults.fill_style, FillStyle::LANDMASS_DEFAULT);
     assert!(
         defaults

@@ -233,11 +233,15 @@ input_file: crates/core/tests/scripts/land_edits.json
           },
           "defaults": {
             "fill_style": {
+              "grain": {
+                "amount": 0.07,
+                "size": 2.0
+              },
               "mottle": {
                 "cloudy": true,
                 "color": "#dcb98a",
-                "contrast": 0.38,
-                "scale": 480.0,
+                "contrast": 0.73,
+                "scale": 460.0,
                 "seed": 1
               }
             },
@@ -477,11 +481,15 @@ input_file: crates/core/tests/scripts/land_edits.json
           },
           "defaults": {
             "fill_style": {
+              "grain": {
+                "amount": 0.07,
+                "size": 2.0
+              },
               "mottle": {
                 "cloudy": true,
                 "color": "#dcb98a",
-                "contrast": 0.38,
-                "scale": 480.0,
+                "contrast": 0.73,
+                "scale": 460.0,
                 "seed": 1
               }
             },
@@ -768,11 +776,15 @@ input_file: crates/core/tests/scripts/land_edits.json
           },
           "defaults": {
             "fill_style": {
+              "grain": {
+                "amount": 0.07,
+                "size": 2.0
+              },
               "mottle": {
                 "cloudy": true,
                 "color": "#dcb98a",
-                "contrast": 0.38,
-                "scale": 480.0,
+                "contrast": 0.73,
+                "scale": 460.0,
                 "seed": 1
               }
             },
@@ -1077,11 +1089,15 @@ input_file: crates/core/tests/scripts/land_edits.json
           },
           "defaults": {
             "fill_style": {
+              "grain": {
+                "amount": 0.07,
+                "size": 2.0
+              },
               "mottle": {
                 "cloudy": true,
                 "color": "#dcb98a",
-                "contrast": 0.38,
-                "scale": 480.0,
+                "contrast": 0.73,
+                "scale": 460.0,
                 "seed": 1
               }
             },
@@ -1362,11 +1378,15 @@ input_file: crates/core/tests/scripts/land_edits.json
           },
           "defaults": {
             "fill_style": {
+              "grain": {
+                "amount": 0.07,
+                "size": 2.0
+              },
               "mottle": {
                 "cloudy": true,
                 "color": "#dcb98a",
-                "contrast": 0.38,
-                "scale": 480.0,
+                "contrast": 0.73,
+                "scale": 460.0,
                 "seed": 1
               }
             },
@@ -1542,11 +1562,15 @@ input_file: crates/core/tests/scripts/land_edits.json
     },
     "defaults": {
       "fill_style": {
+        "grain": {
+          "amount": 0.07,
+          "size": 2.0
+        },
         "mottle": {
           "cloudy": true,
           "color": "#dcb98a",
-          "contrast": 0.38,
-          "scale": 480.0,
+          "contrast": 0.73,
+          "scale": 460.0,
           "seed": 1
         }
       },

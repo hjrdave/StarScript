@@ -242,9 +242,9 @@ fn finish_picked(harness: &Harness<'static, Fixture>, name: &str) -> bool {
         == Some(egui::accesskit::Toggled::True)
 }
 
-/// Issue 915: the Finish row is Flat and Mottled, with no Grain and no texture row.
+/// Issue 915: the Finish row is Flat and Aged, with no Grain and no texture row.
 #[test]
-fn a_landmass_fill_finish_is_one_switch_of_flat_and_mottled() {
+fn a_landmass_fill_finish_is_one_switch_of_flat_and_aged() {
     let (mut fixture, _, island) = fixture();
     install_test_pack(&mut fixture.editor, false);
     fixture.editor.select(vec![island]);
@@ -252,7 +252,7 @@ fn a_landmass_fill_finish_is_one_switch_of_flat_and_mottled() {
     open_tab(&mut harness, "Fill");
     // Flat to begin with, and no fields.
     assert!(finish_picked(&harness, "Flat"));
-    assert!(!finish_picked(&harness, "Mottled"));
+    assert!(!finish_picked(&harness, "Aged"));
     assert!(harness.query_by_label("Mottle scale").is_none());
     // Grain and the installed pack's textures are not offered.
     for label in [
@@ -265,19 +265,15 @@ fn a_landmass_fill_finish_is_one_switch_of_flat_and_mottled() {
         assert!(harness.query_by_label(label).is_none(), "{label}");
     }
 
-    harness.get_by_label("Mottled").click();
+    harness.get_by_label("Aged").click();
     harness.run();
     let editor = &harness.state().editor;
     assert_eq!(
         fill_style_of(editor, island),
-        starscript_core::FillStyle {
-            grain: None,
-            mottle: Some(starscript_core::Mottle::DEFAULT),
-            texture: None,
-        }
+        starscript_core::FillStyle::AGED
     );
     assert_eq!(editor.undo_label(), Some("Change Fill Style"));
-    assert!(finish_picked(&harness, "Mottled"));
+    assert!(finish_picked(&harness, "Aged"));
     harness.get_by_label("Mottle colour");
     harness.get_by_label("Mottle scale");
     harness.get_by_label("Mottle contrast");
@@ -292,7 +288,7 @@ fn a_landmass_fill_finish_is_one_switch_of_flat_and_mottled() {
 }
 
 #[test]
-fn a_fill_with_both_grain_and_mottle_shows_mottled_and_flat_clears_both() {
+fn a_fill_with_both_grain_and_mottle_shows_aged_and_flat_clears_both() {
     let (mut fixture, _, island) = fixture();
     let mut grain = starscript_core::Grain::DEFAULT;
     grain.amount = 0.3;
@@ -313,7 +309,7 @@ fn a_fill_with_both_grain_and_mottle_shows_mottled_and_flat_clears_both() {
     fixture.editor.select(vec![island]);
     let mut harness = harness(fixture);
     open_tab(&mut harness, "Fill");
-    assert!(finish_picked(&harness, "Mottled"));
+    assert!(finish_picked(&harness, "Aged"));
     harness.get_by_label("Mottle scale");
     assert!(harness.query_by_label("Grain amount").is_none());
 
@@ -323,9 +319,9 @@ fn a_fill_with_both_grain_and_mottle_shows_mottled_and_flat_clears_both() {
 }
 
 /// A style saved with grain or a texture but no mottle (before issue 915) shows Flat, and
-/// picking Mottled replaces it, clearing the grain and the texture.
+/// picking Aged replaces it with the Aged finish, clearing the texture.
 #[test]
-fn a_grain_or_texture_without_a_mottle_shows_flat_and_mottled_clears_it() {
+fn a_grain_or_texture_without_a_mottle_shows_flat_and_aged_replaces_it() {
     let asset: starscript_core::AssetRef = "test-pack/parchment".parse().unwrap();
     let old_styles = [
         starscript_core::FillStyle {
@@ -361,14 +357,11 @@ fn a_grain_or_texture_without_a_mottle_shows_flat_and_mottled_clears_it() {
         harness.run();
         assert_eq!(fill_style_of(&harness.state().editor, island), old);
 
-        harness.get_by_label("Mottled").click();
+        harness.get_by_label("Aged").click();
         harness.run();
         assert_eq!(
             fill_style_of(&harness.state().editor, island),
-            starscript_core::FillStyle {
-                mottle: Some(starscript_core::Mottle::DEFAULT),
-                ..starscript_core::FillStyle::FLAT
-            }
+            starscript_core::FillStyle::AGED
         );
     }
 }
@@ -731,7 +724,7 @@ fn a_lake_has_no_fill_style() {
     let mut harness = harness(fixture);
     open_tab(&mut harness, "Fill");
     harness.get_by_label("Fill colour");
-    for label in ["Flat", "Mottled"] {
+    for label in ["Flat", "Aged"] {
         assert!(harness.query_by_label(label).is_none(), "{label}");
     }
 }
@@ -1108,7 +1101,7 @@ fn the_land_brush_edits_the_landmass_it_paints_into() {
     let name = node_name(harness.state().editor.map(), island);
     assert!(harness.query_by_label(&name).is_none(), "{name}");
     open_tab(&mut harness, "Fill");
-    harness.get_by_label("Mottled").click();
+    harness.get_by_label("Aged").click();
     harness.run();
     let editor = &harness.state().editor;
     assert!(fill_style_of(editor, island).mottle.is_some());
@@ -1489,7 +1482,7 @@ fn a_landmass_opens_on_the_shore_tab_and_each_tab_holds_its_settings() {
     }
 
     open_tab(&mut harness, "Fill");
-    for label in ["Fill colour", "Flat", "Mottled"] {
+    for label in ["Fill colour", "Flat", "Aged"] {
         harness.get_by_label(label);
     }
     assert!(harness.query_by_label("Grain").is_none());
@@ -2997,7 +2990,7 @@ fn a_landmass_override_drops_an_old_map_default_texture_until_reset() {
     assert!(harness.query_by_label("Texture amount").is_none());
     assert!(harness.query_by_label("Use Map default").is_none());
 
-    harness.get_by_label("Mottled").click();
+    harness.get_by_label("Aged").click();
     harness.run();
     let own = fill_style_of(&harness.state().editor, island);
     assert!(own.mottle.is_some());

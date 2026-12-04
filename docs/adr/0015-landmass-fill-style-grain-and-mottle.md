@@ -53,3 +53,11 @@ Issue #615 asks for a texture image under the fill colour. This is part 1 (core 
 - **Images.** The renderer loads each slotted texture from the installed packs into one 2D texture array (bind group 1 of the fill pipelines), every layer 256 × 256 with mip levels, so a zoomed-out fill shows the average and not shimmer. A PNG of another size is resampled with wrap-around. A texture that is not installed or cannot be read is mid-grey, which is no change. Installing or deleting a pack reloads them, as it does Stamp art.
 - **Same everywhere.** The position, scale and the gradient that picks the mip level come from the Canvas position and the pixel size, so a tile of an export (ADR 0007) matches the whole image. `crates/render/tests/fill_texture.rs` checks that, and that the texture tiles, follows a pan and does nothing at amount 0.
 - **The built-in textures** are the `textures` pack in `assets/packs/textures`. `cargo run -p starscript-render --bin textures` (from the repository root) generates its PNGs from seeded noise, so no art is downloaded or copied and the pack is CC0. Change a texture by editing `crates/render/src/bin/textures.rs` and running it again.
+
+## Addendum: the Aged finish replaces Mottled
+
+The owner tuned the default Landmass fill against Wonderdraft's land and wanted the cloudy mottle and a fine grain together, as one finish.
+
+- **`FillStyle::AGED`**: a cloudy mottle, `#dcb98a`, scale 460, contrast 0.73, seed 1, with `Grain { amount: 0.07, size: 2.0 }`. `FillStyle::LANDMASS_DEFAULT` is `AGED`, and the starter (Parchment) template uses the same values. This brings grain back to the default, which issue 915 had taken off.
+- **Properties.** The Finish row is Flat and Aged. Picking Aged sets `FillStyle::AGED`, grain and all. The mottle fields still show under it; the grain has no fields of its own, so picking a finish is the way to reset it.
+- **Existing Maps.** No format change. A style with a mottle, with or without grain, shows as Aged and draws as it was saved until a finish is picked.

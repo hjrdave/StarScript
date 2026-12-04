@@ -78,9 +78,9 @@ impl PropertiesPanel {
             .apply_all(editor, edit, group.label, || group.commands(apply));
     }
 
-    /// How a Landmass's fill is drawn: a row of Flat and Mottled thumbnails, then the mottle's
-    /// settings when it is Mottled. Picking a finish replaces the style with that finish at its
-    /// defaults, clearing any grain or texture from before issue 915. Each scrub of a value is
+    /// How a Landmass's fill is drawn: a row of Flat and Aged thumbnails, then the mottle's
+    /// settings when it is Aged. Picking a finish replaces the style with that finish at its
+    /// defaults, clearing any texture from before issue 915. Each scrub of a value is
     /// one Undo step. A Landmass with an override of its own also gets a button that returns
     /// it to the Map default.
     pub(super) fn fill_style(
