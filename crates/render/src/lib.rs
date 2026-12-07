@@ -36,7 +36,7 @@ mod vector;
 mod view;
 
 pub use canvas::{
-    Backdrop, BoardArea, CANVAS_FORMAT, CanvasRenderer, CanvasScene, Content, Quality,
+    Backdrop, BoardArea, CANVAS_FORMAT, CanvasRenderer, CanvasScene, Content, Quality, Waves,
 };
 pub use color::Color;
 pub use export_job::{ExportContext, ExportError, ExportJob, ExportStep};

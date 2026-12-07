@@ -1,6 +1,8 @@
 // The ocean texture: soft light and dark mottling over the Canvas background fill, a fine
 // paper grain, faint wandering stain lines, and a tint towards the edges of the board (a
-// vignette). The paper style draws aged paper from the same settings instead (`paper_style`).
+// vignette). The paper style draws aged paper from the same settings instead (`paper_style`),
+// and the clouds style cloudy paper (`clouds_style`). Any style can have rows of small wave
+// marks drawn over it (`wave_cover`).
 // Noise is evaluated in Canvas units, so it is the same on screen and in export, and it uses
 // integer hashing so software and hardware adapters agree closely.
 
@@ -16,10 +18,21 @@ struct Ocean {
     vignette_color: vec4<f32>,
     // x: grain amount, y: grain size, z: vignette strength, w: vignette width.
     paper: vec4<f32>,
-    // x: stain strength; y: 1 for the paper style, 0 for mottled; the rest is padding.
+    // x: stain strength; y: 0 for mottled, 1 for the paper style, 2 for clouds; the rest is
+    // padding.
     stains: vec4<f32>,
     // The water (in the paper style, the paper) colour, linear.
     water: vec4<f32>,
+    // The clouds style: x cloud detail, y cloud coverage, z vignette corners, w vignette mottle.
+    clouds: vec4<f32>,
+    // The wave marks' colour, linear and premultiplied, with their opacity in its alpha.
+    wave_color: vec4<f32>,
+    // x, y: spacing along a row and between rows; z: length; w: height. Canvas units.
+    wave_grid: vec4<f32>,
+    // x: humps; y: line width (Canvas units); z: jitter; w: stagger.
+    wave_shape: vec4<f32>,
+    // x: pairs; y: 1 when there are wave marks, else 0; the rest is padding.
+    wave_more: vec4<f32>,
 };
 
 @group(1) @binding(0) var<uniform> ocean: Ocean;
@@ -101,8 +114,11 @@ fn over(top: vec4<f32>, bottom: vec4<f32>) -> vec4<f32> {
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     // Canvas units per screen pixel, taken here where control flow is uniform.
     let pixel = max(length(dpdx(in.canvas)), length(dpdy(in.canvas)));
+    if (ocean.stains.y > 1.5) {
+        return with_waves_srgb(clouds_style(in.canvas, pixel), in.canvas, pixel);
+    }
     if (ocean.stains.y > 0.5) {
-        return paper_style(in.canvas, pixel);
+        return with_waves_srgb(paper_style(in.canvas, pixel), in.canvas, pixel);
     }
     let p = in.canvas / ocean.scale;
     let n = value_noise(p / 180.0) * 0.6
@@ -165,6 +181,9 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         // Stained edges are uneven: the large noise breaks the tint's inner boundary up.
         let ragged = clamp(both * (0.75 + 0.5 * value_noise(in.canvas / 140.0)), 0.0, 1.0);
         color = over(ocean.vignette_color * (ragged * vignette), color);
+    }
+    if (ocean.wave_more.y > 0.5) {
+        color = over(ocean.wave_color * wave_cover(in.canvas, pixel), color);
     }
     return color;
 }
@@ -278,4 +297,189 @@ fn paper_style(canvas: vec2<f32>, pixel: f32) -> vec4<f32> {
         + speck * grain_amount * 0.22
         + stain * ocean.stains.x * 0.2;
     return vec4(to_linear(ramp(t)), 1.0);
+}
+
+// The clouds style, ported from the look tuned by hand against a Wonderdraft sea. Every part
+// mixes in sRGB, as an image editor would:
+// - clouds: fractal value noise whose finer octaves keep `cloud detail` of the one before,
+//   pushed away from the water colour by `cloud coverage` and softened by tanh, so washes of
+//   `light` and `dark` fill the whole sheet;
+// - faint stain lines towards `dark`, from ridged slow noise;
+// - a burn towards `vignette_color` along each edge: full at the rim and eased to nothing
+//   `vignette width` in, heavier in the corners (`vignette corners`) and deeper under dark
+//   clouds (`vignette mottle`);
+// - a clumped grain with sparse dark specks, which fades once a speck is under a pixel.
+
+// The size of the clouds at scale 1, in Canvas units.
+const CLOUD_SIZE: f32 = 666.0;
+
+// Value noise from -1 to 1.
+fn signed_noise(p: vec2<f32>) -> f32 {
+    return value_noise(p) * 2.0 - 1.0;
+}
+
+// Value noise over `octaves` octaves, each keeping `gain` of the last; -1 to 1.
+fn cloud_fbm(start: vec2<f32>, octaves: i32, gain: f32) -> f32 {
+    var sum = 0.0;
+    var total = 0.0;
+    var amplitude = 1.0;
+    var f = 1.0;
+    for (var i = 0; i < octaves; i++) {
+        let o = f32(i);
+        sum += amplitude * signed_noise(start * f + vec2(o * 17.3, -o * 9.1));
+        total += amplitude;
+        f *= 2.03;
+        amplitude *= gain;
+    }
+    return sum / total;
+}
+
+fn clouds_style(canvas: vec2<f32>, pixel: f32) -> vec4<f32> {
+    let local = canvas - ocean.origin;
+    let water = to_srgb(ocean.water.rgb);
+    let light = to_srgb(ocean.light.rgb);
+    let dark = to_srgb(ocean.dark.rgb);
+    let edge = to_srgb(ocean.vignette_color.rgb);
+    var color = water;
+
+    let raw = cloud_fbm(local / (CLOUD_SIZE * ocean.scale), 7, ocean.clouds.x) * ocean.clouds.y;
+    let c = tanh(raw) * ocean.strength;
+    if (c > 0.0) {
+        color = mix(color, light, min(c, 1.0));
+    } else {
+        color = mix(color, dark, min(-c, 1.0));
+    }
+
+    let stains = ocean.stains.x;
+    if (stains > 0.0) {
+        let n = cloud_fbm(local / 1075.0 + vec2(40.0, -20.0), 3, 0.5) * 0.5;
+        let ridge = max(0.0, 1.0 - abs(n) * 28.0);
+        color = mix(color, dark, ridge * ridge * stains * 0.35);
+    }
+
+    let vignette = ocean.paper.z;
+    if (vignette > 0.0) {
+        let reach = ocean.paper.w;
+        let n = local / ocean.canvas_size;
+        let jx = signed_noise(local / 179.0 + vec2(0.0, 9.0)) * 0.015;
+        let jy = signed_noise(local / 179.0 + vec2(5.0, 0.0)) * 0.015;
+        let gx = smoothstep(0.0, 1.0, 1.0 - (min(n.x, 1.0 - n.x) + jx) / reach);
+        let gy = smoothstep(0.0, 1.0, 1.0 - (min(n.y, 1.0 - n.y) + jy) / reach);
+        let corners = ocean.clouds.z;
+        var t = max(gx, gy) * (1.0 - corners * 0.5) + gx * gy * corners;
+        t *= 1.0 - ocean.clouds.w * tanh(raw) * 0.6;
+        color = mix(color, edge, clamp(t * vignette, 0.0, 1.0));
+    }
+
+    let grain = ocean.paper.x;
+    if (grain > 0.0) {
+        let size = ocean.paper.y;
+        let fade = clamp(size * 1.2 / pixel - 0.2, 0.0, 1.0);
+        let gs = local / size;
+        let fine = signed_noise(gs * 1.7) * 0.6 + signed_noise(gs * 0.6 + vec2(50.0, 0.0)) * 0.4;
+        var k = fine * grain * 26.0 / 255.0;
+        let speck = signed_noise(gs * 2.0 + vec2(300.0, -300.0));
+        if (speck > 0.93) {
+            k -= (speck - 0.93) * 600.0 * grain / 255.0;
+        }
+        color += vec3(k * fade);
+    }
+    return vec4(to_linear(clamp(color, vec3(0.0), vec3(1.0))), 1.0);
+}
+
+// Wave marks: rows of short wavy strokes over the water. Row `r` lies `spacing.y * r` down;
+// every other row is shifted along by `stagger`, and every row by a little at random. Each
+// mark strays from its place by up to `jitter` of a cell and has its own length, crest count,
+// height, strength, phase and width; its height tapers off at the ends so it reads as drawn
+// by hand. Some get a second mark just above or below (`pairs`).
+
+// A random number from 0 to 1 for a cell of the wave grid and a salt.
+fn wave_hash(row: i32, column: i32, salt: i32) -> f32 {
+    return hash(vec2<i32>(column * 31 + salt * 7919, row * 17 + salt * 104729));
+}
+
+// How much of the mark with the given centre and seed salts covers `p`, times its strength.
+fn wave_mark(p: vec2<f32>, centre: vec2<f32>, row: i32, column: i32, salt: i32, pixel: f32) -> f32 {
+    let length_ = ocean.wave_grid.z * (0.6 + 0.8 * wave_hash(row, column, salt));
+    let humps = max(0.5, ocean.wave_shape.x * (0.7 + 0.6 * wave_hash(row, column, salt + 1)));
+    let amp = ocean.wave_grid.w * (0.7 + 0.6 * wave_hash(row, column, salt + 2));
+    let strength = 0.55 + 0.45 * wave_hash(row, column, salt + 3);
+    let phase = select(0.0, 3.14159265, wave_hash(row, column, salt + 4) >= 0.5);
+    let width = ocean.wave_shape.y * (0.8 + 0.4 * wave_hash(row, column, salt + 5));
+
+    let start = centre.x - length_ * 0.5;
+    let u = (p.x - start) / length_;
+    let uc = clamp(u, 0.0, 1.0);
+    let k = humps * 6.2831853;
+    let taper = sin(3.14159265 * min(1.0, uc * 1.15));
+    let lift = amp * (0.4 + 0.6 * taper);
+    let y = centre.y - sin(uc * k + phase) * lift;
+    var dist: f32;
+    if (u >= 0.0 && u <= 1.0) {
+        let slope = cos(uc * k + phase) * lift * k / length_;
+        dist = abs(p.y - y) / sqrt(1.0 + slope * slope);
+    } else {
+        dist = length(p - vec2(start + uc * length_, y));
+    }
+    let px = max(pixel, 1e-4);
+    let cover = clamp((width * 0.5 - dist) / px + 0.5, 0.0, 1.0) * min(1.0, width / px);
+    return cover * strength;
+}
+
+// How strongly the wave marks cover `canvas`, from 0 to 1, before their colour's alpha.
+fn wave_cover(canvas: vec2<f32>, pixel: f32) -> f32 {
+    let p = canvas - ocean.origin;
+    let spacing = ocean.wave_grid.xy;
+    let length_ = ocean.wave_grid.z;
+    let amp = ocean.wave_grid.w;
+    let width = ocean.wave_shape.y;
+    let jitter = ocean.wave_shape.z;
+    let pairs = ocean.wave_more.x;
+    // How many rows and columns away a mark can still reach `p`.
+    let rows = i32(clamp(ceil((0.5 * jitter * spacing.y + 0.38 * spacing.y + 1.3 * amp + width)
+        / spacing.y), 1.0, 3.0));
+    let columns = i32(clamp(ceil((0.5 * jitter * spacing.x + 1.3 * length_ + width) / spacing.x),
+        1.0, 3.0));
+    let row0 = i32(round(p.y / spacing.y));
+    var cover = 0.0;
+    for (var dr = -rows; dr <= rows; dr++) {
+        let row = row0 + dr;
+        let shift = select(0.0, ocean.wave_shape.w, (row & 1) == 1) * spacing.x
+            + (wave_hash(row, 0, 90) - 0.5) * spacing.x * 0.3;
+        let column0 = i32(round((p.x - shift) / spacing.x));
+        for (var dc = -columns; dc <= columns; dc++) {
+            let column = column0 + dc;
+            let centre = vec2(
+                shift + f32(column) * spacing.x + (wave_hash(row, column, 1) - 0.5) * spacing.x * jitter,
+                f32(row) * spacing.y + (wave_hash(row, column, 2) - 0.5) * spacing.y * jitter,
+            );
+            cover = max(cover, wave_mark(p, centre, row, column, 10, pixel));
+            if (wave_hash(row, column, 3) < pairs) {
+                let side = select(-1.0, 1.0, wave_hash(row, column, 4) < 0.5);
+                let twin = centre + vec2(
+                    (wave_hash(row, column, 5) - 0.3) * length_ * 0.8,
+                    spacing.y * 0.38 * side,
+                );
+                cover = max(cover, wave_mark(p, twin, row, column, 20, pixel));
+            }
+        }
+    }
+    return cover;
+}
+
+// Lays the wave marks over an opaque colour by multiplying, in sRGB, as an image editor's
+// Multiply layer does: a mark darkens the paper by its colour wherever it lies, so it reads
+// as ink on the pale middle and on the burnt edge alike, where a plain colour laid over
+// would match the edge and vanish.
+fn with_waves_srgb(base: vec4<f32>, canvas: vec2<f32>, pixel: f32) -> vec4<f32> {
+    if (ocean.wave_more.y < 0.5) {
+        return base;
+    }
+    let a = ocean.wave_color.a * wave_cover(canvas, pixel);
+    if (a <= 0.0) {
+        return base;
+    }
+    let paper = to_srgb(base.rgb);
+    let ink = to_srgb(ocean.wave_color.rgb / max(ocean.wave_color.a, 1e-6));
+    return vec4(to_linear(mix(paper, paper * ink, a)), base.a);
 }

@@ -55,10 +55,63 @@ pub struct Backdrop {
     pub vignette_width: f32,
     /// How strongly faint stain lines show, from 0 to 1.
     pub stains: f32,
-    /// Mottled water, or aged paper drawn from the same settings.
+    /// Mottled water, or aged or cloudy paper drawn from the same settings.
     pub style: starscript_core::BackgroundStyle,
     /// Picks which sheet of noise the texture draws.
     pub seed: u32,
+    /// In the clouds style, how much each finer octave of the clouds keeps.
+    pub cloud_detail: f32,
+    /// In the clouds style, how far the clouds push away from the water colour.
+    pub cloud_coverage: f32,
+    /// In the clouds style, how much heavier the vignette is in the corners.
+    pub vignette_corners: f32,
+    /// In the clouds style, how much the vignette follows the clouds.
+    pub vignette_mottle: f32,
+    /// Rows of small wave marks over the water, if any.
+    pub waves: Option<Waves>,
+}
+
+/// The wave marks of a [`Backdrop`]: [`starscript_core::WaveMarks`] without the fields this
+/// version keeps unread, so a backdrop stays `Copy`.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Waves {
+    /// The colour of the marks.
+    pub color: Color,
+    /// How strongly the marks show, from 0 to 1.
+    pub opacity: f32,
+    /// The distance between marks along a row, then between rows, in Canvas units.
+    pub spacing: [f32; 2],
+    /// The length of one mark, in Canvas units.
+    pub length: f32,
+    /// How far a mark rises and falls, in Canvas units.
+    pub height: f32,
+    /// How many crests a mark has.
+    pub humps: f32,
+    /// The stroke width, in Canvas units.
+    pub line_width: f32,
+    /// How far each mark strays from its place in the grid, from 0 to 1.
+    pub jitter: f32,
+    /// How far every other row is shifted along, as a share of the spacing along a row.
+    pub stagger: f32,
+    /// The share of marks that get a second mark just above or below, from 0 to 1.
+    pub pairs: f32,
+}
+
+impl From<&starscript_core::WaveMarks> for Waves {
+    fn from(waves: &starscript_core::WaveMarks) -> Self {
+        Self {
+            color: waves.color,
+            opacity: waves.opacity,
+            spacing: waves.spacing,
+            length: waves.length,
+            height: waves.height,
+            humps: waves.humps,
+            line_width: waves.line_width,
+            jitter: waves.jitter,
+            stagger: waves.stagger,
+            pairs: waves.pairs,
+        }
+    }
 }
 
 impl Default for Backdrop {
@@ -84,6 +137,11 @@ impl From<&starscript_core::Background> for Backdrop {
             stains: texture.stains,
             style: texture.style,
             seed: texture.seed,
+            cloud_detail: texture.cloud_detail,
+            cloud_coverage: texture.cloud_coverage,
+            vignette_corners: texture.vignette_corners,
+            vignette_mottle: texture.vignette_mottle,
+            waves: background.waves.as_ref().map(Waves::from),
         }
     }
 }
@@ -820,38 +878,7 @@ impl CanvasRenderer {
             })
             .collect();
         self.backdrop.set_groups(device, queue, &fills);
-        let oceans: Vec<OceanUniform> = boards
-            .iter()
-            .map(|board| OceanUniform {
-                canvas_size: board.size.map(|v| v as f32),
-                origin: board.origin.map(|v| v as f32),
-                seed: board.backdrop.seed,
-                _pad: 0.0,
-                strength: board.backdrop.texture_strength.clamp(0.0, 1.0),
-                // Keeps the shader's division finite.
-                scale: board.backdrop.texture_scale.max(0.01),
-                light: board.backdrop.texture_light.to_linear_premultiplied(),
-                dark: board.backdrop.texture_dark.to_linear_premultiplied(),
-                vignette_color: board.backdrop.vignette_color.to_linear_premultiplied(),
-                paper: [
-                    board.backdrop.grain.clamp(0.0, 1.0),
-                    // Keeps the shader's division finite.
-                    board.backdrop.grain_size.max(0.01),
-                    board.backdrop.vignette.clamp(0.0, 1.0),
-                    board.backdrop.vignette_width.clamp(0.001, 1.0),
-                ],
-                stains: [
-                    board.backdrop.stains.clamp(0.0, 1.0),
-                    match board.backdrop.style {
-                        starscript_core::BackgroundStyle::Mottled => 0.0,
-                        starscript_core::BackgroundStyle::Paper => 1.0,
-                    },
-                    0.0,
-                    0.0,
-                ],
-                water: board.backdrop.water.to_linear_premultiplied(),
-            })
-            .collect();
+        let oceans: Vec<OceanUniform> = boards.iter().map(ocean_uniform).collect();
         self.ocean.set(device, queue, &oceans);
         self.drawn_backdrop = Some(scene);
     }
@@ -1117,6 +1144,79 @@ pub(crate) fn canvas_pipeline(
         multiview_mask: None,
         cache: None,
     })
+}
+
+/// The ocean uniform that draws `board`'s background texture and wave marks.
+fn ocean_uniform(board: &BoardArea) -> OceanUniform {
+    let backdrop = &board.backdrop;
+    // The marks' opacity goes into their colour's alpha, which the shader reads as strength.
+    let (wave_color, wave_grid, wave_shape, wave_more) = match &backdrop.waves {
+        Some(waves) => {
+            let mut color = waves.color.to_linear_premultiplied();
+            let opacity = waves.opacity.clamp(0.0, 1.0);
+            for channel in &mut color {
+                *channel *= opacity;
+            }
+            (
+                color,
+                [
+                    // Keeps the shader's divisions finite.
+                    waves.spacing[0].max(1.0),
+                    waves.spacing[1].max(1.0),
+                    waves.length.max(1.0),
+                    waves.height.max(0.0),
+                ],
+                [
+                    waves.humps.clamp(0.5, 8.0),
+                    waves.line_width.max(0.01),
+                    waves.jitter.clamp(0.0, 1.0),
+                    waves.stagger.clamp(0.0, 1.0),
+                ],
+                [waves.pairs.clamp(0.0, 1.0), 1.0, 0.0, 0.0],
+            )
+        }
+        None => ([0.0; 4], [1.0; 4], [1.0, 1.0, 0.0, 0.0], [0.0; 4]),
+    };
+    OceanUniform {
+        canvas_size: board.size.map(|v| v as f32),
+        origin: board.origin.map(|v| v as f32),
+        seed: backdrop.seed,
+        _pad: 0.0,
+        strength: backdrop.texture_strength.clamp(0.0, 1.0),
+        // Keeps the shader's division finite.
+        scale: backdrop.texture_scale.max(0.01),
+        light: backdrop.texture_light.to_linear_premultiplied(),
+        dark: backdrop.texture_dark.to_linear_premultiplied(),
+        vignette_color: backdrop.vignette_color.to_linear_premultiplied(),
+        paper: [
+            backdrop.grain.clamp(0.0, 1.0),
+            // Keeps the shader's division finite.
+            backdrop.grain_size.max(0.01),
+            backdrop.vignette.clamp(0.0, 1.0),
+            backdrop.vignette_width.clamp(0.001, 1.0),
+        ],
+        stains: [
+            backdrop.stains.clamp(0.0, 1.0),
+            match backdrop.style {
+                starscript_core::BackgroundStyle::Mottled => 0.0,
+                starscript_core::BackgroundStyle::Paper => 1.0,
+                starscript_core::BackgroundStyle::Clouds => 2.0,
+            },
+            0.0,
+            0.0,
+        ],
+        water: backdrop.water.to_linear_premultiplied(),
+        clouds: [
+            backdrop.cloud_detail.clamp(0.0, 1.0),
+            backdrop.cloud_coverage.clamp(0.01, 10.0),
+            backdrop.vignette_corners.clamp(0.0, 1.0),
+            backdrop.vignette_mottle.clamp(0.0, 1.0),
+        ],
+        wave_color,
+        wave_grid,
+        wave_shape,
+        wave_more,
+    }
 }
 
 #[cfg(test)]
