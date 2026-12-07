@@ -8,7 +8,7 @@ use starscript_core::{
 use crate::icons::{self, Icon};
 
 use super::object_style::FillTarget;
-use super::{Inherit, PropertiesPanel, caption, group_caption};
+use super::{Inherit, PropertiesPanel, caption, fill_thumbnails, group_caption, roughness_presets};
 use crate::editor::Editor;
 use crate::prop_widgets::{self, Edit, Handle, Provenance, ScrubSpec};
 
@@ -156,10 +156,13 @@ impl PropertiesPanel {
         caption(ui, &format!("The {} stays put.", stays_put(x, y)));
     }
 
-    /// The Style tab's Background: the template looks as cards, then the Water colour, the
-    /// Texture, the Paper (grain and stains) and the Vignette, each group under a quiet caption. Picking a card or editing a field changes
-    /// the background; the card of the current look has the gold ring.
-    pub(super) fn background_fields(
+    /// The Style tab's Background section: the template looks as cards, then the
+    /// "Customise <template>" row and, while it is open, the Water colour, the Texture, the
+    /// Paper (grain and stains) and the Vignette, each group under a quiet caption. Picking a
+    /// card or editing a field changes the background. The card of the template the background
+    /// came from has the gold ring, and once a field was edited the dot, with a Reset button
+    /// at the right of the title (issue 926).
+    fn background_section(
         &mut self,
         ui: &mut egui::Ui,
         editor: &mut Editor,
@@ -180,21 +183,69 @@ impl PropertiesPanel {
         let templates = self
             .templates
             .get_or_insert_with(|| MapTemplate::load_all().0);
-        group_caption(ui, "Template");
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
-            for template in templates.iter() {
-                // A template's look, on this Map's own sheet: the seed is the Map's, so the
-                // card matches whatever the seed, and picking it keeps the Map's sheet.
-                let mut look = template.background().clone();
-                look.texture.seed = canvas.background.texture.seed;
-                let same = look == canvas.background;
-                if look_card(ui, template.name(), template.background(), same).clicked() {
-                    let _ = editor.run(set(look));
+        // A template's look, on this Map's own sheet: the seed is the Map's, so the card
+        // matches whatever the seed, and picking it keeps the Map's sheet.
+        let look = |template: &MapTemplate| {
+            let mut look = template.background().clone();
+            look.texture.seed = canvas.background.texture.seed;
+            look
+        };
+        let looks: Vec<(String, starscript_core::Background)> = templates
+            .iter()
+            .map(|t| (t.name().to_owned(), look(t)))
+            .collect();
+        let base_id = egui::Id::unique(("map panel background base", board));
+        let base = background_base(ui, base_id, &looks, canvas);
+        let modified = base.is_some_and(|i| looks[i].1 != canvas.background);
+        if let (Some(index), false) = (base, modified) {
+            // The template the background matches is the one it came from once it is edited.
+            let name = looks[index].0.clone();
+            ui.ctx().data_mut(|d| d.insert_temp(base_id, name));
+        }
+        let base_name = base.map_or("background", |i| looks[i].0.as_str());
+        let customise = egui::Id::unique(("map panel customise background", board));
+        let mut picked = None;
+        let mut reset = false;
+        prop_widgets::divider_section(
+            ui,
+            "Background",
+            |ui| reset = modified && prop_widgets::reset_button(ui, base_name),
+            |ui| {
+                group_caption(ui, "Template");
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
+                    for (index, (name, look)) in looks.iter().enumerate() {
+                        let on = base == Some(index);
+                        let card = look_card(ui, name, look, on, on && modified);
+                        if card.clicked() {
+                            if on && !modified {
+                                prop_widgets::toggle_disclosure(ui, customise);
+                            } else {
+                                picked = Some(index);
+                            }
+                        }
+                    }
+                });
+                if prop_widgets::customise_row(ui, customise, base_name, modified) {
+                    self.background_fields(ui, editor, canvas, &set);
                 }
-            }
-        });
+            },
+        );
+        if let Some(index) = picked.or(base.filter(|_| reset)) {
+            let (name, look) = looks[index].clone();
+            ui.ctx().data_mut(|d| d.insert_temp(base_id, name));
+            let _ = editor.run(set(look));
+        }
+    }
 
+    /// The Background's fields, each change made with `set`.
+    fn background_fields(
+        &mut self,
+        ui: &mut egui::Ui,
+        editor: &mut Editor,
+        canvas: &Canvas,
+        set: &dyn Fn(starscript_core::Background) -> Command,
+    ) {
         let mut next = canvas.background.clone();
         let mut edit = Edit::default();
         let mut merge = |next_edit: Edit| {
@@ -281,60 +332,116 @@ impl PropertiesPanel {
         }
         match tab {
             0 => {
-                prop_widgets::divider_section(
-                    ui,
-                    "Background",
-                    |_| {},
-                    |ui| {
-                        self.background_fields(ui, editor, primary, &canvas);
-                    },
-                );
+                self.background_section(ui, editor, primary, &canvas);
                 ui.add_space(crate::theme::SPACING[3]);
-                prop_widgets::divider_section(
-                    ui,
-                    "Roughness",
-                    |_| {},
-                    |ui| {
-                        self.default_roughness(ui, editor);
-                    },
-                );
+                self.default_roughness(ui, editor);
                 ui.add_space(crate::theme::SPACING[3]);
-                prop_widgets::divider_section(
-                    ui,
-                    "Landmass fill",
-                    |_| {},
-                    |ui| {
-                        let style = editor.map().defaults().fill_style.clone();
-                        ui.push_id("default fill style", |ui| {
-                            self.fill_style(ui, editor, FillTarget::MapDefault, style);
-                        });
-                    },
-                );
+                self.default_fill(ui, editor);
             }
             _ => self.shores_tab(ui, editor),
         }
     }
 
-    /// The Roughness that Landmasses and Lakes take unless they set their own.
+    /// The Roughness that Landmasses and Lakes take unless they set their own: the Smooth,
+    /// Gentle and Rugged thumbnails, then the "Customise <preset>" row and, while it is open,
+    /// the fields. The preset the values came from is the one they match, else the one they
+    /// last matched or was last picked this session, else the nearest; once they no longer match it, its thumbnail has
+    /// the dot and the title a Reset button (issue 926).
     fn default_roughness(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
-        let current = [editor.map().defaults().roughness.clone()];
-        let set = |_, roughness| Command::SetDefaultRoughness { roughness };
-        let group = Inherit {
-            members: &current,
-            provenance: Provenance::Plain,
-            label: "Change Default Roughness",
-            set: &set,
-            reset: None,
-            defaults: None,
-        };
-        ui.push_id("default roughness", |ui| {
-            self.roughness_fields(ui, editor, &group);
-        });
+        let roughness = editor.map().defaults().roughness.clone();
+        let base_id = egui::Id::unique("map panel roughness base");
+        let matched = roughness_presets::preset_of(&roughness);
+        if let Some(index) = matched {
+            // The preset the values match is the one they came from once they are edited.
+            ui.ctx().data_mut(|d| d.insert_temp(base_id, index));
+        }
+        let base = matched
+            .or_else(|| ui.ctx().data(|d| d.get_temp::<usize>(base_id)))
+            .filter(|&i| i < roughness_presets::PRESETS.len())
+            .unwrap_or_else(|| roughness_presets::closest(&roughness));
+        let modified = matched.is_none();
+        let name = roughness_presets::PRESETS[base].name;
+        let customise = egui::Id::unique("map panel customise roughness");
+        let water = editor.map().canvas().background.water;
+        let land = editor.map().defaults().land_fill;
+        let mut picked = None;
+        let mut reset = false;
+        prop_widgets::divider_section(
+            ui,
+            "Roughness",
+            |ui| reset = modified && prop_widgets::reset_button(ui, name),
+            |ui| {
+                match roughness_presets::preset_row(ui, base, modified, &roughness, water, land) {
+                    Some(index) if index == base && !modified => {
+                        prop_widgets::toggle_disclosure(ui, customise);
+                    }
+                    Some(index) => picked = Some(index),
+                    None => {}
+                }
+                if prop_widgets::customise_row(ui, customise, name, modified) {
+                    let current = [roughness.clone()];
+                    let set = |_, roughness| Command::SetDefaultRoughness { roughness };
+                    let group = Inherit {
+                        members: &current,
+                        provenance: Provenance::Plain,
+                        label: "Change Default Roughness",
+                        set: &set,
+                        reset: None,
+                        defaults: None,
+                    };
+                    ui.push_id("default roughness", |ui| {
+                        self.roughness_fields(ui, editor, &group);
+                    });
+                }
+            },
+        );
+        if let Some(index) = picked.or(reset.then_some(base)) {
+            ui.ctx().data_mut(|d| d.insert_temp(base_id, index));
+            let roughness = roughness_presets::PRESETS[index].applied_to(&roughness);
+            self.live
+                .apply(editor, Edit::instant(), "Change Default Roughness", || {
+                    Command::SetDefaultRoughness { roughness }
+                });
+        }
     }
 
-    /// One set of shore fields, for the Landmass shore or the Lake shore. Two icon mode buttons
-    /// right under the tab bar pick which, as in the tool panels; the tab already says Shores,
-    /// so there is no heading row. The two keep their own values.
+    /// The Fill style that Landmasses take unless they set their own: the Flat and Aged
+    /// thumbnails, then the "Customise <finish>" row and, while it is open, the settings.
+    /// Once they no longer match the finish, the title has a Reset button (issue 926).
+    fn default_fill(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
+        let style = editor.map().defaults().fill_style.clone();
+        let finish = fill_thumbnails::finish_of(&style);
+        let modified = fill_thumbnails::fill_modified(&style);
+        let mut reset = false;
+        prop_widgets::divider_section(
+            ui,
+            "Landmass fill",
+            |ui| {
+                if modified {
+                    reset = prop_widgets::reset_button(ui, fill_thumbnails::FINISHES[finish]);
+                }
+            },
+            |ui| {
+                ui.push_id("default fill style", |ui| {
+                    let customise = egui::Id::unique("map panel customise fill");
+                    let target = FillTarget::MapDefault;
+                    self.fill_style(ui, editor, target, style, Some(customise));
+                });
+            },
+        );
+        if reset {
+            let style = fill_thumbnails::finish_sample(finish);
+            self.live
+                .apply(editor, Edit::instant(), "Change Fill Style", || {
+                    Command::SetDefaultFillStyle { style }
+                });
+        }
+    }
+
+    /// One set of shore fields, for the Landmass shore or the Lake shore. A labelled
+    /// `Landmass | Lake` switch on its own row under the tab bar picks which; the tab already
+    /// says Shores, so there is no heading row. The two keep their own values, and each
+    /// remembers for the session whether its "Customise <preset>" row is open (issue 927).
     fn shores_tab(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
         let switch_id = egui::Id::unique("map panel shore");
         let mut which = ui
@@ -342,14 +449,12 @@ impl PropertiesPanel {
             .data(|d| d.get_temp::<usize>(switch_id))
             .unwrap_or(0);
         ui.add_space(crate::theme::SPACING[3]);
-        let options = [
-            (Icon::LandBrush, "Landmass", false),
-            (Icon::LakeBrush, "Lake", false),
-        ];
-        if let Some(picked) = prop_widgets::mode_buttons(ui, &options, which) {
-            which = picked;
-            ui.ctx().data_mut(|d| d.insert_temp(switch_id, which));
-        }
+        ui.push_id("shore kind", |ui| {
+            if prop_widgets::tab_bar(ui, &["Landmass", "Lake"], &mut which) {
+                ui.ctx().data_mut(|d| d.insert_temp(switch_id, which));
+            }
+        });
+        ui.add_space(crate::theme::SPACING[2]);
         let (kind, title, label) = if which == 0 {
             (
                 ShoreKind::Landmass,
@@ -373,17 +478,66 @@ impl PropertiesPanel {
             reset: None,
             defaults: None,
         };
-        ui.push_id(title, |ui| self.shore_fields(ui, editor, kind, &group));
+        let customise = egui::Id::unique(("map panel customise shore", title));
+        ui.push_id(title, |ui| {
+            self.shore_fields(ui, editor, kind, &group, Some(customise));
+        });
     }
 }
 
-/// A swatch card for a template's look: its water colour with its name on it. Named
-/// "<name> look" for assistive tools.
+/// The template the background of `canvas` came from, by its index in `looks`: the one it
+/// matches, else the one it last matched or was last picked this session (remembered under
+/// `id`), else the one the Map was made from, else the nearest. `None` without templates.
+fn background_base(
+    ui: &egui::Ui,
+    id: egui::Id,
+    looks: &[(String, starscript_core::Background)],
+    canvas: &Canvas,
+) -> Option<usize> {
+    let background = &canvas.background;
+    let named = |name: &str| looks.iter().position(|(n, _)| n == name);
+    let last = ui
+        .ctx()
+        .data(|d| d.get_temp::<String>(id))
+        .and_then(|name| named(&name));
+    let matches = |i: &usize| looks[*i].1 == *background;
+    last.filter(matches)
+        .or_else(|| (0..looks.len()).find(matches))
+        .or(last)
+        .or_else(|| canvas.template.as_deref().and_then(named))
+        .or_else(|| (0..looks.len()).min_by_key(|&i| background_distance(&looks[i].1, background)))
+}
+
+/// How many of a background's main settings differ between `a` and `b`: a rough measure of
+/// how near a background is to a template's.
+fn background_distance(a: &starscript_core::Background, b: &starscript_core::Background) -> usize {
+    let (x, y) = (&a.texture, &b.texture);
+    [
+        a.water != b.water,
+        x.style != y.style,
+        x.light != y.light,
+        x.dark != y.dark,
+        x.vignette_color != y.vignette_color,
+        x.strength != y.strength,
+        x.scale != y.scale,
+        x.grain != y.grain,
+        x.stains != y.stains,
+        x.vignette != y.vignette,
+        a.waves.is_some() != b.waves.is_some(),
+    ]
+    .into_iter()
+    .filter(|&differs| differs)
+    .count()
+}
+
+/// A swatch card for a template's look: its water colour with its name on it, ringed when
+/// `same`, with the accent dot when `modified`. Named "<name> look" for assistive tools.
 fn look_card(
     ui: &mut egui::Ui,
     name: &str,
     look: &starscript_core::Background,
     same: bool,
+    modified: bool,
 ) -> egui::Response {
     let palette = crate::theme::palette(ui.ctx());
     let (rect, response) = ui.allocate_exact_size(egui::vec2(84.0, 48.0), egui::Sense::click());
@@ -408,6 +562,9 @@ fn look_card(
         stroke,
         egui::StrokeKind::Inside,
     );
+    if modified {
+        prop_widgets::modified_dot(ui, rect);
+    }
     let luma = 0.299 * f32::from(water.r) + 0.587 * f32::from(water.g) + 0.114 * f32::from(water.b);
     let text = if luma > 140.0 {
         egui::Color32::from_rgb(20, 22, 26)

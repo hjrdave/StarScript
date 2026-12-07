@@ -13,6 +13,7 @@ use starscript_render::{
     GpuCapabilities, SHORE_THUMBNAIL_SIZE, ShoreSample, ShoreThumbnailer, Suitability,
 };
 
+use crate::prop_widgets;
 use crate::theme;
 
 /// Where the thumbnails are kept in egui's memory.
@@ -122,47 +123,81 @@ fn last_picked(kind: ShoreKind, members: &[ShoreStyle]) -> Option<&str> {
         .then_some(first)
 }
 
+/// How the Map panel marks its preset row (issue 927), in place of the "Custom" caption: the
+/// preset the style came from, ringed, and whether it was changed since, which puts the accent
+/// dot on its thumbnail and a Reset button at the right of the caption.
+pub(super) struct Marked<'a> {
+    /// The preset the style came from, if it is one still offered.
+    pub(super) name: Option<&'a str>,
+    pub(super) modified: bool,
+}
+
+/// What was clicked in the preset row.
+pub(super) enum PresetClick {
+    /// A preset's thumbnail.
+    Picked(&'static str),
+    /// The Reset button of a [`Marked`] row.
+    Reset,
+}
+
 /// The "Preset" caption, then a row of thumbnail buttons, one per preset for `kind`. The one
 /// every member matches is ringed in gold. With none, the caption says "Custom", and which
-/// preset they were last given when that is known. Returns the preset clicked.
+/// preset they were last given when that is known. With `marked`, the row is marked as it
+/// says instead. Returns what was clicked.
 pub(super) fn preset_row(
     ui: &mut egui::Ui,
     kind: ShoreKind,
     members: &[ShoreStyle],
     sample: &ShoreSample,
-) -> Option<&'static str> {
+    marked: Option<&Marked<'_>>,
+) -> Option<PresetClick> {
     let palette = theme::palette(ui.ctx());
-    let current = shared_preset(kind, members);
+    let current = match marked {
+        Some(marked) => marked.name,
+        None => shared_preset(kind, members),
+    };
+    let modified = marked.is_some_and(|m| m.modified);
+    let mut clicked = None;
     ui.horizontal(|ui| {
         ui.label(
             egui::RichText::new("Preset")
                 .size(theme::CAPTION)
                 .color(palette.text_secondary),
         );
-        if current.is_none() {
-            let custom = match last_picked(kind, members) {
-                Some(name) => format!("Custom, from {name}"),
-                None => "Custom".to_owned(),
-            };
-            ui.label(
-                egui::RichText::new(custom)
-                    .size(theme::CAPTION)
-                    .color(palette.gold_text),
-            );
+        match (marked, current) {
+            (Some(_), Some(name)) if modified => {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if prop_widgets::reset_button(ui, name) {
+                        clicked = Some(PresetClick::Reset);
+                    }
+                });
+            }
+            (None, None) => {
+                let custom = match last_picked(kind, members) {
+                    Some(name) => format!("Custom, from {name}"),
+                    None => "Custom".to_owned(),
+                };
+                ui.label(
+                    egui::RichText::new(custom)
+                        .size(theme::CAPTION)
+                        .color(palette.gold_text),
+                );
+            }
+            _ => {}
         }
     });
     let presets = ShoreStyle::presets(kind);
     let size = thumbnail_size(ui, SHORE_THUMBNAIL_SIZE);
-    let mut picked = None;
     thumbnail_grid(ui, |ui| {
         for (name, style) in presets {
             let texture = thumbnail(ui.ctx(), kind, name, &style, sample);
-            if thumbnail_button(ui, name, texture.as_ref(), size, current == Some(name)) {
-                picked = Some(name);
+            let on = current == Some(name);
+            if thumbnail_button(ui, name, texture.as_ref(), size, on, on && modified) {
+                clicked = Some(PresetClick::Picked(name));
             }
         }
     });
-    picked
+    clicked
 }
 
 /// The size of a thumbnail button of `shape` (any width and height), three to a row across
@@ -183,13 +218,38 @@ pub(super) fn thumbnail_grid(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui))
     });
 }
 
-/// One choice: its thumbnail with its name under it, ringed in gold when `on`.
+/// One choice: its thumbnail with its name under it, ringed in gold when `on`, with the
+/// accent dot in its corner when `modified` (the values were changed since it was picked).
 pub(super) fn thumbnail_button(
     ui: &mut egui::Ui,
     name: &str,
     texture: Option<&egui::TextureHandle>,
     size: egui::Vec2,
     on: bool,
+    modified: bool,
+) -> bool {
+    let radius = theme::RADIUS_FIELD;
+    thumbnail_button_with(ui, name, size, on, modified, |ui, image| match texture {
+        Some(texture) => {
+            egui::Image::new((texture.id(), size))
+                .corner_radius(radius)
+                .paint_at(ui, image);
+        }
+        None => {
+            let palette = theme::palette(ui.ctx());
+            ui.painter().rect_filled(image, radius, palette.bg_field);
+        }
+    })
+}
+
+/// [`thumbnail_button`] with the picture drawn by `paint` into the rect it is given.
+pub(super) fn thumbnail_button_with(
+    ui: &mut egui::Ui,
+    name: &str,
+    size: egui::Vec2,
+    on: bool,
+    modified: bool,
+    paint: impl FnOnce(&egui::Ui, egui::Rect),
 ) -> bool {
     let palette = theme::palette(ui.ctx());
     let caption = theme::CAPTION + 6.0;
@@ -200,16 +260,7 @@ pub(super) fn thumbnail_button(
     });
     let image = egui::Rect::from_min_size(rect.min, size);
     let radius = theme::RADIUS_FIELD;
-    match texture {
-        Some(texture) => {
-            egui::Image::new((texture.id(), size))
-                .corner_radius(radius)
-                .paint_at(ui, image);
-        }
-        None => {
-            ui.painter().rect_filled(image, radius, palette.bg_field);
-        }
-    }
+    paint(ui, image);
     let ring = if on {
         egui::Stroke::new(2.0, palette.gold)
     } else if response.hovered() {
@@ -219,6 +270,9 @@ pub(super) fn thumbnail_button(
     };
     ui.painter()
         .rect_stroke(image, radius, ring, egui::StrokeKind::Inside);
+    if modified {
+        prop_widgets::modified_dot(ui, image);
+    }
     let text = if on {
         palette.gold_text
     } else {
