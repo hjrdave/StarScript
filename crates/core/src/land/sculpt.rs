@@ -23,6 +23,11 @@ use super::{difference, normalised, signed_area, to_geo};
 /// a stroke only ever samples the area it has touched.
 const TILE: usize = 32;
 
+/// How deep the field goes, in brush radii: open sea and land further than this from a coast
+/// count as this far. One pass at Strength s moves the field by s radii at its centre line, so
+/// at the default 40% one pass over open water makes land (ADR 0024, issue #937).
+const FIELD_DEPTH: f64 = 0.25;
+
 /// The field's grid spacing, in brush radii (but never under a screen pixel).
 const GRID_SPACING: f64 = 1.0 / 16.0;
 
@@ -83,8 +88,8 @@ pub struct Sculpt {
     tolerance: f64,
     /// The Landmasses whose Coastlines make the field.
     scope: Vec<Id>,
-    /// Field samples by tile: positive on land, negative on water, capped at ± the radius
-    /// before the dabs.
+    /// Field samples by tile: positive on land, negative on water, capped at ± [`FIELD_DEPTH`]
+    /// radii before the dabs.
     tiles: HashMap<(i64, i64), Tile>,
     /// Each scope Landmass's edges, gathered the first time a tile needs them.
     edges: HashMap<Id, Vec<(Point, Point)>>,
@@ -311,9 +316,9 @@ impl Sculpt {
     }
 
     /// The signed distance to the scope's Coastlines at every sample of tile `(tx, ty)`, capped
-    /// at ± the radius. Where Landmasses overlap the larger value wins: their union.
+    /// at ± [`FIELD_DEPTH`] radii. Where Landmasses overlap the larger value wins: their union.
     fn sample_tile(&mut self, map: &Map, tx: i64, ty: i64) -> Vec<f64> {
-        let (h, cap) = (self.spacing, self.brush.radius);
+        let (h, cap) = (self.spacing, self.brush.radius * FIELD_DEPTH);
         let first = [(tx * TILE as i64) as f64 * h, (ty * TILE as i64) as f64 * h];
         let last = [
             first[0] + (TILE - 1) as f64 * h,
@@ -695,7 +700,8 @@ mod tests {
 
     #[test]
     fn one_pass_moves_the_centre_line_by_the_strength() {
-        // Along a straight path, away from its ends, the dabs add up to strength × radius.
+        // Along a straight path, away from its ends, the dabs add up to strength × radius, on
+        // open water that starts FIELD_DEPTH radii below the coast.
         let map = Map::new(crate::Canvas::new(
             1000,
             1000,
@@ -712,6 +718,9 @@ mod tests {
         sculpt.extend(&map, &[[0.0, 0.0], [400.0, 0.0]]);
         let i = (200.0 / sculpt.spacing) as i64;
         let sample = sculpt.tiles[&(tile_of(i), tile_of(0))].field[index_in(i, 0)];
-        assert!((sample - (-40.0 + 20.0)).abs() < 0.5, "{sample}");
+        assert!(
+            (sample - (-40.0 * FIELD_DEPTH + 20.0)).abs() < 0.5,
+            "{sample}"
+        );
     }
 }

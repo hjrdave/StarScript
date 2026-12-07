@@ -161,21 +161,23 @@ fn points(outline: &MultiPolygon) -> usize {
 }
 
 #[test]
-fn one_dab_on_open_water_makes_no_land_and_three_passes_make_a_landmass() {
+fn one_dab_on_open_water_makes_no_land_and_one_pass_makes_a_landmass() {
     let mut world = World::new(Vec::new());
     let smooth = brush(false, 0.0);
     assert!(world.plan(smooth, &[[500.0, 500.0]]).is_none(), "a click");
     let (a, b) = ([400.0, 500.0], [600.0, 500.0]);
-    assert!(world.plan(smooth, &scrub(a, b, 2)).is_none(), "two passes");
-    let planned = world.plan(smooth, &scrub(a, b, 3));
-    let Some(Command::CreateLandmass { geometry, .. }) = planned else {
-        panic!("three passes make a Landmass: {planned:?}");
+    let height = |world: &mut World, passes| match world.plan(smooth, &scrub(a, b, passes)) {
+        Some(Command::CreateLandmass { geometry, .. }) => {
+            assert_eq!(geometry.0.len(), 1);
+            assert!(geometry.contains([500.0, 500.0]));
+            geometry.bounds().unwrap().height()
+        }
+        other => panic!("{passes} passes make a Landmass: {other:?}"),
     };
-    assert_eq!(geometry.0.len(), 1);
-    let bounds = geometry.bounds().unwrap();
-    // Most at the centre line, and never past the brush.
-    assert!(bounds.height() < RADIUS, "{bounds:?}");
-    assert!(geometry.contains([500.0, 500.0]));
+    let (one, two) = (height(&mut world, 1), height(&mut world, 2));
+    // Clearly more than a sliver, most at the centre line, and passes add up.
+    assert!(one > 0.25 * RADIUS, "{one}");
+    assert!(one < two && two < 2.0 * RADIUS, "{one} {two}");
 }
 
 #[test]
@@ -273,8 +275,8 @@ fn raise_across_a_coast_moves_it_outward_only_inside_the_brush() {
 }
 
 #[test]
-fn a_few_passes_of_lower_across_a_landmass_split_it_in_two() {
-    // A strip 60 tall: its middle is 30 from the coast.
+fn one_pass_of_lower_across_a_landmass_narrower_than_the_brush_splits_it_in_two() {
+    // A strip 60 tall, under the brush's 80: its middle is 30 from the coast.
     let mut world = World::new(vec![MultiPolygon(vec![rect(
         [100.0, 400.0],
         [900.0, 460.0],
@@ -282,8 +284,6 @@ fn a_few_passes_of_lower_across_a_landmass_split_it_in_two() {
     let id = world.land[0];
     let (a, b) = ([500.0, 330.0], [500.0, 530.0]);
     assert!(world.stroke(brush(true, 0.0), &scrub(a, b, 1)));
-    assert_eq!(world.outline(id).0.len(), 1, "one pass only wears it down");
-    assert!(world.stroke(brush(true, 0.0), &scrub(a, b, 3)));
     let after = world.outline(id);
     assert_eq!(after.0.len(), 2, "{after:?}");
     assert!(!after.contains([500.0, 430.0]));
@@ -291,15 +291,15 @@ fn a_few_passes_of_lower_across_a_landmass_split_it_in_two() {
 }
 
 #[test]
-fn lower_deep_inside_land_takes_passes_to_cut_a_lake() {
+fn lower_deep_inside_land_cuts_a_lake_in_one_pass_but_not_a_click() {
     let mut world = World::new(vec![MultiPolygon(vec![rect(
         [100.0, 100.0],
         [900.0, 900.0],
     )])]);
     let id = world.land[0];
+    assert!(world.plan(brush(true, 0.0), &[[500.0, 500.0]]).is_none());
     let (a, b) = ([400.0, 500.0], [600.0, 500.0]);
-    assert!(world.plan(brush(true, 0.0), &scrub(a, b, 2)).is_none());
-    assert!(world.stroke(brush(true, 0.0), &scrub(a, b, 3)));
+    assert!(world.stroke(brush(true, 0.0), &scrub(a, b, 1)));
     let after = world.outline(id);
     assert_eq!(holes(&after), 1);
     assert!(!after.contains([500.0, 500.0]));
@@ -309,8 +309,8 @@ fn lower_deep_inside_land_takes_passes_to_cut_a_lake() {
 fn irregularity_zero_is_one_smooth_shape_and_more_gives_more_parts_and_specks() {
     let pieces = |irregularity: f64| {
         let mut world = World::new(Vec::new());
-        // Three passes, just past where land appears: there the noise decides the most.
-        let stroke = scrub([300.0, 500.0], [700.0, 520.0], 3);
+        // One pass, just past where land appears: there the noise decides the most.
+        let stroke = scrub([300.0, 500.0], [700.0, 520.0], 1);
         let mut sculpt = Sculpt::new(
             &world.map,
             &[],
