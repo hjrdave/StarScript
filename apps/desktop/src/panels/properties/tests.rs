@@ -1281,6 +1281,34 @@ fn the_land_brush_mode_is_three_icon_buttons_that_set_the_mode() {
 }
 
 #[test]
+fn the_land_brush_has_raise_and_lower_modes_with_their_own_settings() {
+    use crate::editor::LandMode;
+    let (mut fixture, _, _) = fixture();
+    fixture.editor.active_tool = ToolId::LandBrush;
+    let mut harness = harness(fixture);
+    assert!(harness.query_by_label("Strength").is_none());
+    harness.get_by_label("Raise").click();
+    harness.run();
+    assert_eq!(harness.state().editor.land_mode(), LandMode::Raise);
+    for label in ["Size", "Strength", "Irregularity"] {
+        harness.get_by_label(label);
+    }
+    harness.get_by_label("Lower").click();
+    harness.run();
+    assert_eq!(harness.state().editor.land_mode(), LandMode::Lower);
+    assert!(harness.state().editor.erase_default);
+    // Holding the erase modifier gives the other of the two, as the header chip says.
+    let editor = &harness.state().editor;
+    let chip = |alt| crate::tool_section::tool_header(editor, alt).chip;
+    assert_eq!(chip(false), Some(("Lower", true)));
+    assert_eq!(chip(true), Some(("Raise", false)));
+    harness.get_by_label("Paint").click();
+    harness.run();
+    assert_eq!(harness.state().editor.land_mode(), LandMode::Paint);
+    assert!(harness.query_by_label("Strength").is_none());
+}
+
+#[test]
 fn the_lake_brush_has_paint_and_erase_only_and_the_stamp_places_from_the_top() {
     let (mut fixture, _, _) = fixture();
     fixture.editor.active_tool = ToolId::WaterBrush;

@@ -64,6 +64,9 @@ pub type PaintSettings = starscript_core::PaintBrushSettings;
 /// What one Land Brush stroke mode keeps. Saved with the Map (ADR 0020).
 pub type LandSettings = starscript_core::LandBrushSettings;
 
+/// What Raise or Lower keeps. Saved with the Map (ADR 0020).
+pub type SculptSettings = starscript_core::SculptBrushSettings;
+
 /// The Paint tool's mode choice. The colour and each mode's size, softness and opacity are
 /// saved with the Map (ADR 0020); see [`Editor::paint_settings`] and [`Editor::paint_color`].
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
@@ -80,6 +83,8 @@ pub enum DrawMode {
     Brush,
     /// Draws a closed shape.
     Lasso,
+    /// Builds land up or wears it down a little with each pass (Raise and Lower, ADR 0024).
+    Sculpt,
 }
 
 /// What the Land Brush does, as the Properties mode control names it.
@@ -91,6 +96,10 @@ pub enum LandMode {
     PaintLasso,
     /// Removes land with a stroke.
     Erase,
+    /// Builds land up a little with each pass.
+    Raise,
+    /// Wears land down a little with each pass.
+    Lower,
 }
 
 pub struct Editor {
@@ -236,6 +245,31 @@ impl Editor {
         }
     }
 
+    /// Raise's settings, or with `lower`, Lower's.
+    pub fn sculpt_settings(&self, lower: bool) -> &SculptSettings {
+        let brushes = &self.map.brush_settings;
+        if lower {
+            &brushes.land_lower
+        } else {
+            &brushes.land_raise
+        }
+    }
+
+    /// Raise's settings, or with `lower`, Lower's, to change.
+    pub fn sculpt_settings_mut(&mut self, lower: bool) -> &mut SculptSettings {
+        let brushes = self.brush_settings_mut();
+        if lower {
+            &mut brushes.land_lower
+        } else {
+            &mut brushes.land_raise
+        }
+    }
+
+    /// Whether the Land Brush is in Raise or Lower, where `erase` means Lower.
+    pub fn sculpting(&self) -> bool {
+        self.draw_mode == DrawMode::Sculpt
+    }
+
     /// The Paint tool's settings in the mode that paints (`erase` false) or erases.
     pub fn paint_settings(&self, erase: bool) -> &PaintSettings {
         let brushes = &self.map.brush_settings;
@@ -270,6 +304,7 @@ impl Editor {
     /// Stamp tools have one size for both.
     pub fn brush_size_of(&self, tool: ToolId, erase: bool) -> f64 {
         match tool {
+            ToolId::LandBrush if self.sculpting() => self.sculpt_settings(erase).size,
             ToolId::LandBrush => self.land_settings(erase).size,
             ToolId::WaterBrush if erase => self.map.brush_settings.water_erase_size,
             ToolId::WaterBrush => self.map.brush_settings.water_paint_size,
@@ -281,6 +316,7 @@ impl Editor {
     /// The brush diameter `tool` uses in that mode, to change.
     pub fn brush_size_mut(&mut self, tool: ToolId, erase: bool) -> &mut f64 {
         match tool {
+            ToolId::LandBrush if self.sculpting() => &mut self.sculpt_settings_mut(erase).size,
             ToolId::LandBrush => &mut self.land_settings_mut(erase).size,
             ToolId::WaterBrush if erase => &mut self.brush_settings_mut().water_erase_size,
             ToolId::WaterBrush => &mut self.brush_settings_mut().water_paint_size,
@@ -311,17 +347,20 @@ impl Editor {
         (self.brush_size, self.stamp_scale, self.scatter) = self.default_stamp_settings();
     }
 
-    /// The Land Brush's mode: the draw mode and the erase default as one of three.
+    /// The Land Brush's mode: the draw mode and the erase default as one of five.
     pub fn land_mode(&self) -> LandMode {
         match (self.draw_mode, self.erase_default) {
             (DrawMode::Lasso, _) => LandMode::PaintLasso,
+            (DrawMode::Sculpt, true) => LandMode::Lower,
+            (DrawMode::Sculpt, false) => LandMode::Raise,
             (DrawMode::Brush, true) => LandMode::Erase,
             (DrawMode::Brush, false) => LandMode::Paint,
         }
     }
 
     /// Sets the Land Brush's mode. Paint Lasso paints; holding the erase modifier erases with
-    /// it. Paint and Erase are remembered for [`Editor::use_stroke_mode`].
+    /// it. Paint and Erase are remembered for [`Editor::use_stroke_mode`]. In Raise, holding
+    /// the erase modifier lowers, and in Lower it raises.
     pub fn set_land_mode(&mut self, mode: LandMode) {
         match mode {
             LandMode::Paint | LandMode::Erase => {
@@ -332,6 +371,10 @@ impl Editor {
             LandMode::PaintLasso => {
                 self.draw_mode = DrawMode::Lasso;
                 self.erase_default = false;
+            }
+            LandMode::Raise | LandMode::Lower => {
+                self.draw_mode = DrawMode::Sculpt;
+                self.erase_default = mode == LandMode::Lower;
             }
         }
     }

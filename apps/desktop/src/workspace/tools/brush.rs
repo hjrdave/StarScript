@@ -23,6 +23,17 @@ pub(super) struct Stroke {
     pub(super) preview: Option<(usize, MultiPolygon)>,
 }
 
+/// A Raise or Lower stroke in progress. The Map doesn't change until it is released; the
+/// stroke's field grows only over the area its dabs reach (ADR 0024).
+pub(super) struct SculptDrag {
+    sculpt: land::Sculpt,
+    /// The pointer's last point taken, in Canvas units.
+    last: Point,
+    /// How many points the stroke has taken, and the overlay as of that many.
+    taken: usize,
+    pub(super) preview: Option<(usize, MultiPolygon)>,
+}
+
 /// Paint land by dragging, or erase with the erase modifier held. Each stroke is one Undo
 /// step, made on release; Escape drops a stroke in progress. The brush rules (what merges,
 /// what is created, what is erased) live in [`land::brush_command`], or with `water`, in
@@ -34,6 +45,9 @@ pub(super) fn land_brush(
     input: &CanvasFrame,
     water: bool,
 ) -> Option<egui::CursorIcon> {
+    if !water && editor.sculpting() {
+        return sculpt_brush(editor, view, state, input);
+    }
     let erase_held = input.alt != editor.erase_default;
     let radius = editor.brush_size_of(editor.active_tool, erase_held) / 2.0;
     let cursor = input.hovered.then_some(egui::CursorIcon::Crosshair);
@@ -126,6 +140,65 @@ pub(super) fn land_brush(
     cursor
 }
 
+/// Raise land by dragging, or lower it with the erase modifier held (in Lower, the other way
+/// round): each pass builds up or wears down a little. Each stroke is one Undo step, made on
+/// release; Escape drops it. The rules are [`land::Sculpt`]'s.
+fn sculpt_brush(
+    editor: &mut Editor,
+    view: &View,
+    state: &mut ToolState,
+    input: &CanvasFrame,
+) -> Option<egui::CursorIcon> {
+    let lower = input.alt != editor.erase_default;
+    let cursor = input.hovered.then_some(egui::CursorIcon::Crosshair);
+    let pressed = input.drag_started || input.clicked;
+    if pressed
+        && state.sculpt.is_none()
+        && !editor.gesture_open()
+        && let Some(origin) = input.press_origin.or(input.pointer_pos)
+    {
+        let tool = editor.active_tool;
+        if state.begin_held(editor, tool, Editor::sculpt_label(lower)) {
+            let start = input.canvas_point(view, origin);
+            let mut sculpt = editor.begin_sculpt(lower, 1.0 / view.zoom);
+            sculpt.extend(editor.map(), &[start]);
+            state.sculpt = Some(SculptDrag {
+                sculpt,
+                last: start,
+                taken: 1,
+                preview: None,
+            });
+        }
+    }
+    if state.sculpt.is_some() && !state.holds_open(editor) {
+        state.sculpt = None;
+    }
+    let Some(drag) = &mut state.sculpt else {
+        return cursor;
+    };
+    if let Some(pos) = input.pointer_pos {
+        let point = input.canvas_point(view, pos);
+        // Within a screen pixel of the last point adds nothing a dab would notice.
+        if (point[0] - drag.last[0]).hypot(point[1] - drag.last[1]) >= 1.0 / view.zoom {
+            drag.sculpt.extend(editor.map(), &[point]);
+            drag.last = point;
+            drag.taken += 1;
+        }
+    }
+    let released = input.drag_stopped || input.clicked;
+    if !released && drag.preview.as_ref().is_none_or(|(n, _)| *n != drag.taken) {
+        let area = editor.sculpt_preview(&drag.sculpt).unwrap_or_default();
+        drag.preview = Some((drag.taken, area));
+    }
+    if released
+        && let Some(drag) = state.sculpt.take()
+        && let Some(id) = state.take_held()
+    {
+        editor.finish_sculpt_stroke(id, &drag.sculpt);
+    }
+    cursor
+}
+
 /// A seed for a stroke's Irregularity from where it starts, so each dab gets its own shape.
 fn seed_at(start: Point) -> u32 {
     let bits = start[0].to_bits() ^ start[1].to_bits().rotate_left(32);
@@ -150,16 +223,27 @@ pub(super) fn paint_brush(
     }
     let palette = crate::theme::palette(painter.ctx());
     let erase_held = painter.ctx().input(|i| i.modifiers.alt) != editor.erase_default;
-    let erasing = state.stroke.as_ref().map_or(erase_held, |s| s.erase);
+    let sculpting = editor.active_tool == ToolId::LandBrush && editor.sculpting();
+    let erasing = if sculpting {
+        state
+            .sculpt
+            .as_ref()
+            .map_or(erase_held, |d| d.sculpt.lowers())
+    } else {
+        state.stroke.as_ref().map_or(erase_held, |s| s.erase)
+    };
     let (fill, line) = if erasing {
         (palette.danger.gamma_multiply(0.3), palette.danger)
     } else {
         (palette.gold.gamma_multiply(0.25), palette.gold)
     };
     let radius = editor.brush_size_of(editor.active_tool, erasing) / 2.0;
-    if let Some(stroke) = &state.stroke
-        && let Some((_, preview)) = &stroke.preview
-    {
+    let preview = if sculpting {
+        state.sculpt.as_ref().and_then(|d| d.preview.as_ref())
+    } else {
+        state.stroke.as_ref().and_then(|s| s.preview.as_ref())
+    };
+    if let Some((_, preview)) = preview {
         let to_screen = |p: Point| crate::handles::to_screen(view, origin, ppp, p);
         painter.add(egui::Shape::mesh(region_mesh(preview, fill, to_screen)));
         // A thin guide that follows the rough edge without hiding it.
@@ -173,7 +257,54 @@ pub(super) fn paint_brush(
         }
     }
     if let Some(pos) = hover {
-        brush_ring(painter, pos, (radius * view.zoom / ppp) as f32);
+        let radius = (radius * view.zoom / ppp) as f32;
+        if sculpting {
+            sculpt_ring(painter, pos, radius, erasing);
+        } else {
+            brush_ring(painter, pos, radius);
+        }
+    }
+}
+
+/// The Raise and Lower cursor: a dashed ring for the brush, a faint inner ring where it is
+/// strongest, and `+` (Raise) or `−` (Lower) at the centre.
+fn sculpt_ring(painter: &egui::Painter, pos: egui::Pos2, radius: f32, lower: bool) {
+    let dark = egui::Stroke::new(3.0, egui::Color32::from_black_alpha(140));
+    let light = egui::Stroke::new(1.25, egui::Color32::WHITE);
+    // About 6 points of dash and 4 of gap, whatever the size.
+    let dashes = ((std::f32::consts::TAU * radius / 10.0).round() as usize).max(8);
+    let arc = |from: f32, to: f32| -> Vec<egui::Pos2> {
+        (0..=6)
+            .map(|k| {
+                let a = from + (to - from) * k as f32 / 6.0;
+                pos + radius * egui::vec2(a.cos(), a.sin())
+            })
+            .collect()
+    };
+    for k in 0..dashes {
+        let start = std::f32::consts::TAU * k as f32 / dashes as f32;
+        let end = start + std::f32::consts::TAU * 0.6 / dashes as f32;
+        painter.add(egui::Shape::line(arc(start, end), dark));
+        painter.add(egui::Shape::line(arc(start, end), light));
+    }
+    // Where the falloff is still above a half: (1 − t²)² = ½ at t ≈ 0.54.
+    let inner = radius * 0.54;
+    if inner > 6.0 {
+        painter.circle_stroke(
+            pos,
+            inner,
+            egui::Stroke::new(1.0, egui::Color32::from_white_alpha(70)),
+        );
+    }
+    let arm = 4.0;
+    let mut sign = vec![[pos - egui::vec2(arm, 0.0), pos + egui::vec2(arm, 0.0)]];
+    if !lower {
+        sign.push([pos - egui::vec2(0.0, arm), pos + egui::vec2(0.0, arm)]);
+    }
+    for stroke in [dark, light] {
+        for segment in &sign {
+            painter.line_segment(*segment, stroke);
+        }
     }
 }
 
@@ -358,6 +489,120 @@ mod tests {
         land_brush(&mut editor, &view, &mut state, &alt, false);
         assert_eq!(editor.undo_label(), Some("Erase Land"));
         assert_eq!(land_objects(&editor), before);
+    }
+
+    /// A Raise or Lower drag back and forth over (100, 300) to (300, 300), `passes` times.
+    fn sculpt_drag(
+        editor: &mut Editor,
+        view: &View,
+        state: &mut ToolState,
+        passes: usize,
+        alt: bool,
+    ) {
+        let with = |input: CanvasFrame| CanvasFrame { alt, ..input };
+        land_brush(editor, view, state, &with(press(100.0, 300.0)), false);
+        for pass in 0..passes {
+            let (from, to) = if pass % 2 == 0 {
+                (100.0, 300.0)
+            } else {
+                (300.0, 100.0)
+            };
+            for k in 1..=20 {
+                let x = from + (to - from) * k as f32 / 20.0;
+                land_brush(editor, view, state, &with(drag_to(x, 300.0)), false);
+            }
+        }
+        let end = if passes.is_multiple_of(2) {
+            100.0
+        } else {
+            300.0
+        };
+        land_brush(editor, view, state, &with(release(end, 300.0)), false);
+    }
+
+    #[test]
+    fn a_raise_stroke_is_one_undo_step_and_builds_up_with_passes() {
+        let (mut editor, view, mut state) = (land_editor(), view(), ToolState::default());
+        editor.active_tool = ToolId::LandBrush;
+        editor.set_land_mode(crate::editor::LandMode::Raise);
+        editor.sculpt_settings_mut(false).irregularity = 0.0;
+        let before = editor.history_steps().1;
+        // A click on open water is too little to make land: no Undo step.
+        land_brush(
+            &mut editor,
+            &view,
+            &mut state,
+            &click_at(200.0, 300.0),
+            false,
+        );
+        assert!(!editor.gesture_open());
+        assert_eq!(editor.history_steps().1, before);
+        sculpt_drag(&mut editor, &view, &mut state, 4, false);
+        assert!(!editor.gesture_open() && state.sculpt.is_none());
+        assert_eq!(editor.undo_label(), Some("Raise Land"));
+        assert_eq!(editor.history_steps().1, before + 1);
+        assert_eq!(land_objects(&editor), 1);
+    }
+
+    #[test]
+    fn the_erase_modifier_switches_raise_and_lower() {
+        let (mut editor, view, mut state) = (land_editor(), view(), ToolState::default());
+        editor.active_tool = ToolId::LandBrush;
+        editor.set_land_mode(crate::editor::LandMode::Raise);
+        sculpt_drag(&mut editor, &view, &mut state, 6, false);
+        assert_eq!(editor.undo_label(), Some("Raise Land"));
+        sculpt_drag(&mut editor, &view, &mut state, 6, true);
+        assert_eq!(editor.undo_label(), Some("Lower Land"));
+        editor.set_land_mode(crate::editor::LandMode::Lower);
+        sculpt_drag(&mut editor, &view, &mut state, 6, true);
+        assert_eq!(editor.undo_label(), Some("Raise Land"));
+    }
+
+    #[test]
+    fn a_sculpt_drag_previews_and_escape_drops_it() {
+        let (mut editor, view, mut state) = (land_editor(), view(), ToolState::default());
+        editor.active_tool = ToolId::LandBrush;
+        editor.set_land_mode(crate::editor::LandMode::Raise);
+        let before = editor.history_steps().1;
+        land_brush(&mut editor, &view, &mut state, &press(100.0, 300.0), false);
+        for k in 0..60 {
+            let x = if (k / 20) % 2 == 0 {
+                100.0 + 10.0 * (k % 20) as f32
+            } else {
+                300.0 - 10.0 * (k % 20) as f32
+            };
+            land_brush(&mut editor, &view, &mut state, &drag_to(x, 300.0), false);
+        }
+        let preview = state.sculpt.as_ref().and_then(|d| d.preview.as_ref());
+        assert!(preview.is_some_and(|(_, area)| !area.is_empty()));
+        assert!(editor.cancel_open_gesture());
+        land_brush(
+            &mut editor,
+            &view,
+            &mut state,
+            &drag_to(120.0, 300.0),
+            false,
+        );
+        assert!(state.sculpt.is_none());
+        assert_eq!(editor.history_steps().1, before);
+    }
+
+    #[test]
+    fn raise_and_lower_keep_their_own_sizes() {
+        let mut editor = land_editor();
+        editor.active_tool = ToolId::LandBrush;
+        editor.set_land_mode(crate::editor::LandMode::Raise);
+        *editor.brush_size_mut(ToolId::LandBrush, true) = 300.0;
+        assert_eq!(editor.sculpt_settings(true).size, 300.0);
+        assert_eq!(
+            editor.brush_size_of(ToolId::LandBrush, false),
+            starscript_core::DEFAULT_SCULPT_SIZE
+        );
+        editor.set_land_mode(crate::editor::LandMode::Paint);
+        assert_eq!(
+            editor.brush_size_of(ToolId::LandBrush, true),
+            crate::editor::DEFAULT_BRUSH_SIZE
+        );
     }
 
     #[test]

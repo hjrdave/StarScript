@@ -188,7 +188,11 @@ impl<'a> Index<'a> {
         let from = original[i];
         let mut out = Vec::new();
         for s in 1..n {
-            let at = if forward { (i + s) % n } else { (i + n - s) % n };
+            let at = if forward {
+                (i + s) % n
+            } else {
+                (i + n - s) % n
+            };
             let q = original[at];
             if present[r][at] || self.inside_edit(q) || !self.on_segment(q, from, to) {
                 break;

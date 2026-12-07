@@ -138,7 +138,7 @@ fn to_geo(region: &MultiPolygon) -> geo::MultiPolygon<f64> {
 }
 
 /// Back to stored rings, which are implicitly closed: geo repeats the first point at the end.
-fn from_geo(region: &geo::MultiPolygon<f64>) -> MultiPolygon {
+pub(crate) fn from_geo(region: &geo::MultiPolygon<f64>) -> MultiPolygon {
     let ring = |line: &LineString<f64>| {
         let mut points: Vec<Point> = line.coords().map(|c| [c.x, c.y]).collect();
         if points.len() > 1 && points.first() == points.last() {

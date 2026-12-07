@@ -8,8 +8,8 @@
 
 use starscript_core::land::{Sculpt, SculptBrush, sculpt_command};
 use starscript_core::{
-    Canvas, Command, DistanceUnit, History, Id, Map, MultiPolygon, Node, Point, Polygon,
-    Roughness, RoughnessCache, Scale, Selection,
+    Canvas, Command, DistanceUnit, History, Id, Map, MultiPolygon, Node, Point, Polygon, Roughness,
+    RoughnessCache, Scale, Selection,
 };
 
 const RADIUS: f64 = 40.0;
@@ -142,7 +142,9 @@ impl World {
 
 /// `passes` passes back and forth between `a` and `b`, as a scrubbing drag.
 fn scrub(a: Point, b: Point, passes: usize) -> Vec<Point> {
-    (0..=passes).map(|k| if k % 2 == 0 { a } else { b }).collect()
+    (0..=passes)
+        .map(|k| if k % 2 == 0 { a } else { b })
+        .collect()
 }
 
 fn holes(outline: &MultiPolygon) -> usize {
@@ -150,7 +152,12 @@ fn holes(outline: &MultiPolygon) -> usize {
 }
 
 fn points(outline: &MultiPolygon) -> usize {
-    outline.0.iter().flat_map(Polygon::rings).map(<[Point]>::len).sum()
+    outline
+        .0
+        .iter()
+        .flat_map(Polygon::rings)
+        .map(<[Point]>::len)
+        .sum()
 }
 
 #[test]
@@ -175,11 +182,16 @@ fn one_dab_on_open_water_makes_no_land_and_three_passes_make_a_landmass() {
 fn passes_stop_growing_at_about_the_brush_footprint() {
     let mut world = World::new(Vec::new());
     let (a, b) = ([400.0, 500.0], [600.0, 500.0]);
-    let height = |world: &mut World, passes| match world.plan(brush(false, 0.0), &scrub(a, b, passes)) {
-        Some(Command::CreateLandmass { geometry, .. }) => geometry.bounds().unwrap().height(),
-        other => panic!("{other:?}"),
-    };
-    let (some, many, more) = (height(&mut world, 4), height(&mut world, 9), height(&mut world, 20));
+    let height =
+        |world: &mut World, passes| match world.plan(brush(false, 0.0), &scrub(a, b, passes)) {
+            Some(Command::CreateLandmass { geometry, .. }) => geometry.bounds().unwrap().height(),
+            other => panic!("{other:?}"),
+        };
+    let (some, many, more) = (
+        height(&mut world, 4),
+        height(&mut world, 9),
+        height(&mut world, 20),
+    );
     assert!(some < many && many <= more, "{some} {many} {more}");
     assert!(more < 2.0 * RADIUS, "{more}");
     assert!(more - many < 0.25 * RADIUS, "{many} {more}");
@@ -230,20 +242,32 @@ fn raise_across_a_coast_moves_it_outward_only_inside_the_brush() {
     assert_eq!(after.0.len(), 1);
     assert_eq!(holes(&after), 0);
     assert!(after.contains([508.0, 500.0]), "pushed out at the stroke");
-    assert!(!after.contains([502.0, 500.0 + 1.5 * RADIUS]), "left alone past the brush");
+    assert!(
+        !after.contains([502.0, 500.0 + 1.5 * RADIUS]),
+        "left alone past the brush"
+    );
     // Every vertex away from the brush is an old one.
     let near = |p: Point| (p[1] - 500.0).abs() < RADIUS + 1.0 && p[0] > 400.0;
     for &p in after.0.iter().flat_map(Polygon::rings).flatten() {
-        assert!(
-            near(p) || old_vertices.contains(&p),
-            "{p:?}"
-        );
+        assert!(near(p) || old_vertices.contains(&p), "{p:?}");
     }
     // And the rough coast away from the stroke doesn't re-roll.
     let rough_after = world.cache.outline(&world.map, id).unwrap();
-    let kept: Vec<Point> = rough_after.0.iter().flat_map(Polygon::rings).flatten().copied().collect();
+    let kept: Vec<Point> = rough_after
+        .0
+        .iter()
+        .flat_map(Polygon::rings)
+        .flatten()
+        .copied()
+        .collect();
     let far = |p: &Point| (p[1] - 500.0).abs() > 2.0 * RADIUS;
-    for p in rough_before.0.iter().flat_map(Polygon::rings).flatten().filter(|p| far(p)) {
+    for p in rough_before
+        .0
+        .iter()
+        .flat_map(Polygon::rings)
+        .flatten()
+        .filter(|p| far(p))
+    {
         assert!(kept.contains(p), "{p:?} re-rolled");
     }
 }
@@ -251,7 +275,10 @@ fn raise_across_a_coast_moves_it_outward_only_inside_the_brush() {
 #[test]
 fn a_few_passes_of_lower_across_a_landmass_split_it_in_two() {
     // A strip 60 tall: its middle is 30 from the coast.
-    let mut world = World::new(vec![MultiPolygon(vec![rect([100.0, 400.0], [900.0, 460.0])])]);
+    let mut world = World::new(vec![MultiPolygon(vec![rect(
+        [100.0, 400.0],
+        [900.0, 460.0],
+    )])]);
     let id = world.land[0];
     let (a, b) = ([500.0, 330.0], [500.0, 530.0]);
     assert!(world.stroke(brush(true, 0.0), &scrub(a, b, 1)));
@@ -265,7 +292,10 @@ fn a_few_passes_of_lower_across_a_landmass_split_it_in_two() {
 
 #[test]
 fn lower_deep_inside_land_takes_passes_to_cut_a_lake() {
-    let mut world = World::new(vec![MultiPolygon(vec![rect([100.0, 100.0], [900.0, 900.0])])]);
+    let mut world = World::new(vec![MultiPolygon(vec![rect(
+        [100.0, 100.0],
+        [900.0, 900.0],
+    )])]);
     let id = world.land[0];
     let (a, b) = ([400.0, 500.0], [600.0, 500.0]);
     assert!(world.plan(brush(true, 0.0), &scrub(a, b, 2)).is_none());
@@ -281,7 +311,13 @@ fn irregularity_zero_is_one_smooth_shape_and_more_gives_more_parts_and_specks() 
         let mut world = World::new(Vec::new());
         // Three passes, just past where land appears: there the noise decides the most.
         let stroke = scrub([300.0, 500.0], [700.0, 520.0], 3);
-        let mut sculpt = Sculpt::new(&world.map, &[], Some(world.group), brush(false, irregularity), 1.0);
+        let mut sculpt = Sculpt::new(
+            &world.map,
+            &[],
+            Some(world.group),
+            brush(false, irregularity),
+            1.0,
+        );
         sculpt.extend(&world.map, &stroke);
         let region = sculpt.region(&world.map, &mut world.cache, &[]);
         world.stroke(brush(false, irregularity), &stroke);
@@ -294,7 +330,10 @@ fn irregularity_zero_is_one_smooth_shape_and_more_gives_more_parts_and_specks() 
 #[test]
 fn the_same_stroke_settings_and_seed_give_the_same_outline() {
     let run = || {
-        let mut world = World::new(vec![MultiPolygon(vec![rect([100.0, 100.0], [500.0, 500.0])])]);
+        let mut world = World::new(vec![MultiPolygon(vec![rect(
+            [100.0, 100.0],
+            [500.0, 500.0],
+        )])]);
         let stroke = scrub([450.0, 300.0], [600.0, 380.0], 3);
         world.stroke(brush(false, 0.5), &stroke);
         world.outline(world.land[0])
@@ -316,7 +355,10 @@ fn the_same_stroke_settings_and_seed_give_the_same_outline() {
 
 #[test]
 fn many_passes_keep_the_point_count_bounded() {
-    let mut world = World::new(vec![MultiPolygon(vec![rect([100.0, 100.0], [500.0, 500.0])])]);
+    let mut world = World::new(vec![MultiPolygon(vec![rect(
+        [100.0, 100.0],
+        [500.0, 500.0],
+    )])]);
     let id = world.land[0];
     let stroke = scrub([450.0, 200.0], [560.0, 400.0], 3);
     let mut counts = Vec::new();
@@ -331,7 +373,10 @@ fn many_passes_keep_the_point_count_bounded() {
 
 #[test]
 fn a_stroke_is_one_undo_step_that_restores_the_old_outline() {
-    let mut world = World::new(vec![MultiPolygon(vec![rect([100.0, 100.0], [500.0, 500.0])])]);
+    let mut world = World::new(vec![MultiPolygon(vec![rect(
+        [100.0, 100.0],
+        [500.0, 500.0],
+    )])]);
     let id = world.land[0];
     let before = world.outline(id);
     let steps = world.history.undo_len();
@@ -348,7 +393,10 @@ fn a_stroke_is_one_undo_step_that_restores_the_old_outline() {
 
 #[test]
 fn a_locked_landmass_refuses_the_stroke() {
-    let mut world = World::new(vec![MultiPolygon(vec![rect([100.0, 100.0], [500.0, 500.0])])]);
+    let mut world = World::new(vec![MultiPolygon(vec![rect(
+        [100.0, 100.0],
+        [500.0, 500.0],
+    )])]);
     let id = world.land[0];
     world
         .history
@@ -369,7 +417,6 @@ fn a_locked_landmass_refuses_the_stroke() {
     }
 }
 
-
 /// A Paint stroke that meets a straight coast between two of its vertices keeps the rough
 /// coast away from it: the vertices the boolean drops along the straight are put back.
 #[test]
@@ -378,14 +425,50 @@ fn a_paint_stroke_meeting_a_straight_coast_between_vertices_keeps_the_rest_of_it
     let coast = dense_rect([100.0, 100.0], [500.0, 900.0], 20.0);
     let mut world = World::new(vec![MultiPolygon(vec![coast])]);
     let id = world.land[0];
-    world.history.execute_step(&mut world.map, &Command::SetRoughness { ids: vec![id], roughness: Some(Roughness::new(6.0, 40.0, 3)) }, Selection::default()).unwrap();
+    world
+        .history
+        .execute_step(
+            &mut world.map,
+            &Command::SetRoughness {
+                ids: vec![id],
+                roughness: Some(Roughness::new(6.0, 40.0, 3)),
+            },
+            Selection::default(),
+        )
+        .unwrap();
     let before = world.cache.outline(&world.map, id).unwrap();
     let region = stroke_region(&[[450.0, 500.0], [560.0, 500.0]], 17.0);
-    let c = brush_command(&world.map, &mut world.cache, &[], Some(world.group), BrushStroke { region, start: [450.0, 500.0], erase: false }, Id::new()).unwrap();
-    world.history.execute_step(&mut world.map, &c, Selection::default()).unwrap();
+    let c = brush_command(
+        &world.map,
+        &mut world.cache,
+        &[],
+        Some(world.group),
+        BrushStroke {
+            region,
+            start: [450.0, 500.0],
+            erase: false,
+        },
+        Id::new(),
+    )
+    .unwrap();
+    world
+        .history
+        .execute_step(&mut world.map, &c, Selection::default())
+        .unwrap();
     let after = world.cache.outline(&world.map, id).unwrap();
-    let kept: Vec<Point> = after.0.iter().flat_map(Polygon::rings).flatten().copied().collect();
-    let lost = before.0.iter().flat_map(Polygon::rings).flatten().filter(|p| (p[1]-500.0).abs() > 80.0 && !kept.contains(p)).count();
+    let kept: Vec<Point> = after
+        .0
+        .iter()
+        .flat_map(Polygon::rings)
+        .flatten()
+        .copied()
+        .collect();
+    let lost = before
+        .0
+        .iter()
+        .flat_map(Polygon::rings)
+        .flatten()
+        .filter(|p| (p[1] - 500.0).abs() > 80.0 && !kept.contains(p))
+        .count();
     assert_eq!(lost, 0);
 }
-

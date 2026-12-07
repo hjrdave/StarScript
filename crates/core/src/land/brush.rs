@@ -315,8 +315,7 @@ pub(super) fn paint_target(
     selection: &[Id],
     start: Point,
 ) -> Option<Id> {
-    let is_landmass =
-        |id: Id| matches!(map.node(id), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_)));
+    let is_landmass = |id: Id| matches!(map.node(id), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_)));
     if let Some(&id) = selection.iter().rev().find(|&&id| is_landmass(id)) {
         return Some(id);
     }

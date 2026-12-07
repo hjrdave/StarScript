@@ -37,6 +37,10 @@ const PASS_SUM: f64 = 4.265_625;
 /// The Irregularity noise's octaves: (wavelength in brush radii, amplitude).
 const NOISE_OCTAVES: [(f64, f64); 3] = [(0.9, 1.0), (0.45, 0.5), (0.22, 0.25)];
 
+/// How far the Coastlines the field measures from may be simplified, in grid cells. The
+/// contour's level shift allows for it.
+const FIELD_SIMPLIFY: f64 = 0.25;
+
 /// Regions smaller than this many grid cells are dropped: they are left over from sampling,
 /// not shapes anyone sculpted.
 const MIN_CELLS: f64 = 4.0;
@@ -82,6 +86,11 @@ pub struct Sculpt {
     /// Field samples by tile: positive on land, negative on water, capped at ± the radius
     /// before the dabs.
     tiles: HashMap<(i64, i64), Tile>,
+    /// Each scope Landmass's edges, gathered the first time a tile needs them.
+    edges: HashMap<Id, Vec<(Point, Point)>>,
+    /// For each scope Landmass and row of tiles, its edges that come within the radius of the
+    /// row, as indexes into `edges`: all a tile in that row needs, on a coast of many edges.
+    bands: HashMap<(Id, i64), Vec<usize>>,
     /// Where each dab went.
     dabs: Vec<Point>,
     /// The last point of the path.
@@ -121,6 +130,8 @@ impl Sculpt {
             tolerance: simplify_tolerance(radius, upp),
             scope,
             tiles: HashMap::new(),
+            edges: HashMap::new(),
+            bands: HashMap::new(),
             dabs: Vec::new(),
             last: None,
             since_dab: 0.0,
@@ -184,7 +195,7 @@ impl Sculpt {
         // Shifting the level by a little more than simplification and sampling can move the
         // outline keeps the coast the stroke left alone inside the old one, so the new region
         // only meets the old land where the stroke really moved it.
-        let shift = self.tolerance * 0.5 + self.spacing * 0.25;
+        let shift = self.tolerance * 0.5 + self.spacing * (0.25 + FIELD_SIMPLIFY);
         let traced = self.trace(shift);
         let simplified = to_geo(&traced).simplify(self.tolerance * 0.5);
         let cleaned = simplified.union(&geo::MultiPolygon::<f64>::new(Vec::new()));
@@ -201,7 +212,9 @@ impl Sculpt {
             }
         }
         let least = MIN_CELLS * self.spacing * self.spacing;
-        region.0.retain(|part| signed_area(&part.exterior).abs() >= least);
+        region
+            .0
+            .retain(|part| signed_area(&part.exterior).abs() >= least);
         for part in &mut region.0 {
             part.holes.retain(|hole| signed_area(hole).abs() >= least);
         }
@@ -276,8 +289,8 @@ impl Sculpt {
         for j in j0..=j1 {
             for i in i0..=i1 {
                 let p = [i as f64 * h, j as f64 * h];
-                let t2 = ((p[0] - centre[0]).powi(2) + (p[1] - centre[1]).powi(2))
-                    / (radius * radius);
+                let t2 =
+                    ((p[0] - centre[0]).powi(2) + (p[1] - centre[1]).powi(2)) / (radius * radius);
                 if t2 >= 1.0 {
                     continue;
                 }
@@ -299,7 +312,7 @@ impl Sculpt {
 
     /// The signed distance to the scope's Coastlines at every sample of tile `(tx, ty)`, capped
     /// at ± the radius. Where Landmasses overlap the larger value wins: their union.
-    fn sample_tile(&self, map: &Map, tx: i64, ty: i64) -> Vec<f64> {
+    fn sample_tile(&mut self, map: &Map, tx: i64, ty: i64) -> Vec<f64> {
         let (h, cap) = (self.spacing, self.brush.radius);
         let first = [(tx * TILE as i64) as f64 * h, (ty * TILE as i64) as f64 * h];
         let last = [
@@ -311,33 +324,51 @@ impl Sculpt {
             min: [first[0] - cap, first[1] - cap],
             max: [last[0] + cap, last[1] + cap],
         };
-        for &id in &self.scope {
+        for k in 0..self.scope.len() {
+            let id = self.scope[k];
             let Some(outline) = geometry(map, id) else {
                 continue;
             };
             if !overlaps(outline.bounds(), Some(reach)) {
                 continue;
             }
-            let edges: Vec<(Point, Point)> = outline.0.iter().flat_map(Polygon::rings).flat_map(ring_edges).collect();
-            let near: Vec<(Point, Point)> = edges
+            // The field doesn't need detail finer than its grid, and a coast drawn with a
+            // point every fraction of a unit would make each sample check thousands of edges.
+            let edges = self.edges.entry(id).or_insert_with(|| {
+                let coarse = super::from_geo(&to_geo(outline).simplify(h * FIELD_SIMPLIFY));
+                coarse
+                    .0
+                    .iter()
+                    .flat_map(Polygon::rings)
+                    .flat_map(ring_edges)
+                    .collect()
+            });
+            // Every edge within the radius of this row of tiles, above or below: those crossing
+            // a sample row, and those near enough to be the nearest.
+            let band = self.bands.entry((id, ty)).or_insert_with(|| {
+                (0..edges.len())
+                    .filter(|&e| {
+                        let (a, b) = edges[e];
+                        a[1].min(b[1]) <= reach.max[1] && a[1].max(b[1]) >= reach.min[1]
+                    })
+                    .collect()
+            });
+            let near: Vec<(Point, Point)> = band
                 .iter()
-                .copied()
-                .filter(|&(a, b)| {
-                    a[0].min(b[0]) <= reach.max[0]
-                        && a[0].max(b[0]) >= reach.min[0]
-                        && a[1].min(b[1]) <= reach.max[1]
-                        && a[1].max(b[1]) >= reach.min[1]
-                })
+                .map(|&e| edges[e])
+                .filter(|&(a, b)| a[0].min(b[0]) <= reach.max[0] && a[0].max(b[0]) >= reach.min[0])
                 .collect();
             let mut crossings: Vec<f64> = Vec::new();
             for row in 0..TILE {
                 let y = first[1] + row as f64 * h;
                 // Inside or out, by the even-odd rule along the row.
                 crossings.clear();
-                crossings.extend(edges.iter().filter_map(|&(a, b)| {
-                    ((a[1] > y) != (b[1] > y))
-                        .then(|| a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]))
-                }));
+                crossings.extend(
+                    band.iter()
+                        .map(|&e| edges[e])
+                        .filter(|&(a, b)| (a[1] > y) != (b[1] > y))
+                        .map(|(a, b)| a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1])),
+                );
                 crossings.sort_by(f64::total_cmp);
                 let mut passed = 0;
                 for column in 0..TILE {
@@ -345,7 +376,7 @@ impl Sculpt {
                     while passed < crossings.len() && crossings[passed] < p[0] {
                         passed += 1;
                     }
-                    let inside = passed % 2 == 1;
+                    let inside = !passed.is_multiple_of(2);
                     let mut nearest = cap * cap;
                     for &(a, b) in &near {
                         nearest = nearest.min(segment_distance2(p, a, b));
@@ -545,7 +576,12 @@ fn marching_squares(grid: &[f64], w: usize, rows: usize) -> Vec<Vec<Point>> {
     for v in 0..rows - 1 {
         for u in 0..w - 1 {
             // The corners counter-clockwise, and the edge after each: bottom, right, top, left.
-            let corners = [v * w + u, v * w + u + 1, (v + 1) * w + u + 1, (v + 1) * w + u];
+            let corners = [
+                v * w + u,
+                v * w + u + 1,
+                (v + 1) * w + u + 1,
+                (v + 1) * w + u,
+            ];
             let edges = [
                 2 * corners[0],
                 2 * corners[1] + 1,
@@ -581,10 +617,14 @@ fn marching_squares(grid: &[f64], w: usize, rows: usize) -> Vec<Vec<Point>> {
     let position = |key: usize| -> Point {
         let sample = key / 2;
         let (u, v) = (sample % w, sample / w);
-        let other = if key % 2 == 0 { sample + 1 } else { sample + w };
+        let other = if key.is_multiple_of(2) {
+            sample + 1
+        } else {
+            sample + w
+        };
         let (a, b) = (grid[sample], grid[other]);
         let t = if a == b { 0.5 } else { a / (a - b) };
-        if key % 2 == 0 {
+        if key.is_multiple_of(2) {
             [u as f64 + t, v as f64]
         } else {
             [u as f64, v as f64 + t]

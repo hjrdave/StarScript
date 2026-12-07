@@ -89,6 +89,62 @@ impl Editor {
         land::preview_area(&self.map, self.caches.roughness(), &planned)
     }
 
+    /// What a Raise or Lower stroke would be called in the undo history.
+    pub fn sculpt_label(lower: bool) -> &'static str {
+        if lower { "Lower Land" } else { "Raise Land" }
+    }
+
+    /// A Raise (or with `lower`, Lower) stroke starting now, with that mode's settings, on the
+    /// Landmasses the brush rules would edit (ADR 0024). Its noise is seeded by the Map's
+    /// Roughness seed, so it is fixed in Canvas space and later passes deepen the same bays.
+    pub fn begin_sculpt(&self, lower: bool, canvas_units_per_pixel: f64) -> land::Sculpt {
+        let settings = *self.sculpt_settings(lower);
+        let brush = land::SculptBrush {
+            radius: settings.size / 2.0,
+            strength: settings.strength,
+            irregularity: settings.irregularity,
+            lower,
+            seed: self.map.defaults().roughness.seed,
+        };
+        let group = self.placement_parent(Placing::Land);
+        land::Sculpt::new(
+            &self.map,
+            &self.selection,
+            group,
+            brush,
+            canvas_units_per_pixel,
+        )
+    }
+
+    /// The Command finishing `sculpt` now would run, by the Paint and Erase rules.
+    fn plan_sculpt(&mut self, sculpt: &land::Sculpt, new_id: Id) -> Option<Command> {
+        let group = self.placement_parent(Placing::Land);
+        sculpt.command(
+            &self.map,
+            self.caches.roughness(),
+            &self.selection,
+            group,
+            new_id,
+        )
+    }
+
+    /// The area, with its rough shoreline, that finishing `sculpt` now would add or cut away,
+    /// for the live preview, from the same Command a release would run. `None` when the stroke
+    /// changes nothing yet.
+    pub fn sculpt_preview(&mut self, sculpt: &land::Sculpt) -> Option<MultiPolygon> {
+        let planned = self.plan_sculpt(sculpt, Id::new())?;
+        land::preview_area(&self.map, self.caches.roughness(), &planned)
+    }
+
+    /// Finishes the Raise or Lower stroke whose gesture `id` opened, as one Undo step. A new
+    /// Landmass becomes the Selection, so the next stroke builds on it. A stroke that changes
+    /// nothing, or is refused, leaves no Undo step.
+    pub fn finish_sculpt_stroke(&mut self, id: GestureId, sculpt: &land::Sculpt) {
+        let new_id = Id::new();
+        let planned = self.plan_sculpt(sculpt, new_id);
+        self.commit_stroke(id, planned, new_id);
+    }
+
     /// What a paint stroke started now would be called in the undo history.
     pub fn paint_label(erase: bool) -> &'static str {
         if erase { "Erase Paint" } else { "Paint" }

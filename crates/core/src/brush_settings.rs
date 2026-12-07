@@ -33,6 +33,42 @@ impl Default for LandBrushSettings {
     }
 }
 
+/// The brush diameter Raise and Lower start with, in Canvas units: a broad brush, as building
+/// land up is broad work.
+pub const DEFAULT_SCULPT_SIZE: f64 = 128.0;
+
+/// How much one Raise or Lower pass moves the coast to start with, as a share of the radius.
+pub const DEFAULT_SCULPT_STRENGTH: f64 = 0.4;
+
+/// The least Strength: below it a pass would do nothing anyone could see.
+pub const MIN_SCULPT_STRENGTH: f64 = 0.05;
+
+/// Raise and Lower's starting Irregularity.
+pub const DEFAULT_SCULPT_IRREGULARITY: f64 = 0.5;
+
+/// What one Land Brush sculpt mode (Raise or Lower) keeps.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct SculptBrushSettings {
+    /// The brush diameter, in Canvas units.
+    pub size: f64,
+    /// How much one pass moves the coast, as a share of the brush radius, from
+    /// [`MIN_SCULPT_STRENGTH`] to 1.
+    pub strength: f64,
+    /// How much the noise varies each dab, from 0 (smooth) to 1: the bays and specks it makes.
+    pub irregularity: f64,
+}
+
+impl Default for SculptBrushSettings {
+    fn default() -> Self {
+        Self {
+            size: DEFAULT_SCULPT_SIZE,
+            strength: DEFAULT_SCULPT_STRENGTH,
+            irregularity: DEFAULT_SCULPT_IRREGULARITY,
+        }
+    }
+}
+
 /// What one Paint tool mode (Paint or Erase) keeps: the settings a stroke in that mode takes.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
@@ -64,6 +100,10 @@ pub struct BrushSettings {
     pub land_paint: LandBrushSettings,
     /// The Land Brush's Erase mode.
     pub land_erase: LandBrushSettings,
+    /// The Land Brush's Raise mode.
+    pub land_raise: SculptBrushSettings,
+    /// The Land Brush's Lower mode.
+    pub land_lower: SculptBrushSettings,
     /// The Lake Brush's Paint mode diameter, in Canvas units.
     pub water_paint_size: f64,
     /// The Lake Brush's Erase mode diameter, in Canvas units.
@@ -84,6 +124,8 @@ impl Default for BrushSettings {
         Self {
             land_paint: LandBrushSettings::default(),
             land_erase: LandBrushSettings::default(),
+            land_raise: SculptBrushSettings::default(),
+            land_lower: SculptBrushSettings::default(),
             water_paint_size: DEFAULT_BRUSH_SIZE,
             water_erase_size: DEFAULT_BRUSH_SIZE,
             paint_color: Color::rgb(0xc2, 0x4d, 0x3a),
@@ -113,6 +155,19 @@ mod tests {
         assert_eq!(settings.land_erase.irregularity, DEFAULT_BRUSH_IRREGULARITY);
         assert_eq!(settings.land_paint, LandBrushSettings::default());
         assert_eq!(settings.painting, PaintBrushSettings::default());
+        assert_eq!(settings.land_raise, SculptBrushSettings::default());
+    }
+
+    #[test]
+    fn raise_and_lower_settings_round_trip() {
+        let settings: BrushSettings =
+            serde_json::from_str(r#"{"land_lower":{"strength":0.75}}"#).expect("parses");
+        assert_eq!(settings.land_lower.strength, 0.75);
+        assert_eq!(settings.land_lower.size, DEFAULT_SCULPT_SIZE);
+        assert_eq!(settings.land_raise, SculptBrushSettings::default());
+        let json = serde_json::to_string(&settings).expect("serialises");
+        let back: BrushSettings = serde_json::from_str(&json).expect("parses");
+        assert_eq!(back, settings);
     }
 
     #[test]
