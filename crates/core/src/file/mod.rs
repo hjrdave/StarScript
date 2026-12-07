@@ -71,6 +71,10 @@
 //!   that hug the coast), `bands` to its `shading` (a stepped shade) and `cloudy` to a Fill
 //!   style's `mottle` (soft clouds, not patches). Older files have 0, 0, 0 and patches, and
 //!   look as they did.
+//!   Format 1.32 adds the `clouds` style to a background's `texture`, with the optional
+//!   `cloud_detail`, `cloud_coverage`, `vignette_corners` and `vignette_mottle` it reads, and
+//!   the optional `waves` to a background: rows of small wave marks drawn over the water.
+//!   Older files have none, and look as they did.
 //!   Format 1.6 stores Groups: Groups nested inside Groups, with `parent` pointing at the
 //!   enclosing Group. There is no compatibility with older files.
 //!
@@ -121,7 +125,7 @@ use crate::paint::PaintStroke;
 /// anything else, and needs a migration.
 pub const FORMAT_VERSION: FormatVersion = FormatVersion {
     major: 1,
-    minor: 31,
+    minor: 32,
 };
 
 /// What the `boards` meta key holds.

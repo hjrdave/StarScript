@@ -43,10 +43,9 @@ pub(super) fn set_default_fill_style(
     }])
 }
 
-/// Replaces the Canvas's background. Its texture must have no
-/// [`problem`](crate::BackgroundTexture::problem).
+/// Replaces the Canvas's background. It must have no [`problem`](Background::problem).
 pub(super) fn set_background(background: &Background) -> Result<Vec<Op>, CommandError> {
-    if background.texture.problem().is_some() {
+    if background.problem().is_some() {
         return Err(CommandError::InvalidBackground);
     }
     Ok(vec![Op::SetBackground {

@@ -106,9 +106,9 @@ fn every_bundled_template_loads_validates_and_round_trips() {
     let (templates, problems) = MapTemplate::load_all();
     assert!(problems.is_empty(), "{problems:?}");
     let ids: Vec<&str> = templates.iter().map(|t| t.id()).collect();
-    assert_eq!(ids, ["starter", "flat-colour"]);
+    assert_eq!(ids, ["starter", "flat-colour", "still-waters"]);
     let names: Vec<&str> = templates.iter().map(|t| t.name()).collect();
-    assert_eq!(names, ["Parchment", "Flat Colour"]);
+    assert_eq!(names, ["Parchment", "Flat Colour", "Still Waters"]);
 
     let dir = tempfile::tempdir().unwrap();
     let mut backgrounds = Vec::new();
@@ -341,15 +341,15 @@ fn user_templates_follow_the_built_in_ones_and_a_broken_one_is_reported() {
     let (templates, problems) = MapTemplate::load_all_from(&built_in_dir(), Some(user.path()));
     assert_eq!(problems.len(), 1);
     let names: Vec<&str> = templates.iter().map(|t| t.name()).collect();
-    assert_eq!(names.len(), 3);
+    assert_eq!(names.len(), 4);
     assert_eq!(names.last(), Some(&"Mine"));
     assert!(templates[0].is_built_in());
-    assert!(!templates[2].is_built_in());
+    assert!(!templates[3].is_built_in());
 
     // A user folder that doesn't exist yet is not a problem.
     let missing = user.path().join("nope");
     let (templates, problems) = MapTemplate::load_all_from(&built_in_dir(), Some(&missing));
-    assert_eq!((templates.len(), problems.len()), (2, 0));
+    assert_eq!((templates.len(), problems.len()), (3, 0));
 }
 
 #[test]
@@ -406,6 +406,35 @@ fn the_parchment_template_is_the_inked_shore_on_textured_parchment() {
     assert!(texture.grain > 0.0 && texture.vignette > 0.0 && texture.stains > 0.0);
     assert!(texture.vignette_color.r > texture.vignette_color.b);
     assert_eq!(texture.problem(), None);
+}
+
+#[test]
+fn the_still_waters_template_is_cloudy_grey_paper_with_wave_marks() {
+    use starscript_core::BackgroundStyle;
+    let (templates, problems) = MapTemplate::load_all();
+    assert!(problems.is_empty(), "{problems:?}");
+    let template = templates.iter().find(|t| t.id() == "still-waters").unwrap();
+    assert_eq!(template.name(), "Still Waters");
+    let background = template.background();
+    assert_eq!(background.problem(), None);
+    // A cool grey sea: blue at least as strong as red, unlike parchment.
+    assert_eq!(background.water, Color::rgb(0xc5, 0xc7, 0xc4));
+    let texture = &background.texture;
+    assert_eq!(texture.style, BackgroundStyle::Clouds);
+    assert_eq!((texture.cloud_detail, texture.cloud_coverage), (0.78, 1.6));
+    assert_eq!(
+        (texture.vignette_corners, texture.vignette_mottle),
+        (0.6, 0.5)
+    );
+    // Warm, burnt edges, and green wave marks over the water.
+    assert!(texture.vignette_color.r > texture.vignette_color.b);
+    let waves = background.waves.as_ref().unwrap();
+    assert_eq!(waves.color, Color::rgb(0xbd, 0xcf, 0xb5));
+    assert!(waves.opacity > 0.0 && waves.spacing[0] > waves.spacing[1]);
+    // A new Map keeps the look on its own sheet.
+    let map = template.new_map(canvas());
+    assert_eq!(map.canvas().background.waves, background.waves);
+    assert_eq!(map.canvas().template.as_deref(), Some("Still Waters"));
 }
 
 #[test]

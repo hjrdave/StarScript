@@ -1,7 +1,9 @@
 //! The Map section: the Canvas, its background and the Map-wide defaults.
 
 use eframe::egui;
-use starscript_core::{BackgroundStyle, Canvas, Color, Command, Id, MapTemplate, ShoreKind};
+use starscript_core::{
+    BackgroundStyle, Canvas, Color, Command, Id, MapTemplate, ShoreKind, WaveMarks,
+};
 
 use crate::icons::{self, Icon};
 
@@ -247,7 +249,11 @@ impl PropertiesPanel {
             "Dark",
             &mut next.texture.dark,
         ));
+        if next.texture.style == BackgroundStyle::Clouds {
+            merge(cloud_fields(ui, &mut next.texture));
+        }
         merge(paper_fields(ui, &mut next.texture));
+        merge(wave_fields(ui, &mut next.waves));
         self.live
             .apply(editor, edit, "Change Background", || set(next.clone()));
     }
@@ -428,11 +434,16 @@ fn colour_row(ui: &mut egui::Ui, label: &str, shown: &str, colour: &mut Color) -
     edit
 }
 
-/// The texture's style: Mottled water, or aged Paper drawn from the same settings.
+/// The texture's style: Mottled water, or aged Paper or cloudy paper (Clouds) drawn from the
+/// same settings.
 fn style_row(ui: &mut egui::Ui, style: &mut BackgroundStyle) -> Edit {
-    const STYLES: [BackgroundStyle; 2] = [BackgroundStyle::Mottled, BackgroundStyle::Paper];
+    const STYLES: [BackgroundStyle; 3] = [
+        BackgroundStyle::Mottled,
+        BackgroundStyle::Paper,
+        BackgroundStyle::Clouds,
+    ];
     let mut chosen = STYLES.iter().position(|s| s == style).unwrap_or(0);
-    if prop_widgets::segmented(ui, &["Mottled", "Paper"], &mut chosen) {
+    if prop_widgets::segmented(ui, &["Mottled", "Paper", "Clouds"], &mut chosen) {
         *style = STYLES[chosen];
         Edit::instant()
     } else {
@@ -500,10 +511,192 @@ fn paper_fields(ui: &mut egui::Ui, texture: &mut starscript_core::BackgroundText
             )
         },
     );
+    let shape = if texture.style == BackgroundStyle::Clouds {
+        let (corners, mottle) = prop_widgets::pair(
+            ui,
+            |ui| {
+                percent_field(
+                    ui,
+                    &mut texture.vignette_corners,
+                    ScrubSpec::new("Vignette corners").prefix("Corners"),
+                )
+            },
+            |ui| {
+                percent_field(
+                    ui,
+                    &mut texture.vignette_mottle,
+                    ScrubSpec::new("Vignette mottle").prefix("Mottle"),
+                )
+            },
+        );
+        merge_edits(corners, mottle)
+    } else {
+        Edit::default()
+    };
     let colour = colour_row(ui, "Vignette colour", "Colour", &mut texture.vignette_color);
-    [grain, size, stains, seed, strength, reach, colour]
+    [grain, size, stains, seed, strength, reach, shape, colour]
         .into_iter()
         .fold(Edit::default(), merge_edits)
+}
+
+/// The clouds style's Detail (small blotches over the large washes) and Coverage (how much of
+/// the sheet the clouds fill), under the Texture caption.
+fn cloud_fields(ui: &mut egui::Ui, texture: &mut starscript_core::BackgroundTexture) -> Edit {
+    let mut coverage = f64::from(texture.cloud_coverage);
+    let (detail, coverage_edit) = prop_widgets::pair(
+        ui,
+        |ui| {
+            percent_field(
+                ui,
+                &mut texture.cloud_detail,
+                ScrubSpec::new("Cloud detail").prefix("Detail"),
+            )
+        },
+        |ui| {
+            prop_widgets::scrub_field(
+                ui,
+                &mut coverage,
+                &ScrubSpec::new("Cloud coverage")
+                    .prefix("Coverage")
+                    .range(0.05, 10.0)
+                    .step(0.05)
+                    .decimals(2),
+            )
+        },
+    );
+    texture.cloud_coverage = coverage as f32;
+    merge_edits(detail, coverage_edit)
+}
+
+/// A scrub field for a size in Canvas units, from `min` to `max`.
+fn size_field(ui: &mut egui::Ui, value: &mut f32, spec: ScrubSpec<'_>, min: f64, max: f64) -> Edit {
+    let mut shown = f64::from(*value);
+    let edit =
+        prop_widgets::scrub_field(ui, &mut shown, &spec.range(min, max).step(0.5).decimals(1));
+    *value = shown as f32;
+    edit
+}
+
+/// The background's Wave marks: a checkbox that adds or removes them, then their colour,
+/// opacity, spacing, size, shape and scatter.
+fn wave_fields(ui: &mut egui::Ui, waves: &mut Option<WaveMarks>) -> Edit {
+    group_caption(ui, "Wave marks");
+    let mut on = waves.is_some();
+    if prop_widgets::checkbox_row(ui, "Wave marks", &mut on) {
+        *waves = on.then(WaveMarks::default);
+        return Edit::instant();
+    }
+    let Some(marks) = waves.as_mut() else {
+        return Edit::default();
+    };
+    let colour = colour_row(ui, "Wave colour", "Colour", &mut marks.color);
+    let opacity = percent_field(
+        ui,
+        &mut marks.opacity,
+        ScrubSpec::new("Wave opacity").prefix("Opacity"),
+    );
+    let [mut across, mut rows] = marks.spacing;
+    let (across_edit, rows_edit) = prop_widgets::pair(
+        ui,
+        |ui| {
+            size_field(
+                ui,
+                &mut across,
+                ScrubSpec::new("Wave spacing").prefix("Across"),
+                1.0,
+                5000.0,
+            )
+        },
+        |ui| {
+            size_field(
+                ui,
+                &mut rows,
+                ScrubSpec::new("Wave row spacing").prefix("Rows"),
+                1.0,
+                5000.0,
+            )
+        },
+    );
+    marks.spacing = [across, rows];
+    let (length, height) = prop_widgets::pair(
+        ui,
+        |ui| {
+            size_field(
+                ui,
+                &mut marks.length,
+                ScrubSpec::new("Wave length").prefix("Length"),
+                1.0,
+                1000.0,
+            )
+        },
+        |ui| {
+            size_field(
+                ui,
+                &mut marks.height,
+                ScrubSpec::new("Wave height").prefix("Height"),
+                0.0,
+                200.0,
+            )
+        },
+    );
+    let (humps, width) = prop_widgets::pair(
+        ui,
+        |ui| {
+            size_field(
+                ui,
+                &mut marks.humps,
+                ScrubSpec::new("Wave humps").prefix("Humps"),
+                0.5,
+                8.0,
+            )
+        },
+        |ui| {
+            size_field(
+                ui,
+                &mut marks.line_width,
+                ScrubSpec::new("Wave line width").prefix("Width"),
+                0.1,
+                100.0,
+            )
+        },
+    );
+    let (jitter, stagger) = prop_widgets::pair(
+        ui,
+        |ui| {
+            percent_field(
+                ui,
+                &mut marks.jitter,
+                ScrubSpec::new("Wave jitter").prefix("Jitter"),
+            )
+        },
+        |ui| {
+            percent_field(
+                ui,
+                &mut marks.stagger,
+                ScrubSpec::new("Wave stagger").prefix("Stagger"),
+            )
+        },
+    );
+    let pairs = percent_field(
+        ui,
+        &mut marks.pairs,
+        ScrubSpec::new("Wave pairs").prefix("Pairs"),
+    );
+    [
+        colour,
+        opacity,
+        across_edit,
+        rows_edit,
+        length,
+        height,
+        humps,
+        width,
+        jitter,
+        stagger,
+        pairs,
+    ]
+    .into_iter()
+    .fold(Edit::default(), merge_edits)
 }
 
 /// The sheet the texture is drawn from: a seed field with the dice beside it, which rolls a

@@ -33,7 +33,7 @@ mod stamp_pick;
 mod template;
 
 pub use asset::{AssetRef, Texture};
-pub use background::{Background, BackgroundStyle, BackgroundTexture};
+pub use background::{Background, BackgroundStyle, BackgroundTexture, WaveMarks};
 pub use brush_settings::{
     BrushSettings, DEFAULT_BRUSH_IRREGULARITY, DEFAULT_BRUSH_SIZE, LandBrushSettings,
     PaintBrushSettings,

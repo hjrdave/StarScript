@@ -1,0 +1,117 @@
+{
+  "format_version": "1.32",
+  "name": "Still Waters",
+  "canvas": {
+    "width": 4096,
+    "height": 3072,
+    "scale": { "distance_per_unit": 0.25, "unit": "miles" },
+    "background": {
+      "water": "#c5c7c4",
+      "texture": {
+        "style": "clouds",
+        "strength": 1.0, "scale": 3.55, "light": "#d6d9d3", "dark": "#a9a6a0",
+        "cloud_detail": 0.78, "cloud_coverage": 1.6,
+        "grain": 0.55, "grain_size": 5.9,
+        "vignette": 0.9, "vignette_color": "#ac9483", "vignette_width": 0.3,
+        "vignette_corners": 0.6, "vignette_mottle": 0.5,
+        "stains": 0.15,
+        "seed": 362521
+      },
+      "waves": {
+        "color": "#bdcfb5", "opacity": 0.86,
+        "spacing": [376.0, 51.0], "length": 69.0, "height": 4.35,
+        "humps": 2.1, "line_width": 6.5,
+        "jitter": 0.18, "stagger": 0.42, "pairs": 0.0
+      }
+    }
+  },
+  "defaults": {
+    "land_fill": "#f3d9b0",
+    "roughness": { "amount": 0.0, "scale": 32.0, "seed": 0 },
+    "fill_style": {
+      "grain": { "amount": 0.07, "size": 6.0 },
+      "mottle": { "color": "#dcb98a", "scale": 680.0, "contrast": 0.45, "seed": 1, "cloudy": true }
+    },
+    "shore": {
+      "outline": { "color": "#4a4232", "width": 1.7 },
+      "ripples": { "color": "#ffffff90", "count": 0, "fade": 0.6, "spacing": 12.0, "width": 1.5 },
+      "shading": { "color": "#7d6a5091", "width": 28.0, "falloff": 0.45, "bands": 6 },
+      "glow": { "color": "#9cc6b6d1", "width": 45.0, "falloff": 0.4 },
+      "lines": {
+        "spacing": 8.5, "length": 47.0, "width": 3.2, "color": "#2e2a20bd",
+        "taper": 0.5, "variation": 0.75, "length_spread": 0.5, "seed": 1,
+        "hug": 29.5, "wobble": 0.75
+      },
+      "waves": { "density": 0.0, "size": 14.0, "color": "#3a3024b0", "seed": 1 },
+      "preset": "Inked"
+    },
+    "lake_shore": {
+      "outline": { "color": "#3a6a8a", "width": 1.0 },
+      "ripples": { "color": "#ffffff90", "count": 0, "fade": 0.6, "spacing": 12.0, "width": 1.5 },
+      "shading": { "color": "#a8d8eab0", "width": 24.0 }
+    },
+    "label_styles": [
+      {
+        "id": "00000000-0000-0000-0000-000000000001",
+        "name": "Default",
+        "font": { "family": "Cinzel", "italic": false, "weight": 400 },
+        "size": 48.0,
+        "letter_spacing": 0.0,
+        "line_height": 1.2,
+        "all_caps": false,
+        "fill": "#2b2118",
+        "opacity": 1.0,
+        "halo": { "color": "#f4ecd8", "width": 0.0 }
+      },
+      {
+        "id": "00000000-0000-0000-0000-000000000002",
+        "name": "Realm",
+        "font": { "family": "Cinzel", "italic": false, "weight": 400 },
+        "size": 120.0,
+        "letter_spacing": 0.2,
+        "line_height": 1.2,
+        "all_caps": true,
+        "fill": "#2b2118",
+        "opacity": 1.0,
+        "halo": { "color": "#f4ecd8", "width": 6.0 }
+      },
+      {
+        "id": "00000000-0000-0000-0000-000000000003",
+        "name": "City",
+        "font": { "family": "Almendra", "italic": false, "weight": 400 },
+        "size": 40.0,
+        "letter_spacing": 0.02,
+        "line_height": 1.2,
+        "all_caps": false,
+        "fill": "#2b2118",
+        "opacity": 1.0,
+        "halo": { "color": "#f4ecd8", "width": 0.0 }
+      },
+      {
+        "id": "00000000-0000-0000-0000-000000000004",
+        "name": "Sea",
+        "font": { "family": "IM Fell Double Pica", "italic": false, "weight": 400 },
+        "size": 56.0,
+        "letter_spacing": 0.15,
+        "line_height": 1.2,
+        "all_caps": false,
+        "fill": "#3a5a72",
+        "opacity": 1.0,
+        "halo": { "color": "#f4ecd8", "width": 0.0 }
+      },
+      {
+        "id": "00000000-0000-0000-0000-000000000005",
+        "name": "Range",
+        "font": { "family": "Uncial Antiqua", "italic": false, "weight": 400 },
+        "size": 64.0,
+        "letter_spacing": 0.3,
+        "line_height": 1.2,
+        "all_caps": true,
+        "fill": "#2b2118",
+        "opacity": 1.0,
+        "halo": { "color": "#f4ecd8", "width": 0.0 }
+      }
+    ]
+  },
+  "layers": []
+}

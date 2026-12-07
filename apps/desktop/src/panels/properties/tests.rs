@@ -1829,6 +1829,46 @@ fn the_paper_switch_sets_the_background_style() {
     assert_eq!(harness.state().editor.map().canvas().background, original);
 }
 
+/// The Still Waters card sets the clouds style and wave marks; the Clouds style shows its cloud
+/// and vignette fields, and the Wave marks checkbox takes the marks away as one undo step.
+#[test]
+fn the_still_waters_card_brings_clouds_and_wave_marks_that_the_panel_edits() {
+    let mut harness = map_harness(parchment_fixture());
+    click(&mut harness, "Style");
+    click(&mut harness, "Still Waters look");
+    let background = harness.state().editor.map().canvas().background.clone();
+    assert_eq!(
+        background.texture.style,
+        starscript_core::BackgroundStyle::Clouds
+    );
+    assert!(background.waves.is_some());
+    for name in [
+        "Cloud detail",
+        "Cloud coverage",
+        "Vignette corners",
+        "Vignette mottle",
+        "Wave colour",
+        "Wave opacity",
+        "Wave spacing",
+        "Wave row spacing",
+        "Wave length",
+        "Wave height",
+        "Wave humps",
+        "Wave line width",
+        "Wave jitter",
+        "Wave stagger",
+        "Wave pairs",
+    ] {
+        assert!(harness.query_by_label(name).is_some(), "{name}");
+    }
+
+    click(&mut harness, "Wave marks");
+    assert_eq!(harness.state().editor.map().canvas().background.waves, None);
+    assert!(harness.query_by_label("Wave colour").is_none());
+    harness.state_mut().editor.undo();
+    assert_eq!(harness.state().editor.map().canvas().background, background);
+}
+
 #[test]
 fn the_style_tab_swatches_start_at_one_x_at_every_width() {
     for width in [480.0, 320.0, 240.0, 200.0] {
