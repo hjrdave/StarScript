@@ -108,6 +108,13 @@ repo owner (a GitHub App can't be an assignee), adds `agent:in-progress`, commen
 `needs-info` or `ready-for-human`. Every agent workflow shares the concurrency group
 `agent-<issue or PR number>`, so only one bot run touches an issue or PR at a time.
 
+## Agent roles
+
+An issue can be worked by one agent, or split across role agents (planner, discoverer,
+implementer, tester, reviewer) run by one orchestrator. The roles are defined, tool-neutral, in
+`agents/roles/`; `agents/roles/README.md` shows how they fit together. In Claude Code,
+`/work-issue <n>` runs the pipeline.
+
 ## Worktrees
 
 Several sessions put worktrees in `.claude/worktrees/` at once, so a plain name like `adr-0021`
