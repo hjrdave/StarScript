@@ -251,12 +251,25 @@ pub(super) fn thumbnail_button_with(
     modified: bool,
     paint: impl FnOnce(&egui::Ui, egui::Rect),
 ) -> bool {
+    thumbnail_button_labelled(ui, name, name, size, on, modified, paint)
+}
+
+/// [`thumbnail_button_with`], named `label` for assistive tools instead of `name`.
+pub(super) fn thumbnail_button_labelled(
+    ui: &mut egui::Ui,
+    name: &str,
+    label: &str,
+    size: egui::Vec2,
+    on: bool,
+    modified: bool,
+    paint: impl FnOnce(&egui::Ui, egui::Rect),
+) -> bool {
     let palette = theme::palette(ui.ctx());
     let caption = theme::CAPTION + 6.0;
     let (rect, response) =
         ui.allocate_exact_size(size + egui::vec2(0.0, caption), egui::Sense::click());
     response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::Role::RadioButton, ui.is_enabled(), on, name)
+        egui::WidgetInfo::selected(egui::Role::RadioButton, ui.is_enabled(), on, label)
     });
     let image = egui::Rect::from_min_size(rect.min, size);
     let radius = theme::RADIUS_FIELD;

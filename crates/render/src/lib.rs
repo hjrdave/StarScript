@@ -10,6 +10,7 @@
 
 // Stays `pub`: the atlas packing test in `tests/golden.rs` is an integration test.
 pub mod atlas;
+mod background_thumbnail;
 mod canvas;
 mod color;
 mod export_job;
@@ -35,6 +36,10 @@ mod tiled;
 mod vector;
 mod view;
 
+pub use background_thumbnail::{
+    BACKGROUND_THUMBNAIL_PIXELS, BackgroundThumbnailError, BackgroundThumbnailer,
+    background_sample_map, background_sample_size,
+};
 pub use canvas::{
     Backdrop, BoardArea, CANVAS_FORMAT, CanvasRenderer, CanvasScene, Content, Quality, Waves,
 };
