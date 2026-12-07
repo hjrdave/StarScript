@@ -32,8 +32,9 @@ pub fn fill_sample_size(style: &FillStyle) -> [u32; 2] {
     FILL_THUMBNAIL_PIXELS.map(|n| n * zoom_out)
 }
 
-/// About how many mottle patches fit across a thumbnail.
-const MOTTLE_PATCHES: f64 = 2.5;
+/// About how many mottle patches fit across a thumbnail. Aged's soft clouds barely show at
+/// panel size with fewer: at 2.5 its thumbnail read as nearly flat.
+const MOTTLE_PATCHES: f64 = 5.0;
 
 /// How far the sample land goes past each edge of the Canvas, so its coast, Shore and Roughness
 /// are out of sight and only the fill shows.
