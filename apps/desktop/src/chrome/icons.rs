@@ -107,6 +107,8 @@ icons! {
     Select, "Select", "select";
     Pan, "Pan", "pan";
     LandBrush, "Land Brush", "land-brush";
+    LandRaise, "Raise", "land-raise";
+    LandLower, "Lower", "land-lower";
     LakeBrush, "Lake Brush", "lake-brush";
     Lasso, "Lasso", "lasso";
     Paint, "Paint", "paint";

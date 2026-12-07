@@ -93,8 +93,16 @@ Generated fractal detail added to a Coastline from an amount, a scale and a seed
 _Avoid_: Noise, jitter, fractalisation
 
 **Irregularity**:
-How far the Land Brush pushes a stroke's outline out and in, at the scale of the brush, so strokes paint lobed, natural shapes instead of round ones. Unlike Roughness it is stored in the outline, as points that can be edited; Roughness then adds its finer detail on top. Zero paints round strokes.
-_Avoid_: Wobble, raise, lower
+How far the Land Brush pushes a stroke's outline out and in, at the scale of the brush, so strokes paint lobed, natural shapes instead of round ones. Unlike Roughness it is stored in the outline, as points that can be edited; Roughness then adds its finer detail on top. Zero paints round strokes. Raise and Lower have an Irregularity of their own, which varies how much each dab moves the land, so it makes bays, headlands and specks.
+_Avoid_: Wobble
+
+**Raise**:
+A Land Brush mode that builds land up a little with each pass of a soft brush, most at the brush's centre and nothing at its edge: a few passes over water grow an island, and a pass across a narrow strait bridges it (ADR 0024). Alt switches it to Lower.
+_Avoid_: Grow, extrude, height brush
+
+**Lower**:
+A Land Brush mode that wears land down a little with each pass of a soft brush: a few passes cut a channel, which can split a Landmass and leave islets behind (ADR 0024). Alt switches it to Raise.
+_Avoid_: Dig, sink, carve
 
 **Fill style**:
 How a Landmass's fill colour is drawn: flat, or with Grain (fine speckle with an amount and a size), Mottle (large soft patches of a second colour, with a scale, a contrast and a seed), or both. It is separate from the colour, so switching it keeps the colour. The Properties panel offers two finishes: Flat, and Aged (a cloudy Mottle with a fine Grain over it, like old paper). The Map has a default (Aged in new Maps) that a Landmass follows until it sets its own. Lakes and Rivers have none.

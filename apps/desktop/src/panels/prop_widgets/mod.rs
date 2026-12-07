@@ -490,10 +490,24 @@ pub fn mode_buttons(
     options: &[(Icon, &str, bool)],
     selected: usize,
 ) -> Option<usize> {
+    mode_button_groups(ui, options, selected, options.len())
+}
+
+/// [`mode_buttons`] in two groups, with a small gap before option `second`, so modes that
+/// work differently read apart. Returns the index clicked, if any, counting across both.
+pub fn mode_button_groups(
+    ui: &mut egui::Ui,
+    options: &[(Icon, &str, bool)],
+    selected: usize,
+    second: usize,
+) -> Option<usize> {
     let mut clicked = None;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         for (index, &(icon, name, danger)) in options.iter().enumerate() {
+            if index == second && index > 0 {
+                ui.add_space(theme::SPACING[2]);
+            }
             let on = selected == index;
             let kind = egui::Role::RadioButton;
             if mode_button(ui, icon, name, on, danger, kind) && !on {

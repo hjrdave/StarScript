@@ -201,6 +201,8 @@ const EDGE_GRAB: f64 = 6.0;
 pub struct ToolState {
     drag: Option<Drag>,
     stroke: Option<Stroke>,
+    /// A Raise or Lower stroke in progress with the Land Brush.
+    sculpt: Option<brush::SculptDrag>,
     /// A paint stroke being dragged with the Paint tool.
     paint: Option<PaintDrag>,
     /// A River being placed with the River tool.
@@ -316,6 +318,7 @@ impl ToolState {
             self.cancel_held(editor);
             self.drag = None;
             self.stroke = None;
+            self.sculpt = None;
             self.paint = None;
             self.node_drag = None;
             self.canvas_drag = None;
@@ -430,6 +433,11 @@ pub fn canvas_input(
     }
     if editor.active_tool != ToolId::Paint {
         state.paint = None;
+    }
+    // A Raise or Lower stroke ends with the mode: its gesture is rolled back.
+    if state.sculpt.is_some() && !(editor.active_tool == ToolId::LandBrush && editor.sculpting()) {
+        state.sculpt = None;
+        state.cancel_held(editor);
     }
     editor.tool_busy = state.lasso.is_some()
         || state.river.is_some()

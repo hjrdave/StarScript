@@ -49,11 +49,13 @@ pub(crate) fn tool_header(editor: &Editor, alt: bool) -> ToolHeader {
     let tool = editor.active_tool;
     let erasing = alt != editor.erase_default;
     let chip = match tool {
-        ToolId::LandBrush => Some(match (editor.draw_mode == DrawMode::Lasso, erasing) {
-            (false, false) => ("Paint", false),
-            (true, false) => ("Paint Lasso", false),
-            (false, true) => ("Erase", true),
-            (true, true) => ("Erase Lasso", true),
+        ToolId::LandBrush => Some(match (editor.draw_mode, erasing) {
+            (DrawMode::Brush, false) => ("Paint", false),
+            (DrawMode::Lasso, false) => ("Paint Lasso", false),
+            (DrawMode::Brush, true) => ("Erase", true),
+            (DrawMode::Lasso, true) => ("Erase Lasso", true),
+            (DrawMode::Sculpt, false) => ("Raise", false),
+            (DrawMode::Sculpt, true) => ("Lower", true),
         }),
         ToolId::WaterBrush => Some(if erasing {
             ("Erase", true)
@@ -167,8 +169,13 @@ pub(crate) fn tool_sections(ui: &mut egui::Ui, editor: &mut Editor, alt: bool) {
             let land = editor.active_tool == ToolId::LandBrush;
             // The mode comes first, under the header.
             mode_control(ui, editor, land);
-            if !(land && editor.land_mode() == LandMode::PaintLasso) {
-                let erase = alt != editor.erase_default;
+            let erase = alt != editor.erase_default;
+            if land && editor.sculpting() {
+                prop_widgets::section(ui, header("brush", "Brush"), |ui| {
+                    size(ui, editor, erase);
+                    sculpt(ui, editor, erase);
+                });
+            } else if !(land && editor.land_mode() == LandMode::PaintLasso) {
                 prop_widgets::section(ui, header("brush", "Brush"), |ui| {
                     size(ui, editor, erase);
                     if land {
@@ -204,35 +211,56 @@ fn size(ui: &mut egui::Ui, editor: &mut Editor, erase: bool) {
     } else {
         "Size"
     };
+    let tool = editor.active_tool;
+    let default = if tool == ToolId::LandBrush && editor.sculpting() {
+        crate::editor::SculptSettings::default().size
+    } else {
+        crate::editor::DEFAULT_BRUSH_SIZE
+    };
     let spec = ScrubSpec::new(label)
         .range(*tools::BRUSH_SIZES.start(), *tools::BRUSH_SIZES.end())
         .slider_max(tools::BRUSH_SIZE_SLIDER_MAX)
         .logarithmic()
-        .default_value(crate::editor::DEFAULT_BRUSH_SIZE);
-    let tool = editor.active_tool;
+        .default_value(default);
     prop_widgets::slider(ui, editor.brush_size_mut(tool, erase), &spec);
 }
 
-/// The Land Brush's mode as three icon buttons (Paint, Paint Lasso, Erase), or the Lake
-/// Brush's as two (Paint, Erase), with the hint for getting the other mode.
+/// The Land Brush's mode as five icon buttons (Paint, Paint Lasso, Erase, then after a gap
+/// Raise and Lower), or the Lake Brush's as two (Paint, Erase), with the hint for getting the
+/// other mode.
 fn mode_control(ui: &mut egui::Ui, editor: &mut Editor, land: bool) {
     ui.add_space(theme::SPACING[2]);
+    let hint = if land && editor.sculpting() {
+        format!(
+            "Hold {} to switch between Raise and Lower.",
+            tools::ERASE_MODIFIER
+        )
+    } else {
+        format!("Hold {} to get the other mode.", tools::ERASE_MODIFIER)
+    };
     ui.horizontal(|ui| {
         ui.add_space(theme::SPACING[3]);
         if land {
+            const MODES: [LandMode; 5] = [
+                LandMode::Paint,
+                LandMode::PaintLasso,
+                LandMode::Erase,
+                LandMode::Raise,
+                LandMode::Lower,
+            ];
             let options = [
                 (Icon::Paint, "Paint", false),
                 (Icon::Lasso, "Paint Lasso", false),
                 (Icon::Eraser, "Erase", true),
+                (Icon::LandRaise, "Raise", false),
+                (Icon::LandLower, "Lower", true),
             ];
-            let selected = match editor.land_mode() {
-                LandMode::Paint => 0,
-                LandMode::PaintLasso => 1,
-                LandMode::Erase => 2,
-            };
-            if let Some(index) = prop_widgets::mode_buttons(ui, &options, selected) {
-                editor
-                    .set_land_mode([LandMode::Paint, LandMode::PaintLasso, LandMode::Erase][index]);
+            let selected = MODES
+                .iter()
+                .position(|&mode| mode == editor.land_mode())
+                .unwrap_or(0);
+            if let Some(index) = prop_widgets::mode_button_groups(ui, &options, selected, 3) {
+                editor.set_land_mode(MODES[index]);
             }
         } else {
             let options = [(Icon::Paint, "Paint", false), (Icon::Eraser, "Erase", true)];
@@ -245,12 +273,9 @@ fn mode_control(ui: &mut egui::Ui, editor: &mut Editor, land: bool) {
     ui.horizontal(|ui| {
         ui.add_space(theme::SPACING[3]);
         ui.label(
-            egui::RichText::new(format!(
-                "Hold {} to get the other mode.",
-                tools::ERASE_MODIFIER
-            ))
-            .size(theme::CAPTION)
-            .color(theme::palette(ui.ctx()).text_tertiary),
+            egui::RichText::new(hint)
+                .size(theme::CAPTION)
+                .color(theme::palette(ui.ctx()).text_tertiary),
         );
     });
     ui.add_space(theme::SPACING[2]);
@@ -357,6 +382,34 @@ fn irregularity(ui: &mut egui::Ui, editor: &mut Editor, erase: bool) {
     if prop_widgets::slider(ui, &mut percent, &spec).changed {
         settings.irregularity = percent / 100.0;
     }
+}
+
+/// Raise and Lower's Strength (how much one pass moves the coast) and Irregularity (how much
+/// the noise varies each dab: the bays and specks stored in the outline), as percentages.
+fn sculpt(ui: &mut egui::Ui, editor: &mut Editor, lower: bool) {
+    let defaults = crate::editor::SculptSettings::default();
+    let settings = editor.sculpt_settings_mut(lower);
+    let mut strength = settings.strength * 100.0;
+    let spec = ScrubSpec::new("Strength")
+        .range(starscript_core::MIN_SCULPT_STRENGTH * 100.0, 100.0)
+        .unit("%")
+        .default_value(defaults.strength * 100.0);
+    if prop_widgets::slider(ui, &mut strength, &spec).changed {
+        settings.strength = strength / 100.0;
+    }
+    let mut irregularity = settings.irregularity * 100.0;
+    let spec = ScrubSpec::new("Irregularity")
+        .range(0.0, 100.0)
+        .unit("%")
+        .default_value(defaults.irregularity * 100.0);
+    if prop_widgets::slider(ui, &mut irregularity, &spec).changed {
+        settings.irregularity = irregularity / 100.0;
+    }
+    ui.label(
+        egui::RichText::new("Each pass builds a little more. Drag back and forth to grow land.")
+            .size(theme::CAPTION)
+            .color(theme::palette(ui.ctx()).text_tertiary),
+    );
 }
 
 /// The width the next point gets, which `[` and `]` also change, and how much new Rivers bend.

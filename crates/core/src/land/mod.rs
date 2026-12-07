@@ -14,6 +14,7 @@ mod hugging_lines;
 mod keep_coast;
 mod local_cut;
 mod nodes;
+mod sculpt;
 mod shore_lines;
 #[cfg(test)]
 mod tests;
@@ -25,6 +26,7 @@ pub use brush::{
 };
 pub use hugging_lines::{InkLine, InkPoint, MAX_INK_POINTS, hugging_lines};
 pub use nodes::{NodeEditError, delete_nodes, insert_node, move_nodes, signed_area};
+pub use sculpt::{Sculpt, SculptBrush, sculpt_command};
 pub use shore_lines::{DrawnLine, MAX_LINE_ROWS, ShoreLine, hand_drawn, shore_lines};
 pub use wave_marks::{MAX_WAVE_MARKS, WaveMark, wave_marks};
 
@@ -136,7 +138,7 @@ fn to_geo(region: &MultiPolygon) -> geo::MultiPolygon<f64> {
 }
 
 /// Back to stored rings, which are implicitly closed: geo repeats the first point at the end.
-fn from_geo(region: &geo::MultiPolygon<f64>) -> MultiPolygon {
+pub(crate) fn from_geo(region: &geo::MultiPolygon<f64>) -> MultiPolygon {
     let ring = |line: &LineString<f64>| {
         let mut points: Vec<Point> = line.coords().map(|c| [c.x, c.y]).collect();
         if points.len() > 1 && points.first() == points.last() {

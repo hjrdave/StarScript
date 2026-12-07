@@ -62,10 +62,11 @@ pub(super) enum Script {
     SliderOutline,
     Marquee,
     ColourPaint,
+    Raise,
 }
 
 impl Script {
-    pub(super) const ALL: [Script; 12] = [
+    pub(super) const ALL: [Script; 13] = [
         Script::PanZoom,
         Script::Paint,
         Script::Erase,
@@ -78,6 +79,7 @@ impl Script {
         Script::SliderOutline,
         Script::Marquee,
         Script::ColourPaint,
+        Script::Raise,
     ];
 
     pub(super) fn name(self) -> &'static str {
@@ -94,6 +96,7 @@ impl Script {
             Script::SliderOutline => "slider-outline",
             Script::ColourPaint => "colour-paint",
             Script::Marquee => "marquee",
+            Script::Raise => "raise",
         }
     }
 
@@ -127,6 +130,8 @@ pub(super) struct World {
     terrain: Terrain,
     pick: Option<PickIndex>,
     base_stamp: Stamp,
+    /// The Raise stroke `raise` drags, which grows frame by frame as the tool's does.
+    sculpt: Option<land::Sculpt>,
 }
 
 impl World {
@@ -173,6 +178,7 @@ impl World {
             terrain,
             pick,
             base_stamp,
+            sculpt: None,
         }
     }
 
@@ -230,6 +236,46 @@ fn colour_stroke(centre: Point, k: usize) -> PaintStroke {
 /// The edited landmass's centre.
 fn work_centre() -> Point {
     centre_of(TARGET_LANDMASS.min(LANDMASSES - 1))
+}
+
+/// One frame of `raise`: Raise along the coast, as the tool does. Each frame extends the
+/// stroke's field where it reaches and previews the whole stroke; the release commits it.
+fn raise(world: &mut World, frame: usize, centre: Point, target: Id) {
+    let at = |t: f64| {
+        [
+            centre[0] + 1_000.0 * (t * TAU * 0.5).cos(),
+            centre[1] + 1_000.0 * (t * TAU * 0.5).sin(),
+        ]
+    };
+    let brush = land::SculptBrush {
+        radius: 120.0,
+        strength: 0.4,
+        irregularity: 0.5,
+        lower: false,
+        seed: 7,
+    };
+    let selection = [target];
+    let map = &world.map;
+    let sculpt = world.sculpt.get_or_insert_with(|| {
+        let mut sculpt = land::Sculpt::new(map, &selection, Some(world.group), brush, 1.0);
+        sculpt.extend(map, &[at(0.0)]);
+        sculpt
+    });
+    sculpt.extend(map, &[at((frame + 1) as f64 / EDIT_FRAMES as f64)]);
+    let command = sculpt.command(
+        map,
+        &mut world.cache,
+        &selection,
+        Some(world.group),
+        Id::new(),
+    );
+    if let Some(command) = command {
+        let _ = land::preview_area(&world.map, &mut world.cache, &command);
+        if frame + 1 == EDIT_FRAMES {
+            run(&mut world.map, &command, "the stroke applies");
+            world.sculpt = None;
+        }
+    }
 }
 
 /// The views a script renders, the first being the warm-up. Pan and zoom moves; the rest hold
@@ -309,6 +355,7 @@ pub(super) fn edit(script: Script, frame: usize, world: &mut World) {
                 }
             }
         }
+        Script::Raise => raise(world, frame, centre, target),
         Script::DragLandmass => {
             run(
                 &mut world.map,
