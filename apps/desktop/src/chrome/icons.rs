@@ -182,6 +182,7 @@ icons! {
     DistributeHorizontally, "Distribute horizontally", "distribute-horizontally";
     DistributeVertically, "Distribute vertically", "distribute-vertically";
     ShowBounds, "Show bounds", "show-bounds";
+    Sliders, "Sliders", "sliders";
 }
 
 /// Hand-hinted 1x replacements, by icon. None yet: the thinned 1 px stroke is crisp enough

@@ -11,7 +11,7 @@ use starscript_core::{
 };
 
 use super::object_style::Frame;
-use super::shore_presets;
+use super::shore_presets::{self, PresetClick};
 use super::{Defaults, Inherit, PropertiesPanel};
 use crate::editor::Editor;
 use crate::prop_widgets::{self, Edit, ScrubSpec, SectionHeader};
@@ -510,7 +510,7 @@ impl PropertiesPanel {
         };
         let mut body = |ui: &mut egui::Ui| {
             ui.push_id(("shore", &shored), |ui| {
-                self.shore_fields(ui, editor, shore_kind, &group);
+                self.shore_fields(ui, editor, shore_kind, &group, None);
             });
         };
         match frame {
@@ -522,14 +522,21 @@ impl PropertiesPanel {
     }
 
     /// The preset, then the Details heading with "Reset to preset" while a Landmass or Lake was
-    /// changed since its last pick, then the groups.
+    /// changed since its last pick, then the groups. With `customise` (the Map panel, issue
+    /// 927), the groups hide behind a "Customise <preset>" row instead, open or closed as the
+    /// row remembered under that id says.
     pub(super) fn shore_fields(
         &mut self,
         ui: &mut egui::Ui,
         editor: &mut Editor,
         kind: ShoreKind,
         group: &Inherit<'_, ShoreStyle>,
+        customise: Option<egui::Id>,
     ) {
+        if let Some(id) = customise {
+            self.customised_shore_fields(ui, editor, kind, group, id);
+            return;
+        }
         self.shore_preset_picker(ui, editor, kind, group);
         // Only a Landmass or Lake remembers the preset it was given.
         let changed = group.defaults.is_some()
@@ -557,15 +564,72 @@ impl PropertiesPanel {
             },
         );
         if back {
-            let commands = group
-                .members
-                .iter()
-                .enumerate()
-                .filter_map(|(i, s)| s.changed_from_preset(kind).map(|p| (group.set)(i, p)))
-                .collect();
-            self.live
-                .apply_all(editor, Edit::instant(), group.label, || commands);
+            self.back_to_preset(editor, kind, group);
         }
+    }
+
+    /// The Map panel's Shore fields: the preset row marked with the preset the style came from,
+    /// then the "Customise <preset>" row, then, while it is open, the groups. Clicking the
+    /// preset already chosen opens or closes them too.
+    fn customised_shore_fields(
+        &mut self,
+        ui: &mut egui::Ui,
+        editor: &mut Editor,
+        kind: ShoreKind,
+        group: &Inherit<'_, ShoreStyle>,
+        id: egui::Id,
+    ) {
+        let style = group.current();
+        let offered: Vec<&'static str> = ShoreStyle::presets(kind)
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect();
+        // The preset last picked; a style that never had one is named for the preset it
+        // looks like, as a new Map's Lake shore is.
+        let name = match style.last_preset(kind) {
+            Some(last) => offered.iter().copied().find(|&n| n == last),
+            None => style.preset_name(kind),
+        };
+        let modified = name.is_some() && style.changed_from_preset(kind).is_some();
+        let sample = ShoreSample::of(editor.map());
+        let marked = shore_presets::Marked { name, modified };
+        match shore_presets::preset_row(ui, kind, group.members, &sample, Some(&marked)) {
+            Some(PresetClick::Picked(picked)) if Some(picked) == name => {
+                prop_widgets::toggle_disclosure(ui, id);
+            }
+            Some(PresetClick::Picked(picked)) => {
+                if let Some(style) = ShoreStyle::picked(kind, picked) {
+                    self.live
+                        .apply_all(editor, Edit::instant(), group.label, || {
+                            group.commands(|s| *s = style.clone())
+                        });
+                }
+            }
+            Some(PresetClick::Reset) => self.back_to_preset(editor, kind, group),
+            None => {}
+        }
+        if prop_widgets::customise_row(ui, id, name.unwrap_or("shore"), modified) {
+            for each in groups(kind) {
+                self.shore_group(ui, editor, kind, group, &each);
+            }
+        }
+    }
+
+    /// Gives each member changed since its last pick that preset again, as one Undo step.
+    fn back_to_preset(
+        &mut self,
+        editor: &mut Editor,
+        kind: ShoreKind,
+        group: &Inherit<'_, ShoreStyle>,
+    ) {
+        let commands = group
+            .members
+            .iter()
+            .enumerate()
+            .filter_map(|(i, s)| s.changed_from_preset(kind).map(|p| (group.set)(i, p)))
+            .collect();
+        self.live
+            .apply_all(editor, Edit::instant(), group.label, || commands);
     }
 
     /// One group: the box that turns it on or off and, while on, its fields.
@@ -701,7 +765,9 @@ impl PropertiesPanel {
         group: &Inherit<'_, ShoreStyle>,
     ) {
         let sample = ShoreSample::of(editor.map());
-        let Some(name) = shore_presets::preset_row(ui, kind, group.members, &sample) else {
+        let Some(PresetClick::Picked(name)) =
+            shore_presets::preset_row(ui, kind, group.members, &sample, None)
+        else {
             return;
         };
         // Only a Landmass or Lake remembers the preset it was given.

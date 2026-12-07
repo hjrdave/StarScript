@@ -481,6 +481,156 @@ pub fn divider_section(
     body(ui);
 }
 
+/// Whether the section remembered under `id` shows its fields: closed until the user opens
+/// it, then as they left it for the rest of the session (egui temp data).
+pub fn disclosure_open(ui: &egui::Ui, id: egui::Id) -> bool {
+    ui.ctx().data(|d| d.get_temp::<bool>(id)) == Some(true)
+}
+
+/// Opens the section remembered under `id` if it is closed, or closes it.
+pub fn toggle_disclosure(ui: &egui::Ui, id: egui::Id) {
+    let open = disclosure_open(ui, id);
+    ui.ctx().data_mut(|d| d.insert_temp(id, !open));
+}
+
+/// The row under a section's preset thumbnails that shows or hides the preset's fields: a
+/// chevron, a sliders icon and "Customise <name>", with a small "Modified" tag at the right
+/// while it is closed and the values no longer match the preset. Clicking it opens or closes
+/// the section remembered under `id`. Returns whether the section is open now.
+pub fn customise_row(ui: &mut egui::Ui, id: egui::Id, name: &str, modified: bool) -> bool {
+    let palette = theme::palette(ui.ctx());
+    let label = format!("Customise {name}");
+    let width = ui.available_width();
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, 24.0), Sense::click());
+    let open = disclosure_open(ui, id);
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), open, &label)
+    });
+    if response.hovered() {
+        ui.painter().rect_filled(
+            rect,
+            theme::RADIUS_BUTTON,
+            palette.hover_fill.gamma_multiply(0.5),
+        );
+    }
+    let tint = if response.hovered() {
+        palette.text_primary
+    } else {
+        palette.text_secondary
+    };
+    let icon_at = |left: f32| {
+        egui::Rect::from_min_size(
+            egui::pos2(left, rect.center().y - icons::GRID / 2.0),
+            Vec2::splat(icons::GRID),
+        )
+    };
+    let chevron = if open {
+        Icon::ChevronDown
+    } else {
+        Icon::ChevronRight
+    };
+    let left = rect.left() + theme::SPACING[1];
+    icons::paint(ui, icon_at(left), chevron, icons::GRID, tint);
+    let sliders = left + icons::GRID + theme::SPACING[1];
+    icons::paint(ui, icon_at(sliders), Icon::Sliders, icons::GRID, tint);
+    ui.painter().text(
+        egui::pos2(sliders + icons::GRID + theme::SPACING[2], rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        &label,
+        egui::FontId::proportional(theme::BODY),
+        tint,
+    );
+    if modified && !open {
+        modified_tag(ui, rect);
+    }
+    if response.clicked() {
+        toggle_disclosure(ui, id);
+    }
+    disclosure_open(ui, id)
+}
+
+/// The small "Modified" chip at the right end of `row`.
+fn modified_tag(ui: &mut egui::Ui, row: egui::Rect) {
+    let palette = theme::palette(ui.ctx());
+    let galley = ui.painter().layout_no_wrap(
+        "Modified".to_owned(),
+        egui::FontId::proportional(theme::CAPTION),
+        palette.gold_text,
+    );
+    let size = galley.size() + Vec2::new(8.0, 2.0);
+    let chip = egui::Rect::from_min_size(
+        egui::pos2(
+            row.right() - theme::SPACING[1] - size.x,
+            row.center().y - size.y / 2.0,
+        ),
+        size,
+    );
+    ui.painter()
+        .rect_filled(chip, theme::RADIUS_CHIP, palette.gold_subtle);
+    ui.painter()
+        .galley(chip.min + Vec2::new(4.0, 1.0), galley, palette.gold_text);
+    let response = ui.interact(chip, ui.scope_id().with("modified tag"), Sense::hover());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, "Modified"));
+}
+
+/// The small button with the reset icon and "Reset" at the right of a section title, shown
+/// while the values no longer match the preset `name`. Its accessible name is
+/// "Reset <name>". Returns whether it was clicked.
+pub fn reset_button(ui: &mut egui::Ui, name: &str) -> bool {
+    let palette = theme::palette(ui.ctx());
+    let label = format!("Reset {name}");
+    let galley = ui.painter().layout_no_wrap(
+        "Reset".to_owned(),
+        egui::FontId::proportional(theme::CAPTION),
+        palette.text_secondary,
+    );
+    let size = Vec2::new(
+        icons::GRID + theme::SPACING[1] + galley.size().x + 2.0 * theme::SPACING[1],
+        20.0,
+    );
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &label));
+    let tint = if response.hovered() {
+        ui.painter()
+            .rect_filled(rect, theme::RADIUS_BUTTON, palette.hover_fill);
+        palette.text_primary
+    } else {
+        palette.text_secondary
+    };
+    let icon = egui::Rect::from_min_size(
+        egui::pos2(
+            rect.left() + theme::SPACING[1],
+            rect.center().y - icons::GRID / 2.0,
+        ),
+        Vec2::splat(icons::GRID),
+    );
+    icons::paint(ui, icon, Icon::Reset, icons::GRID, tint);
+    ui.painter().galley(
+        egui::pos2(
+            icon.right() + theme::SPACING[1],
+            rect.center().y - galley.size().y / 2.0,
+        ),
+        galley,
+        tint,
+    );
+    response
+        .on_hover_text(format!("Go back to {name}"))
+        .clicked()
+}
+
+/// The small accent dot in the top-right corner of a preset thumbnail at `rect`, which says
+/// the values were changed since the preset was picked.
+pub fn modified_dot(ui: &egui::Ui, rect: egui::Rect) {
+    let palette = theme::palette(ui.ctx());
+    let centre = rect.right_top() + Vec2::new(-6.0, 6.0);
+    ui.painter().circle(
+        centre,
+        3.5,
+        palette.gold,
+        egui::Stroke::new(1.0, palette.bg_panel),
+    );
+}
+
 /// A mode control of icon-only buttons side by side (Paint, Paint Lasso, Erase). `options` are
 /// the icon, the name (tooltip and accessible label) and whether the option is the erasing one,
 /// which is drawn in the danger colour when selected. The selected button has the gold fill and

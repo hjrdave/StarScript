@@ -9,6 +9,7 @@ mod label;
 mod map;
 mod object_style;
 mod river;
+mod roughness_presets;
 mod shore;
 mod shore_presets;
 pub(crate) use shore_presets::install as install_shore_thumbnails;
@@ -374,7 +375,7 @@ impl PropertiesPanel {
                     self.fill(ui, editor, id, fill);
                     if landmass {
                         let style = editor.map().fill_style(id);
-                        self.fill_style(ui, editor, FillTarget::Landmass(id), style);
+                        self.fill_style(ui, editor, FillTarget::Landmass(id), style, None);
                     }
                 }
             }

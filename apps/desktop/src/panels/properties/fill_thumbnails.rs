@@ -119,6 +119,12 @@ pub(super) fn finish_sample(index: usize) -> FillStyle {
     }
 }
 
+/// Whether `style` was changed since its finish was picked: it no longer equals that
+/// finish's [`finish_sample`].
+pub(super) fn fill_modified(style: &FillStyle) -> bool {
+    *style != finish_sample(finish_of(style))
+}
+
 /// A caption over a row of thumbnails.
 fn caption(ui: &mut egui::Ui, text: &str) {
     let palette = theme::palette(ui.ctx());
@@ -130,15 +136,22 @@ fn caption(ui: &mut egui::Ui, text: &str) {
 }
 
 /// The "Finish" caption, then a thumbnail button for each of [`FINISHES`] on land of colour
-/// `land`, with `current` ringed. Returns the finish clicked.
-pub(super) fn finish_row(ui: &mut egui::Ui, current: usize, land: Color) -> Option<usize> {
+/// `land`, with `current` ringed, and with the accent dot when `modified`. Returns the finish
+/// clicked.
+pub(super) fn finish_row(
+    ui: &mut egui::Ui,
+    current: usize,
+    land: Color,
+    modified: bool,
+) -> Option<usize> {
     caption(ui, "Finish");
     let size = thumbnail_size(ui, FILL_THUMBNAIL_PIXELS);
     let mut picked = None;
     thumbnail_grid(ui, |ui| {
         for (index, name) in FINISHES.iter().enumerate() {
             let texture = thumbnail(ui.ctx(), &finish_sample(index), land);
-            if thumbnail_button(ui, name, texture.as_ref(), size, current == index) {
+            let on = current == index;
+            if thumbnail_button(ui, name, texture.as_ref(), size, on, on && modified) {
                 picked = Some(index);
             }
         }
