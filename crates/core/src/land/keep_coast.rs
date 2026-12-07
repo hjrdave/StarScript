@@ -171,6 +171,49 @@ impl<'a> Index<'a> {
         (p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2)
     }
 
+    /// The original vertices of ring `r` after vertex `i` (`forward`) or before it, in that
+    /// order, that the boolean dropped as lying on the straight line from vertex `i` to the new
+    /// vertex `to`: missing from the result, outside the edit and on that segment. Marks them
+    /// present.
+    fn on_the_way(
+        &self,
+        r: usize,
+        i: usize,
+        to: Point,
+        present: &mut [Vec<bool>],
+        forward: bool,
+    ) -> Vec<usize> {
+        let original = self.rings[r];
+        let n = original.len();
+        let from = original[i];
+        let mut out = Vec::new();
+        for s in 1..n {
+            let at = if forward { (i + s) % n } else { (i + n - s) % n };
+            let q = original[at];
+            if present[r][at] || self.inside_edit(q) || !self.on_segment(q, from, to) {
+                break;
+            }
+            present[r][at] = true;
+            out.push(at);
+        }
+        out
+    }
+
+    /// Whether `p` lies on the segment from `a` to `b`, to within the tolerance.
+    fn on_segment(&self, p: Point, a: Point, b: Point) -> bool {
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let length2 = dx * dx + dy * dy;
+        if length2 == 0.0 {
+            return false;
+        }
+        let t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length2;
+        if !(0.0..1.0).contains(&t) || t == 0.0 {
+            return false;
+        }
+        let (ex, ey) = (a[0] + t * dx - p[0], a[1] + t * dy - p[1]);
+        ex * ex + ey * ey <= self.tolerance * self.tolerance
+    }
+
     /// `ring` with its vertices from the original made exact, the original vertices dropped
     /// between two of them put back, and, if it holds `origin`, starting there; and which
     /// original vertex each of its vertices is.
@@ -198,6 +241,15 @@ impl<'a> Index<'a> {
             let Some((r, i)) = found[k] else {
                 out.push(p);
                 from.push(None);
+                // A new vertex where the edit meets the coast, then an original one: originals
+                // dropped as lying on the line between them come back (#931).
+                if let Some((r, j)) = found[(k + 1) % ring.len()] {
+                    let back = self.on_the_way(r, j, p, &mut present, false);
+                    for at in back.into_iter().rev() {
+                        out.push(self.rings[r][at]);
+                        from.push(Some((r, at)));
+                    }
+                }
                 continue;
             };
             let original = self.rings[r];
@@ -220,6 +272,13 @@ impl<'a> Index<'a> {
                         out.push(original[(i + s) % n]);
                         from.push(Some((r, (i + s) % n)));
                     }
+                }
+            } else if found[(k + 1) % ring.len()].is_none() {
+                // An original vertex, then a new one where the edit meets the coast.
+                let next = ring[(k + 1) % ring.len()];
+                for at in self.on_the_way(r, i, next, &mut present, true) {
+                    out.push(original[at]);
+                    from.push(Some((r, at)));
                 }
             }
         }

@@ -294,16 +294,7 @@ pub fn brush_command(
         return (!ids.is_empty()).then_some(Command::SubtractRegion { ids, region });
     }
 
-    if let Some(&id) = selected(is_landmass).last() {
-        return Some(Command::AddRegion { id, region });
-    }
-    let under_start = map.draw_order().into_iter().rev().find(|&id| {
-        matches!(map.node(id), Some(Node::Object(o)) if is_landmass(&o.kind))
-            && roughness
-                .outline(map, id)
-                .is_some_and(|outline| outline.contains(start))
-    });
-    Some(match under_start {
+    Some(match paint_target(map, roughness, selection, start) {
         Some(id) => Command::AddRegion { id, region },
         None => Command::CreateLandmass {
             id: new_id,
@@ -315,8 +306,30 @@ pub fn brush_command(
     })
 }
 
+/// The Landmass a land brush stroke that adds land merges into, by the rules of
+/// [`brush_command`]: the last selected Landmass, or the topmost one under `start`. `None` when
+/// the stroke makes a new Landmass.
+pub(super) fn paint_target(
+    map: &Map,
+    roughness: &mut RoughnessCache,
+    selection: &[Id],
+    start: Point,
+) -> Option<Id> {
+    let is_landmass =
+        |id: Id| matches!(map.node(id), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_)));
+    if let Some(&id) = selection.iter().rev().find(|&&id| is_landmass(id)) {
+        return Some(id);
+    }
+    map.draw_order().into_iter().rev().find(|&id| {
+        is_landmass(id)
+            && roughness
+                .outline(map, id)
+                .is_some_and(|outline| outline.contains(start))
+    })
+}
+
 /// `group` if it is a Group on the Map, else `None`: the top level.
-fn group_on(map: &Map, group: Option<Id>) -> Option<Id> {
+pub(super) fn group_on(map: &Map, group: Option<Id>) -> Option<Id> {
     group.filter(|&id| matches!(map.node(id), Some(Node::Group(_))))
 }
 
