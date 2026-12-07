@@ -30,7 +30,7 @@ fn put(path: &Path, bytes: &[u8]) {
 }
 
 /// `assets/Test Pack 1/sprites/…` as a Wonderdraft zip unpacks: two tree sets and one
-/// mountain set, one colourable and one with an offset, and a `textures` folder.
+/// mountain set, one colorable and one with an offset, and a `textures` folder.
 fn wonderdraft_pack(root: &Path) -> std::path::PathBuf {
     let pack = root.join("assets/Test Pack 1");
     let sprites = pack.join("sprites");
@@ -97,7 +97,7 @@ fn a_pack_becomes_an_asset_pack_that_loads() {
     assert_eq!(pack.variant_group("oak-trees").count(), 3);
     let birch = pack.asset("birch1").unwrap();
     assert_eq!(birch.variant_group.as_deref(), Some("birch-trees-autumn"));
-    // `sample_color` sets take the map's colour; `normal` ones keep the art's.
+    // `sample_color` sets take the map's color; `normal` ones keep the art's.
     assert!(oak.tint_from_fill);
     assert!(!birch.tint_from_fill);
     assert!(!pack.asset("mountain1").unwrap().tint_from_fill);

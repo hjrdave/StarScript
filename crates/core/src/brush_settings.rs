@@ -68,7 +68,7 @@ pub struct BrushSettings {
     pub water_paint_size: f64,
     /// The Lake Brush's Erase mode diameter, in Canvas units.
     pub water_erase_size: f64,
-    /// The Paint tool's colour. Only its Paint mode uses it.
+    /// The Paint tool's color. Only its Paint mode uses it.
     pub paint_color: Color,
     /// The Paint tool's Paint mode.
     pub painting: PaintBrushSettings,

@@ -509,7 +509,7 @@ impl PropertiesPanel {
         }
     }
 
-    /// The Label's colour.
+    /// The Label's color.
     fn label_fill(
         &mut self,
         ui: &mut egui::Ui,
@@ -517,18 +517,18 @@ impl PropertiesPanel {
         ctx: &LabelEdit<'_>,
         next: &mut ResolvedLabel,
     ) {
-        let mut colour = Some(next.fill);
+        let mut color = Some(next.fill);
         let fill = provenance(ctx.label.fill.is_some());
         let response = prop_widgets::named_above(ui, "Fill", fill, |ui| {
-            prop_widgets::swatch_field(ui, "Fill", &mut colour, false, fill)
+            prop_widgets::swatch_field(ui, "Fill", &mut color, false, fill)
         });
         if response.edit.changed {
-            next.fill = colour.unwrap_or(next.fill);
+            next.fill = color.unwrap_or(next.fill);
         }
         self.label_apply(editor, ctx, response.edit, &*next, |l| l.fill = None);
     }
 
-    /// The halo's size and, once it has a size, its colour.
+    /// The halo's size and, once it has a size, its color.
     fn label_halo(
         &mut self,
         ui: &mut egui::Ui,
@@ -537,8 +537,8 @@ impl PropertiesPanel {
         next: &mut ResolvedLabel,
     ) {
         let halo = provenance(ctx.label.halo.is_some());
-        let mut colour = Some(next.halo.color);
-        let (size_edit, colour_edit) = prop_widgets::pair(
+        let mut color = Some(next.halo.color);
+        let (size_edit, color_edit) = prop_widgets::pair(
             ui,
             |ui| {
                 prop_widgets::named_above(ui, "Size", halo, |ui| {
@@ -556,18 +556,18 @@ impl PropertiesPanel {
                 })
             },
             |ui| {
-                prop_widgets::named_above(ui, "Colour", halo, |ui| {
-                    prop_widgets::swatch_field(ui, "Halo colour", &mut colour, false, halo).edit
+                prop_widgets::named_above(ui, "Color", halo, |ui| {
+                    prop_widgets::swatch_field(ui, "Halo color", &mut color, false, halo).edit
                 })
             },
         );
         self.label_apply_as("Change Label Halo", editor, ctx, size_edit, &*next, |l| {
             l.halo = None
         });
-        if colour_edit.changed {
-            next.halo.color = colour.unwrap_or(next.halo.color);
+        if color_edit.changed {
+            next.halo.color = color.unwrap_or(next.halo.color);
         }
-        self.label_apply(editor, ctx, colour_edit, &*next, |l| l.halo = None);
+        self.label_apply(editor, ctx, color_edit, &*next, |l| l.halo = None);
     }
 
     /// Opacity and rotation.

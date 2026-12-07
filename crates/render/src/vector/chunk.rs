@@ -30,7 +30,7 @@ pub(super) struct Vertex {
     /// A fill's grain and mottle settings, packed as the shader unpacks them (see
     /// [`pack_style`]). A stroke's normal, as two f16 values (x, then y).
     look: [u8; 4],
-    /// A fill's mottle colour (sRGB) and the byte that offsets its patches. A stroke's width
+    /// A fill's mottle color (sRGB) and the byte that offsets its patches. A stroke's width
     /// slot, as a little-endian `u32`: an index into the width buffer.
     tint: [u8; 4],
     /// A fill's texture: its slot (0 for none), its amount and its scale (see
@@ -183,7 +183,7 @@ fn unit_byte(value: f64) -> u8 {
 
 /// Packs a fill's style into two 4-byte vertex attributes, so the vertex stays 32 bytes:
 /// `look` is the grain amount, the grain size, the mottle contrast and the mottle scale, and
-/// `tint` is the mottle colour and a byte that moves its patches about. An amount or contrast
+/// `tint` is the mottle color and a byte that moves its patches about. An amount or contrast
 /// of 0 means that part is off.
 pub(super) fn pack_style(style: &FillStyle) -> ([u8; 4], [u8; 4]) {
     let mut look = [0; 4];

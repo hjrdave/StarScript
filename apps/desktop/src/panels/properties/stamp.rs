@@ -14,7 +14,7 @@ use crate::layer_tree::node_name;
 use crate::prop_widgets::{self, Edit, Handle, Provenance, ScrubSpec, SectionHeader};
 use crate::theme;
 
-/// The colour a Stamp's line art takes when Tint is first chosen.
+/// The color a Stamp's line art takes when Tint is first chosen.
 const DEFAULT_TINT: Color = Color::rgb(0x7A, 0x2E, 0x2E);
 
 /// A selected Stamp: its id and its settings.
@@ -42,43 +42,43 @@ pub(super) fn stamps(map: &Map, ids: &[Id]) -> Option<Vec<Member>> {
         .collect()
 }
 
-/// How a Stamp is coloured: the options of the Colour control.
+/// How a Stamp is colored: the options of the Color control.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Colouring {
+enum Coloring {
     /// The art as drawn.
     Original,
-    /// The line art multiplied by a colour.
+    /// The line art multiplied by a color.
     Tint,
-    /// The Silhouette filled with a colour of its own.
+    /// The Silhouette filled with a color of its own.
     Fill,
 }
 
-impl Colouring {
-    const ALL: [Colouring; 3] = [Colouring::Original, Colouring::Tint, Colouring::Fill];
+impl Coloring {
+    const ALL: [Coloring; 3] = [Coloring::Original, Coloring::Tint, Coloring::Fill];
     const LABELS: [&'static str; 3] = ["Original", "Tint", "Fill"];
 
     fn of(stamp: &Stamp) -> Self {
         if stamp.tint.is_some() {
-            Colouring::Tint
+            Coloring::Tint
         } else if stamp.fill.is_some() {
-            Colouring::Fill
+            Coloring::Fill
         } else {
-            Colouring::Original
+            Coloring::Original
         }
     }
 
-    /// Gives `stamp` this colouring, keeping a colour it already has for it.
+    /// Gives `stamp` this coloring, keeping a color it already has for it.
     fn apply(self, stamp: &mut Stamp) {
         match self {
-            Colouring::Original => {
+            Coloring::Original => {
                 stamp.tint = None;
                 stamp.fill = None;
             }
-            Colouring::Tint => {
+            Coloring::Tint => {
                 stamp.tint = Some(stamp.tint.unwrap_or(DEFAULT_TINT));
                 stamp.fill = None;
             }
-            Colouring::Fill => {
+            Coloring::Fill => {
                 stamp.fill = Some(stamp.fill.unwrap_or(Landmass::DEFAULT_FILL));
                 stamp.tint = None;
             }
@@ -86,7 +86,7 @@ impl Colouring {
     }
 }
 
-/// `stamp` with its Scale, Rotation, flip, Colour and Opacity back to their defaults. Its
+/// `stamp` with its Scale, Rotation, flip, Color and Opacity back to their defaults. Its
 /// position, Asset (the Variant placed included) and the rest are kept.
 fn reset(stamp: &Stamp) -> Stamp {
     let defaults = Stamp::default();
@@ -289,7 +289,7 @@ impl PropertiesPanel {
         });
     }
 
-    /// Colour (Original, Tint or Fill, with the colour of the one chosen) and Opacity.
+    /// Color (Original, Tint or Fill, with the color of the one chosen) and Opacity.
     fn stamp_appearance(
         &mut self,
         ui: &mut egui::Ui,
@@ -304,36 +304,36 @@ impl PropertiesPanel {
             action: None,
         };
         prop_widgets::section(ui, header, |ui| {
-            let colouring = Colouring::of(first);
-            let same = members.iter().all(|m| Colouring::of(&m.stamp) == colouring);
+            let coloring = Coloring::of(first);
+            let same = members.iter().all(|m| Coloring::of(&m.stamp) == coloring);
             // Nothing is selected while the Stamps differ.
             let mut chosen = if same {
-                Colouring::ALL
+                Coloring::ALL
                     .iter()
-                    .position(|&c| c == colouring)
+                    .position(|&c| c == coloring)
                     .unwrap_or(0)
             } else {
                 usize::MAX
             };
             let mut changed = false;
-            prop_widgets::field_row(ui, "Colour", Provenance::Plain, |ui| {
-                changed = prop_widgets::segmented(ui, &Colouring::LABELS, &mut chosen);
+            prop_widgets::field_row(ui, "Color", Provenance::Plain, |ui| {
+                changed = prop_widgets::segmented(ui, &Coloring::LABELS, &mut chosen);
             });
-            if changed && let Some(&to) = Colouring::ALL.get(chosen) {
+            if changed && let Some(&to) = Coloring::ALL.get(chosen) {
                 self.stamps_apply(editor, members, Edit::instant(), |s| to.apply(s));
             } else if same {
                 if let Some(tint) = first.tint {
-                    let mut colour = Some(tint);
+                    let mut color = Some(tint);
                     let response =
-                        prop_widgets::swatch_unlabelled(ui, "Tint colour", &mut colour, false);
-                    let tint = colour.unwrap_or(tint);
+                        prop_widgets::swatch_unlabelled(ui, "Tint color", &mut color, false);
+                    let tint = color.unwrap_or(tint);
                     self.stamps_apply(editor, members, response.edit, |s| s.tint = Some(tint));
                 }
                 if let Some(fill) = first.fill {
-                    let mut colour = Some(fill);
+                    let mut color = Some(fill);
                     let response =
-                        prop_widgets::swatch_unlabelled(ui, "Fill colour", &mut colour, false);
-                    let fill = colour.unwrap_or(fill);
+                        prop_widgets::swatch_unlabelled(ui, "Fill color", &mut color, false);
+                    let fill = color.unwrap_or(fill);
                     self.stamps_apply(editor, members, response.edit, |s| s.fill = Some(fill));
                 }
             }
@@ -379,32 +379,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn colouring_follows_the_tint_then_the_fill() {
+    fn coloring_follows_the_tint_then_the_fill() {
         let mut stamp = Stamp::default();
-        assert_eq!(Colouring::of(&stamp), Colouring::Original);
+        assert_eq!(Coloring::of(&stamp), Coloring::Original);
         stamp.fill = Some(Landmass::DEFAULT_FILL);
-        assert_eq!(Colouring::of(&stamp), Colouring::Fill);
+        assert_eq!(Coloring::of(&stamp), Coloring::Fill);
         stamp.tint = Some(DEFAULT_TINT);
-        assert_eq!(Colouring::of(&stamp), Colouring::Tint);
+        assert_eq!(Coloring::of(&stamp), Coloring::Tint);
     }
 
     #[test]
-    fn choosing_a_colouring_clears_the_other_colour_and_keeps_its_own() {
+    fn choosing_a_coloring_clears_the_other_color_and_keeps_its_own() {
         let red = Color::rgb(200, 0, 0);
         let mut stamp = Stamp {
             tint: Some(red),
             ..Stamp::default()
         };
-        Colouring::Tint.apply(&mut stamp);
+        Coloring::Tint.apply(&mut stamp);
         assert_eq!(stamp.tint, Some(red));
-        Colouring::Fill.apply(&mut stamp);
+        Coloring::Fill.apply(&mut stamp);
         assert_eq!(
             (stamp.tint, stamp.fill),
             (None, Some(Landmass::DEFAULT_FILL))
         );
-        Colouring::Original.apply(&mut stamp);
+        Coloring::Original.apply(&mut stamp);
         assert_eq!((stamp.tint, stamp.fill), (None, None));
-        Colouring::Tint.apply(&mut stamp);
+        Coloring::Tint.apply(&mut stamp);
         assert_eq!(stamp.tint, Some(DEFAULT_TINT));
     }
 

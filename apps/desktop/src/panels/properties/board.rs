@@ -91,23 +91,22 @@ impl PropertiesPanel {
             self.live
                 .apply(editor, merge_edits(x_edit, y_edit), name, || command);
         });
-        self.board_colour(ui, editor, id, &canvas);
+        self.board_color(ui, editor, id, &canvas);
         self.board_actions(ui, editor, id, primary);
     }
 
-    /// The Background colour row: the water colour, changed live as one Undo step.
-    fn board_colour(
+    /// The Background color row: the water color, changed live as one Undo step.
+    fn board_color(
         &mut self,
         ui: &mut egui::Ui,
         editor: &mut Editor,
         id: Id,
         canvas: &starscript_core::Canvas,
     ) {
-        let mut colour = Some(canvas.background.water);
-        let response =
-            prop_widgets::swatch(ui, "Background", &mut colour, false, Provenance::Plain);
+        let mut color = Some(canvas.background.water);
+        let response = prop_widgets::swatch(ui, "Background", &mut color, false, Provenance::Plain);
         let mut next = canvas.background.clone();
-        next.water = colour.unwrap_or(next.water);
+        next.water = color.unwrap_or(next.water);
         let command = background_command(editor, id, next);
         self.live
             .apply(editor, response.edit, "Change Background", || command);

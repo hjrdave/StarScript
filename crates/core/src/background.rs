@@ -1,4 +1,4 @@
-//! The Map's background: the water colour and the procedural texture drawn over it.
+//! The Map's background: the water color and the procedural texture drawn over it.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -10,7 +10,7 @@ use crate::extra::Extra;
 /// template file later never changes an existing Map.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct Background {
-    /// The flat colour under the texture.
+    /// The flat color under the texture.
     pub water: Color,
     /// The mottling over the water.
     #[serde(default)]
@@ -24,12 +24,12 @@ pub struct Background {
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum BackgroundStyle {
-    /// Light and dark mottling over the flat water colour, plus the optional grain, stain
+    /// Light and dark mottling over the flat water color, plus the optional grain, stain
     /// lines and vignette.
     #[default]
     Mottled,
-    /// Aged paper: every part moves the colour along one ramp, from `light` through the water
-    /// colour (the paper) and `vignette_color` (the burnt edge) to `dark`. `strength` and
+    /// Aged paper: every part moves the color along one ramp, from `light` through the water
+    /// color (the paper) and `vignette_color` (the burnt edge) to `dark`. `strength` and
     /// `scale` set soft cloudy washes, `grain` a clumped sandy tooth with dark specks, `stains`
     /// a few large water stains with tide lines, and the vignette an oval burn that is
     /// strongest in the corners.
@@ -44,13 +44,13 @@ pub struct BackgroundTexture {
     /// How the texture is drawn. Files saved before it existed are `mottled`.
     #[serde(skip_serializing_if = "is_mottled")]
     pub style: BackgroundStyle,
-    /// How strongly the texture shows, from 0 to 1. At 0 the background is the flat colour.
+    /// How strongly the texture shows, from 0 to 1. At 0 the background is the flat color.
     pub strength: f32,
     /// Stretches the noise: 1 is the default size, 2 makes the mottling twice as large.
     pub scale: f32,
-    /// The colour the noise lightens towards.
+    /// The color the noise lightens towards.
     pub light: Color,
-    /// The colour the noise darkens towards.
+    /// The color the noise darkens towards.
     pub dark: Color,
     /// How strongly a fine speckle, like the tooth of paper, lightens and darkens the water,
     /// from 0 (none) to 1. Files saved before it existed have none.
@@ -64,7 +64,7 @@ pub struct BackgroundTexture {
     /// existed have none.
     #[serde(skip_serializing_if = "is_zero")]
     pub vignette: f32,
-    /// The colour the edges are tinted towards.
+    /// The color the edges are tinted towards.
     #[serde(skip_serializing_if = "is_default_vignette_color")]
     pub vignette_color: Color,
     /// How far in the tint reaches, from 0 to 1: a share of the Canvas's width from its left
@@ -72,7 +72,7 @@ pub struct BackgroundTexture {
     #[serde(skip_serializing_if = "is_default_vignette_width")]
     pub vignette_width: f32,
     /// How strongly faint, wandering stain lines show, like the tide marks of old parchment,
-    /// from 0 (none) to 1. They take the `dark` colour. Files saved before they existed have
+    /// from 0 (none) to 1. They take the `dark` color. Files saved before they existed have
     /// none.
     #[serde(skip_serializing_if = "is_zero")]
     pub stains: f32,
@@ -89,7 +89,7 @@ pub struct BackgroundTexture {
 /// The grain size a switched-on grain starts with, in Canvas units.
 const DEFAULT_GRAIN_SIZE: f32 = 1.5;
 
-/// The colour a switched-on vignette starts with: a warm, aged brown.
+/// The color a switched-on vignette starts with: a warm, aged brown.
 const DEFAULT_VIGNETTE_COLOR: Color = Color::rgb(0xb0, 0x84, 0x50);
 
 /// How far a switched-on vignette reaches, as a share of the Canvas's width and height.

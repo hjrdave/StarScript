@@ -1,4 +1,4 @@
-//! Colour painting (ADR 0017): paint strokes are clipped to land, soft at the edge, erased by
+//! Color painting (ADR 0017): paint strokes are clipped to land, soft at the edge, erased by
 //! erasers, and the same in the Canvas, an export and the tiles of an export (ADR 0007).
 //!
 //! Needs a GPU adapter; without one each test returns early, as the golden tests do. These
@@ -258,7 +258,7 @@ fn paint_follows_the_rough_coast_of_the_fill() {
                 spilled += 1;
             } else if around.iter().all(|&w| !w) {
                 inside += 1;
-                // The Lake is water of another colour, which paint does not cover either.
+                // The Lake is water of another color, which paint does not cover either.
                 if !changed && distance(pixel(&bare, x, y), [0x40, 0x70, 0xb0, 0xff]) > 30 {
                     missed += 1;
                 }

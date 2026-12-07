@@ -135,7 +135,7 @@ pub(super) fn transform(
     Ok(ops)
 }
 
-/// Creates a Landmass in Group `parent`, or at the top level when `None`. Without a `fill` it takes the Map's land colour.
+/// Creates a Landmass in Group `parent`, or at the top level when `None`. Without a `fill` it takes the Map's land color.
 pub(super) fn create_landmass(
     map: &Map,
     id: Id,
@@ -151,7 +151,7 @@ pub(super) fn create_landmass(
     create_object(map, id, parent, index, ObjectKind::Landmass(landmass))
 }
 
-/// Creates a Lake in Group `parent`, or at the top level when `None`. Without a `fill` it takes the default water colour.
+/// Creates a Lake in Group `parent`, or at the top level when `None`. Without a `fill` it takes the default water color.
 pub(super) fn create_lake(
     map: &Map,
     id: Id,

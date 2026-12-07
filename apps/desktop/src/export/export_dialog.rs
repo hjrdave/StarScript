@@ -230,12 +230,12 @@ impl ExportDialog {
             ui.separator();
             let message = size_message(&self.draft, canvas);
             let p = theme::palette(ui.ctx());
-            let colour = match &message {
+            let color = match &message {
                 SizeMessage::Size(_) => p.text_primary,
                 SizeMessage::Warning(_) => p.warn,
                 SizeMessage::Error(_) => p.danger,
             };
-            ui.colored_label(colour, message.text());
+            ui.colored_label(color, message.text());
             if let Some(memory) = memory_estimate(&self.draft, canvas) {
                 ui.label(
                     egui::RichText::new(format!("About {memory} of memory"))

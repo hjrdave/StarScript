@@ -38,7 +38,7 @@ fn escape_with_a_popup_open_leaves_the_selection_alone() {
     common::new_empty_group(&mut harness);
     let selected = harness.state().editor().selection().to_vec();
     assert!(!selected.is_empty());
-    // The popup gets Escape first, as the colour picker does.
+    // The popup gets Escape first, as the color picker does.
     egui::Popup::open_id(&harness.ctx, egui::Id::unique("test popup"));
     harness.run();
     harness.key_press(egui::Key::Escape);

@@ -64,7 +64,7 @@ pub type PaintSettings = starscript_core::PaintBrushSettings;
 /// What one Land Brush stroke mode keeps. Saved with the Map (ADR 0020).
 pub type LandSettings = starscript_core::LandBrushSettings;
 
-/// The Paint tool's mode choice. The colour and each mode's size, softness and opacity are
+/// The Paint tool's mode choice. The color and each mode's size, softness and opacity are
 /// saved with the Map (ADR 0020); see [`Editor::paint_settings`] and [`Editor::paint_color`].
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
 pub struct PaintBrush {
@@ -256,12 +256,12 @@ impl Editor {
         }
     }
 
-    /// The Paint tool's colour. The eraser ignores it.
+    /// The Paint tool's color. The eraser ignores it.
     pub fn paint_color(&self) -> Color {
         self.map.brush_settings.paint_color
     }
 
-    /// The Paint tool's colour, to change.
+    /// The Paint tool's color, to change.
     pub fn paint_color_mut(&mut self) -> &mut Color {
         &mut self.brush_settings_mut().paint_color
     }
@@ -799,7 +799,7 @@ impl Editor {
         let name = |id: Id| format!("“{}”", node_name(&self.map, id));
         let text = match err {
             ExecuteError::Command(CommandError::Locked(id)) => format!("{} is locked", name(*id)),
-            // The coloured selection box already shows the Object is pinned, and a drag repeats
+            // The colored selection box already shows the Object is pinned, and a drag repeats
             // the attempt, so a toast would only stack up. The Object just stays put.
             ExecuteError::Command(CommandError::MoveLocked(_)) => return,
             ExecuteError::Command(CommandError::InLockedGroup { target, group }) => {

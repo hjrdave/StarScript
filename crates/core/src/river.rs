@@ -116,7 +116,7 @@ struct RiverData {
     /// Picks one of many equally bendy Rivers through the same points.
     #[serde(default)]
     seed: u32,
-    /// The water's colour.
+    /// The water's color.
     #[serde(default = "default_fill")]
     fill: Color,
     /// Overrides the Map-wide default Shore style for Lakes.
@@ -165,7 +165,7 @@ impl River {
     /// How much a new River bends.
     pub const DEFAULT_MEANDER: f64 = 0.5;
 
-    /// A River along `path`, with the default bending, seed, water colour and Shore style.
+    /// A River along `path`, with the default bending, seed, water color and Shore style.
     pub fn new(path: Vec<RiverPoint>) -> Self {
         RiverData {
             path,
@@ -199,7 +199,7 @@ impl River {
         self.data.seed
     }
 
-    /// The water's colour.
+    /// The water's color.
     pub fn fill(&self) -> Color {
         self.data.fill
     }
@@ -252,7 +252,7 @@ impl River {
         self.edited(|data| data.seed = seed)
     }
 
-    /// A copy with another water colour.
+    /// A copy with another water color.
     pub fn with_fill(mut self, fill: Color) -> Self {
         self.data.fill = fill;
         self

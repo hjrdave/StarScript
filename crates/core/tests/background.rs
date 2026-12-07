@@ -126,7 +126,7 @@ fn the_paper_style_round_trips() {
     assert!(json.contains("\"style\":\"paper\""), "{json}");
     let back: Canvas = serde_json::from_str(&json).unwrap();
     assert_eq!(back, c);
-    let bad = r##"{"water":"#112233","texture":{"style":"watercolour"}}"##;
+    let bad = r##"{"water":"#112233","texture":{"style":"watercolor"}}"##;
     assert!(serde_json::from_str::<Background>(bad).is_err());
 }
 

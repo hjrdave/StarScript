@@ -39,10 +39,10 @@ const ROUGHNESS: (f64, f64, u32) = (60.0, 200.0, 7);
 /// Stamps moved per frame by `drag-stamps`.
 const DRAGGED_STAMPS: usize = 2_000;
 
-/// Paint strokes on the Map before `colour-paint` starts: a well-painted Map.
+/// Paint strokes on the Map before `color-paint` starts: a well-painted Map.
 const PAINTED_STROKES: usize = 1_000;
 
-/// Every this many paint strokes, `colour-paint` erases instead.
+/// Every this many paint strokes, `color-paint` erases instead.
 const ERASE_EVERY: usize = 8;
 
 /// The landmass the edits work on, near the middle of the grid.
@@ -61,7 +61,7 @@ pub(super) enum Script {
     SliderShore,
     SliderOutline,
     Marquee,
-    ColourPaint,
+    ColorPaint,
 }
 
 impl Script {
@@ -77,7 +77,7 @@ impl Script {
         Script::SliderShore,
         Script::SliderOutline,
         Script::Marquee,
-        Script::ColourPaint,
+        Script::ColorPaint,
     ];
 
     pub(super) fn name(self) -> &'static str {
@@ -92,7 +92,7 @@ impl Script {
             Script::SliderScale => "slider-scale",
             Script::SliderShore => "slider-shore",
             Script::SliderOutline => "slider-outline",
-            Script::ColourPaint => "colour-paint",
+            Script::ColorPaint => "color-paint",
             Script::Marquee => "marquee",
         }
     }
@@ -146,10 +146,10 @@ impl World {
                 "a valid Roughness",
             );
         }
-        if script == Script::ColourPaint {
+        if script == Script::ColorPaint {
             let centre = work_centre();
             for k in 0..PAINTED_STROKES {
-                let stroke = colour_stroke(centre, k);
+                let stroke = color_stroke(centre, k);
                 run(
                     &mut map,
                     &Command::AddPaintStroke { stroke },
@@ -196,11 +196,11 @@ pub(super) fn centre_of(i: usize) -> Point {
     [(i % 5) as f64 * 3_000.0, (i / 5) as f64 * 3_000.0]
 }
 
-/// Paint stroke `k` of `colour-paint`: a short soft stroke of 16 points somewhere over the
-/// edited landmass, at an angle and in a colour that change from stroke to stroke. Every
+/// Paint stroke `k` of `color-paint`: a short soft stroke of 16 points somewhere over the
+/// edited landmass, at an angle and in a color that change from stroke to stroke. Every
 /// [`ERASE_EVERY`]th stroke is an eraser, so the paint has as many steps as a Map painted and
 /// touched up by hand.
-fn colour_stroke(centre: Point, k: usize) -> PaintStroke {
+fn color_stroke(centre: Point, k: usize) -> PaintStroke {
     // A low-discrepancy spread: the golden angle around the centre, out to about the coast.
     let a = k as f64 * 2.399_963;
     let r = 1_100.0 * ((k % 97) as f64 / 97.0).sqrt();
@@ -403,10 +403,10 @@ pub(super) fn edit(script: Script, frame: usize, world: &mut World) {
                 "a valid Shore style",
             );
         }
-        Script::ColourPaint => {
+        Script::ColorPaint => {
             // One committed stroke per frame, as quick dabs of the Paint tool give: a stroke
             // in progress only moves the cursor, and the release adds it to the Map.
-            let stroke = colour_stroke(centre, PAINTED_STROKES + frame);
+            let stroke = color_stroke(centre, PAINTED_STROKES + frame);
             run(
                 &mut world.map,
                 &Command::AddPaintStroke { stroke },

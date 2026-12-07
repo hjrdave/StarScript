@@ -630,7 +630,7 @@ mod tests {
         assert!(is_light_art(&white));
         assert!(!is_light_art(&black));
         assert!(!is_light_art(&[]), "no pixels");
-        // Transparent pixels are ignored, whatever colour they carry.
+        // Transparent pixels are ignored, whatever color they carry.
         let mut mixed = [255, 255, 255, 0].repeat(8);
         mixed.extend([0, 0, 0, 255].repeat(2));
         assert!(!is_light_art(&mixed));

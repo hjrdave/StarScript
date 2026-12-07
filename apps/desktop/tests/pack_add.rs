@@ -357,7 +357,7 @@ fn a_wonderdraft_pack_is_imported_with_its_silhouettes() {
                 warnings.iter().any(|w| w.contains(TODO_LICENCE)),
                 "{warnings:?}"
             );
-            // `sample_color` colouring is carried over, so it is not warned about.
+            // `sample_color` coloring is carried over, so it is not warned about.
             assert!(
                 !warnings.iter().any(|w| w.contains("Oak Trees")),
                 "{warnings:?}"
@@ -380,7 +380,7 @@ fn a_wonderdraft_pack_is_imported_with_its_silhouettes() {
         assert!(pack.dir.join(silhouette).is_file(), "{}", asset.id);
         assert!(
             asset.tint_from_fill,
-            "{} takes its colour from the fill",
+            "{} takes its color from the fill",
             asset.id
         );
     }
@@ -439,7 +439,7 @@ fn import_old_style(f: &mut Fixture, name: &str) -> PathBuf {
     source
 }
 
-/// Whether the active Map's embedded copy of `asset` takes its colour from the fill.
+/// Whether the active Map's embedded copy of `asset` takes its color from the fill.
 fn embedded_tint(f: &mut Fixture, asset: &str) -> bool {
     let editor = f.harness.state_mut().active_editor_mut().unwrap();
     editor.map().embedded().assets[&asset.parse().unwrap()].tint_from_fill

@@ -1,14 +1,14 @@
 <!doctype html>
-<!-- PROTOTYPE (throwaway): the selection box for a Layer or Object in three modes, with the colours chosen on #575.
+<!-- PROTOTYPE (throwaway): the selection box for a Layer or Object in three modes, with the colors chosen on #575.
        Neither   blue, with the eight resize handles (as today).
        Pinned    violet, a plain box with no handles: it refuses to move or transform.
        Locked    grey, a plain box with no handles: it refuses edits.
-     One row per map ground. Use the switches for the app theme and colour-vision simulation. -->
+     One row per map ground. Use the switches for the app theme and color-vision simulation. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bounding Box Colours</title>
+<title>Bounding Box Colors</title>
 <style>
   :root{color-scheme:dark;--bg:#14161A;--panel:#1B1E23;--raised:#262A31;--line:#272B32;--strong:#3B414B;--text:#A1A1AA;--hi:#F8FAFC;--dim:#93939C;--gold:#A687BE;--goldtext:#CDB6E6;--sel:#2D2638}
   *{box-sizing:border-box}
@@ -51,7 +51,7 @@
   <div class="bar" role="toolbar" aria-label="Preview settings">
     <div class="g" data-g="theme"><span>App theme</span><button data-v="dark" class="on">Dark</button><button data-v="light">Light</button></div>
     <div class="g" data-g="edge"><span>Dark edge</span><button data-v="off" class="on">Off</button><button data-v="on">On</button></div>
-    <div class="g" data-g="cvd"><span>Colour vision</span><button data-v="none" class="on">Normal</button><button data-v="p">Protan</button><button data-v="d">Deutan</button><button data-v="t">Tritan</button></div>
+    <div class="g" data-g="cvd"><span>Color vision</span><button data-v="none" class="on">Normal</button><button data-v="p">Protan</button><button data-v="d">Deutan</button><button data-v="t">Tritan</button></div>
   </div>
   <div class="head"><div>Map ground</div><div>Neither</div><div>Pinned</div><div>Locked</div></div>
   <div id="grid"></div>

@@ -259,7 +259,7 @@ impl ObjectKind {
         matches!(self, ObjectKind::Lake(_) | ObjectKind::River(_))
     }
 
-    /// The fill colour of kinds that have an outline.
+    /// The fill color of kinds that have an outline.
     pub fn fill(&self) -> Option<Color> {
         match self {
             ObjectKind::Landmass(landmass) => Some(landmass.fill),
@@ -441,7 +441,7 @@ pub struct Landmass {
 }
 
 impl Landmass {
-    /// The fill colour a new Landmass gets: a pale warm parchment (issue 860).
+    /// The fill color a new Landmass gets: a pale warm parchment (issue 860).
     pub const DEFAULT_FILL: Color = Color::rgb(0xec, 0xd9, 0xb4);
 
     /// A Landmass with outline `geometry` and the default fill, Roughness and Shore style.
@@ -493,7 +493,7 @@ pub struct Lake {
 }
 
 impl Lake {
-    /// The fill colour a new Lake gets: the deep water at its middle. The default Lake Shore
+    /// The fill color a new Lake gets: the deep water at its middle. The default Lake Shore
     /// style lightens it toward the shore (issue 753).
     pub const DEFAULT_FILL: Color = Color::rgb(0x3f, 0x7a, 0xa3);
 
@@ -536,9 +536,9 @@ pub struct Stamp {
     pub rotation: f64,
     /// Mirrors the art left to right about the Anchor, before rotating.
     pub flip: bool,
-    /// Multiplies the line art's colour. `None` leaves the art as drawn.
+    /// Multiplies the line art's color. `None` leaves the art as drawn.
     pub tint: Option<Color>,
-    /// The Silhouette's fill, drawn under the line art. `None` uses the land colour.
+    /// The Silhouette's fill, drawn under the line art. `None` uses the land color.
     pub fill: Option<Color>,
     /// From 0 (transparent) to 1 (opaque).
     pub opacity: f32,
@@ -624,7 +624,7 @@ impl Default for FontFace {
 pub struct Halo {
     /// How far the halo reaches past the glyph edges, in Canvas units. 0 draws none.
     pub width: f64,
-    /// The halo's colour.
+    /// The halo's color.
     pub color: Color,
     /// Fields from a newer file format that this version keeps without reading.
     #[serde(flatten)]

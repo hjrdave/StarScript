@@ -400,16 +400,16 @@ impl PropertiesPanel {
     /// The fill swatch, whose popover changes the fill live. Everything picked until the
     /// pointer is released is one Undo step.
     fn fill(&mut self, ui: &mut egui::Ui, editor: &mut Editor, id: Id, fill: Color) {
-        let mut colour = Some(fill);
+        let mut color = Some(fill);
         let response = prop_widgets::swatch_shown_as(
             ui,
-            "Fill colour",
-            "Colour",
-            &mut colour,
+            "Fill color",
+            "Color",
+            &mut color,
             false,
             Provenance::Plain,
         );
-        let fill = colour.unwrap_or(fill);
+        let fill = color.unwrap_or(fill);
         self.live
             .apply(editor, response.edit, "Change Fill", || Command::SetFill {
                 ids: vec![id],

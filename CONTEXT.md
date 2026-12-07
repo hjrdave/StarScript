@@ -97,7 +97,7 @@ How far the Land Brush pushes a stroke's outline out and in, at the scale of the
 _Avoid_: Wobble, raise, lower
 
 **Fill style**:
-How a Landmass's fill colour is drawn: flat, or with Grain (fine speckle with an amount and a size), Mottle (large soft patches of a second colour, with a scale, a contrast and a seed), or both. It is separate from the colour, so switching it keeps the colour. The Properties panel offers two finishes: Flat, and Aged (a cloudy Mottle with a fine Grain over it, like old paper). The Map has a default (Aged in new Maps) that a Landmass follows until it sets its own. Lakes and Rivers have none.
+How a Landmass's fill color is drawn: flat, or with Grain (fine speckle with an amount and a size), Mottle (large soft patches of a second color, with a scale, a contrast and a seed), or both. It is separate from the color, so switching it keeps the color. The Properties panel offers two finishes: Flat, and Aged (a cloudy Mottle with a fine Grain over it, like old paper). The Map has a default (Aged in new Maps) that a Landmass follows until it sets its own. Lakes and Rivers have none.
 _Avoid_: Texture, pattern, Mottled (the finish's old name)
 
 **Shore style**:
@@ -105,7 +105,7 @@ The set of effects drawn along a Coastline: outline, ripple lines, inner shading
 _Avoid_: Coast effect, border style
 
 **Paint stroke**:
-One press-drag-release of the paint brush, stored in the Map as a path of points with a colour, a size, a softness and an opacity. Strokes belong to the Map, not to a Landmass, and draw in order, clipped to land. The eraser makes a stroke that removes paint where it passes. One stroke is one Undo step (ADR 0017).
+One press-drag-release of the paint brush, stored in the Map as a path of points with a color, a size, a softness and an opacity. Strokes belong to the Map, not to a Landmass, and draw in order, clipped to land. The eraser makes a stroke that removes paint where it passes. One stroke is one Undo step (ADR 0017).
 _Avoid_: Brush mark, daub, scribble
 
 ### Assets
@@ -123,7 +123,7 @@ An Asset's rasterised art together with its pick shape, which `render` draws and
 _Avoid_: Image, bitmap
 
 **Stamp**:
-An Object that places one Asset on a Map, with its own position, scale, rotation, flip, tint, fill colour and opacity.
+An Object that places one Asset on a Map, with its own position, scale, rotation, flip, tint, fill color and opacity.
 _Avoid_: Instance, symbol, placed asset
 
 **Anchor**:
@@ -135,7 +135,7 @@ A set of interchangeable Assets, such as six mountain peaks, from which brushes 
 _Avoid_: Variation, family
 
 **Silhouette**:
-The inside area of an Asset, filled with a colour beneath its line art so that overlapping Stamps hide one another.
+The inside area of an Asset, filled with a color beneath its line art so that overlapping Stamps hide one another.
 _Avoid_: Mask, backing
 
 **Depth sort**:
@@ -203,7 +203,7 @@ An Object that places text on a Map, sized in Canvas units so it is part of the 
 _Avoid_: Text, caption, annotation
 
 **Label style**:
-A named set of typography and colour settings stored in a Map, such as "Realm" or "City". Each Label uses one and may override any of its settings.
+A named set of typography and color settings stored in a Map, such as "Realm" or "City". Each Label uses one and may override any of its settings.
 _Avoid_: Text style, font preset, class
 
 ## Accepted wording

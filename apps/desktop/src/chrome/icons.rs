@@ -414,7 +414,7 @@ pub(crate) fn paint_flipped(
 /// mockups' `aria-label`, such as "Group selection (⌘G)") and the hover text.
 ///
 /// The glyph is tinted from the current egui visuals until the Phase 2 theme (#157) supplies
-/// palette colours.
+/// palette colors.
 pub(crate) fn icon_button(ui: &mut egui::Ui, icon: Icon, label: &str) -> egui::Response {
     icon_button_with(ui, icon, label, 24.0, GRID, None)
 }
@@ -430,7 +430,7 @@ pub(crate) fn icon_button_flipped(
 }
 
 /// [`icon_button`] with its button `side` and glyph `size` in points, and optionally a `tint`
-/// in place of the visuals' text colour.
+/// in place of the visuals' text color.
 pub(crate) fn icon_button_with(
     ui: &mut egui::Ui,
     icon: Icon,
@@ -525,7 +525,7 @@ mod tests {
     fn glyphs_are_white_on_transparent() {
         let atlas = Atlas::build(Scale::X2, Grid::Tool);
         for px in atlas.cell_pixels(Icon::Add).chunks_exact(4) {
-            // Premultiplied white: every colour channel equals alpha.
+            // Premultiplied white: every color channel equals alpha.
             assert!(px[0] == px[3] && px[1] == px[3] && px[2] == px[3]);
         }
     }

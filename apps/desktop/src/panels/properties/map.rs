@@ -154,7 +154,7 @@ impl PropertiesPanel {
         caption(ui, &format!("The {} stays put.", stays_put(x, y)));
     }
 
-    /// The Style tab's Background: the template looks as cards, then the Water colour, the
+    /// The Style tab's Background: the template looks as cards, then the Water color, the
     /// Texture, the Paper (grain and stains) and the Vignette, each group under a quiet caption. Picking a card or editing a field changes
     /// the background; the card of the current look has the gold ring.
     pub(super) fn background_fields(
@@ -201,7 +201,7 @@ impl PropertiesPanel {
             edit.finished |= next_edit.finished;
         };
         group_caption(ui, "Water");
-        merge(colour_row(ui, "Water colour", "Colour", &mut next.water));
+        merge(color_row(ui, "Water color", "Color", &mut next.water));
         group_caption(ui, "Texture");
         merge(style_row(ui, &mut next.texture.style));
         let mut strength = f64::from(next.texture.strength);
@@ -235,13 +235,13 @@ impl PropertiesPanel {
         merge(scale_edit);
         next.texture.strength = strength as f32;
         next.texture.scale = scale as f32;
-        merge(colour_row(
+        merge(color_row(
             ui,
             "Texture light",
             "Light",
             &mut next.texture.light,
         ));
-        merge(colour_row(
+        merge(color_row(
             ui,
             "Texture dark",
             "Dark",
@@ -371,7 +371,7 @@ impl PropertiesPanel {
     }
 }
 
-/// A swatch card for a template's look: its water colour with its name on it. Named
+/// A swatch card for a template's look: its water color with its name on it. Named
 /// "<name> look" for assistive tools.
 fn look_card(
     ui: &mut egui::Ui,
@@ -418,13 +418,13 @@ fn look_card(
     response.on_hover_text(label)
 }
 
-/// A colour row under a group caption. The caption says "Water" or "Texture", so the row only
+/// A color row under a group caption. The caption says "Water" or "Texture", so the row only
 /// shows what it is (`shown`); the accessible name (`label`) keeps the whole of it.
-fn colour_row(ui: &mut egui::Ui, label: &str, shown: &str, colour: &mut Color) -> Edit {
-    let mut value = Some(*colour);
+fn color_row(ui: &mut egui::Ui, label: &str, shown: &str, color: &mut Color) -> Edit {
+    let mut value = Some(*color);
     let edit =
         prop_widgets::swatch_shown_as(ui, label, shown, &mut value, false, Provenance::Plain).edit;
-    *colour = value.unwrap_or(*colour);
+    *color = value.unwrap_or(*color);
     edit
 }
 
@@ -500,8 +500,8 @@ fn paper_fields(ui: &mut egui::Ui, texture: &mut starscript_core::BackgroundText
             )
         },
     );
-    let colour = colour_row(ui, "Vignette colour", "Colour", &mut texture.vignette_color);
-    [grain, size, stains, seed, strength, reach, colour]
+    let color = color_row(ui, "Vignette color", "Color", &mut texture.vignette_color);
+    [grain, size, stains, seed, strength, reach, color]
         .into_iter()
         .fold(Edit::default(), merge_edits)
 }

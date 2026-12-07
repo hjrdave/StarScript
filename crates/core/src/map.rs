@@ -49,7 +49,7 @@ pub struct Canvas {
     pub origin: Point,
     /// What one Canvas unit stands for in the real world.
     pub scale: Scale,
-    /// The water colour and texture behind the Objects. Files saved before it existed get
+    /// The water color and texture behind the Objects. Files saved before it existed get
     /// the default.
     #[serde(default, skip_serializing_if = "Background::is_default")]
     pub background: Background,

@@ -1,4 +1,4 @@
-//! The colour picker popover: Before and Now, a colour field, hue and opacity bars, and labelled
+//! The color picker popover: Before and Now, a color field, hue and opacity bars, and labelled
 //! hex, R, G, B and opacity inputs, all in one 252 px column. Values are always 0 to 255.
 
 use egui::ecolor::Hsva;
@@ -14,7 +14,7 @@ const INPUT_WIDTH: f32 = 46.0;
 const HEX_WIDTH: f32 = 84.0;
 const GAP: f32 = 6.0;
 
-/// The colour a new optional colour starts from when it was "None".
+/// The color a new optional color starts from when it was "None".
 const START: Color = Color::rgb(128, 128, 128);
 
 /// What typing in the opacity box means: a percentage from 0 to 100, with or without "%".
@@ -37,41 +37,41 @@ pub(super) fn percent_text(alpha: u8) -> String {
     format!("{}%", (f32::from(alpha) / 255.0 * 100.0).round())
 }
 
-/// The picker. `colour` is the current value, `before` what it was when the popover opened.
+/// The picker. `color` is the current value, `before` what it was when the popover opened.
 /// Returns what the value became this frame, if the user changed it.
 pub(super) fn picker(
     ui: &mut egui::Ui,
     id: Id,
-    colour: Option<Color>,
+    color: Option<Color>,
     before: Option<Color>,
     optional: bool,
 ) -> Option<SwatchChange> {
     ui.set_width(WIDTH);
     ui.spacing_mut().item_spacing = Vec2::splat(GAP);
-    let base = colour.unwrap_or(START);
+    let base = color.unwrap_or(START);
     let mut pending = None;
 
-    before_and_now(ui, before, colour);
+    before_and_now(ui, before, color);
 
     let mut hsva = current_hsva(ui, id, base);
-    let mut moved = colour_field(ui, id.with("field"), &mut hsva);
+    let mut moved = color_field(ui, id.with("field"), &mut hsva);
     moved |= hue_bar(ui, id.with("hue"), &mut hsva);
     if moved {
         ui.data_mut(|d| d.insert_temp(id.with("hsv"), hsva));
         let [r, g, b] = hsva.to_srgb();
-        pending = Some(SwatchChange::Colour(Color::rgba(r, g, b, base.a)));
+        pending = Some(SwatchChange::Color(Color::rgba(r, g, b, base.a)));
     }
     let shown = pending.map_or(base, |change| match change {
-        SwatchChange::Colour(c) => c,
+        SwatchChange::Color(c) => c,
         SwatchChange::None => base,
     });
     if let Some(alpha) = opacity_row(ui, id, shown) {
-        pending = Some(SwatchChange::Colour(Color::rgba(
+        pending = Some(SwatchChange::Color(Color::rgba(
             shown.r, shown.g, shown.b, alpha,
         )));
     }
     if let Some(c) = value_inputs(ui, id, shown) {
-        pending = Some(SwatchChange::Colour(c));
+        pending = Some(SwatchChange::Color(c));
     }
     if optional && ui.button("None").clicked() {
         pending = Some(SwatchChange::None);
@@ -79,7 +79,7 @@ pub(super) fn picker(
     pending
 }
 
-/// The colour in the field's hue state: what was last dragged, unless the colour has since been
+/// The color in the field's hue state: what was last dragged, unless the color has since been
 /// set another way, so the hue of a grey survives.
 fn current_hsva(ui: &egui::Ui, id: Id, base: Color) -> Hsva {
     let stored: Option<Hsva> = ui.data(|d| d.get_temp(id.with("hsv")));
@@ -88,8 +88,8 @@ fn current_hsva(ui: &egui::Ui, id: Id, base: Color) -> Hsva {
         .unwrap_or_else(|| Hsva::from_srgb([base.r, base.g, base.b]))
 }
 
-fn color32(colour: Color) -> Color32 {
-    Color32::from_rgba_unmultiplied(colour.r, colour.g, colour.b, colour.a)
+fn color32(color: Color) -> Color32 {
+    Color32::from_rgba_unmultiplied(color.r, color.g, color.b, color.a)
 }
 
 /// Before and Now side by side, each half the column.
@@ -97,7 +97,7 @@ fn before_and_now(ui: &mut egui::Ui, before: Option<Color>, now: Option<Color>) 
     let palette = theme::palette(ui.ctx());
     ui.horizontal(|ui| {
         let half = (WIDTH - GAP) / 2.0;
-        for (name, colour) in [("Before", before), ("Now", now)] {
+        for (name, color) in [("Before", before), ("Now", now)] {
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 ui.label(
@@ -106,21 +106,21 @@ fn before_and_now(ui: &mut egui::Ui, before: Option<Color>, now: Option<Color>) 
                         .color(palette.text_secondary),
                 );
                 let (rect, _) = ui.allocate_exact_size(Vec2::new(half, 28.0), Sense::hover());
-                paint_chip(ui, rect, colour, palette);
+                paint_chip(ui, rect, color, palette);
             });
         }
     });
 }
 
-/// A colour over a chequerboard, or an empty box with a slash for "None".
+/// A color over a chequerboard, or an empty box with a slash for "None".
 pub(super) fn paint_chip(
     ui: &egui::Ui,
     rect: Rect,
-    colour: Option<Color>,
+    color: Option<Color>,
     palette: &theme::Palette,
 ) {
     let painter = ui.painter();
-    match colour {
+    match color {
         Some(c) => {
             checker(painter, rect);
             painter.rect_filled(rect, theme::RADIUS_CHIP, color32(c));
@@ -176,13 +176,13 @@ fn drag_in(ui: &egui::Ui, rect: Rect, id: Id, name: &str) -> Option<Vec2> {
     ))
 }
 
-/// A knob: a white ring with a dark one outside it, readable on any colour.
+/// A knob: a white ring with a dark one outside it, readable on any color.
 fn thumb(painter: &egui::Painter, at: Pos2) {
     painter.circle_stroke(at, 6.0, Stroke::new(1.0, Color32::from_black_alpha(160)));
     painter.circle_stroke(at, 5.0, Stroke::new(2.0, Color32::WHITE));
 }
 
-/// A rectangle of vertex colours: `corners` are top-left, top-right, bottom-left, bottom-right.
+/// A rectangle of vertex colors: `corners` are top-left, top-right, bottom-left, bottom-right.
 fn gradient_quad(painter: &egui::Painter, rect: Rect, corners: [Color32; 4]) {
     let mut mesh = egui::Mesh::default();
     let points = [
@@ -191,8 +191,8 @@ fn gradient_quad(painter: &egui::Painter, rect: Rect, corners: [Color32; 4]) {
         rect.left_bottom(),
         rect.right_bottom(),
     ];
-    for (point, colour) in points.into_iter().zip(corners) {
-        mesh.colored_vertex(point, colour);
+    for (point, color) in points.into_iter().zip(corners) {
+        mesh.colored_vertex(point, color);
     }
     mesh.add_triangle(0, 1, 2);
     mesh.add_triangle(1, 2, 3);
@@ -200,7 +200,7 @@ fn gradient_quad(painter: &egui::Painter, rect: Rect, corners: [Color32; 4]) {
 }
 
 /// The saturation and value field of the current hue. Returns whether it was dragged.
-fn colour_field(ui: &mut egui::Ui, id: Id, hsva: &mut Hsva) -> bool {
+fn color_field(ui: &mut egui::Ui, id: Id, hsva: &mut Hsva) -> bool {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(WIDTH, FIELD_HEIGHT), Sense::hover());
     let hue: Color32 = Hsva::new(hsva.h, 1.0, 1.0, 1.0).into();
     gradient_quad(
@@ -208,7 +208,7 @@ fn colour_field(ui: &mut egui::Ui, id: Id, hsva: &mut Hsva) -> bool {
         rect,
         [Color32::WHITE, hue, Color32::BLACK, Color32::BLACK],
     );
-    let moved = drag_in(ui, rect, id, "Colour field").inspect(|at| {
+    let moved = drag_in(ui, rect, id, "Color field").inspect(|at| {
         hsva.s = at.x;
         hsva.v = 1.0 - at.y;
     });
@@ -244,20 +244,20 @@ fn hue_bar(ui: &mut egui::Ui, id: Id, hsva: &mut Hsva) -> bool {
 }
 
 /// The opacity bar with its percentage box. Returns the new alpha, if it changed.
-fn opacity_row(ui: &mut egui::Ui, id: Id, colour: Color) -> Option<u8> {
+fn opacity_row(ui: &mut egui::Ui, id: Id, color: Color) -> Option<u8> {
     let mut alpha = None;
     ui.horizontal(|ui| {
         let bar = WIDTH - GAP - INPUT_WIDTH;
         let (rect, _) = ui.allocate_exact_size(Vec2::new(bar, BAR_HEIGHT), Sense::hover());
         checker(ui.painter(), rect);
-        let clear = Color32::from_rgba_unmultiplied(colour.r, colour.g, colour.b, 0);
-        let solid = Color32::from_rgb(colour.r, colour.g, colour.b);
+        let clear = Color32::from_rgba_unmultiplied(color.r, color.g, color.b, 0);
+        let solid = Color32::from_rgb(color.r, color.g, color.b);
         gradient_quad(ui.painter(), rect, [clear, solid, clear, solid]);
         if let Some(at) = drag_in(ui, rect, id.with("opacity"), "Opacity") {
             alpha = Some((at.x * 255.0).round() as u8);
         }
         let knob = Pos2::new(
-            rect.left() + f32::from(colour.a) / 255.0 * rect.width(),
+            rect.left() + f32::from(color.a) / 255.0 * rect.width(),
             rect.center().y,
         );
         thumb(ui.painter(), knob);
@@ -265,7 +265,7 @@ fn opacity_row(ui: &mut egui::Ui, id: Id, colour: Color) -> Option<u8> {
             ui,
             id.with("opacity text"),
             "Opacity percentage",
-            percent_text(colour.a),
+            percent_text(color.a),
             INPUT_WIDTH,
         ) && let Some(a) = parse_percent(&text)
         {
@@ -275,16 +275,16 @@ fn opacity_row(ui: &mut egui::Ui, id: Id, colour: Color) -> Option<u8> {
     alpha
 }
 
-/// The hex, R, G and B inputs, each with its label, in one row. Returns the colour typed.
-fn value_inputs(ui: &mut egui::Ui, id: Id, colour: Color) -> Option<Color> {
+/// The hex, R, G and B inputs, each with its label, in one row. Returns the color typed.
+fn value_inputs(ui: &mut egui::Ui, id: Id, color: Color) -> Option<Color> {
     let mut typed = None;
     let palette = theme::palette(ui.ctx());
     ui.horizontal(|ui| {
         let boxes = [
-            ("Hex", "Hex colour", hex_text(colour), HEX_WIDTH),
-            ("R", "Red", colour.r.to_string(), INPUT_WIDTH),
-            ("G", "Green", colour.g.to_string(), INPUT_WIDTH),
-            ("B", "Blue", colour.b.to_string(), INPUT_WIDTH),
+            ("Hex", "Hex color", hex_text(color), HEX_WIDTH),
+            ("R", "Red", color.r.to_string(), INPUT_WIDTH),
+            ("G", "Green", color.g.to_string(), INPUT_WIDTH),
+            ("B", "Blue", color.b.to_string(), INPUT_WIDTH),
         ];
         for (index, (name, accessible, text, width)) in boxes.into_iter().enumerate() {
             ui.vertical(|ui| {
@@ -299,12 +299,12 @@ fn value_inputs(ui: &mut egui::Ui, id: Id, colour: Color) -> Option<Color> {
                     return;
                 };
                 let channel = |value: u8, at: usize| {
-                    let mut c = [colour.r, colour.g, colour.b];
+                    let mut c = [color.r, color.g, color.b];
                     c[at] = value;
-                    Color::rgba(c[0], c[1], c[2], colour.a)
+                    Color::rgba(c[0], c[1], c[2], color.a)
                 };
                 typed = match index {
-                    0 => parse_hex(&entered, colour.a),
+                    0 => parse_hex(&entered, color.a),
                     at => parse_channel(&entered).map(|v| channel(v, at - 1)),
                 }
                 .or(typed);

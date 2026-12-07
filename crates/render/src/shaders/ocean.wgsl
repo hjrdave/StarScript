@@ -18,7 +18,7 @@ struct Ocean {
     paper: vec4<f32>,
     // x: stain strength; y: 1 for the paper style, 0 for mottled; the rest is padding.
     stains: vec4<f32>,
-    // The water (in the paper style, the paper) colour, linear.
+    // The water (in the paper style, the paper) color, linear.
     water: vec4<f32>,
 };
 
@@ -169,7 +169,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     return color;
 }
 
-// The paper style. Every part moves one number along a colour ramp, from `light` through the
+// The paper style. Every part moves one number along a color ramp, from `light` through the
 // paper (`water`) and the burnt edge (`vignette_color`) to `dark`, as on aged paper, where
 // the corners, specks and tide lines all turn the same warm brown. The parts are:
 // - an oval vignette, 0 in the middle, 1 at the middle of each edge and about 1.41 in the
@@ -180,7 +180,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
 //   averages to its tone instead of turning to static;
 // - a few large water stains: where a slow, warped noise field rises above a level, a tide
 //   line hugs the edge and fades inward, and some stretches of edge are faded out.
-// Ramp colours mix in sRGB, as an image editor would.
+// Ramp colors mix in sRGB, as an image editor would.
 
 fn gradient(cell: vec2<i32>) -> vec2<f32> {
     let a = hash(cell + vec2(23757, 314187)) * 6.2831853;

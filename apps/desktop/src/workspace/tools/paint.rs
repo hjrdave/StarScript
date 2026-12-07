@@ -1,4 +1,4 @@
-//! The Paint tool: drag to paint a stroke of colour over the Map, or erase paint with the
+//! The Paint tool: drag to paint a stroke of color over the Map, or erase paint with the
 //! eraser mode (ADR 0017).
 
 use eframe::egui;

@@ -1,4 +1,4 @@
-//! Paint strokes: the colour a user paints over the Map with the brush (ADR 0017).
+//! Paint strokes: the color a user paints over the Map with the brush (ADR 0017).
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -27,7 +27,7 @@ pub struct PaintStroke {
     pub id: Id,
     /// The path the brush followed, in Canvas units. Never empty.
     pub points: Vec<Point>,
-    /// The paint colour. An eraser stroke ignores it.
+    /// The paint color. An eraser stroke ignores it.
     pub color: Color,
     /// The brush diameter, in Canvas units.
     pub size: f64,

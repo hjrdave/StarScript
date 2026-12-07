@@ -34,7 +34,7 @@ impl FillTarget {
         }
     }
 
-    /// The fill colour the thumbnails are drawn in: the Landmass's own, or the Map default.
+    /// The fill color the thumbnails are drawn in: the Landmass's own, or the Map default.
     fn land(self, editor: &Editor) -> Color {
         let default = editor.map().defaults().land_fill;
         match self {
@@ -120,7 +120,7 @@ impl PropertiesPanel {
         }
     }
 
-    /// Colour, scale, contrast, seed and cloudiness of the mottle of `style`.
+    /// Color, scale, contrast, seed and cloudiness of the mottle of `style`.
     fn mottle_fields(
         &mut self,
         ui: &mut egui::Ui,
@@ -135,11 +135,11 @@ impl PropertiesPanel {
                 ..style.clone()
             })
         };
-        // The patch colour; its popover changes it live, as the fill's does.
-        let mut colour = Some(mottle.color);
+        // The patch color; its popover changes it live, as the fill's does.
+        let mut color = Some(mottle.color);
         let response =
-            prop_widgets::swatch(ui, "Mottle colour", &mut colour, false, Provenance::Plain);
-        let color = colour.unwrap_or(mottle.color);
+            prop_widgets::swatch(ui, "Mottle color", &mut color, false, Provenance::Plain);
+        let color = color.unwrap_or(mottle.color);
         self.live.apply(editor, response.edit, "Change Mottle", || {
             with(Mottle { color, ..mottle })
         });

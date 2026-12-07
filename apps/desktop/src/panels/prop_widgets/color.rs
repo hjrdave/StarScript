@@ -1,10 +1,10 @@
-//! Colour entry for the swatch: the hex field.
+//! Color entry for the swatch: the hex field.
 
 use starscript_core::Color;
 
 /// "#RRGGBB" for the hex field.
-pub(super) fn hex_text(colour: Color) -> String {
-    format!("#{:02X}{:02X}{:02X}", colour.r, colour.g, colour.b)
+pub(super) fn hex_text(color: Color) -> String {
+    format!("#{:02X}{:02X}{:02X}", color.r, color.g, color.b)
 }
 
 /// Parses what was typed in the hex field. Accepts `#abc`, `#aabbcc` (keeping `alpha`) and

@@ -49,7 +49,7 @@ fn texture(asset: &str, amount: f64, scale: f64) -> FillStyle {
     }
 }
 
-/// A 1000-unit Canvas with one Landmass over most of it, filled in a mid colour, with a smooth
+/// A 1000-unit Canvas with one Landmass over most of it, filled in a mid color, with a smooth
 /// coast, no Shore effects and a flat default Fill style.
 fn map_with(style: Option<FillStyle>) -> Map {
     let mut map = Map::new(Canvas::new(

@@ -67,11 +67,11 @@ impl PropertiesPanel {
                     palette.text_tertiary,
                 );
                 hover.on_hover_text("Group");
-                for (text, colour) in [
+                for (text, color) in [
                     (node_name(map, group), palette.text_tertiary),
                     ("›".to_owned(), palette.text_tertiary),
                 ] {
-                    ui.label(egui::RichText::new(text).size(theme::CAPTION).color(colour));
+                    ui.label(egui::RichText::new(text).size(theme::CAPTION).color(color));
                 }
             }
             ui.label(

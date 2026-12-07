@@ -202,7 +202,7 @@ pub(crate) fn show(
                                 egui::Sense::hover(),
                             );
                             icons::paint(ui, rect, icon, icons::GRID, color);
-                            // Errors carry an icon, not just colour; name them for assistive
+                            // Errors carry an icon, not just color; name them for assistive
                             // tech too.
                             let text = if toast.is_error() {
                                 format!("Error: {}", toast.text)

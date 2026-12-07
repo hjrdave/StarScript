@@ -282,15 +282,15 @@ fn paint_mode(ui: &mut egui::Ui, editor: &mut Editor) {
     ui.add_space(theme::SPACING[2]);
 }
 
-/// The Paint brush's colour (not for an eraser, which ignores it), size, softness and opacity.
+/// The Paint brush's color (not for an eraser, which ignores it), size, softness and opacity.
 fn paint_brush(ui: &mut egui::Ui, editor: &mut Editor, erase: bool) {
     if !erase {
-        let mut colour = Some(editor.paint_color());
-        let response = prop_widgets::swatch(ui, "Colour", &mut colour, false, Provenance::Plain);
+        let mut color = Some(editor.paint_color());
+        let response = prop_widgets::swatch(ui, "Color", &mut color, false, Provenance::Plain);
         if response.edit.changed
-            && let Some(colour) = colour
+            && let Some(color) = color
         {
-            *editor.paint_color_mut() = colour;
+            *editor.paint_color_mut() = color;
         }
     }
     let size = ScrubSpec::new("Size")

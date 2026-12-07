@@ -44,7 +44,7 @@ pub enum ToolId {
     Pan,
     LandBrush,
     WaterBrush,
-    /// Paints colour over the Map, or erases it (ADR 0017).
+    /// Paints color over the Map, or erases it (ADR 0017).
     Paint,
     River,
     Label,

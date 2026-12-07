@@ -1,4 +1,4 @@
-//! The colour swatch and its picker.
+//! The color swatch and its picker.
 
 use super::picker::{paint_chip, percent_text, picker};
 use super::*;
@@ -6,8 +6,8 @@ use super::*;
 /// What the swatch's value became.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SwatchChange {
-    Colour(Color),
-    /// "None" was chosen, for an optional colour.
+    Color(Color),
+    /// "None" was chosen, for an optional color.
     None,
 }
 
@@ -17,46 +17,30 @@ pub struct SwatchResponse {
     pub change: Option<SwatchChange>,
 }
 
-/// A colour field (swatch and hex in one box) that opens a popover with the picker. With
-/// `optional`, the popover also offers "None" and `colour` may be `None`. A picker drag is one
+/// A color field (swatch and hex in one box) that opens a popover with the picker. With
+/// `optional`, the popover also offers "None" and `color` may be `None`. A picker drag is one
 /// gesture, finished when the pointer is released.
 pub fn swatch(
     ui: &mut egui::Ui,
     label: &str,
-    colour: &mut Option<Color>,
+    color: &mut Option<Color>,
     optional: bool,
     provenance: Provenance,
 ) -> SwatchResponse {
-    swatch_row(
-        ui,
-        label,
-        label,
-        Column::Label,
-        colour,
-        optional,
-        provenance,
-    )
+    swatch_row(ui, label, label, Column::Label, color, optional, provenance)
 }
 
-/// [`swatch`] whose label column shows `shown` ("Colour") while `label` ("Water colour") stays
+/// [`swatch`] whose label column shows `shown` ("Color") while `label` ("Water color") stays
 /// its accessible name, for a row a group caption already gives the context for.
 pub fn swatch_shown_as(
     ui: &mut egui::Ui,
     label: &str,
     shown: &str,
-    colour: &mut Option<Color>,
+    color: &mut Option<Color>,
     optional: bool,
     provenance: Provenance,
 ) -> SwatchResponse {
-    swatch_row(
-        ui,
-        label,
-        shown,
-        Column::Label,
-        colour,
-        optional,
-        provenance,
-    )
+    swatch_row(ui, label, shown, Column::Label, color, optional, provenance)
 }
 
 /// [`swatch`] with no label column, for a field whose name sits above it (or in a half-width
@@ -65,19 +49,19 @@ pub fn swatch_shown_as(
 pub fn swatch_field(
     ui: &mut egui::Ui,
     label: &str,
-    colour: &mut Option<Color>,
+    color: &mut Option<Color>,
     optional: bool,
     provenance: Provenance,
 ) -> SwatchResponse {
-    swatch_row(ui, label, label, Column::None, colour, optional, provenance)
+    swatch_row(ui, label, label, Column::None, color, optional, provenance)
 }
 
-/// [`swatch_field`] for a colour whose opacity has a field of its own beside it: the box shows
+/// [`swatch_field`] for a color whose opacity has a field of its own beside it: the box shows
 /// the hex alone, not the opacity again.
 pub fn swatch_beside_opacity(
     ui: &mut egui::Ui,
     label: &str,
-    colour: &mut Option<Color>,
+    color: &mut Option<Color>,
     provenance: Provenance,
 ) -> SwatchResponse {
     swatch_row(
@@ -85,7 +69,7 @@ pub fn swatch_beside_opacity(
         label,
         label,
         Column::NoneBesideOpacity,
-        colour,
+        color,
         false,
         provenance,
     )
@@ -104,12 +88,12 @@ enum Column {
     NoneBesideOpacity,
 }
 
-/// [`swatch`] under the row that chose it (Colour: Tint): the label column stays empty and
+/// [`swatch`] under the row that chose it (Color: Tint): the label column stays empty and
 /// `label` is only the accessible name.
 pub fn swatch_unlabelled(
     ui: &mut egui::Ui,
     label: &str,
-    colour: &mut Option<Color>,
+    color: &mut Option<Color>,
     optional: bool,
 ) -> SwatchResponse {
     swatch_row(
@@ -117,7 +101,7 @@ pub fn swatch_unlabelled(
         label,
         label,
         Column::Blank,
-        colour,
+        color,
         optional,
         Provenance::Plain,
     )
@@ -128,7 +112,7 @@ fn swatch_row(
     label: &str,
     shown: &str,
     column: Column,
-    colour: &mut Option<Color>,
+    color: &mut Option<Color>,
     optional: bool,
     provenance: Provenance,
 ) -> SwatchResponse {
@@ -157,11 +141,11 @@ fn swatch_row(
             );
             response.widget_info(|| {
                 let mut info = egui::WidgetInfo::labeled(egui::Role::ColorWell, enabled, label);
-                info.current_text_value = Some(colour.map_or("None".to_owned(), spoken));
+                info.current_text_value = Some(color.map_or("None".to_owned(), spoken));
                 info
             });
             let alpha = column != Column::NoneBesideOpacity;
-            paint_closed(ui, rect, *colour, enabled, response.hovered(), alpha);
+            paint_closed(ui, rect, *color, enabled, response.hovered(), alpha);
             if trailing(ui, label, provenance) {
                 edit.reset = true;
             }
@@ -179,10 +163,10 @@ fn swatch_row(
                 // What the value was when the popover opened, for the Before swatch.
                 let stored: Option<Option<Color>> = ui.data(|d| d.get_temp(before_id));
                 let before = stored.unwrap_or_else(|| {
-                    ui.data_mut(|d| d.insert_temp(before_id, *colour));
-                    *colour
+                    ui.data_mut(|d| d.insert_temp(before_id, *color));
+                    *color
                 });
-                pending = picker(ui, id, *colour, before, optional);
+                pending = picker(ui, id, *color, before, optional);
             });
         if popup.is_none() {
             ui.data_mut(|d| d.remove::<Option<Color>>(before_id));
@@ -195,8 +179,8 @@ fn swatch_row(
         edit.began = !editing;
         edit.changed = true;
         ui.data_mut(|d| d.insert_temp(editing_id, true));
-        *colour = match next {
-            SwatchChange::Colour(c) => Some(c),
+        *color = match next {
+            SwatchChange::Color(c) => Some(c),
             SwatchChange::None => None,
         };
     }
@@ -212,22 +196,22 @@ fn swatch_row(
 }
 
 /// What the closed field's accessible value says: the hex, then the opacity when translucent.
-fn spoken(colour: Color) -> String {
-    let hex = hex_text(colour);
-    if colour.a < 255 {
-        format!("{hex} {}", percent_text(colour.a))
+fn spoken(color: Color) -> String {
+    let hex = hex_text(color);
+    if color.a < 255 {
+        format!("{hex} {}", percent_text(color.a))
     } else {
         hex
     }
 }
 
 /// The closed field: the height, border and corners of the other fields, with the swatch and hex
-/// inside and a translucent colour's opacity muted at the right edge.
-/// The closed field: the chip, the hex and, with `alpha`, the opacity of a translucent colour.
+/// inside and a translucent color's opacity muted at the right edge.
+/// The closed field: the chip, the hex and, with `alpha`, the opacity of a translucent color.
 fn paint_closed(
     ui: &egui::Ui,
     rect: egui::Rect,
-    colour: Option<Color>,
+    color: Option<Color>,
     enabled: bool,
     hot: bool,
     alpha: bool,
@@ -250,9 +234,9 @@ fn paint_closed(
         egui::pos2(rect.left() + 4.0, rect.center().y - side / 2.0),
         Vec2::splat(side),
     );
-    paint_chip(ui, chip, colour, palette);
+    paint_chip(ui, chip, color, palette);
     let mut right = rect.right() - 6.0;
-    if let Some(c) = colour.filter(|c| alpha && c.a < 255) {
+    if let Some(c) = color.filter(|c| alpha && c.a < 255) {
         let percent = ui.painter().text(
             egui::pos2(right, rect.center().y),
             egui::Align2::RIGHT_CENTER,
@@ -262,7 +246,7 @@ fn paint_closed(
         );
         right = percent.left() - 6.0;
     }
-    let (shown, tint) = match colour {
+    let (shown, tint) = match color {
         Some(c) if enabled => (hex_text(c), palette.text_primary),
         Some(c) => (hex_text(c), palette.text_tertiary),
         None => ("None".to_owned(), palette.text_tertiary),

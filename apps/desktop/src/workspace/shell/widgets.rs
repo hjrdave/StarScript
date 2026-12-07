@@ -25,7 +25,7 @@ pub fn icon_header(
 }
 
 /// A small rounded label at a header's right edge, such as the tool's mode. `danger` paints it
-/// in the danger colour instead of the gold accent. Named "Mode: <text>" for assistive tools.
+/// in the danger color instead of the gold accent. Named "Mode: <text>" for assistive tools.
 pub fn mode_chip(ui: &mut egui::Ui, text: &str, danger: bool) {
     let palette = theme::palette(ui.ctx());
     let (fill, ink) = if danger {

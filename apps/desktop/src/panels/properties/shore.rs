@@ -1,6 +1,6 @@
 //! The Shore style fields, for Landmasses and Lakes and for the Map defaults (issue 651): the
 //! preset, then the Details in groups. Fields sit two to a row with short names in their boxes,
-//! and each colour has its opacity beside it. A group that is off (its width, count, length or
+//! and each color has its opacity beside it. A group that is off (its width, count, length or
 //! density is 0) shrinks to one line with a box to turn it on. On a Landmass or Lake, only the
 //! fields that override the Map default show it, with a reset arrow; the others show nothing.
 
@@ -92,7 +92,7 @@ impl Number {
         }
     }
 
-    /// The alpha of a colour (0 to 255), shown as an opacity percentage.
+    /// The alpha of a color (0 to 255), shown as an opacity percentage.
     fn opacity(
         label: &'static str,
         get: fn(&ShoreStyle) -> f64,
@@ -114,19 +114,19 @@ fn alpha(value: f64) -> u8 {
     value.round().clamp(0.0, 255.0) as u8
 }
 
-/// A colour in a Shore style: its accessible name and how it is read and written.
-struct Colour {
+/// A color in a Shore style: its accessible name and how it is read and written.
+struct ShoreColor {
     label: &'static str,
     get: fn(&ShoreStyle) -> Color,
     set: fn(&mut ShoreStyle, Color),
 }
 
-/// One group of the Details: its rows of numbers, then its colour with the opacity. The first
+/// One group of the Details: its rows of numbers, then its color with the opacity. The first
 /// number is the one that turns the group off at 0.
 struct Group {
     name: &'static str,
     rows: Vec<(Number, Option<Number>)>,
-    colour: Colour,
+    color: ShoreColor,
     opacity: Number,
     /// What the first number becomes when the group is turned on with nothing better to take
     /// it from.
@@ -156,8 +156,8 @@ fn outline() -> Group {
             ),
             None,
         )],
-        colour: Colour {
-            label: "Outline colour",
+        color: ShoreColor {
+            label: "Outline color",
             get: |s| s.outline.color,
             set: |s, c| s.outline.color = c,
         },
@@ -212,8 +212,8 @@ fn ripples() -> Group {
                 }),
             ),
         ],
-        colour: Colour {
-            label: "Ripple line colour",
+        color: ShoreColor {
+            label: "Ripple line color",
             get: |s| s.ripples.color,
             set: |s, c| s.ripples.color = c,
         },
@@ -256,8 +256,8 @@ fn inner_shade() -> Group {
                 None,
             ),
         ],
-        colour: Colour {
-            label: "Shade colour",
+        color: ShoreColor {
+            label: "Shade color",
             get: |s| s.shading.color,
             set: |s, c| s.shading.color = c,
         },
@@ -288,8 +288,8 @@ fn outer_glow() -> Group {
                 |s, v| s.glow.falloff = v,
             )),
         )],
-        colour: Colour {
-            label: "Glow colour",
+        color: ShoreColor {
+            label: "Glow color",
             get: |s| s.glow.color,
             set: |s, c| s.glow.color = c,
         },
@@ -380,8 +380,8 @@ fn water_lines() -> Group {
                 None,
             ),
         ],
-        colour: Colour {
-            label: "Water line colour",
+        color: ShoreColor {
+            label: "Water line color",
             get: |s| s.lines.color,
             set: |s, c| s.lines.color = c,
         },
@@ -431,8 +431,8 @@ fn wave_marks() -> Group {
                 None,
             ),
         ],
-        colour: Colour {
-            label: "Wave mark colour",
+        color: ShoreColor {
+            label: "Wave mark color",
             get: |s| s.waves.color,
             set: |s, c| s.waves.color = c,
         },
@@ -611,15 +611,15 @@ impl PropertiesPanel {
                 self.apply_number(editor, group, n, b);
             }
         }
-        let ((colour_edit, colour), opacity) = prop_widgets::pair(
+        let ((color_edit, color), opacity) = prop_widgets::pair(
             ui,
             |ui| {
-                let shown = (each.colour.get)(group.current());
+                let shown = (each.color.get)(group.current());
                 let mut value = Some(shown);
-                let provenance = group.provenance_of(each.colour.get);
+                let provenance = group.provenance_of(each.color.get);
                 let edit = prop_widgets::swatch_beside_opacity(
                     ui,
-                    each.colour.label,
+                    each.color.label,
                     &mut value,
                     provenance,
                 )
@@ -628,12 +628,12 @@ impl PropertiesPanel {
             },
             |ui| number_field(ui, group, &each.opacity),
         );
-        let field = &each.colour;
-        if colour_edit.reset {
+        let field = &each.color;
+        if color_edit.reset {
             self.reset_shore(editor, group, |s, d| (field.set)(s, (field.get)(d)));
         } else {
-            self.live.apply_all(editor, colour_edit, group.label, || {
-                group.commands(|s| (field.set)(s, colour))
+            self.live.apply_all(editor, color_edit, group.label, || {
+                group.commands(|s| (field.set)(s, color))
             });
         }
         self.apply_number(editor, group, &each.opacity, opacity);

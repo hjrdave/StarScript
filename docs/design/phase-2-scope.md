@@ -9,7 +9,7 @@ mockup.
 
 **To see a screen, open its PNG in [`ui-handoff/screens/`](ui-handoff/screens/)**: every
 mockup is rendered there under the same name (`mockups/Start.html` → `screens/Start.png`).
-Use the HTML in `ui-handoff/mockups/` for exact colours, sizes and copy. It is a design
+Use the HTML in `ui-handoff/mockups/` for exact colors, sizes and copy. It is a design
 reference, not code to port.
 
 The PNGs are rendered by `render/render-mockups.js`. Re-run it if a mockup changes:

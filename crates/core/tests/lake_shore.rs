@@ -7,7 +7,7 @@
 
 use starscript_core::{Color, Lake, MapDefaults, ShoreKind, ShoreStyle};
 
-/// How light a colour looks, from its channels weighted as the eye sees them.
+/// How light a color looks, from its channels weighted as the eye sees them.
 fn lightness(color: Color) -> f64 {
     0.299 * f64::from(color.r) + 0.587 * f64::from(color.g) + 0.114 * f64::from(color.b)
 }

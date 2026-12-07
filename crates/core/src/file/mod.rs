@@ -38,7 +38,7 @@
 //!   Format 1.18 adds the optional `texture` (an Asset id, `amount` and `scale`) to a Fill style.
 //!   A Fill style without it has no texture (ADR 0015).
 //!   Format 1.19 adds the optional `strokes` meta key (JSON): the paint strokes in drawing order,
-//!   each with its id, points, colour, size, softness, opacity and `erase`. It is left out while
+//!   each with its id, points, color, size, softness, opacity and `erase`. It is left out while
 //!   there are none, so older files open with no paint (ADR 0017).
 //!   Format 1.20 allows an Object at the top level, with a NULL `parent` (ADR 0018), and adds
 //!   the optional `visible` and `opacity` to Object props. Older files have neither and open

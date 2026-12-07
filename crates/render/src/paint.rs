@@ -1,4 +1,4 @@
-//! Colour painting (ADR 0017): the Map's paint strokes as vector groups the Canvas draws above
+//! Color painting (ADR 0017): the Map's paint strokes as vector groups the Canvas draws above
 //! the Landmass fills and below what comes after them (Stamps, Labels).
 //!
 //! Paint is clipped to land with the stencil, as a Group clipped to a Landmass is, using the
@@ -228,7 +228,7 @@ fn paint_group(stroke: &PaintStroke) -> VectorGroup {
     group_of(stroke, shapes)
 }
 
-/// The shape an eraser takes paint from; only where it covers matters, not its colour.
+/// The shape an eraser takes paint from; only where it covers matters, not its color.
 fn eraser_group(stroke: &PaintStroke) -> VectorGroup {
     let path = trail_of(stroke);
     group_of(
