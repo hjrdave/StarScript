@@ -1,5 +1,7 @@
 //! The properties panel: shows and edits what is selected, through Commands.
 
+mod background_thumbnails;
+pub(crate) use background_thumbnails::install as install_background_thumbnails;
 mod board;
 mod fill_thumbnails;
 pub(crate) use fill_thumbnails::install as install_fill_thumbnails;

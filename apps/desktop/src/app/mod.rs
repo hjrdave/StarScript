@@ -224,6 +224,11 @@ impl DesktopApp {
                         render_state,
                         sprites.clone(),
                     );
+                    properties::install_background_thumbnails(
+                        &cc.egui_ctx,
+                        render_state,
+                        sprites.clone(),
+                    );
                 }
                 installed
             }

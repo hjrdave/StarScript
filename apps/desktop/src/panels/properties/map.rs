@@ -5,9 +5,13 @@ use starscript_core::{
     BackgroundStyle, Canvas, Color, Command, Id, MapTemplate, ShoreKind, WaveMarks,
 };
 
+use starscript_render::BACKGROUND_THUMBNAIL_PIXELS;
+
 use crate::icons::{self, Icon};
 
+use super::background_thumbnails;
 use super::object_style::FillTarget;
+use super::shore_presets::{thumbnail_button_labelled, thumbnail_grid, thumbnail_size};
 use super::{Inherit, PropertiesPanel, caption, fill_thumbnails, group_caption, roughness_presets};
 use crate::editor::Editor;
 use crate::prop_widgets::{self, Edit, Handle, Provenance, ScrubSpec};
@@ -212,12 +216,12 @@ impl PropertiesPanel {
             |ui| reset = modified && prop_widgets::reset_button(ui, base_name),
             |ui| {
                 group_caption(ui, "Template");
-                ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
+                let size = thumbnail_size(ui, BACKGROUND_THUMBNAIL_PIXELS);
+                thumbnail_grid(ui, |ui| {
                     for (index, (name, look)) in looks.iter().enumerate() {
                         let on = base == Some(index);
-                        let card = look_card(ui, name, look, on, on && modified);
-                        if card.clicked() {
+                        let clicked = template_look(ui, name, look, size, on, on && modified);
+                        if clicked {
                             if on && !modified {
                                 prop_widgets::toggle_disclosure(ui, customise);
                             } else {
@@ -530,8 +534,32 @@ fn background_distance(a: &starscript_core::Background, b: &starscript_core::Bac
     .count()
 }
 
-/// A swatch card for a template's look: its water colour with its name on it, ringed when
-/// `same`, with the accent dot when `modified`. Named "<name> look" for assistive tools.
+/// The button for a template's look in the template row: a thumbnail of it (issue 929), with
+/// its name under it, ringed when `same` and with the accent dot when `modified`. Without a
+/// thumbnail (no GPU) it is a [`look_card`]. Named "<name> look" for assistive tools. Returns
+/// whether it was clicked.
+fn template_look(
+    ui: &mut egui::Ui,
+    name: &str,
+    look: &starscript_core::Background,
+    size: egui::Vec2,
+    same: bool,
+    modified: bool,
+) -> bool {
+    let Some(texture) = background_thumbnails::thumbnail(ui.ctx(), look) else {
+        return look_card(ui, name, look, same, modified).clicked();
+    };
+    let label = format!("{name} look");
+    thumbnail_button_labelled(ui, name, &label, size, same, modified, |ui, image| {
+        egui::Image::new((texture.id(), size))
+            .corner_radius(crate::theme::RADIUS_FIELD)
+            .paint_at(ui, image);
+    })
+}
+
+/// A swatch card for a template's look, where there is no thumbnail of it (no GPU): its water
+/// colour with its name on it, ringed when `same`, with the accent dot when `modified`. Named
+/// "<name> look" for assistive tools.
 fn look_card(
     ui: &mut egui::Ui,
     name: &str,

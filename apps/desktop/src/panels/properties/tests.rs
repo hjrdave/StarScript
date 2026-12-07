@@ -1786,6 +1786,34 @@ fn the_style_tab_shows_the_template_cards_and_no_template_row() {
     assert!(harness.query_by_label("Parchment").is_none());
 }
 
+/// The template row still has a button for each look (issue 929), and clicking one applies
+/// that template's Background on the Map's own sheet.
+#[test]
+fn clicking_a_template_look_applies_its_background() {
+    let mut harness = map_harness(parchment_fixture());
+    click(&mut harness, "Style");
+    let seed = harness
+        .state()
+        .editor
+        .map()
+        .canvas()
+        .background
+        .texture
+        .seed;
+    click(&mut harness, "Flat Colour look");
+    click(&mut harness, "Parchment look");
+    let mut parchment = look_of("Parchment");
+    parchment.texture.seed = seed;
+    assert_eq!(harness.state().editor.map().canvas().background, parchment);
+    assert_eq!(
+        harness
+            .get_by_label("Parchment look")
+            .accesskit_node()
+            .toggled(),
+        Some(egui::accesskit::Toggled::True)
+    );
+}
+
 #[test]
 fn the_style_tab_keeps_every_field_findable_by_its_whole_name() {
     let mut harness = map_harness(parchment_fixture());
