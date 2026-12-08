@@ -542,8 +542,8 @@ impl PropertiesPanel {
         group: &Inherit<'_, ShoreStyle>,
         customise: Option<(egui::Id, &str)>,
     ) {
-        if let Some((id, title)) = customise {
-            self.customised_shore_fields(ui, editor, kind, glow, group, id, title);
+        if let Some(customise) = customise {
+            self.customised_shore_fields(ui, editor, kind, glow, group, customise);
             return;
         }
         self.shore_preset_picker(ui, editor, kind, group);
@@ -588,8 +588,7 @@ impl PropertiesPanel {
         kind: ShoreKind,
         glow: bool,
         group: &Inherit<'_, ShoreStyle>,
-        id: egui::Id,
-        title: &str,
+        (id, title): (egui::Id, &str),
     ) {
         let style = group.current();
         let offered: Vec<&'static str> = ShoreStyle::presets(kind)
