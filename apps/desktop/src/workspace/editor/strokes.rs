@@ -41,8 +41,9 @@ impl Editor {
     /// Runs a brush stroke's planned Command as the gesture `id`'s Undo step, and selects the
     /// Object it creates, if any, so the next stroke extends it. Nothing planned, or a refused
     /// Command, leaves no Undo step. Whether the stroke made one.
+    /// A new Landmass takes the session's "new Landmass" settings, in the same Undo step.
     fn commit_stroke(&mut self, id: GestureId, planned: Option<Command>, new_id: Id) -> bool {
-        let Some(command) = planned else {
+        let Some(mut command) = planned else {
             self.cancel_gesture(id);
             return false;
         };
@@ -50,7 +51,15 @@ impl Editor {
             command,
             Command::CreateLandmass { .. } | Command::CreateLake { .. }
         );
-        if self.gesture(&id, command) {
+        let mut settings = Vec::new();
+        if let Command::CreateLandmass { fill, .. } = &mut command {
+            let draft = &self.new_landmass;
+            if draft.fill.is_some() {
+                *fill = draft.fill;
+            }
+            settings = draft_settings(draft, new_id);
+        }
+        if self.gesture(&id, command) && settings.into_iter().all(|c| self.gesture(&id, c)) {
             if creates {
                 self.select(vec![new_id]);
             }
@@ -88,7 +97,18 @@ impl Editor {
                 new_id,
             )
         }?;
-        land::preview_area(&self.map, self.caches.roughness(), &planned)
+        self.planned_preview(&planned)
+    }
+
+    /// The live preview of `planned`. A new Landmass is roughened with the "new Landmass"
+    /// Roughness when one is set, as the finished stroke will be.
+    fn planned_preview(&mut self, planned: &Command) -> Option<MultiPolygon> {
+        if let (Command::CreateLandmass { geometry, .. }, Some(roughness)) =
+            (planned, &self.new_landmass.roughness)
+        {
+            return Some(starscript_core::roughen(geometry, roughness));
+        }
+        land::preview_area(&self.map, self.caches.roughness(), planned)
     }
 
     /// What a Raise or Lower stroke would be called in the undo history.
@@ -135,7 +155,7 @@ impl Editor {
     /// changes nothing yet.
     pub fn sculpt_preview(&mut self, sculpt: &land::Sculpt) -> Option<MultiPolygon> {
         let planned = self.plan_sculpt(sculpt, Id::new())?;
-        land::preview_area(&self.map, self.caches.roughness(), &planned)
+        self.planned_preview(&planned)
     }
 
     /// Finishes the Raise or Lower stroke whose gesture `id` opened, as one Undo step. A new
@@ -174,4 +194,29 @@ impl Editor {
             self.brush_settings_mut().roll_lake_seed();
         }
     }
+}
+
+/// The Commands that give the new Landmass `id` the draft's Fill style, Roughness and Shore
+/// style: one for each that is set.
+fn draft_settings(draft: &NewLandmass, id: Id) -> Vec<Command> {
+    let mut settings = Vec::new();
+    if let Some(style) = &draft.fill_style {
+        settings.push(Command::SetFillStyle {
+            ids: vec![id],
+            style: Some(style.clone()),
+        });
+    }
+    if let Some(roughness) = &draft.roughness {
+        settings.push(Command::SetRoughness {
+            ids: vec![id],
+            roughness: Some(roughness.clone()),
+        });
+    }
+    if let Some(shore) = &draft.shore {
+        settings.push(Command::SetShore {
+            ids: vec![id],
+            shore: Some(shore.clone()),
+        });
+    }
+    settings
 }
