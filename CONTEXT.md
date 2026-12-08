@@ -93,11 +93,11 @@ Generated fractal detail added to a Coastline from an amount, a scale and a seed
 _Avoid_: Noise, jitter, fractalisation
 
 **Irregularity**:
-How far the Land Brush pushes a stroke's outline out and in, at the scale of the brush, so strokes paint lobed, natural shapes instead of round ones. Unlike Roughness it is stored in the outline, as points that can be edited; Roughness then adds its finer detail on top. Zero paints round strokes. Raise and Lower have an Irregularity of their own, which varies how much each dab moves the land, so it makes bays, headlands and specks. The Lake Brush has one too: how much noise shapes a Lake's edge, giving arms, necks and small droplets of water beside it, with each click a different Lake. Zero paints round Lakes (ADR 0025).
+How far the Land Brush pushes a stroke's outline out and in, at the scale of the brush, so strokes paint lobed, natural shapes instead of round ones. Unlike Roughness it is stored in the outline, as points that can be edited; Roughness then adds its finer detail on top. Zero paints round strokes. Raise and Lower have an Irregularity of their own, which varies how much each dab moves the land, so it makes bays, headlands and specks. The Lake Brush has one too: how much the brush varies a Lake's edge, giving arms, necks and small droplets of water beside it, with each click a different Lake. Zero paints round Lakes (ADR 0025).
 _Avoid_: Wobble
 
 **Detail**:
-How fine the Lake Brush's noise goes, from 1 to 3: higher values add smaller wiggles to a Lake's edge on top of its large lobes. It has no effect at an Irregularity of zero.
+How fine the Lake Brush's variation goes, from 1 to 3: higher values add smaller wiggles to a Lake's edge on top of its large lobes. It has no effect at an Irregularity of zero.
 _Avoid_: Octaves, complexity
 
 **Raise**:
