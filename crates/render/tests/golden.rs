@@ -20,9 +20,9 @@ use starscript_core::asset::{ArtFormat, PackSource, read_pack};
 use starscript_core::scatter::Terrain;
 use starscript_core::{
     Align, CLASSIC_GLOW_FALLOFF, Canvas, Color, Command, DistanceUnit, FillStyle, FontFace, Id,
-    Label, LabelStyle, LabelStyles, Lake, Landmass, Map, MultiPolygon, Polygon, River, RiverPoint,
-    Roughness, RoughnessCache, Scale, ShoreGlow, ShoreKind, ShoreLines, ShoreOutline, ShoreRipples,
-    ShoreShading, ShoreStyle, ending_at_shore, starting_at_shore,
+    Label, LabelStyle, LabelStyles, Lake, Landmass, Map, MultiPolygon, Node, ObjectKind, Polygon,
+    River, RiverPoint, Roughness, RoughnessCache, Scale, ShoreGlow, ShoreKind, ShoreLines,
+    ShoreOutline, ShoreRipples, ShoreShading, ShoreStyle, ending_at_shore, starting_at_shore,
 };
 use starscript_render::atlas::{Atlas, AtlasEntry, MIN_PAGE_SIZE};
 use starscript_render::raster::{Art, Raster};
@@ -433,7 +433,22 @@ fn land_and_water() -> Map {
         style: FillStyle::FLAT,
     })
     .expect("a valid Fill style");
+    // And with the opaque blue Lakes had before the flat Lake look (issue 947).
+    let lakes = lakes_of(&map);
+    map.execute(&Command::SetFill {
+        ids: lakes,
+        fill: Lake::DEEP_FILL,
+    })
+    .expect("a valid fill");
     map
+}
+
+/// Every Lake of `map`.
+fn lakes_of(map: &Map) -> Vec<Id> {
+    map.draw_order()
+        .into_iter()
+        .filter(|&id| matches!(map.node(id), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Lake(_))))
+        .collect()
 }
 
 /// 0.4 px per unit: the 1000-unit Canvas is 400 px at (16, 16).
@@ -459,7 +474,7 @@ fn island_with_a_hole_and_a_lake() {
     };
     assert!(near(at(450.0, 650.0), Landmass::DEFAULT_FILL), "land");
     assert!(
-        near(at(600.0, 400.0), Lake::DEFAULT_FILL),
+        near(at(600.0, 400.0), Lake::DEEP_FILL),
         "the Lake draws above the land"
     );
     assert!(near(at(860.0, 850.0), Landmass::DEFAULT_FILL), "the islet");
@@ -521,7 +536,15 @@ fn rivers() -> Map {
                 [800.0, 560.0],
                 [600.0, 600.0],
             ]),
-            fill: None,
+            // The fill and look this scene was drawn with, before the flat Lake look (issue 947).
+            fill: Some(Lake::DEEP_FILL),
+        },
+    );
+    run(
+        &mut map,
+        Command::SetDefaultShore {
+            kind: ShoreKind::Lake,
+            shore: ShoreStyle::lake_deep(),
         },
     );
     // Each path runs on into the water, and is cut at the shore as the River tool does; one
@@ -611,6 +634,95 @@ fn rivers_taper_and_bend_into_the_water() {
     }
 }
 
+/// A Lake Brush click on Aged land, at the first seed that leaves droplets beside the Lake,
+/// in the flat Lake look new Maps have (issue 947).
+fn flat_lake_with_droplets() -> Map {
+    use starscript_core::land::{LakeShape, lake_region};
+
+    let mut map = Map::new(Canvas::new(
+        1000,
+        1000,
+        Scale::new(1.0, DistanceUnit::Miles),
+    ));
+    let group = Id::new();
+    let run = |map: &mut Map, command: Command| {
+        map.execute(&command).expect("the Command applies");
+    };
+    run(
+        &mut map,
+        Command::CreateEmptyGroup {
+            id: group,
+            parent: None,
+            index: None,
+            name: "Land".into(),
+        },
+    );
+    run(
+        &mut map,
+        Command::CreateLandmass {
+            id: Id::new(),
+            parent: Some(group),
+            index: None,
+            geometry: MultiPolygon(vec![Polygon {
+                exterior: vec![[60.0, 60.0], [940.0, 60.0], [940.0, 940.0], [60.0, 940.0]],
+                holes: Vec::new(),
+            }]),
+            fill: None,
+        },
+    );
+    let lake = (0..64)
+        .map(|seed| {
+            let shape = LakeShape {
+                irregularity: 1.0,
+                detail: 2,
+                seed,
+            };
+            lake_region(&[[500.0, 500.0]], 220.0, 1.0, shape)
+        })
+        .find(|lake| lake.0.len() > 1)
+        .expect("some seed leaves droplets");
+    run(
+        &mut map,
+        Command::CreateLake {
+            id: Id::new(),
+            parent: Some(group),
+            index: None,
+            geometry: lake,
+            fill: None,
+        },
+    );
+    map.execute(&Command::SetDefaultFillStyle {
+        style: FillStyle::AGED,
+    })
+    .expect("a valid Fill style");
+    map
+}
+
+#[test]
+fn a_flat_lake_with_droplets_glows_on_the_land_around_it() {
+    let Some(gpu) = gpu() else { return };
+    let (Gpu::Software(headless) | Gpu::Hardware(headless)) = &gpu;
+    let map = flat_lake_with_droplets();
+    let image = render(headless, &scene_of(&map), &land_and_water_view());
+    let at = |x: f64, y: f64| pixel(&image, (16.0 + x * 0.4) as u32, (16.0 + y * 0.4) as u32);
+    let lake = at(500.0, 500.0);
+    assert!(
+        lake[2] > lake[0],
+        "the pale water of the Lake at its middle: {lake:?}"
+    );
+    let land = at(120.0, 120.0);
+    assert!(land[0] > land[2], "land far from the Lake: {land:?}");
+    // Only on lavapipe at the Mesa in tests/golden/README.md can its golden image be made.
+    if let Gpu::Software(_) = gpu {
+        let name = "flat_lake_with_droplets";
+        if golden_path(name).exists() || env_flag("STARSCRIPT_GOLDEN_UPDATE") {
+            assert_matches_golden(name, &image);
+        } else {
+            eprintln!("no golden image {name} yet: make it with STARSCRIPT_GOLDEN_UPDATE=1");
+        }
+    }
+}
+
 /// A frame drawn mid-gesture skips ripples and inner shading; the redraw once the gesture
 /// stops, on the same renderer, is the fully rendered frame.
 #[test]
@@ -622,7 +734,8 @@ fn redraw_after_a_gesture_is_fully_rendered() {
     let mut map = land_and_water();
     for (kind, shore) in [
         (ShoreKind::Landmass, ShoreStyle::landmass_gradient()),
-        (ShoreKind::Lake, ShoreStyle::lake_default()),
+        // The Lake look this scene was drawn with, before the flat Lake look (issue 947).
+        (ShoreKind::Lake, ShoreStyle::lake_deep()),
     ] {
         map.execute(&Command::SetDefaultShore { kind, shore })
             .expect("a valid Shore style");
@@ -1421,7 +1534,8 @@ fn render_clipped(headless: &Headless, clip: bool, stamps: &[starscript_core::St
         parent: Some(land_group),
         index: None,
         geometry: square([220.0, 110.0], [300.0, 200.0]),
-        fill: None,
+        // The fill this scene was drawn with, before the flat Lake look (issue 947).
+        fill: Some(Lake::DEEP_FILL),
     })
     .unwrap();
     let art = new_empty_group(&mut map, "Art");
