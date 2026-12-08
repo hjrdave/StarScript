@@ -227,9 +227,8 @@ fn size(ui: &mut egui::Ui, editor: &mut Editor, erase: bool) {
     prop_widgets::slider(ui, editor.brush_size_mut(tool, erase), &spec);
 }
 
-/// The Land Brush's mode as five icon buttons (Paint, Paint Lasso, Erase, then after a gap
-/// Raise and Lower), or the Lake Brush's as two (Paint, Erase), with the hint for getting the
-/// other mode.
+/// The Land Brush's mode as five evenly spaced icon buttons (Paint, Paint Lasso, Erase, Raise,
+/// Lower), or the Lake Brush's as two (Paint, Erase), with the hint for getting the other mode.
 fn mode_control(ui: &mut egui::Ui, editor: &mut Editor, land: bool) {
     ui.add_space(theme::SPACING[2]);
     let hint = if land && editor.sculpting() {
@@ -261,7 +260,7 @@ fn mode_control(ui: &mut egui::Ui, editor: &mut Editor, land: bool) {
                 .iter()
                 .position(|&mode| mode == editor.land_mode())
                 .unwrap_or(0);
-            if let Some(index) = prop_widgets::mode_button_groups(ui, &options, selected, 3) {
+            if let Some(index) = prop_widgets::mode_buttons(ui, &options, selected) {
                 editor.set_land_mode(MODES[index]);
             }
         } else {
