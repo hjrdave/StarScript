@@ -53,6 +53,9 @@ impl DesktopApp {
                 self.app.recent.add(path);
                 self.win.home.forget(path);
                 tab.editor.info(format!("Opened “{}”", tab.document.name()));
+                if tab.document.dropped_paint() {
+                    tab.editor.info(crate::document::DROPPED_PAINT);
+                }
                 find_recovery(&mut tab, path);
                 self.push_tab(tab);
                 Ok(())

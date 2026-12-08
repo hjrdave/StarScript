@@ -43,9 +43,5 @@ harness = false
 name = "open_to_frame"
 harness = false
 
-[[bench]]
-name = "paint"
-harness = false
-
 [lints]
 workspace = true

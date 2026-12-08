@@ -28,9 +28,9 @@ use starscript_core::file::Recovered;
 use starscript_core::land::{self, BrushStroke};
 use starscript_core::scatter::{self, ScatterBrush, ScatterStroke, Terrain, VariantMode};
 use starscript_core::{
-    Align, Blob, BrushSettings, Color, Command, CommandError, DefaultGroups, EmbedAsset, EmbedFont,
+    Align, Blob, BrushSettings, Command, CommandError, DefaultGroups, EmbedAsset, EmbedFont,
     ExecuteError, ExportSettings, History, Id, Label, Map, MultiPolygon, Node, NodeRef, ObjectKind,
-    Op, OpError, PaintStroke, PasteGaps, Point, Rect, ResolvedLabel, Selection, Stamp, Subtree,
+    Op, OpError, PasteGaps, Point, Rect, ResolvedLabel, Selection, Stamp, Subtree,
 };
 use starscript_fonts::FALLBACK_FAMILY;
 use starscript_render::wgpu;
@@ -57,23 +57,11 @@ pub use starscript_core::{DEFAULT_BRUSH_IRREGULARITY, DEFAULT_BRUSH_SIZE};
 /// The scale the Stamp tool places new Stamps at until it is changed: 100%.
 pub const DEFAULT_STAMP_SCALE: f64 = 1.0;
 
-/// What one Paint tool mode keeps: the settings a stroke in that mode takes. Saved with the
-/// Map (ADR 0020).
-pub type PaintSettings = starscript_core::PaintBrushSettings;
-
 /// What one Land Brush stroke mode keeps. Saved with the Map (ADR 0020).
 pub type LandSettings = starscript_core::LandBrushSettings;
 
 /// What Raise or Lower keeps. Saved with the Map (ADR 0020).
 pub type SculptSettings = starscript_core::SculptBrushSettings;
-
-/// The Paint tool's mode choice. The colour and each mode's size, softness and opacity are
-/// saved with the Map (ADR 0020); see [`Editor::paint_settings`] and [`Editor::paint_color`].
-#[derive(Clone, Copy, PartialEq, Default, Debug)]
-pub struct PaintBrush {
-    /// Whether the brush erases by default; holding the erase modifier gives the other.
-    pub erase: bool,
-}
 
 /// How the Land Brush draws: a stroke, or a closed shape that fills with land.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -121,7 +109,7 @@ pub struct Editor {
     outlines_checked: u64,
     pub active_tool: ToolId,
     /// The Stamp and Stamp Eraser's brush diameter, in Canvas units (the scatter brush uses
-    /// half of it as its radius). The Land, Lake and Paint brushes keep their own per mode.
+    /// half of it as its radius). The Land and Lake brushes keep their own per mode.
     pub brush_size: f64,
     /// Whether the Land Brush draws strokes or closed shapes.
     pub draw_mode: DrawMode,
@@ -130,8 +118,6 @@ pub struct Editor {
     /// Whether strokes erased the last time the Land Brush was in a stroke mode, which `B`
     /// goes back to after the lasso.
     stroke_erase: bool,
-    /// The Paint tool's brush.
-    pub paint: PaintBrush,
     /// The width the River tool gives the next point it places, in Canvas units.
     pub river_width: f64,
     /// How much the River tool's new Rivers bend, from 0 to 1.
@@ -270,36 +256,6 @@ impl Editor {
         self.draw_mode == DrawMode::Sculpt
     }
 
-    /// The Paint tool's settings in the mode that paints (`erase` false) or erases.
-    pub fn paint_settings(&self, erase: bool) -> &PaintSettings {
-        let brushes = &self.map.brush_settings;
-        if erase {
-            &brushes.erasing
-        } else {
-            &brushes.painting
-        }
-    }
-
-    /// The Paint tool's settings in the mode that paints (`erase` false) or erases, to change.
-    pub fn paint_settings_mut(&mut self, erase: bool) -> &mut PaintSettings {
-        let brushes = self.brush_settings_mut();
-        if erase {
-            &mut brushes.erasing
-        } else {
-            &mut brushes.painting
-        }
-    }
-
-    /// The Paint tool's colour. The eraser ignores it.
-    pub fn paint_color(&self) -> Color {
-        self.map.brush_settings.paint_color
-    }
-
-    /// The Paint tool's colour, to change.
-    pub fn paint_color_mut(&mut self) -> &mut Color {
-        &mut self.brush_settings_mut().paint_color
-    }
-
     /// The brush diameter `tool` uses in the mode that paints (`erase` false) or erases. The
     /// Stamp tools have one size for both.
     pub fn brush_size_of(&self, tool: ToolId, erase: bool) -> f64 {
@@ -308,7 +264,6 @@ impl Editor {
             ToolId::LandBrush => self.land_settings(erase).size,
             ToolId::WaterBrush if erase => self.map.brush_settings.water_erase_size,
             ToolId::WaterBrush => self.map.brush_settings.water_paint_size,
-            ToolId::Paint => self.paint_settings(erase).size,
             _ => self.brush_size,
         }
     }
@@ -320,7 +275,6 @@ impl Editor {
             ToolId::LandBrush => &mut self.land_settings_mut(erase).size,
             ToolId::WaterBrush if erase => &mut self.brush_settings_mut().water_erase_size,
             ToolId::WaterBrush => &mut self.brush_settings_mut().water_paint_size,
-            ToolId::Paint => &mut self.paint_settings_mut(erase).size,
             _ => &mut self.brush_size,
         }
     }
@@ -409,7 +363,6 @@ impl Editor {
             draw_mode: DrawMode::default(),
             erase_default: false,
             stroke_erase: false,
-            paint: PaintBrush::default(),
             river_width: DEFAULT_RIVER_WIDTH,
             river_meander: starscript_core::River::DEFAULT_MEANDER,
             node_edit: None,

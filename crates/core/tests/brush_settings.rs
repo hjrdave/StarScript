@@ -4,8 +4,7 @@
 use rusqlite::Connection;
 use starscript_core::file::{FORMAT_VERSION, MapFile};
 use starscript_core::{
-    BrushSettings, Canvas, Color, DistanceUnit, LandBrushSettings, Map, MapTemplate,
-    PaintBrushSettings, Scale,
+    BrushSettings, Canvas, DistanceUnit, LandBrushSettings, Map, MapTemplate, Scale,
 };
 
 fn map() -> Map {
@@ -24,17 +23,6 @@ fn changed() -> BrushSettings {
         },
         water_paint_size: 64.0,
         water_erase_size: 12.0,
-        paint_color: Color::rgb(0x11, 0x22, 0x33),
-        painting: PaintBrushSettings {
-            size: 30.0,
-            softness: 0.8,
-            opacity: 0.5,
-        },
-        erasing: PaintBrushSettings {
-            size: 90.0,
-            softness: 0.1,
-            opacity: 1.0,
-        },
         ..BrushSettings::default()
     }
 }

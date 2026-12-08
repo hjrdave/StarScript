@@ -116,10 +116,6 @@ _Avoid_: Texture, pattern, Mottled (the finish's old name)
 The set of effects drawn along a Coastline: outline, ripple lines, inner shading, an outer glow, and for a Landmass short horizontal water lines. A Landmass's glow lies over the water and a Lake's over the land around it; a River draws none. A Map has a default, and each Landmass, Lake or River may override it. Rivers use the Lakes' default. New Maps draw Lakes flat and pale with a soft brown shadow on the land; the deep blue look of older Maps is the Deep preset.
 _Avoid_: Coast effect, border style
 
-**Paint stroke**:
-One press-drag-release of the paint brush, stored in the Map as a path of points with a colour, a size, a softness and an opacity. Strokes belong to the Map, not to a Landmass, and draw in order, clipped to land. The eraser makes a stroke that removes paint where it passes. One stroke is one Undo step (ADR 0017).
-_Avoid_: Brush mark, daub, scribble
-
 ### Assets
 
 **Asset**:

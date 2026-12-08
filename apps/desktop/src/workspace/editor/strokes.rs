@@ -147,37 +147,6 @@ impl Editor {
         self.commit_stroke(id, planned, new_id);
     }
 
-    /// What a paint stroke started now would be called in the undo history.
-    pub fn paint_label(erase: bool) -> &'static str {
-        if erase { "Erase Paint" } else { "Paint" }
-    }
-
-    /// Finishes the paint stroke whose gesture `id` opened: one `AddPaintStroke` Command with the
-    /// brush's settings, committed as the gesture's Undo step. A stroke the Command refuses
-    /// leaves no Undo step, and the status bar says why. An eraser that meets no paint changes
-    /// nothing, so it leaves no Undo step either (issue #710).
-    pub fn finish_paint_stroke(&mut self, id: GestureId, points: Vec<Point>, erase: bool) {
-        let settings = *self.paint_settings(erase);
-        let stroke = PaintStroke {
-            id: Id::new(),
-            points,
-            color: self.paint_color(),
-            size: settings.size,
-            softness: settings.softness as f32,
-            opacity: settings.opacity as f32,
-            erase,
-        };
-        if erase && !starscript_core::erases_any(self.map.paint_strokes(), &stroke) {
-            self.cancel_gesture(id);
-            return;
-        }
-        if self.gesture(&id, Command::AddPaintStroke { stroke }) {
-            self.end_gesture(id);
-        } else {
-            self.cancel_gesture(id);
-        }
-    }
-
     /// What a water brush stroke would be called in the undo history.
     pub fn water_label(erase: bool) -> &'static str {
         if erase { "Erase Water" } else { "Paint Water" }

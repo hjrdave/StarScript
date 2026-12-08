@@ -39,13 +39,16 @@
 //!   A Fill style without it has no texture (ADR 0015).
 //!   Format 1.19 adds the optional `strokes` meta key (JSON): the paint strokes in drawing order,
 //!   each with its id, points, colour, size, softness, opacity and `erase`. It is left out while
-//!   there are none, so older files open with no paint (ADR 0017).
+//!   there are none, so older files open with no paint (ADR 0017). Paint has since been removed
+//!   (ADR 0026): a file's `strokes` is ignored without being checked, and the next save removes
+//!   it.
 //!   Format 1.20 allows an Object at the top level, with a NULL `parent` (ADR 0018), and adds
 //!   the optional `visible` and `opacity` to Object props. Older files have neither and open
 //!   unchanged; an older app cannot open a Map with a top-level Object.
 //!   Format 1.21 adds the optional `brush_settings` meta key (JSON): the settings of each mode
 //!   of the Land Brush, the Lake Brush and the Paint tool. Older files get the defaults
-//!   (ADR 0020).
+//!   (ADR 0020). The Paint tool's `paint_color`, `painting` and `erasing` are ignored since it
+//!   was removed (ADR 0026), and the next save leaves them out.
 //!   Format 1.22 adds the optional `preset` to a Shore style (in a Landmass or Lake's props or
 //!   the Map defaults): the name of the Shore preset last picked. Older files have none.
 //!   Format 1.23 adds the optional `attached` to an Object's props: the Object is attached to
@@ -119,7 +122,6 @@ use crate::export::ExportSettings;
 use crate::id::Id;
 use crate::map::{Board, Canvas, MAX_NESTING, Map, MapDefaults, MapView, Subtree};
 use crate::node::{Node, Object};
-use crate::paint::PaintStroke;
 
 /// The format this version writes. A minor bump only adds optional fields; a major bump is
 /// anything else, and needs a migration.
@@ -289,7 +291,8 @@ pub struct MapFile {
     saved_canvas: Option<Canvas>,
     saved_boards: Option<BoardsMeta>,
     saved_defaults: Option<MapDefaults>,
-    saved_strokes: Vec<PaintStroke>,
+    /// Whether the file had paint strokes when it was opened, which were left out (ADR 0026).
+    dropped_paint: bool,
     saved_export: Option<ExportSettings>,
     saved_brushes: Option<BrushSettings>,
     saved_embedded: embed::SavedEmbedded,
@@ -318,7 +321,7 @@ impl MapFile {
                 saved_canvas: None,
                 saved_boards: None,
                 saved_defaults: None,
-                saved_strokes: Vec::new(),
+                dropped_paint: false,
                 saved_export: None,
                 saved_brushes: None,
                 saved_embedded: Default::default(),
@@ -368,12 +371,10 @@ impl MapFile {
                 .map_err(|err| FileError::Damaged(format!("the Map defaults: {err}")))?,
             None => MapDefaults::default(),
         };
-        // Absent from files saved before format 1.19, and from any Map without paint.
-        let strokes: Vec<PaintStroke> = match read_meta::<String>(&conn, "strokes")? {
-            Some(json) => serde_json::from_str(&json)
-                .map_err(|err| FileError::Damaged(format!("the paint strokes: {err}")))?,
-            None => Vec::new(),
-        };
+        // Paint was removed (ADR 0026). A file's strokes are left out without being checked, so
+        // damaged ones don't stop it opening; the next save deletes the key.
+        let dropped_paint =
+            read_meta::<String>(&conn, "strokes")?.is_some_and(|json| has_strokes(&json));
         // Absent from files saved before format 1.3.
         let export_settings: ExportSettings = match read_meta::<String>(&conn, "export_settings")? {
             Some(json) => serde_json::from_str(&json)
@@ -381,11 +382,13 @@ impl MapFile {
             None => ExportSettings::default(),
         };
         // Absent from files saved before format 1.21.
-        let brush_settings: BrushSettings = match read_meta::<String>(&conn, "brush_settings")? {
+        let saved_brushes: BrushSettings = match read_meta::<String>(&conn, "brush_settings")? {
             Some(json) => serde_json::from_str(&json)
                 .map_err(|err| FileError::Damaged(format!("the brush settings: {err}")))?,
             None => BrushSettings::default(),
         };
+        // Saved as read, so the next save rewrites them if the Paint tool's fields went.
+        let brush_settings = saved_brushes.clone().without_paint_tool();
         let generation = read_meta::<String>(&conn, "save_generation")?
             .and_then(|text| Uuid::parse_str(&text).ok())
             .unwrap_or_else(Uuid::nil);
@@ -396,11 +399,10 @@ impl MapFile {
             boards: boards.iter().flat_map(|b| b.boards.clone()).collect(),
             primary: boards.as_ref().map(|b| b.primary),
             defaults: defaults.clone(),
-            strokes: strokes.clone(),
             layers,
             embedded,
             export_settings: export_settings.clone(),
-            brush_settings: brush_settings.clone(),
+            brush_settings,
         })
         .map_err(|err| FileError::Damaged(err.to_string()))?;
         let file = Self {
@@ -412,9 +414,9 @@ impl MapFile {
             saved_canvas: Some(canvas),
             saved_boards: boards,
             saved_defaults: Some(defaults),
-            saved_strokes: strokes,
+            dropped_paint,
             saved_export: Some(export_settings),
-            saved_brushes: Some(brush_settings),
+            saved_brushes: Some(saved_brushes),
             saved_embedded,
             saved_revision: map.revision(),
         };
@@ -426,7 +428,7 @@ impl MapFile {
     /// preview is removed.
     #[allow(
         clippy::expect_used,
-        reason = "a Canvas serialises; settings serialise; defaults serialise; strokes serialise"
+        reason = "a Canvas serialises; settings serialise; defaults serialise"
     )]
     pub fn save(&mut self, map: &Map, preview: Option<&[u8]>) -> Result<SaveStats, FileError> {
         let generation = Uuid::now_v7();
@@ -455,14 +457,8 @@ impl MapFile {
             let defaults = serde_json::to_string(map.defaults()).expect("defaults serialise");
             write_meta(&tx, "defaults", &defaults)?;
         }
-        if self.saved_strokes != map.paint_strokes() {
-            if map.paint_strokes().is_empty() {
-                tx.execute("DELETE FROM meta WHERE key = 'strokes'", [])?;
-            } else {
-                let json = serde_json::to_string(map.paint_strokes()).expect("strokes serialise");
-                write_meta(&tx, "strokes", &json)?;
-            }
-        }
+        // Paint was removed (ADR 0026): a file that had it loses it on its next save.
+        tx.execute("DELETE FROM meta WHERE key = 'strokes'", [])?;
         let saved_embedded = embed::write(&tx, map.embedded(), &self.saved_embedded)?;
         write_meta(&tx, "format_version", self.version.to_string())?;
         write_meta(&tx, "save_generation", generation.to_string())?;
@@ -478,7 +474,6 @@ impl MapFile {
         self.saved_canvas = Some(map.canvas().clone());
         self.saved_boards = Some(boards);
         self.saved_defaults = Some(map.defaults().clone());
-        self.saved_strokes = map.paint_strokes().to_vec();
         self.saved_export = Some(map.export_settings.clone());
         self.saved_brushes = Some(map.brush_settings.clone());
         self.saved_embedded = saved_embedded;
@@ -514,7 +509,7 @@ impl MapFile {
                 saved_canvas: self.saved_canvas.clone(),
                 saved_boards: self.saved_boards.clone(),
                 saved_defaults: self.saved_defaults.clone(),
-                saved_strokes: self.saved_strokes.clone(),
+                dropped_paint: self.dropped_paint,
                 saved_export: self.saved_export.clone(),
                 saved_brushes: self.saved_brushes.clone(),
                 saved_embedded: self.saved_embedded.clone(),
@@ -540,6 +535,12 @@ impl MapFile {
         self.version
     }
 
+    /// Whether the file had paint when it was opened. Paint is no longer supported, so it was
+    /// left out of the Map (ADR 0026).
+    pub fn dropped_paint(&self) -> bool {
+        self.dropped_paint
+    }
+
     /// [`Map::revision`] at the last save or open, to tell whether the Map has unsaved changes.
     pub fn saved_revision(&self) -> u64 {
         self.saved_revision
@@ -560,6 +561,13 @@ pub fn read_canvas(path: impl AsRef<Path>) -> Result<Canvas, FileError> {
     let json: String = read_meta(&conn, "canvas")?
         .ok_or_else(|| FileError::Damaged("the Canvas is missing".into()))?;
     serde_json::from_str(&json).map_err(|err| FileError::Damaged(format!("the Canvas: {err}")))
+}
+
+/// Whether a file's `strokes` meta key holds any paint strokes. Text that isn't a list of
+/// strokes still had some, so it counts.
+fn has_strokes(json: &str) -> bool {
+    serde_json::from_str::<Vec<serde::de::IgnoredAny>>(json)
+        .map_or(true, |strokes| !strokes.is_empty())
 }
 
 /// Writes a file at a temporary path beside `path` with `prepare` and a save, then renames
@@ -598,7 +606,7 @@ fn save_via_temp(
         saved_canvas,
         saved_boards,
         saved_defaults,
-        saved_strokes,
+        dropped_paint,
         saved_export,
         saved_brushes,
         saved_embedded,
@@ -619,7 +627,7 @@ fn save_via_temp(
         saved_canvas,
         saved_boards,
         saved_defaults,
-        saved_strokes,
+        dropped_paint,
         saved_export,
         saved_brushes,
         saved_embedded,

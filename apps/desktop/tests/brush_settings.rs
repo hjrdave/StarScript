@@ -78,10 +78,16 @@ fn a_changed_brush_setting_marks_the_tab_unsaved_and_comes_back_on_open() {
 #[test]
 fn each_tab_keeps_its_own_brush_settings() {
     let mut harness = app();
-    pick(&mut harness, ToolId::Paint);
+    pick(&mut harness, ToolId::WaterBrush);
     harness.get_by_label("Increase Size").click();
     harness.run();
-    let changed = harness.state().editor().paint_settings(false).size;
+    let changed = harness
+        .state()
+        .editor()
+        .map()
+        .brush_settings
+        .water_paint_size;
+    assert_ne!(changed, BrushSettings::default().water_paint_size);
 
     harness.state_mut().new_map(canvas());
     harness.run();
@@ -91,5 +97,13 @@ fn each_tab_keeps_its_own_brush_settings() {
     );
     harness.state_mut().focus_tab(0);
     harness.run();
-    assert_eq!(harness.state().editor().paint_settings(false).size, changed);
+    assert_eq!(
+        harness
+            .state()
+            .editor()
+            .map()
+            .brush_settings
+            .water_paint_size,
+        changed
+    );
 }

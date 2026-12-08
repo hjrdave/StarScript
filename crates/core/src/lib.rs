@@ -22,7 +22,6 @@ pub mod land;
 mod map;
 mod node;
 mod op;
-mod paint;
 mod paste_gaps;
 mod pick;
 mod river;
@@ -37,8 +36,7 @@ pub use background::{Background, BackgroundStyle, BackgroundTexture, WaveMarks};
 pub use brush_settings::{
     BrushSettings, DEFAULT_BRUSH_IRREGULARITY, DEFAULT_BRUSH_SIZE, DEFAULT_LAKE_DETAIL,
     DEFAULT_LAKE_IRREGULARITY, DEFAULT_LAKE_SEED, DEFAULT_SCULPT_IRREGULARITY, DEFAULT_SCULPT_SIZE,
-    DEFAULT_SCULPT_STRENGTH, LandBrushSettings, MIN_SCULPT_STRENGTH, PaintBrushSettings,
-    SculptBrushSettings,
+    DEFAULT_SCULPT_STRENGTH, LandBrushSettings, MIN_SCULPT_STRENGTH, SculptBrushSettings,
 };
 pub use changes::Changes;
 pub use color::{Color, ParseColorError};
@@ -68,10 +66,6 @@ pub use node::{
     Align, FontFace, Group, Halo, Lake, Landmass, Membership, Node, Object, ObjectKind, Stamp,
 };
 pub use op::{Op, OpError, Property};
-pub use paint::{
-    MAX_PAINT_STROKES, MAX_RAW_STROKE_POINTS, MAX_STROKE_POINTS, MAX_STROKE_SIZE, PaintStroke,
-    STROKE_TOLERANCE, StrokeError, erases_any, simplify_path,
-};
 pub use paste_gaps::PasteGaps;
 pub use pick::PickIndex;
 pub use river::{
