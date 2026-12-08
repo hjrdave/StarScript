@@ -12,6 +12,7 @@ use crate::geometry::{MultiPolygon, Point, Polygon};
 mod brush;
 mod hugging_lines;
 mod keep_coast;
+mod lake;
 mod local_cut;
 mod nodes;
 mod sculpt;
@@ -25,6 +26,7 @@ pub use brush::{
     preview_area, simplify_tolerance, stroke_region, water_command,
 };
 pub use hugging_lines::{InkLine, InkPoint, MAX_INK_POINTS, hugging_lines};
+pub use lake::{LakeShape, MAX_LAKE_DETAIL, MAX_LAKE_IRREGULARITY, MIN_LAKE_DETAIL, lake_region};
 pub use nodes::{NodeEditError, delete_nodes, insert_node, move_nodes, signed_area};
 pub use sculpt::{Sculpt, SculptBrush, sculpt_command};
 pub use shore_lines::{DrawnLine, MAX_LINE_ROWS, ShoreLine, hand_drawn, shore_lines};
