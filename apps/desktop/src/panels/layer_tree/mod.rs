@@ -129,8 +129,43 @@ enum Action {
     Link,
     /// Takes the selection out of its Link sets.
     Unlink,
+    /// Makes an empty Group above the active one, from the empty list area's menu.
+    NewGroup,
     FinishRename,
     CancelRename,
+}
+
+/// The right-click menu of the list below the last row (all of it when there are no rows):
+/// New Group. A row keeps its own menu.
+fn empty_area_menu(
+    ui: &egui::Ui,
+    output: &egui::scroll_area::ScrollAreaOutput<()>,
+    actions: &mut Vec<Action>,
+) {
+    let list = output.inner_rect;
+    let rows_bottom = list.top() + output.content_size.y - output.state.clamped_offset().y;
+    let empty = egui::Rect::from_min_max(
+        egui::pos2(list.left(), rows_bottom.max(list.top())),
+        list.max,
+    );
+    if empty.height() <= 0.0 {
+        return;
+    }
+    let response = ui.interact(
+        empty,
+        ui.scope_id().with("layer tree empty area"),
+        egui::Sense::click(),
+    );
+    response.context_menu(|ui| {
+        let mut button = egui::Button::new("New Group");
+        if let Some(shortcut) = crate::menu::shortcut(crate::menu::Command::NewGroup) {
+            button = button.shortcut_text(shortcut.label(cfg!(target_os = "macos")));
+        }
+        if ui.add(button).clicked() {
+            actions.push(Action::NewGroup);
+            ui.close();
+        }
+    });
 }
 
 /// The first selected Group that holds something, if any: deleting it takes its contents too.
@@ -207,11 +242,12 @@ impl LayerTree {
         {
             scroll = scroll.vertical_scroll_offset(index as f32 * ROW_HEIGHT);
         }
-        scroll.show_rows(ui, ROW_HEIGHT, rows.len(), |ui, range| {
+        let output = scroll.show_rows(ui, ROW_HEIGHT, rows.len(), |ui, range| {
             for row in &rows[range] {
                 self.row(ui, editor, *row, filtering, &mut actions);
             }
         });
+        empty_area_menu(ui, &output, &mut actions);
 
         for action in actions {
             match action {
@@ -309,6 +345,9 @@ impl LayerTree {
                 Action::Unlink => {
                     editor.unlink_selection();
                 }
+                Action::NewGroup => {
+                    editor.new_group();
+                }
                 Action::StartRename(id) => {
                     self.renaming = Some((id, node_name(editor.map(), id)));
                 }
@@ -345,7 +384,7 @@ impl LayerTree {
             ui.weak(if filtering {
                 "No Layers match."
             } else {
-                "No Layers yet. Draw on the Map, or use New Group to add a Group."
+                "No Layers yet. Draw on the Map, or right-click here to add a Group."
             });
         }
         rows
