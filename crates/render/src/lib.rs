@@ -20,7 +20,6 @@ mod gpu;
 mod ocean;
 mod offscreen;
 pub mod pack_silhouettes;
-mod paint;
 mod png_writer;
 mod present;
 pub mod profile;

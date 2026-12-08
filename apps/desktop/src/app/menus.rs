@@ -638,7 +638,6 @@ fn edit_shortcuts(
     }
     let river_points = editor.node_edit().is_some() && editor.edited_is_path();
     if tools::uses_brush_size(editor.active_tool)
-        || editor.active_tool == ToolId::Paint
         || editor.active_tool == ToolId::River
         || river_points
     {
@@ -654,10 +653,6 @@ fn edit_shortcuts(
                 starscript_core::MIN_RIVER_WIDTH,
                 starscript_core::MAX_RIVER_WIDTH,
             );
-        } else if editor.active_tool == ToolId::Paint {
-            let erase = editor.paint.erase;
-            let size = &mut editor.paint_settings_mut(erase).size;
-            *size = (*size * step).clamp(*tools::BRUSH_SIZES.start(), *tools::BRUSH_SIZES.end());
         } else if river_points {
             // The selected points of a River being edited widen or narrow.
             if step != 1.0 {

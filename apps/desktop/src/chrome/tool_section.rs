@@ -26,7 +26,6 @@ pub(crate) fn icon(tool: ToolId) -> Icon {
         ToolId::Pan => Icon::Pan,
         ToolId::LandBrush => Icon::LandBrush,
         ToolId::WaterBrush => Icon::LakeBrush,
-        ToolId::Paint => Icon::Paint,
         ToolId::River => Icon::River,
         ToolId::Label => Icon::Label,
         ToolId::Stamp => Icon::Stamp,
@@ -62,11 +61,6 @@ pub(crate) fn tool_header(editor: &Editor, alt: bool) -> ToolHeader {
         } else {
             ("Paint", false)
         }),
-        ToolId::Paint => Some(if alt != editor.paint.erase {
-            ("Erase", true)
-        } else {
-            ("Paint", false)
-        }),
         ToolId::Stamp => Some((
             match editor.scatter.placement {
                 Placement::Land => "Land",
@@ -89,7 +83,6 @@ pub(crate) fn has_settings(tool: ToolId) -> bool {
         tool,
         ToolId::LandBrush
             | ToolId::WaterBrush
-            | ToolId::Paint
             | ToolId::River
             | ToolId::Stamp
             | ToolId::StampEraser
@@ -186,13 +179,6 @@ pub(crate) fn tool_sections(ui: &mut egui::Ui, editor: &mut Editor, alt: bool) {
                 });
             }
         }
-        ToolId::Paint => {
-            paint_mode(ui, editor);
-            let erase = alt != editor.paint.erase;
-            prop_widgets::section(ui, header("brush", "Brush"), |ui| {
-                paint_brush(ui, editor, erase);
-            });
-        }
         ToolId::River => {
             prop_widgets::section(ui, header("river", "Shape"), |ui| river(ui, editor));
         }
@@ -280,68 +266,6 @@ fn mode_control(ui: &mut egui::Ui, editor: &mut Editor, land: bool) {
         );
     });
     ui.add_space(theme::SPACING[2]);
-}
-
-/// The Paint tool's mode as two icon buttons (Paint, Erase), with the hint for getting the
-/// other mode.
-fn paint_mode(ui: &mut egui::Ui, editor: &mut Editor) {
-    ui.add_space(theme::SPACING[2]);
-    ui.horizontal(|ui| {
-        ui.add_space(theme::SPACING[3]);
-        let options = [(Icon::Paint, "Paint", false), (Icon::Eraser, "Erase", true)];
-        let selected = usize::from(editor.paint.erase);
-        if let Some(index) = prop_widgets::mode_buttons(ui, &options, selected) {
-            editor.paint.erase = index == 1;
-        }
-    });
-    ui.horizontal(|ui| {
-        ui.add_space(theme::SPACING[3]);
-        ui.label(
-            egui::RichText::new(format!(
-                "Hold {} to get the other mode.",
-                tools::ERASE_MODIFIER
-            ))
-            .size(theme::CAPTION)
-            .color(theme::palette(ui.ctx()).text_tertiary),
-        );
-    });
-    ui.add_space(theme::SPACING[2]);
-}
-
-/// The Paint brush's colour (not for an eraser, which ignores it), size, softness and opacity.
-fn paint_brush(ui: &mut egui::Ui, editor: &mut Editor, erase: bool) {
-    if !erase {
-        let mut colour = Some(editor.paint_color());
-        let response = prop_widgets::swatch(ui, "Colour", &mut colour, false, Provenance::Plain);
-        if response.edit.changed
-            && let Some(colour) = colour
-        {
-            *editor.paint_color_mut() = colour;
-        }
-    }
-    let size = ScrubSpec::new("Size")
-        .range(*tools::BRUSH_SIZES.start(), *tools::BRUSH_SIZES.end())
-        .slider_max(tools::BRUSH_SIZE_SLIDER_MAX)
-        .logarithmic()
-        .default_value(crate::editor::DEFAULT_BRUSH_SIZE);
-    let settings = editor.paint_settings_mut(erase);
-    prop_widgets::slider(ui, &mut settings.size, &size);
-    let mut softness = settings.softness * 100.0;
-    let spec = ScrubSpec::new("Softness")
-        .range(0.0, 100.0)
-        .unit("%")
-        .default_value(crate::editor::PaintSettings::default().softness * 100.0);
-    if prop_widgets::slider(ui, &mut softness, &spec).changed {
-        settings.softness = softness / 100.0;
-    }
-    let mut opacity = settings.opacity * 100.0;
-    let spec = ScrubSpec::new("Opacity")
-        .range(0.0, 100.0)
-        .unit("%")
-        .default_value(crate::editor::PaintSettings::default().opacity * 100.0);
-    if prop_widgets::slider(ui, &mut opacity, &spec).changed {
-        settings.opacity = opacity / 100.0;
-    }
 }
 
 /// Which Asset of the Variant group each scattered Stamp gets: Random, Cycle or Fixed.

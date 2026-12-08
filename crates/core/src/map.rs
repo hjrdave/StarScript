@@ -19,7 +19,6 @@ use crate::geometry::{Point, Rect};
 use crate::id::Id;
 use crate::label::{LabelStyles, ResolvedLabel};
 use crate::node::{Lake, Landmass, Membership, Node, Object, ObjectKind};
-use crate::paint::{MAX_PAINT_STROKES, PaintStroke, StrokeError};
 use crate::roughness::Roughness;
 use crate::shore::{ShoreKind, ShoreStyle};
 
@@ -364,9 +363,6 @@ pub struct MapView {
     /// The Map-wide defaults.
     #[serde(default)]
     pub defaults: MapDefaults,
-    /// The paint strokes, first drawn lowest. Left out when there are none.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub strokes: Vec<PaintStroke>,
     /// The top-level Groups and Objects, first drawn lowest.
     pub layers: Vec<Subtree>,
     /// The Assets and fonts embedded in the Map.
@@ -397,8 +393,6 @@ pub struct Map {
     pub(crate) primary: Id,
     /// Changed only by [`Op::SetDefaults`](crate::Op::SetDefaults).
     pub(crate) defaults: MapDefaults,
-    /// The paint strokes, first drawn lowest. Changed only by the stroke Ops.
-    pub(crate) strokes: Vec<PaintStroke>,
     /// Changed only by the embed Ops.
     pub(crate) embedded: Embedded,
     /// The last PNG export settings. Not an Op: it is a preference, not map content.
@@ -437,7 +431,6 @@ impl Map {
             }],
             primary: Board::FIRST_ID,
             defaults: MapDefaults::default(),
-            strokes: Vec::new(),
             embedded: Embedded::default(),
             export_settings: ExportSettings::default(),
             brush_settings: BrushSettings::default(),
@@ -495,8 +488,6 @@ impl Map {
         }
         map.primary = primary;
         map.defaults = view.defaults;
-        check_strokes(&view.strokes)?;
-        map.strokes = view.strokes;
         map.embedded = view.embedded;
         map.export_settings = view.export_settings;
         // A file name with a directory in it would let Re-export write outside the folder.
@@ -521,22 +512,11 @@ impl Map {
             boards: self.boards.clone(),
             primary: Some(self.primary),
             defaults: self.defaults.clone(),
-            strokes: self.strokes.clone(),
             layers: self.root.iter().map(|&id| self.subtree(id)).collect(),
             embedded: self.embedded.clone(),
             export_settings: self.export_settings.clone(),
             brush_settings: self.brush_settings.clone(),
         }
-    }
-
-    /// The paint strokes in drawing order, the first drawn lowest.
-    pub fn paint_strokes(&self) -> &[PaintStroke] {
-        &self.strokes
-    }
-
-    /// The paint stroke with id `id`, if it exists.
-    pub fn paint_stroke(&self, id: Id) -> Option<&PaintStroke> {
-        self.strokes.iter().find(|stroke| stroke.id == id)
     }
 
     /// The Assets and fonts embedded in the Map.
@@ -1267,23 +1247,6 @@ fn is_landmass(node: &Node) -> bool {
     matches!(node, Node::Object(object) if matches!(object.kind, ObjectKind::Landmass(_)))
 }
 
-/// Checks the paint strokes of a Map being built: their count, their ids and each stroke.
-fn check_strokes(strokes: &[PaintStroke]) -> Result<(), InvariantError> {
-    if strokes.len() > MAX_PAINT_STROKES {
-        return Err(InvariantError::TooManyStrokes(strokes.len()));
-    }
-    let mut seen = HashSet::new();
-    for stroke in strokes {
-        if !seen.insert(stroke.id) {
-            return Err(InvariantError::DuplicateStroke(stroke.id));
-        }
-        stroke
-            .validate()
-            .map_err(|err| InvariantError::InvalidStroke(stroke.id, err))?;
-    }
-    Ok(())
-}
-
 /// A broken structural rule of the Map tree.
 #[derive(Clone, PartialEq, Debug, Error)]
 pub enum InvariantError {
@@ -1308,15 +1271,6 @@ pub enum InvariantError {
     /// The primary board is not one of the boards.
     #[error("the primary board {0} does not exist")]
     NoPrimaryBoard(Id),
-    /// Two paint strokes share an id.
-    #[error("paint stroke id {0} appears more than once")]
-    DuplicateStroke(Id),
-    /// The Map has more paint strokes than allowed.
-    #[error("the Map has {0} paint strokes; the most is {MAX_PAINT_STROKES}")]
-    TooManyStrokes(usize),
-    /// A paint stroke is not valid.
-    #[error("paint stroke {0} is not valid: {1}")]
-    InvalidStroke(Id, StrokeError),
     /// A board's sides are outside 1 to [`MAX_CANVAS_SIDE`], or its origin is not finite.
     #[error(
         "a board {width} by {height} at {origin:?} is not valid: each side must be 1 to \

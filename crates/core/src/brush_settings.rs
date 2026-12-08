@@ -1,11 +1,10 @@
-//! The brush settings a Map remembers: what each mode of the Land Brush, the Lake Brush and the
-//! Paint tool was last set to. Like the export settings they are a preference kept with the
+//! The brush settings a Map remembers: what each mode of the Land Brush and the Lake Brush was
+//! last set to. Like the export settings they are a preference kept with the
 //! Map, not Map content, and are written outside Commands (ADR 0020).
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::color::Color;
 use crate::extra::Extra;
 use crate::land::{LakeShape, MAX_LAKE_DETAIL, MAX_LAKE_IRREGULARITY, MIN_LAKE_DETAIL};
 
@@ -79,27 +78,9 @@ impl Default for SculptBrushSettings {
     }
 }
 
-/// What one Paint tool mode (Paint or Erase) keeps: the settings a stroke in that mode takes.
-#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
-#[serde(default)]
-pub struct PaintBrushSettings {
-    /// The brush diameter, in Canvas units.
-    pub size: f64,
-    /// How soft the brush edge is, from 0 (hard) to 1.
-    pub softness: f64,
-    /// How strong a stroke is, from 0 to 1.
-    pub opacity: f64,
-}
-
-impl Default for PaintBrushSettings {
-    fn default() -> Self {
-        Self {
-            size: DEFAULT_BRUSH_SIZE,
-            softness: 0.3,
-            opacity: 1.0,
-        }
-    }
-}
+/// The fields the removed Paint tool kept in the brush settings (format 1.21 to 1.32). A file
+/// may still have them; they are dropped when it is read (ADR 0026).
+const PAINT_TOOL_FIELDS: [&str; 3] = ["paint_color", "painting", "erasing"];
 
 /// The settings of every brush mode, saved with the Map. Files saved before they existed get
 /// the defaults, and so does any field a file leaves out.
@@ -124,12 +105,6 @@ pub struct BrushSettings {
     pub water_detail: u32,
     /// The seed the next Lake Brush stroke uses; rolled after each committed stroke.
     pub water_seed: u32,
-    /// The Paint tool's colour. Only its Paint mode uses it.
-    pub paint_color: Color,
-    /// The Paint tool's Paint mode.
-    pub painting: PaintBrushSettings,
-    /// The Paint tool's Erase mode.
-    pub erasing: PaintBrushSettings,
     /// Fields from a newer file format that this version keeps without reading.
     #[serde(flatten)]
     pub extra: Extra,
@@ -147,9 +122,6 @@ impl Default for BrushSettings {
             water_irregularity: DEFAULT_LAKE_IRREGULARITY,
             water_detail: DEFAULT_LAKE_DETAIL,
             water_seed: DEFAULT_LAKE_SEED,
-            paint_color: Color::rgb(0xc2, 0x4d, 0x3a),
-            painting: PaintBrushSettings::default(),
-            erasing: PaintBrushSettings::default(),
             extra: Extra::new(),
         }
     }
@@ -159,6 +131,15 @@ impl BrushSettings {
     /// These are the settings of a Map whose brushes nobody has changed.
     pub(crate) fn is_default(&self) -> bool {
         *self == Self::default()
+    }
+
+    /// These settings without the removed Paint tool's fields, which [`Extra`] would otherwise
+    /// keep and write back.
+    pub(crate) fn without_paint_tool(mut self) -> Self {
+        for field in PAINT_TOOL_FIELDS {
+            self.extra.remove(field);
+        }
+        self
     }
 
     /// The shape the next Lake Brush stroke takes, with Irregularity and Detail kept in range.
@@ -203,7 +184,6 @@ mod tests {
         assert_eq!(settings.land_erase.size, 120.0);
         assert_eq!(settings.land_erase.irregularity, DEFAULT_BRUSH_IRREGULARITY);
         assert_eq!(settings.land_paint, LandBrushSettings::default());
-        assert_eq!(settings.painting, PaintBrushSettings::default());
         assert_eq!(settings.land_raise, SculptBrushSettings::default());
     }
 
@@ -297,6 +277,20 @@ mod tests {
         };
         assert_eq!(flat.lake_shape().irregularity, 0.0);
         assert_eq!(flat.lake_shape().detail, MIN_LAKE_DETAIL);
+    }
+
+    #[test]
+    fn the_paint_tool_fields_are_dropped() {
+        let settings: BrushSettings = serde_json::from_str(
+            r#"{"paint_color":[1,2,3,255],"painting":{"size":9.0},"erasing":{},"pencil":1}"#,
+        )
+        .expect("parses");
+        let settings = settings.without_paint_tool();
+        assert_eq!(settings.extra.len(), 1);
+        assert_eq!(settings.extra["pencil"], 1);
+        let empty: BrushSettings =
+            serde_json::from_str(r#"{"painting":{"size":9.0}}"#).expect("parses");
+        assert!(empty.without_paint_tool().is_default());
     }
 
     #[test]

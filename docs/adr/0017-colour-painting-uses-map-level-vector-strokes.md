@@ -1,6 +1,6 @@
 # Colour painting uses Map-level vector strokes
 
-Status: accepted. Issue #616 asks for a brush that paints colour over a Map, with an eraser. This record covers the model, Commands and file format, which issue #630 builds in `crates/core`. Drawing and the tool follow in two later parts of #616.
+Status: superseded by ADR 0026, which removes paint. Issue #616 asks for a brush that paints colour over a Map, with an eraser. This record covers the model, Commands and file format, which issue #630 builds in `crates/core`. Drawing and the tool follow in two later parts of #616.
 
 ## Decision
 

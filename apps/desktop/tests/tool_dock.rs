@@ -72,12 +72,14 @@ fn s_selects_stamp_and_c_does_not_select_a_tool() {
 }
 
 #[test]
-fn p_selects_the_paint_tool() {
+fn there_is_no_paint_tool_and_p_does_nothing() {
     let mut harness = app(egui::vec2(WIDTH, 800.0));
-    assert_eq!(button_label(ToolId::Paint), "Paint (P)");
+    assert!(harness.query_by_label("Paint (P)").is_none());
+    harness.key_press(egui::Key::V);
+    harness.run();
     harness.key_press(egui::Key::P);
     harness.run();
-    assert_eq!(harness.state().editor().active_tool, ToolId::Paint);
+    assert_eq!(harness.state().editor().active_tool, ToolId::Select);
 }
 
 #[test]
@@ -96,7 +98,7 @@ fn the_crop_button_is_the_canvas_tool_on_a_and_export_region_is_not_in_the_dock(
 }
 
 #[test]
-fn all_ten_tools_show_at_the_minimum_window_size() {
+fn all_nine_tools_show_at_the_minimum_window_size() {
     let harness = app(egui::vec2(1024.0, 640.0));
     for tool in ToolId::ALL {
         assert!(harness.query_by_label(&button_label(tool)).is_some());

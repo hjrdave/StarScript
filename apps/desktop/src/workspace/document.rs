@@ -10,6 +10,10 @@ use uuid::Uuid;
 /// File extension of Map files.
 pub(crate) const EXTENSION: &str = "ssmap";
 
+/// The toast shown after opening a Map saved with paint, which was left out (ADR 0026).
+pub(crate) const DROPPED_PAINT: &str =
+    "This Map had paint, which StarScript no longer supports. It was left out.";
+
 #[derive(Default)]
 pub struct Document {
     file: Option<MapFile>,
@@ -43,6 +47,11 @@ impl Document {
             saved_export: ExportSettings::default(),
             saved_brushes: BrushSettings::default(),
         }
+    }
+
+    /// Whether the file had paint when it was opened, which was left out of the Map.
+    pub fn dropped_paint(&self) -> bool {
+        self.file.as_ref().is_some_and(MapFile::dropped_paint)
     }
 
     /// The open file's save generation, which its Recovery journal records.
