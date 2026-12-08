@@ -1,9 +1,10 @@
 //! The header of a selected Object: "Group › Name" with the lock at the right end, or only the
 //! name for an Object at the top level (ADR 0018). The name appears here once, so no section
-//! under it repeats it.
+//! under it repeats it. Under it, only while a selected Object is off the boards, a warning
+//! that Export leaves it out.
 
 use eframe::egui;
-use starscript_core::{Command, Id, Node};
+use starscript_core::{Command, Id, Membership, Node};
 
 use super::PropertiesPanel;
 use crate::editor::Editor;
@@ -46,6 +47,15 @@ impl PropertiesPanel {
         } else {
             "Pin to Canvas"
         };
+        let off = ids
+            .iter()
+            .filter(|&&id| {
+                matches!(
+                    map.node(id),
+                    Some(Node::Object(object)) if object.membership == Membership::OffCanvas
+                )
+            })
+            .count();
         let mut toggled = false;
         let mut pin_toggled = false;
         ui.horizontal(|ui| {
@@ -92,6 +102,9 @@ impl PropertiesPanel {
                 actions(ui);
             });
         });
+        if off > 0 {
+            off_the_boards(ui, off, ids.len());
+        }
         if toggled {
             let commands = ids
                 .iter()
@@ -115,5 +128,60 @@ impl PropertiesPanel {
             self.live
                 .apply_all(editor, Edit::instant(), pin_label, || commands);
         }
+    }
+}
+
+/// What the warning says when `off` of the `total` selected Objects are off the boards.
+fn off_the_boards_text(off: usize, total: usize) -> String {
+    if total <= 1 {
+        "Off the boards · Not exported".to_owned()
+    } else {
+        format!("{off} of {total} off the boards · Not exported")
+    }
+}
+
+/// The 32 pt warning line under the breadcrumb, on a faint warning tint: a dashed square, then
+/// what is off the boards, in the warning colour. Export draws the Canvas only, so an Object
+/// off the boards is not exported; the tooltip says how to include it.
+fn off_the_boards(ui: &mut egui::Ui, off: usize, total: usize) {
+    const HEIGHT: f32 = 32.0;
+    let palette = theme::palette(ui.ctx());
+    let text = off_the_boards_text(off, total);
+    let (rect, response) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), HEIGHT),
+        egui::Sense::hover(),
+    );
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
+    ui.painter()
+        .rect_filled(rect, 0, palette.warn.gamma_multiply(0.12));
+    let icon = egui::Rect::from_min_size(
+        egui::pos2(
+            rect.left() + theme::SPACING[3],
+            rect.center().y - icons::GRID / 2.0,
+        ),
+        egui::Vec2::splat(icons::GRID),
+    );
+    icons::paint(ui, icon, Icon::SquareDashed, icons::GRID, palette.warn);
+    ui.painter().text(
+        egui::pos2(icon.right() + theme::SPACING[2], rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        &text,
+        egui::FontId::proportional(theme::CAPTION),
+        palette.warn,
+    );
+    response.on_hover_text("Export draws the Canvas only. Drag it onto the Canvas to include it.");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_warning_counts_objects_off_the_boards_when_several_are_selected() {
+        assert_eq!(off_the_boards_text(1, 1), "Off the boards · Not exported");
+        assert_eq!(
+            off_the_boards_text(2, 3),
+            "2 of 3 off the boards · Not exported"
+        );
     }
 }

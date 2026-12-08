@@ -20,8 +20,8 @@ pub use self::color::parse_hex;
 use self::expr::eval_expression;
 pub use self::number::{Handle, MIXED, ScrubSpec, number_field, scrub_field, slider};
 pub use self::swatch::{
-    SwatchChange, SwatchResponse, swatch, swatch_beside_opacity, swatch_field, swatch_shown_as,
-    swatch_unlabelled,
+    SwatchChange, SwatchResponse, swatch, swatch_beside_opacity, swatch_field, swatch_named,
+    swatch_shown_as, swatch_unlabelled,
 };
 use crate::editor::{Editor, GestureId};
 use crate::icons::{self, Icon};
@@ -770,6 +770,66 @@ pub fn preset_pencil(ui: &egui::Ui, image: egui::Rect) {
     ));
     let response = ui.interact(at, id, Sense::hover());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "Customised"));
+}
+
+/// A group of icon buttons on one track, the height of a field (Align, Format): a `bg_field`
+/// track with a subtle border and 28 pt buttons with 16 pt icons. A selected button is raised
+/// with a strong border and a gold icon. `options` are the icon, the name (tooltip and
+/// accessible label) and whether it is selected; each reads as `role` (a radio button for one
+/// choice, a checkbox for independent toggles). Returns the index clicked, if any.
+pub fn icon_group(
+    ui: &mut egui::Ui,
+    options: &[(Icon, &str, bool)],
+    role: egui::Role,
+) -> Option<usize> {
+    const BUTTON: f32 = 28.0;
+    const PAD: f32 = 2.0;
+    let palette = theme::palette(ui.ctx());
+    let height = metrics::FIELD[0];
+    let size = Vec2::new(BUTTON * options.len() as f32 + 2.0 * PAD, height);
+    let (track, _) = ui.allocate_exact_size(size, Sense::hover());
+    ui.painter().rect(
+        track,
+        theme::RADIUS_BUTTON,
+        palette.bg_field,
+        Stroke::new(1.0, palette.border_subtle),
+        StrokeKind::Inside,
+    );
+    let mut clicked = None;
+    for (index, &(icon, name, on)) in options.iter().enumerate() {
+        let rect = egui::Rect::from_min_size(
+            egui::pos2(
+                track.left() + PAD + BUTTON * index as f32,
+                track.top() + PAD,
+            ),
+            Vec2::new(BUTTON, height - 2.0 * PAD),
+        );
+        let response = ui.interact(
+            rect,
+            ui.scope_id().with(("icon group", name)),
+            Sense::click(),
+        );
+        response.widget_info(|| egui::WidgetInfo::selected(role, ui.is_enabled(), on, name));
+        let tint = if on {
+            ui.painter().rect(
+                rect,
+                theme::RADIUS_FIELD,
+                palette.bg_raised,
+                Stroke::new(1.0, palette.border_strong),
+                StrokeKind::Inside,
+            );
+            palette.gold
+        } else if response.hovered() {
+            palette.text_primary
+        } else {
+            palette.text_secondary
+        };
+        icons::paint(ui, rect, icon, icons::GRID, tint);
+        if response.on_hover_text(name).clicked() {
+            clicked = Some(index);
+        }
+    }
+    clicked
 }
 
 /// A mode control of icon-only buttons side by side, evenly spaced (Paint, Paint Lasso, Erase).

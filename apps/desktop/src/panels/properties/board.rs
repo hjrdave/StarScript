@@ -1,14 +1,12 @@
 //! The Art boards panel's settings for the selected row, the Canvas or an Art board: its name,
 //! size, place and background, and making it the Canvas, duplicating, deleting or moving it.
-//! Also the Objects' Board row.
 
 use eframe::egui;
-use starscript_core::{Command, DistanceUnit, Id, Map, Membership, Node};
+use starscript_core::{Command, DistanceUnit, Id};
 
 use super::{
     PropertiesPanel,
     map::{background_command, merge_edits, resize},
-    row,
 };
 use crate::board_list::BoardList;
 use crate::editor::Editor;
@@ -149,68 +147,6 @@ impl PropertiesPanel {
         });
     }
 
-    /// For the selected Objects: which board they belong to, and a way to move them to
-    /// another, to the Canvas, or off the boards. One Undo step. Nothing for a selection that
-    /// is not all Objects.
-    pub(super) fn membership_row(&mut self, ui: &mut egui::Ui, editor: &mut Editor, above: bool) {
-        let ids: Vec<Id> = editor.selection().to_vec();
-        let memberships: Vec<Membership> = ids
-            .iter()
-            .filter_map(|&id| match editor.map().node(id) {
-                Some(Node::Object(object)) => Some(object.membership),
-                _ => None,
-            })
-            .collect();
-        if ids.is_empty() || memberships.len() != ids.len() {
-            return;
-        }
-        let map = editor.map();
-        let same = memberships.iter().all(|m| *m == memberships[0]);
-        let shown = if same {
-            membership_name(map, memberships[0])
-        } else {
-            "Mixed".to_owned()
-        };
-        let mut options = vec![Membership::Canvas];
-        options.extend(
-            map.boards()
-                .iter()
-                .filter(|board| board.id != map.primary_board())
-                .map(|board| Membership::Board(board.id)),
-        );
-        options.push(Membership::OffCanvas);
-        let names: Vec<String> = options.iter().map(|&m| membership_name(map, m)).collect();
-        let mut chosen = None;
-        let combo = |ui: &mut egui::Ui| {
-            let mut picker = egui::ComboBox::from_id_salt("object board");
-            if above {
-                // Full width, with the name above it.
-                picker = picker.width(ui.available_width());
-            }
-            picker
-                .selected_text(shown)
-                .show_ui(ui, |ui| {
-                    for (option, name) in options.iter().zip(&names) {
-                        let current = same && memberships[0] == *option;
-                        if ui.selectable_label(current, name).clicked() && !current {
-                            chosen = Some(*option);
-                        }
-                    }
-                })
-                .response
-                // The row's name is painted, so the combo carries it for screen readers.
-                .accessible_name("Board");
-        };
-        if above {
-            prop_widgets::named_above(ui, "Board", Provenance::Plain, combo);
-        } else {
-            row(ui, "Board", combo);
-        }
-        if let Some(membership) = chosen {
-            let _ = editor.run(Command::SetMembership { ids, membership });
-        }
-    }
-
     /// The board's name; empty goes back to the default "Art board N". Committed when the
     /// field loses focus. The Canvas's name is shown but can't be edited.
     fn board_name(
@@ -265,16 +201,5 @@ impl PropertiesPanel {
                 let _ = editor.run(Command::RenameBoard { id, name });
             }
         }
-    }
-}
-
-/// What a membership is called in lists: the board's name, "Canvas", or "Off the boards".
-fn membership_name(map: &Map, membership: Membership) -> String {
-    match membership {
-        Membership::Canvas => "Canvas".to_owned(),
-        Membership::OffCanvas => "Off the boards".to_owned(),
-        Membership::Board(id) => map
-            .board_label(id)
-            .unwrap_or_else(|| "Unknown board".to_owned()),
     }
 }

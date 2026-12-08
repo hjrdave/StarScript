@@ -236,12 +236,18 @@ fn compact_parts(
         StrokeKind::Inside,
     );
     let colour = palette.text_tertiary;
+    // A word names the field, so it reads like a label: gold where it overrides a default.
+    let word_colour = match (ui.is_enabled(), spec.provenance) {
+        (false, _) => palette.text_tertiary,
+        (_, Provenance::Overridden) => palette.gold_text,
+        _ => palette.text_secondary,
+    };
     // A word takes the room it needs, with a little before and after; a letter or glyph a slot.
     let word = match glyph {
         Handle::Word(text) => Some(ui.painter().layout_no_wrap(
             text.to_owned(),
             egui::FontId::proportional(theme::BODY),
-            colour,
+            word_colour,
         )),
         _ => None,
     };
@@ -261,7 +267,7 @@ fn compact_parts(
                     handle_rect.left() + 6.0,
                     handle_rect.center().y - galley.size().y / 2.0,
                 );
-                ui.painter().galley(pos, galley, colour);
+                ui.painter().galley(pos, galley, word_colour);
             }
         }
         Handle::Text(text) => {

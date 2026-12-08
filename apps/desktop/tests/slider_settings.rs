@@ -160,7 +160,6 @@ fn each_label_field_is_one_named_undo_step_per_scrub() {
         ("Size", "Change Label Size", 40.0),
         ("Letter spacing", "Change Label Letter Spacing", 40.0),
         ("Line height", "Change Label Line Height", 40.0),
-        ("Halo", "Change Label Halo", 40.0),
         // Opacity starts at 100%, so it can only be dragged down.
         ("Opacity", "Change Label Opacity", -40.0),
         ("Arch", "Change Label Arch", 40.0),
@@ -186,6 +185,23 @@ fn each_label_field_is_one_named_undo_step_per_scrub() {
             "{label}"
         );
     }
+}
+
+#[test]
+fn the_halo_size_is_one_named_undo_step_per_scrub_once_halo_is_on() {
+    let (mut harness, id) = label_app();
+    harness
+        .get_by_role_and_label(Role::CheckBox, "Halo")
+        .click();
+    harness.run();
+    assert_eq!(undo_label(&harness).as_deref(), Some("Change Label Halo"));
+    let before = harness.state().editor().label(id).cloned().unwrap();
+    scrub(&mut harness, "Halo", 40.0);
+    assert_ne!(harness.state().editor().label(id).cloned().unwrap(), before);
+    assert_eq!(undo_label(&harness).as_deref(), Some("Change Label Halo"));
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
+    harness.run();
+    assert_eq!(harness.state().editor().label(id).cloned().unwrap(), before);
 }
 
 #[test]

@@ -72,6 +72,27 @@ pub fn swatch_field(
     swatch_row(ui, label, label, Column::None, colour, optional, provenance)
 }
 
+/// [`swatch_field`] with `name` ("Fill") inside the box before the chip, as a compact number
+/// field carries its name, in the provenance's colour. `label` stays the accessible name.
+pub fn swatch_named(
+    ui: &mut egui::Ui,
+    label: &str,
+    name: &str,
+    colour: &mut Option<Color>,
+    optional: bool,
+    provenance: Provenance,
+) -> SwatchResponse {
+    swatch_row(
+        ui,
+        label,
+        name,
+        Column::Inside,
+        colour,
+        optional,
+        provenance,
+    )
+}
+
 /// [`swatch_field`] for a colour whose opacity has a field of its own beside it: the box shows
 /// the hex alone, not the opacity again.
 pub fn swatch_beside_opacity(
@@ -102,6 +123,8 @@ enum Column {
     None,
     /// As `None`, and the box leaves out the opacity, which a field beside it shows.
     NoneBesideOpacity,
+    /// No label column: the shown name is painted inside the box, before the chip.
+    Inside,
 }
 
 /// [`swatch`] under the row that chose it (Colour: Tint): the label column stays empty and
@@ -137,7 +160,10 @@ fn swatch_row(
     let enabled = ui.is_enabled();
     let response = ui
         .horizontal(|ui| {
-            if !matches!(column, Column::None | Column::NoneBesideOpacity) {
+            if !matches!(
+                column,
+                Column::None | Column::NoneBesideOpacity | Column::Inside
+            ) {
                 let (label_rect, _) = ui.allocate_exact_size(
                     Vec2::new(LABEL_COLUMN, metrics::FIELD[0]),
                     Sense::hover(),
@@ -161,7 +187,16 @@ fn swatch_row(
                 info
             });
             let alpha = column != Column::NoneBesideOpacity;
-            paint_closed(ui, rect, *colour, enabled, response.hovered(), alpha);
+            let name = (column == Column::Inside).then(|| {
+                let palette = theme::palette(ui.ctx());
+                let tint = match (enabled, provenance) {
+                    (false, _) => palette.text_tertiary,
+                    (_, Provenance::Overridden) => palette.gold_text,
+                    _ => palette.text_secondary,
+                };
+                (shown, tint)
+            });
+            paint_closed(ui, rect, *colour, enabled, response.hovered(), alpha, name);
             if trailing(ui, label, provenance) {
                 edit.reset = true;
             }
@@ -223,7 +258,8 @@ fn spoken(colour: Color) -> String {
 
 /// The closed field: the height, border and corners of the other fields, with the swatch and hex
 /// inside and a translucent colour's opacity muted at the right edge.
-/// The closed field: the chip, the hex and, with `alpha`, the opacity of a translucent colour.
+/// The closed field: `name` (painted in its colour) when it has one, the chip, the hex and,
+/// with `alpha`, the opacity of a translucent colour.
 fn paint_closed(
     ui: &egui::Ui,
     rect: egui::Rect,
@@ -231,6 +267,7 @@ fn paint_closed(
     enabled: bool,
     hot: bool,
     alpha: bool,
+    name: Option<(&str, Color32)>,
 ) {
     let palette = theme::palette(ui.ctx());
     let outline = if hot && enabled {
@@ -245,9 +282,20 @@ fn paint_closed(
         Stroke::new(1.0, outline),
         StrokeKind::Inside,
     );
+    let mut left = rect.left() + 4.0;
+    if let Some((name, tint)) = name {
+        let word = ui.painter().text(
+            egui::pos2(rect.left() + 6.0, rect.center().y),
+            egui::Align2::LEFT_CENTER,
+            name,
+            egui::FontId::proportional(theme::BODY),
+            tint,
+        );
+        left = word.right() + 6.0;
+    }
     let side = rect.height() - 8.0;
     let chip = egui::Rect::from_min_size(
-        egui::pos2(rect.left() + 4.0, rect.center().y - side / 2.0),
+        egui::pos2(left, rect.center().y - side / 2.0),
         Vec2::splat(side),
     );
     paint_chip(ui, chip, colour, palette);

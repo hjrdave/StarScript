@@ -1236,67 +1236,69 @@ fn the_stamp_section_names_the_chosen_asset_and_asks_for_the_assets_section() {
     assert!(!harness.state_mut().panel.take_open_assets());
 }
 
-#[test]
-fn the_board_row_moves_selected_objects_between_boards_in_one_undo_step() {
-    use starscript_core::Membership;
-    let (mut fixture, _, island) = fixture();
-    let board = fixture.editor.new_art_board().unwrap();
-    fixture.editor.select_board(None);
-    fixture.editor.select(vec![island]);
-    let member = |fixture: &Fixture| match fixture.editor.map().node(island) {
-        Some(Node::Object(object)) => object.membership,
-        _ => panic!("an Object"),
-    };
-    let mut harness = harness(fixture);
-    open_tab(&mut harness, "Shape");
-    assert_eq!(member(harness.state()), Membership::Canvas);
-    board_combo(&harness).click();
-    harness.run();
-    harness.get_by_label("Art board 1").click();
-    harness.run();
-    assert_eq!(member(harness.state()), Membership::Board(board));
-    assert_eq!(
-        harness.state().editor.undo_label(),
-        Some("Move On or Off Canvas")
-    );
-
-    board_combo(&harness).click();
-    harness.run();
-    harness.get_by_label("Off the boards").click();
-    harness.run();
-    assert_eq!(member(harness.state()), Membership::OffCanvas);
-    harness.state_mut().editor.undo();
-    assert_eq!(member(harness.state()), Membership::Board(board));
-}
-
-#[test]
-fn the_board_row_says_mixed_for_objects_on_different_boards() {
-    use starscript_core::Membership;
-    let (mut fixture, group, island) = fixture();
-    let board = fixture.editor.new_art_board().unwrap();
-    let lake = Id::new();
-    fixture
-        .editor
-        .run(Command::CreateLake {
-            id: lake,
-            parent: Some(group),
-            index: None,
-            geometry: square(50.0, 10.0),
-            fill: None,
-        })
-        .unwrap();
+/// Moves `ids` off the boards.
+fn move_off_the_boards(fixture: &mut Fixture, ids: Vec<Id>) {
     fixture
         .editor
         .run(Command::SetMembership {
-            ids: vec![lake],
-            membership: Membership::Board(board),
+            ids,
+            membership: starscript_core::Membership::OffCanvas,
         })
-        .unwrap();
-    fixture.editor.select_board(None);
+        .expect("the Objects move off the boards");
+}
+
+#[test]
+fn an_object_off_the_boards_shows_the_warning_and_no_board_row() {
+    let (mut fixture, group, island) = fixture();
+    install_test_pack(&mut fixture.editor, false);
+    let stamp = add_stamp(&mut fixture, group, 10.0);
+    let label = Id::new();
+    fixture
+        .editor
+        .run(Command::CreateLabel {
+            id: label,
+            parent: Some(group),
+            index: None,
+            label: Box::new(Label {
+                text: "Hello".to_owned(),
+                ..Label::default()
+            }),
+        })
+        .expect("a Label is made");
+    fixture.editor.select(vec![island]);
+    let mut harness = harness(fixture);
+    // On the Canvas: no warning.
+    for id in [island, stamp, label] {
+        harness.state_mut().editor.select(vec![id]);
+        harness.run();
+        assert_no_board_row(&harness);
+    }
+    move_off_the_boards(harness.state_mut(), vec![island, stamp, label]);
+    for id in [island, stamp, label] {
+        harness.state_mut().editor.select(vec![id]);
+        harness.run();
+        let warning = harness.get_by_label("Off the boards · Not exported");
+        assert_eq!(
+            warning.accesskit_node().role(),
+            egui::accesskit::Role::Label
+        );
+        assert!(harness.query_by_label("Board").is_none());
+    }
+    harness.state_mut().editor.select(vec![island]);
+    harness.run();
+    open_tab(&mut harness, "Shape");
+    harness.get_by_label_contains("Not exported");
+    assert!(harness.query_by_label("Board").is_none());
+}
+
+#[test]
+fn the_warning_counts_the_objects_off_the_boards_in_a_selection() {
+    let (mut fixture, group, island) = fixture();
+    let lake = add_lake(&mut fixture, group);
+    move_off_the_boards(&mut fixture, vec![lake]);
     fixture.editor.select(vec![island, lake]);
     let harness = harness(fixture);
-    let combo = board_combo(&harness);
-    assert_eq!(combo.accesskit_node().value().as_deref(), Some("Mixed"));
+    harness.get_by_label("1 of 2 off the boards · Not exported");
 }
 
 #[test]
@@ -1529,9 +1531,10 @@ fn the_summary_counts_each_kind() {
     assert_eq!(selection_summary(map, &[]), "");
 }
 
-/// The Board row's combo: the one that is not the Shore preset picker.
-fn board_combo<'a>(harness: &'a Harness<'static, Fixture>) -> egui_kittest::Node<'a> {
-    harness.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Board")
+/// No Object panel has a Board row, and nothing on the Canvas is warned about.
+fn assert_no_board_row(harness: &Harness<'static, Fixture>) {
+    assert!(harness.query_by_label("Board").is_none());
+    assert!(harness.query_by_label_contains("Not exported").is_none());
 }
 
 /// Clicks the Shore preset `name` in the preset row.
@@ -1601,7 +1604,7 @@ fn a_landmass_opens_on_the_shore_tab_and_each_tab_holds_its_settings() {
     for label in ["Roughness", "Amount", "Combine", "Union"] {
         harness.get_by_label(label);
     }
-    board_combo(&harness);
+    assert_no_board_row(&harness);
     assert!(harness.query_by_label("Fill colour").is_none());
     assert!(harness.query_by_label("Outline width").is_none());
 }
@@ -1636,7 +1639,7 @@ fn a_lake_has_the_same_tabs_and_its_shape_tab_has_no_combine() {
     for label in ["Roughness", "Amount"] {
         harness.get_by_label(label);
     }
-    board_combo(&harness);
+    assert_no_board_row(&harness);
     for label in ["Combine", "Union", "Subtract", "Split Apart"] {
         assert!(harness.query_by_label(label).is_none(), "{label}");
     }
@@ -1651,7 +1654,7 @@ fn a_multi_selection_and_a_river_have_no_tabs() {
     for label in ["Roughness", "Shore style", "Combine"] {
         harness.get_by_label(label);
     }
-    board_combo(&harness);
+    assert_no_board_row(&harness);
     assert!(harness.query_by_label("Shape").is_none());
 
     let river = Id::new();
@@ -2206,7 +2209,7 @@ fn a_selected_stamp_shows_the_header_transform_and_appearance_only() {
     ] {
         assert!(harness.query_by_label(label).is_some(), "{label}");
     }
-    board_combo(&harness);
+    assert_no_board_row(&harness);
     // The old fields are gone: the lock is an icon and the colours hide until chosen.
     for label in [
         "Locked",
@@ -2334,7 +2337,7 @@ fn a_selected_landmass_has_a_lock_in_its_header_and_no_locked_checkbox() {
 }
 
 #[test]
-fn a_labels_halo_colour_always_shows_and_overrides_can_be_reset_from_the_header() {
+fn a_labels_halo_is_off_without_a_width_and_overrides_can_be_reset_from_the_header() {
     let (mut fixture, group, _) = fixture();
     let id = Id::new();
     fixture
@@ -2364,9 +2367,13 @@ fn a_labels_halo_colour_always_shows_and_overrides_can_be_reset_from_the_header(
         assert!(harness.query_by_label(label).is_some(), "{label}");
     }
     assert!(harness.query_by_label("Locked").is_none());
-    // The halo's colour sits beside its size even while the halo has none, so the row keeps
-    // its shape when a size is typed.
-    harness.get_by_label("Halo colour");
+    // The halo has no width, so Halo is off and its size and colour are hidden.
+    let halo = harness.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Halo");
+    assert_eq!(
+        halo.accesskit_node().toggled(),
+        Some(egui::accesskit::Toggled::False)
+    );
+    assert!(harness.query_by_label("Halo colour").is_none());
 
     // One field is overridden, so the header offers the reset and says so.
     harness.get_by_label("Reset overrides").click();
@@ -2460,47 +2467,6 @@ fn update_style_is_disabled_on_a_locked_label() {
     button.click();
     harness.run();
     assert_eq!(harness.state().editor.map().label_styles(), &styles);
-}
-
-#[test]
-fn a_labels_board_is_a_full_width_field_in_its_appearance_section() {
-    use starscript_core::Membership;
-    let (mut fixture, group, _) = fixture();
-    let board = fixture.editor.new_art_board().unwrap();
-    let id = Id::new();
-    fixture
-        .editor
-        .run(Command::CreateLabel {
-            id,
-            parent: Some(group),
-            index: None,
-            label: Box::new(Label {
-                text: "Hello".to_owned(),
-                ..Label::default()
-            }),
-        })
-        .unwrap();
-    fixture.editor.select_board(None);
-    fixture.editor.select(vec![id]);
-    let mut harness = narrow_harness(fixture, 260.0, |ui, f| f.panel.show(ui, &mut f.editor));
-    // The Board field spans the panel, not a default width.
-    let combo = harness.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Board");
-    assert_eq!(combo.accesskit_node().value().as_deref(), Some("Canvas"));
-    let rect = combo.rect();
-    assert!(rect.width() > 200.0, "{rect:?}");
-    assert!(rect.right() <= 260.0, "{rect:?}");
-    // Only one, the combo itself: the generic row under the sections is not drawn for a Label.
-    assert_eq!(harness.query_all_by_label("Board").count(), 1);
-
-    combo.click();
-    harness.run();
-    harness.get_by_label("Art board 1").click();
-    harness.run();
-    let member = match harness.state().editor.map().node(id) {
-        Some(Node::Object(object)) => object.membership,
-        _ => panic!("an Object"),
-    };
-    assert_eq!(member, Membership::Board(board));
 }
 
 fn pinned(harness: &Harness<'_, Fixture>, id: Id) -> bool {
@@ -2979,8 +2945,8 @@ fn the_label_panel_groups_its_fields_into_divider_sections() {
         .expect("a Label is made");
     fixture.editor.select(vec![id]);
     let mut harness = harness(fixture);
-    // "Fill" and "Halo" also name a field, so a section may match more than one node.
-    for section in ["Text", "Typography", "Fill", "Halo", "Appearance"] {
+    // Fill and Halo share the Colour section.
+    for section in ["Text", "Typography", "Colour", "Appearance"] {
         assert!(
             harness.query_all_by_label(section).next().is_some(),
             "{section}"
@@ -3820,4 +3786,166 @@ fn several_landmasses_from_different_presets_say_mixed_and_reset_each_section_to
         editor.map().shore(other).unwrap().ripples,
         edited_inked().ripples
     );
+}
+
+/// A Map with a second Label style, "Town", and a Label following the default style; the
+/// Label is selected.
+fn label_with_two_styles() -> (Fixture, Id, Id) {
+    let (mut fixture, group, _) = fixture();
+    let town = Id::new();
+    let mut style = starscript_core::LabelStyle::new(town, "Town");
+    style.size = 20.0;
+    fixture
+        .editor
+        .run(Command::CreateLabelStyle { style })
+        .expect("the style is added");
+    let id = Id::new();
+    fixture
+        .editor
+        .run(Command::CreateLabel {
+            id,
+            parent: Some(group),
+            index: None,
+            label: Box::new(Label {
+                text: "Hello".to_owned(),
+                ..Label::default()
+            }),
+        })
+        .expect("a Label is made");
+    fixture.editor.select(vec![id]);
+    (fixture, id, town)
+}
+
+#[test]
+fn the_style_card_opens_the_style_picker_and_picking_restyles_the_label() {
+    let (fixture, id, town) = label_with_two_styles();
+    let mut harness = harness(fixture);
+    let card = harness.get_by_role_and_label(egui::accesskit::Role::Button, "Style");
+    assert_eq!(card.accesskit_node().value().as_deref(), Some("Default"));
+    assert!(harness.query_by_label("Town").is_none());
+    card.click();
+    harness.run();
+    // The current style is ticked.
+    let current = harness.get_by_role_and_label(egui::accesskit::Role::Button, "Default");
+    assert_eq!(
+        current.accesskit_node().toggled(),
+        Some(egui::accesskit::Toggled::True)
+    );
+    harness.get_by_label("Town").click();
+    harness.run();
+    harness.run();
+    assert_eq!(
+        harness.state().editor.label(id).expect("a Label").style,
+        town
+    );
+    // Picking closed the list.
+    assert!(harness.query_by_label("Town").is_none());
+    let card = harness.get_by_role_and_label(egui::accesskit::Role::Button, "Style");
+    assert_eq!(card.accesskit_node().value().as_deref(), Some("Town"));
+
+    // The ⇄ button opens it too.
+    harness.get_by_label("Change style").click();
+    harness.run();
+    harness.get_by_label("Default");
+}
+
+#[test]
+fn the_font_card_opens_the_font_picker_and_picking_sets_the_font() {
+    let (fixture, id, _) = label_with_two_styles();
+    let mut harness = harness(fixture);
+    let card = harness.get_by_role_and_label(egui::accesskit::Role::Button, "Font");
+    let family = card.accesskit_node().value().expect("the family");
+    let other = starscript_fonts::LABEL_FAMILIES
+        .iter()
+        .find(|&&f| f != family)
+        .expect("another family");
+    harness.get_by_label("Replace font").click();
+    harness.run();
+    for name in starscript_fonts::LABEL_FAMILIES {
+        harness.get_by_role_and_label(egui::accesskit::Role::Button, name);
+    }
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::Button, other)
+        .click();
+    harness.run();
+    harness.run();
+    let label = harness.state().editor.label(id).expect("a Label").clone();
+    assert_eq!(label.font.map(|f| f.family).as_deref(), Some(*other));
+    // An override: the card offers to reset it.
+    harness.get_by_label("Reset Font").click();
+    harness.run();
+    assert_eq!(
+        harness.state().editor.label(id).expect("a Label").font,
+        None
+    );
+}
+
+#[test]
+fn the_style_card_shows_the_pencil_once_a_field_is_overridden() {
+    let (fixture, id, _) = label_with_two_styles();
+    let mut harness = harness(fixture);
+    assert!(harness.query_by_label("Customised").is_none());
+    let label = harness.state().editor.label(id).expect("a Label").clone();
+    harness
+        .state_mut()
+        .editor
+        .run(Command::SetLabel {
+            id,
+            label: Box::new(Label {
+                size: Some(99.0),
+                opacity: Some(0.5),
+                ..label
+            }),
+        })
+        .expect("the Label is edited");
+    harness.run();
+    harness.get_by_label("Customised");
+    assert_eq!(
+        super::label::override_count(harness.state().editor.label(id).expect("a Label")),
+        2
+    );
+    harness.get_by_label("Reset overrides").click();
+    harness.run();
+    assert!(harness.query_by_label("Customised").is_none());
+}
+
+#[test]
+fn the_halo_checkbox_turns_the_halo_on_and_off_as_one_undo_step_each() {
+    let (fixture, id, _) = label_with_two_styles();
+    let mut harness = harness(fixture);
+    let width = |harness: &Harness<'_, Fixture>| {
+        harness
+            .state()
+            .editor
+            .map()
+            .resolved_label(id)
+            .expect("a Label")
+            .halo
+            .width
+    };
+    assert_eq!(width(&harness), 0.0);
+    let checkbox = |harness: &Harness<'static, Fixture>| {
+        harness
+            .get_by_role_and_label(egui::accesskit::Role::CheckBox, "Halo")
+            .click();
+    };
+    checkbox(&harness);
+    harness.run();
+    // The default style has no halo, so it gets 2 u.
+    assert_eq!(width(&harness), 2.0);
+    assert_eq!(
+        harness.state().editor.undo_label(),
+        Some("Change Label Halo")
+    );
+    harness.get_by_label("Halo colour");
+    checkbox(&harness);
+    harness.run();
+    assert_eq!(width(&harness), 0.0);
+    assert!(harness.query_by_label("Halo colour").is_none());
+    harness.state_mut().editor.undo();
+    harness.run();
+    assert_eq!(width(&harness), 2.0);
+    harness.state_mut().editor.undo();
+    harness.run();
+    assert_eq!(width(&harness), 0.0);
 }
