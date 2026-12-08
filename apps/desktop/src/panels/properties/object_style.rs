@@ -76,7 +76,7 @@ impl PropertiesPanel {
     ) {
         if edit.reset {
             if let Some(reset) = group.reset.clone() {
-                let _ = editor.run(reset);
+                prop_widgets::run_or_draft(editor, reset);
             }
             return;
         }
