@@ -37,6 +37,46 @@ pub(super) struct SculptDrag {
     pub(super) preview: Option<(usize, MultiPolygon)>,
 }
 
+/// The Lake the next Lake Brush click would paint, centred on the Canvas origin, and what it
+/// was traced with: the cursor shows it until the brush, its settings or the seed change.
+pub(super) struct LakeCursor {
+    radius: f64,
+    tolerance: f64,
+    shape: land::LakeShape,
+    region: MultiPolygon,
+}
+
+/// How closely a stroke of `radius` is traced at the view's zoom: the cursor's Lake and the
+/// stroke's both use it, so the cursor shows what a click commits.
+fn stroke_tolerance(radius: f64, view: &View) -> f64 {
+    land::simplify_tolerance(radius, 1.0 / view.zoom)
+}
+
+/// The Lake a Lake Brush click at the Canvas origin would paint, traced again only when the
+/// brush size, zoom, Irregularity, Detail or seed has changed since `cache` was filled.
+pub(super) fn next_lake<'a>(
+    cache: &'a mut Option<LakeCursor>,
+    editor: &Editor,
+    view: &View,
+) -> &'a MultiPolygon {
+    let radius = editor.brush_size_of(ToolId::WaterBrush, false) / 2.0;
+    let tolerance = stroke_tolerance(radius, view);
+    let shape = editor.map().brush_settings.lake_shape();
+    let stale = cache
+        .as_ref()
+        .is_none_or(|c| c.radius != radius || c.tolerance != tolerance || c.shape != shape);
+    if stale {
+        *cache = None;
+    }
+    let cursor = cache.get_or_insert_with(|| LakeCursor {
+        radius,
+        tolerance,
+        shape,
+        region: land::lake_region(&[[0.0, 0.0]], radius, tolerance, shape),
+    });
+    &cursor.region
+}
+
 /// Paint land by dragging, or erase with the erase modifier held. Each stroke is one Undo
 /// step, made on release; Escape drops a stroke in progress. The brush rules (what merges,
 /// what is created, what is erased) live in [`land::brush_command`], or with `water`, in
@@ -100,7 +140,7 @@ pub(super) fn land_brush(
         }
     }
 
-    let tolerance = land::simplify_tolerance(radius, 1.0 / view.zoom);
+    let tolerance = stroke_tolerance(radius, view);
     // Irregularity is the Land Brush's; the Lake Brush erases round strokes.
     let irregularity = if water {
         0.0
@@ -218,12 +258,13 @@ fn seed_at(start: Point) -> u32 {
     (bits ^ (bits >> 32)) as u32
 }
 
-/// Draws the brush's outline under the pointer, and the area a stroke in progress covers.
+/// Draws the brush's outline under the pointer, and the area a stroke in progress covers. The
+/// Lake Brush, painting, shows the Lake its next click makes instead of a ring.
 pub(super) fn paint_brush(
     painter: &egui::Painter,
     editor: &Editor,
     view: &View,
-    state: &ToolState,
+    state: &mut ToolState,
     origin: egui::Pos2,
     hover: Option<egui::Pos2>,
     ppp: f64,
@@ -258,24 +299,45 @@ pub(super) fn paint_brush(
     };
     if let Some((_, preview)) = preview {
         let to_screen = |p: Point| crate::handles::to_screen(view, origin, ppp, p);
-        painter.add(egui::Shape::mesh(region_mesh(preview, fill, to_screen)));
-        // A thin guide that follows the rough edge without hiding it.
-        let guide = egui::Stroke::new(1.0, line.gamma_multiply(0.7));
-        for ring in preview.0.iter().flat_map(|polygon| polygon.rings()) {
-            let mut points: Vec<egui::Pos2> = ring.iter().map(|&p| to_screen(p)).collect();
-            if let Some(&first) = points.first() {
-                points.push(first);
-            }
-            painter.add(egui::Shape::line(points, guide));
-        }
+        paint_region(painter, preview, fill, line, to_screen);
     }
+    let shows_lake = editor.active_tool == ToolId::WaterBrush && !erasing && state.stroke.is_none();
     if let Some(pos) = hover {
+        if shows_lake {
+            // The Lake centred on the pointer, where a click there would put it.
+            let scale = view.zoom / ppp;
+            let to_screen =
+                |p: Point| pos + egui::vec2((p[0] * scale) as f32, (p[1] * scale) as f32);
+            let lake = next_lake(&mut state.lake_cursor, editor, view);
+            paint_region(painter, lake, fill, line, to_screen);
+            return;
+        }
         let radius = (radius * view.zoom / ppp) as f32;
         if sculpting {
             sculpt_ring(painter, pos, radius, erasing);
         } else {
             brush_ring(painter, pos, radius);
         }
+    }
+}
+
+/// A region filled with `fill`, with a thin guide in `line` that follows its edge without
+/// hiding it.
+fn paint_region(
+    painter: &egui::Painter,
+    region: &MultiPolygon,
+    fill: egui::Color32,
+    line: egui::Color32,
+    to_screen: impl Fn(Point) -> egui::Pos2,
+) {
+    painter.add(egui::Shape::mesh(region_mesh(region, fill, &to_screen)));
+    let guide = egui::Stroke::new(1.0, line.gamma_multiply(0.7));
+    for ring in region.0.iter().flat_map(|polygon| polygon.rings()) {
+        let mut points: Vec<egui::Pos2> = ring.iter().map(|&p| to_screen(p)).collect();
+        if let Some(&first) = points.first() {
+            points.push(first);
+        }
+        painter.add(egui::Shape::line(points, guide));
     }
 }
 
@@ -670,6 +732,54 @@ mod tests {
         );
         assert_eq!(lakes(&editor), vec![expected]);
         assert_ne!(editor.map().brush_settings.lake_shape().seed, shape.seed);
+    }
+
+    #[test]
+    fn the_lake_brush_cursor_shows_the_lake_a_click_there_commits() {
+        let (mut editor, mut state) = (editor(), ToolState::default());
+        editor.active_tool = ToolId::WaterBrush;
+        let cursor = next_lake(&mut state.lake_cursor, &editor, &view()).clone();
+        assert!(!cursor.is_empty());
+        let at = [250.0, 250.0];
+        water_click(&mut editor, &mut state, 250.0, 250.0, false);
+        let lakes = lakes(&editor);
+        assert_eq!(lakes.len(), 1);
+        assert_eq!(cursor.0.len(), lakes[0].0.len());
+        for (a, b) in cursor.0.iter().zip(&lakes[0].0) {
+            let (a, b): (Vec<_>, Vec<_>) = (a.rings().collect(), b.rings().collect());
+            assert_eq!(a.len(), b.len());
+            for (ring, committed) in a.iter().zip(&b) {
+                assert_eq!(ring.len(), committed.len());
+                for (p, q) in ring.iter().zip(committed.iter()) {
+                    assert!(
+                        (p[0] + at[0] - q[0]).abs() < 1e-6 && (p[1] + at[1] - q[1]).abs() < 1e-6,
+                        "{p:?} was committed at {q:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_lake_brush_cursor_retraces_when_the_seed_or_a_setting_changes() {
+        let (mut editor, view) = (editor(), view());
+        let mut cache = None;
+        let first = next_lake(&mut cache, &editor, &view).clone();
+        assert_eq!(next_lake(&mut cache, &editor, &view), &first);
+        editor.brush_settings_mut().roll_lake_seed();
+        let rolled = next_lake(&mut cache, &editor, &view).clone();
+        assert_ne!(rolled, first);
+        editor.brush_settings_mut().water_irregularity = 0.0;
+        let round = next_lake(&mut cache, &editor, &view).clone();
+        let radius = water_radius(&editor);
+        let tolerance = land::simplify_tolerance(radius, 1.0);
+        assert_eq!(round, land::brush_region(&[[0.0, 0.0]], radius, tolerance));
+        *editor.brush_size_mut(ToolId::WaterBrush, false) = 100.0;
+        let bigger = next_lake(&mut cache, &editor, &view).clone();
+        assert_eq!(
+            bigger,
+            land::brush_region(&[[0.0, 0.0]], 50.0, land::simplify_tolerance(50.0, 1.0))
+        );
     }
 
     #[test]
