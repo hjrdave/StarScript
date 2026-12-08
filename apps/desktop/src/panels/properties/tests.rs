@@ -2706,6 +2706,19 @@ fn the_shores_tab_shows_roughness_then_both_shores_with_no_switch() {
 }
 
 #[test]
+fn the_map_panel_s_lake_shore_offers_an_outer_glow_but_no_landmass_only_groups() {
+    let mut harness = map_harness(parchment_fixture());
+    click(&mut harness, "Shores");
+    open_customise(&mut harness);
+    // The Landmass shore and the Lake shore each have an Outer glow (#947).
+    assert_eq!(harness.get_all_by_label("Outer glow").count(), 2);
+    // Only the Landmass shore has Water lines and Wave marks.
+    for group in LANDMASS_ONLY_GROUPS {
+        assert_eq!(harness.get_all_by_label(group).count(), 1, "{group}");
+    }
+}
+
+#[test]
 fn each_shore_section_s_presets_change_only_its_own_default() {
     use starscript_core::{ShoreKind, ShoreStyle};
     let mut harness = map_harness(parchment_fixture());
