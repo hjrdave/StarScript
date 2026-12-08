@@ -6,7 +6,10 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use starscript_core::{Color, Lake, MapDefaults, River, RiverPoint, ShoreKind, ShoreStyle};
+use starscript_core::{
+    Canvas, Color, Command, DistanceUnit, Id, Lake, Map, MapDefaults, MultiPolygon, Node, Polygon,
+    River, RiverPoint, Scale, ShoreKind, ShoreStyle,
+};
 
 /// How light a colour looks, from its channels weighted as the eye sees them.
 fn lightness(color: Color) -> f64 {
@@ -86,6 +89,60 @@ fn a_lake_saved_without_a_fill_keeps_the_deep_water() {
     let lake: Lake = serde_json::from_str("{}").unwrap();
     assert_eq!(lake.fill, Lake::DEEP_FILL);
     assert_eq!(Lake::default().fill, Lake::DEFAULT_FILL);
+}
+
+/// The fill of a Lake created in `map` without one of its own.
+fn new_lake_fill(mut map: Map) -> Color {
+    let id = Id::new();
+    let square = Polygon {
+        exterior: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]],
+        holes: Vec::new(),
+    };
+    map.execute(&Command::CreateLake {
+        id,
+        parent: None,
+        index: None,
+        geometry: MultiPolygon(vec![square]),
+        fill: None,
+    })
+    .unwrap();
+    match map.node(id) {
+        Some(Node::Object(object)) => object.kind.fill().unwrap(),
+        _ => panic!("no Lake"),
+    }
+}
+
+fn map() -> Map {
+    Map::new(Canvas::new(100, 100, Scale::new(1.0, DistanceUnit::Miles)))
+}
+
+#[test]
+fn a_lake_painted_in_a_new_map_takes_the_flat_fill() {
+    assert_eq!(MapDefaults::default().lake_fill, Lake::DEFAULT_FILL);
+    assert_eq!(new_lake_fill(map()), Lake::DEFAULT_FILL);
+}
+
+#[test]
+fn a_lake_painted_in_a_map_saved_before_the_lake_fill_matches_its_deep_lakes() {
+    let mut defaults = serde_json::to_value(MapDefaults::default()).unwrap();
+    assert!(
+        defaults
+            .as_object_mut()
+            .unwrap()
+            .remove("lake_fill")
+            .is_some()
+    );
+    let read: MapDefaults = serde_json::from_value(defaults).unwrap();
+    assert_eq!(read.lake_fill, Lake::DEEP_FILL);
+    // Deep is the value a file without one reads as, so it is left out on save.
+    let saved = serde_json::to_value(&read).unwrap();
+    assert!(saved.get("lake_fill").is_none());
+    let mut view = map().view();
+    view.defaults = read;
+    assert_eq!(
+        new_lake_fill(Map::from_view(view).unwrap()),
+        Lake::DEEP_FILL
+    );
 }
 
 #[test]

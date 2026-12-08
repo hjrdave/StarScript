@@ -74,6 +74,7 @@ input_file: crates/core/tests/scripts/references.json
                 "size": 48.0
               }
             ],
+            "lake_fill": "#abc4bff0",
             "lake_shore": {
               "glow": {
                 "color": "#9670466b",
@@ -282,6 +283,7 @@ input_file: crates/core/tests/scripts/references.json
                 "size": 48.0
               }
             ],
+            "lake_fill": "#abc4bff0",
             "lake_shore": {
               "glow": {
                 "color": "#9670466b",
@@ -490,6 +492,7 @@ input_file: crates/core/tests/scripts/references.json
           "size": 48.0
         }
       ],
+      "lake_fill": "#abc4bff0",
       "lake_shore": {
         "glow": {
           "color": "#9670466b",

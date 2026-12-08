@@ -151,7 +151,7 @@ pub(super) fn create_landmass(
     create_object(map, id, parent, index, ObjectKind::Landmass(landmass))
 }
 
-/// Creates a Lake in Group `parent`, or at the top level when `None`. Without a `fill` it takes the default water colour.
+/// Creates a Lake in Group `parent`, or at the top level when `None`. Without a `fill` it takes the Map's Lake colour.
 pub(super) fn create_lake(
     map: &Map,
     id: Id,
@@ -161,7 +161,7 @@ pub(super) fn create_lake(
     fill: Option<Color>,
 ) -> Result<Vec<Op>, CommandError> {
     let lake = Lake {
-        fill: fill.unwrap_or(Lake::DEFAULT_FILL),
+        fill: fill.unwrap_or(map.defaults.lake_fill),
         ..Lake::new(geometry.clone())
     };
     create_object(map, id, parent, index, ObjectKind::Lake(lake))

@@ -17,6 +17,7 @@
   },
   "defaults": {
     "land_fill": "#f3d9b0",
+    "lake_fill": "#abc4bff0",
     "roughness": { "amount": 0.0, "scale": 32.0, "seed": 0 },
     "fill_style": {
       "grain": { "amount": 0.07, "size": 6.0 },

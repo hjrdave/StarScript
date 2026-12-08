@@ -46,8 +46,9 @@ Erase stays the round `brush_region` and keeps its rule: cut from the selected L
 ### The flat look
 
 - **New default.** `ShoreStyle::lake_default()` is flat: a thin grey-green outline (1.1, `#687a74`), a narrow dark shade just inside it (2.5 wide, falloff 0.8), no ripples, and a soft brown glow (12 wide, `#967046` at 42%, falloff 0.8). `Lake::DEFAULT_FILL` is a pale grey-teal, `#abc4bf`, slightly see-through so the paper's grain shows faintly.
-- **Deep.** The look from issue 753 is kept as the preset "Deep" (`ShoreStyle::lake_deep()`, with `Lake::DEEP_FILL`). Lake presets are Default, Deep and Classic.
-- **Old files.** A Map whose file has no Lake default reads with `lake_deep()`, and a Lake with no fill with `DEEP_FILL`, so existing Maps look as they did.
+- **Deep.** The look from issue 753 is kept as the preset "Deep" (`ShoreStyle::lake_deep()`), made for Lakes filled with `Lake::DEEP_FILL`. Picking it changes only the Shore style, not any Lake's fill. Lake presets are Default, Deep and Classic.
+- **New Lakes take the Map's Lake fill.** `MapDefaults::lake_fill` is the fill of a Lake created without one, as `land_fill` is for Landmasses. New Maps and the Parchment template start with `DEFAULT_FILL`.
+- **Old files.** A Map whose file has no Lake default reads with `lake_deep()`, a Lake with no fill with `DEEP_FILL`, and a Map with no `lake_fill` with `DEEP_FILL`, so existing Maps look as they did and a Lake painted in one matches the Lakes already there. The templates that keep the Deep Lake shore (Flat Colour, Still Waters) keep the deep fill too.
 - **Lakes glow on the land.** A Lake draws its glow outward from its shore, over the land around it and beneath its own fill, without filling the closed coast (it would show through the translucent fill). The Properties panel offers a Lake's Shore the Outer glow group; water lines and wave marks stay Landmass only.
 - **Rivers.** A River still shares the Lakes' default Shore style (ADR 0012), so in a new Map it gets the flat outline and shade, but it draws no glow, and its fill stays `DEEP_FILL`. The owner chose this over a separate River default.
 
@@ -60,6 +61,6 @@ Erase stays the round `brush_region` and keeps its rule: cut from the selected L
 ## Consequences
 
 - One stroke's cost grows with the area it covers, bounded by the grid cap; the preview and the cursor run the same function.
-- Lakes in new Maps look different from old ones; a Map can switch with the Deep preset.
+- Lakes in new Maps look different from old ones. The Deep preset switches a Map's Lake shore; the fill of each Lake is its own.
 - Clipping a Lake to the land it is painted on is out of scope here; it is issue #948.
 - Golden images that draw the new Lake look need a software GPU to compare (see `AGENTS.md`).

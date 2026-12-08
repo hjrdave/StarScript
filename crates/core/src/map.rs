@@ -18,7 +18,7 @@ use crate::fill::FillStyle;
 use crate::geometry::{Point, Rect};
 use crate::id::Id;
 use crate::label::{LabelStyles, ResolvedLabel};
-use crate::node::{Landmass, Membership, Node, Object, ObjectKind};
+use crate::node::{Lake, Landmass, Membership, Node, Object, ObjectKind};
 use crate::paint::{MAX_PAINT_STROKES, PaintStroke, StrokeError};
 use crate::roughness::Roughness;
 use crate::shore::{ShoreKind, ShoreStyle};
@@ -240,6 +240,14 @@ pub struct MapDefaults {
         skip_serializing_if = "is_default_land_fill"
     )]
     pub land_fill: Color,
+    /// The fill of a Lake created without one of its own. New Maps start with
+    /// [`Lake::DEFAULT_FILL`]; a file saved without one reads with [`Lake::DEEP_FILL`], the
+    /// colour its Lakes were made with, so a Lake painted in it matches them.
+    #[serde(
+        default = "default_old_lake_fill",
+        skip_serializing_if = "is_old_lake_fill"
+    )]
+    pub lake_fill: Color,
     /// The Roughness of every Landmass and Lake without its own.
     #[serde(default)]
     pub roughness: Roughness,
@@ -274,10 +282,19 @@ fn is_default_land_fill(fill: &Color) -> bool {
     *fill == Landmass::DEFAULT_FILL
 }
 
+fn default_old_lake_fill() -> Color {
+    Lake::DEEP_FILL
+}
+
+fn is_old_lake_fill(fill: &Color) -> bool {
+    *fill == Lake::DEEP_FILL
+}
+
 impl Default for MapDefaults {
     fn default() -> Self {
         Self {
             land_fill: default_land_fill(),
+            lake_fill: Lake::DEFAULT_FILL,
             roughness: Roughness::default(),
             fill_style: FillStyle::LANDMASS_DEFAULT,
             shore: ShoreStyle::landmass_default(),
