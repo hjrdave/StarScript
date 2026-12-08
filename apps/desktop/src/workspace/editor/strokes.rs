@@ -40,11 +40,11 @@ impl Editor {
 
     /// Runs a brush stroke's planned Command as the gesture `id`'s Undo step, and selects the
     /// Object it creates, if any, so the next stroke extends it. Nothing planned, or a refused
-    /// Command, leaves no Undo step.
-    fn commit_stroke(&mut self, id: GestureId, planned: Option<Command>, new_id: Id) {
+    /// Command, leaves no Undo step. Whether the stroke made one.
+    fn commit_stroke(&mut self, id: GestureId, planned: Option<Command>, new_id: Id) -> bool {
         let Some(command) = planned else {
             self.cancel_gesture(id);
-            return;
+            return false;
         };
         let creates = matches!(
             command,
@@ -55,8 +55,10 @@ impl Editor {
                 self.select(vec![new_id]);
             }
             self.end_gesture(id);
+            true
         } else {
             self.cancel_gesture(id);
+            false
         }
     }
 
@@ -184,8 +186,11 @@ impl Editor {
     /// Finishes the water brush stroke whose gesture `id` opened, as [`Self::finish_brush_stroke`]
     /// does for land: one Command ([`land::water_command`]) as the gesture's Undo step. With no
     /// Group active, a new Lake goes at the top level. A new Lake becomes the Selection, so the
-    /// next stroke extends it.
+    /// next stroke extends it. A committed paint stroke moves the Lake Brush on to its next
+    /// seed, so the next Lake has a shape of its own; an erase, or a stroke that changes
+    /// nothing, keeps it.
     pub fn finish_water_stroke(&mut self, id: GestureId, stroke: BrushStroke) {
+        let erase = stroke.erase;
         let new_id = Id::new();
         let group = self.placement_parent(Placing::Land);
         let planned = land::water_command(
@@ -196,6 +201,8 @@ impl Editor {
             stroke,
             new_id,
         );
-        self.commit_stroke(id, planned, new_id);
+        if self.commit_stroke(id, planned, new_id) && !erase {
+            self.brush_settings_mut().roll_lake_seed();
+        }
     }
 }

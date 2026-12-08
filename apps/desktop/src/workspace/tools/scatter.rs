@@ -43,6 +43,7 @@ pub(super) fn scatter_tool(
         state.stroke = Some(Stroke {
             points: vec![input.canvas_point(view, origin)],
             erase,
+            lake: None,
             preview: None,
         });
     }

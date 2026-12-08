@@ -330,6 +330,71 @@ fn the_water_brush_creates_a_lake_then_merges_and_erases() {
 }
 
 #[test]
+fn a_water_stroke_merges_into_the_selected_lake_only_where_it_overlaps_it() {
+    use starscript_core::land::water_command;
+
+    let mut map = empty_map();
+    let mut cache = RoughnessCache::default();
+    let lake = Id::new();
+    let first = water_command(
+        &map,
+        &mut cache,
+        &[],
+        None,
+        water_stroke(
+            region(square([0.0, 0.0], 20.0), vec![]),
+            [10.0, 10.0],
+            false,
+        ),
+        lake,
+    )
+    .unwrap();
+    run(&mut map, first);
+
+    // Overlapping the selected Lake merges into it.
+    let overlapping = water_command(
+        &map,
+        &mut cache,
+        &[lake],
+        None,
+        water_stroke(
+            region(square([15.0, 0.0], 20.0), vec![]),
+            [30.0, 10.0],
+            false,
+        ),
+        Id::new(),
+    );
+    assert!(matches!(&overlapping, Some(Command::AddRegion { id, .. }) if *id == lake));
+
+    // Away from it, the stroke makes another Lake.
+    let other = Id::new();
+    let away = water_command(
+        &map,
+        &mut cache,
+        &[lake],
+        None,
+        water_stroke(
+            region(square([200.0, 0.0], 20.0), vec![]),
+            [210.0, 10.0],
+            false,
+        ),
+        other,
+    );
+    assert!(matches!(&away, Some(Command::CreateLake { id, .. }) if *id == other));
+
+    // Erasing still cuts the selected Lake, as before.
+    let erased = water_command(
+        &map,
+        &mut cache,
+        &[lake],
+        None,
+        water_stroke(region(square([5.0, 5.0], 5.0), vec![]), [7.0, 7.0], true),
+        Id::new(),
+    );
+    assert!(matches!(&erased, Some(Command::SubtractRegion { ids, .. }) if ids == &vec![lake]));
+}
+
+#[test]
 fn with_no_group_the_land_brush_works_at_the_top_level() {
     use starscript_core::land::brush_command;
 
