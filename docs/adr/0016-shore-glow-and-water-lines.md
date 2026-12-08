@@ -1,6 +1,6 @@
 # A Shore style can have an outer glow and short water lines
 
-Status: accepted. Issue #604 asks for a Shore style like the soft one Wonderdraft has: a thin dark outline, a pale tinted glow over the water and short horizontal lines beside the coast. ADR 0002 gives a Shore style an outline, ripples and inner shading, none of which draws that. This record adds two effects to the Shore style instead of a second kind of style, so the existing settings, the Map-wide defaults and the per-Object overrides all keep working.
+Status: accepted; superseded in part by ADR 0025 (Lakes now draw a glow). Issue #604 asks for a Shore style like the soft one Wonderdraft has: a thin dark outline, a pale tinted glow over the water and short horizontal lines beside the coast. ADR 0002 gives a Shore style an outline, ripples and inner shading, none of which draws that. This record adds two effects to the Shore style instead of a second kind of style, so the existing settings, the Map-wide defaults and the per-Object overrides all keep working.
 
 ## Decision
 
@@ -91,3 +91,7 @@ The owner compared the Inked look with Wonderdraft's default coast. Lines starte
 - **Defaults.** The Inked preset and the starter (Parchment) template: outline 1.7 `#4a4232`; shade 28, `#7d6a50` at 57%, falloff 0.45, 6 bands; glow 45, `#9cc6b6` at 82%, falloff 0.4; lines spacing 8.5, length 47, hug 29.5, width 3.2, taper 0.5, variation 0.75, length spread 0.5, wobble 0.75, `#2e2a20` at 74%. `FillStyle::LANDMASS_DEFAULT` and the template's fill are a cloudy mottle, `#dcb98a`, scale 480, contrast 0.38, with no grain (issue 915). The Aged finish later replaced these fill values (ADR 0015 addendum). The template's land is `#f3d9b0`. Maps that picked Inked before keep their saved style and show "Custom, from Inked".
 - **Properties.** Water lines get Hug and Wobble, Inner shade gets Bands, and the mottle fields get a Cloudy checkbox.
 - `inked_shore.png` is still not committed, and the `rivers` and `clipped_stamps` scenes draw in the default fill and Shore, so they need checking on a software GPU.
+
+## Superseded in part: Lakes draw a glow (issue #947)
+
+ADR 0025 reverses "Only Landmasses draw the glow" for Lakes. A Lake draws its glow outward from its shore, over the land around it and beneath its own fill, without filling the closed coast; the new Lake default uses it for a soft brown shadow on the land. A Lake's Shore in the Properties panel has the Outer glow group. Rivers still draw no glow, and water lines and wave marks stay Landmass only.

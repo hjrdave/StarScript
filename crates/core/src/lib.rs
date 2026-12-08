@@ -35,9 +35,10 @@ mod template;
 pub use asset::{AssetRef, Texture};
 pub use background::{Background, BackgroundStyle, BackgroundTexture, WaveMarks};
 pub use brush_settings::{
-    BrushSettings, DEFAULT_BRUSH_IRREGULARITY, DEFAULT_BRUSH_SIZE, DEFAULT_SCULPT_IRREGULARITY,
-    DEFAULT_SCULPT_SIZE, DEFAULT_SCULPT_STRENGTH, LandBrushSettings, MIN_SCULPT_STRENGTH,
-    PaintBrushSettings, SculptBrushSettings,
+    BrushSettings, DEFAULT_BRUSH_IRREGULARITY, DEFAULT_BRUSH_SIZE, DEFAULT_LAKE_DETAIL,
+    DEFAULT_LAKE_IRREGULARITY, DEFAULT_LAKE_SEED, DEFAULT_SCULPT_IRREGULARITY, DEFAULT_SCULPT_SIZE,
+    DEFAULT_SCULPT_STRENGTH, LandBrushSettings, MIN_SCULPT_STRENGTH, PaintBrushSettings,
+    SculptBrushSettings,
 };
 pub use changes::Changes;
 pub use color::{Color, ParseColorError};

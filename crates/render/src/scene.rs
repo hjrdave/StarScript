@@ -947,6 +947,7 @@ impl MapScene {
                 &mut |key| self.rings.ring(sibling, key),
                 shore,
                 opacity,
+                true,
                 groups,
             );
             line_groups(&outline, shore, opacity, groups);
@@ -1039,6 +1040,18 @@ impl MapScene {
                 let color = fill.faded(opacity);
                 let style = map.fill_style(id);
                 let build = self.build;
+                // A Lake's glow tints the land around it, beneath its fill (#947); a
+                // Landmass's lies beneath its ripples instead, and a River has none.
+                if let (ObjectKind::Lake(_), Some(shore)) = (kind, map.shore(id)) {
+                    self.rings.prepare(id, &outline, shore, true, self.complete);
+                    glow_groups(
+                        &mut |key| self.rings.ring(id, key),
+                        shore,
+                        opacity,
+                        false,
+                        groups,
+                    );
+                }
                 let paths = match self.outline_paths.get_mut(&id) {
                     Some(paths) if Arc::ptr_eq(&paths.outline, &outline) => {
                         paths.build = build;
@@ -1316,12 +1329,14 @@ fn faded(mut color: Color, factor: f64) -> Color {
 
 /// A tinted glow outward from the coast, filled between rings a gap apart, each ring's points
 /// at its strength, so it fades smoothly between them (ADR 0023). It fades from the coast
-/// closed by a gap, whose inlets are filled at the strength at the coast; its land part lies
-/// beneath the land.
+/// closed by a gap. With `fill_coast`, as for a Landmass, that closed coast is filled at the
+/// strength at the coast, so its inlets glow, and its land part lies beneath the land; a
+/// Lake's is left out, since it would show through the Lake's translucent fill.
 fn glow_groups(
     ring: &mut impl FnMut(RingKey) -> Option<Arc<MultiPolygon>>,
     shore: &ShoreStyle,
     opacity: f32,
+    fill_coast: bool,
     groups: &mut Vec<VectorGroup>,
 ) {
     let glow = &shore.glow;
@@ -1331,7 +1346,9 @@ fn glow_groups(
         return;
     };
     let color = glow.color.faded(opacity);
-    groups.push(VectorGroup::fill(region_path(coast), color, FillRule::EvenOdd).with_effect());
+    if fill_coast {
+        groups.push(VectorGroup::fill(region_path(coast), color, FillRule::EvenOdd).with_effect());
+    }
     let strength = |k: usize| falloff_strength(glow.falloff, k as f64 / f64::from(GLOW_BANDS));
     gradient_groups(&rings, strength, false, color, groups);
 }
@@ -2421,6 +2438,88 @@ mod tests {
         // The styles from before glow and lines draw neither.
         let plain = ShoreStyle::landmass_waves();
         assert!(glow_rings(&plain).is_empty());
+    }
+
+    /// A Lake's glow lies on the land around it, beneath its fill and without the closed
+    /// coast's fill; a River draws none though it shares the Lake's Shore style, and a
+    /// Landmass's glow is as it was (#947).
+    #[test]
+    fn a_lakes_glow_draws_before_its_fill_and_a_river_has_none() {
+        let mut map = Map::new(Canvas::new(800, 600, Scale::new(1.0, DistanceUnit::Miles)));
+        let layer = Id::new();
+        map.execute(&Command::CreateEmptyGroup {
+            id: layer,
+            parent: None,
+            index: None,
+            name: "Land".into(),
+        })
+        .unwrap();
+        let (land, lake, river) = (Id::new(), Id::new(), Id::new());
+        map.execute(&Command::CreateLandmass {
+            id: land,
+            parent: Some(layer),
+            index: None,
+            geometry: square(0.0, 600.0),
+            fill: None,
+        })
+        .unwrap();
+        map.execute(&Command::SetShore {
+            ids: vec![land],
+            shore: Some(glow_and_lines()),
+        })
+        .unwrap();
+        map.execute(&Command::CreateLake {
+            id: lake,
+            parent: Some(layer),
+            index: None,
+            geometry: square(100.0, 150.0),
+            fill: None,
+        })
+        .unwrap();
+        map.execute(&Command::CreateRiver {
+            id: river,
+            parent: Some(layer),
+            index: None,
+            river: Box::new(starscript_core::River::new(vec![
+                starscript_core::RiverPoint::new([350.0, 200.0], 6.0),
+                starscript_core::RiverPoint::new([500.0, 400.0], 14.0),
+            ])),
+        })
+        .unwrap();
+        let shore = map.shore(lake).unwrap().clone();
+        assert_eq!(
+            map.shore(river),
+            Some(&shore),
+            "a River shares the Lake's style"
+        );
+        assert!(!glow_rings(&shore).is_empty(), "the Lake default glows");
+        let content = MapScene::new(Fonts::bundled()).content(&map, &mut RoughnessCache::new());
+        // Each of an Object's groups in drawing order, as whether it is a glow fill.
+        let drawn = |id: Id, glow: Color| -> Vec<(bool, bool)> {
+            content
+                .groups()
+                .iter()
+                .filter(|g| g.object.is_some_and(|o| o.id == id))
+                .map(|g| (g.effect && g.shapes[0].color == glow, g.effect))
+                .collect()
+        };
+        let lake_groups = drawn(lake, shore.glow.color);
+        let glows = lake_groups.iter().filter(|(glow, _)| *glow).count();
+        // A fill between each glow ring and the next, and none of the closed coast.
+        assert_eq!(glows, glow_rings(&shore).len() - 1);
+        // All of them first, then the Lake's fill.
+        assert!(lake_groups[..glows].iter().all(|(glow, _)| *glow));
+        assert_eq!(lake_groups[glows], (false, false), "the fill");
+        let river_groups = drawn(river, shore.glow.color);
+        assert!(!river_groups.is_empty());
+        assert!(river_groups.iter().all(|(glow, _)| !glow));
+        // The Landmass's glow still fills its closed coast too.
+        let style = glow_and_lines();
+        let land_glows = drawn(land, style.glow.color)
+            .iter()
+            .filter(|(glow, _)| *glow)
+            .count();
+        assert_eq!(land_glows, glow_rings(&style).len());
     }
 
     /// A thin outline, a little inner shade, an Outer glow and plain water lines (no taper,

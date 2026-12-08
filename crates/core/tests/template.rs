@@ -5,8 +5,8 @@ use std::path::Path;
 use starscript_core::asset::{PackLibrary, PackSource, parse_manifest};
 use starscript_core::file::MapFile;
 use starscript_core::{
-    Canvas, Color, Command, DistanceUnit, FillStyle, Id, Landmass, MapTemplate, MultiPolygon, Node,
-    Scale, ShoreKind, ShoreStyle, TemplateError,
+    Canvas, Color, Command, DistanceUnit, FillStyle, Id, Lake, Landmass, MapTemplate, MultiPolygon,
+    Node, Scale, ShoreKind, ShoreStyle, TemplateError,
 };
 
 fn canvas() -> Canvas {
@@ -43,6 +43,7 @@ fn the_starter_template_sets_the_map_wide_defaults() {
     assert_eq!(defaults.land_fill, Color::rgb(0xf3, 0xd9, 0xb0));
     assert!(defaults.shore.same_look(&ShoreStyle::inked()));
     assert_eq!(defaults.lake_shore, ShoreStyle::lake_default());
+    assert_eq!(defaults.lake_fill, Lake::DEFAULT_FILL);
     assert_eq!(defaults.roughness, Default::default());
     let names: Vec<&str> = map.label_styles().iter().map(|s| s.name.as_str()).collect();
     assert_eq!(names, ["Default", "Realm", "City", "Sea", "Range"]);
@@ -78,6 +79,22 @@ fn land_painted_into_a_new_map_follows_the_default_land_colour() {
     };
     assert_eq!(fill(&map), Some(map.defaults().land_fill));
     assert_ne!(map.defaults().land_fill, Landmass::DEFAULT_FILL);
+}
+
+#[test]
+fn templates_with_the_deep_lake_shore_keep_its_deep_lake_fill() {
+    let (templates, problems) = MapTemplate::load_all();
+    assert!(problems.is_empty(), "{problems:?}");
+    for id in ["flat-colour", "still-waters"] {
+        let template = templates.iter().find(|t| t.id() == id).unwrap();
+        let map = template.new_map(canvas());
+        assert_eq!(map.defaults().lake_fill, Lake::DEEP_FILL, "{id}");
+        assert_eq!(
+            map.defaults().lake_shore.preset_name(ShoreKind::Lake),
+            Some("Deep"),
+            "{id}"
+        );
+    }
 }
 
 #[test]

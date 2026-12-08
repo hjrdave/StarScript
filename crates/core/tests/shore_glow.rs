@@ -48,7 +48,8 @@ fn shore_json(style: &ShoreStyle) -> serde_json::Value {
 fn the_existing_styles_have_neither_glow_nor_lines() {
     for style in [
         ShoreStyle::landmass_waves(),
-        ShoreStyle::lake_default(),
+        ShoreStyle::lake_deep(),
+        ShoreStyle::lake_classic(),
         ShoreStyle::plain(),
     ] {
         assert_eq!(style.glow.width, 0.0);

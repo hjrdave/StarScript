@@ -334,11 +334,12 @@ pub(super) fn group_on(map: &Map, group: Option<Id>) -> Option<Id> {
 
 /// What a water brush stroke does, given the editor's Selection:
 ///
-/// - **Add** merges into the selected Lake (the last selected, if several). With none
-///   selected, it merges into the topmost Lake under the stroke's start, or creates a Lake with
-///   id `new_id` in `group` (`None`, or anything but a Group, for the top level) if the stroke
-///   starts anywhere else. Narrow strokes make rivers and
-///   wide ones lakes; both are Lakes, drawn above land.
+/// - **Add** merges into the selected Lake it overlaps (the last selected, if several). A
+///   stroke that overlaps no selected Lake merges into the topmost Lake under the stroke's
+///   start, or creates a Lake with id `new_id` in `group` (`None`, or anything but a Group,
+///   for the top level) if the stroke starts anywhere else, so painting away from the selected
+///   Lake makes another. Narrow strokes make rivers and wide ones lakes; both are Lakes, drawn
+///   above land.
 /// - **Erase** cuts the stroke out of the selected Lakes, or with none selected, out of every
 ///   Lake it touches.
 ///
@@ -379,11 +380,15 @@ pub fn water_command(
         return (!ids.is_empty()).then_some(Command::SubtractRegion { ids, region });
     }
 
+    let overlaps = |id: Id| {
+        matches!(map.node(id), Some(Node::Object(o))
+            if o.kind.geometry().is_some_and(|geometry| intersects(geometry, &region)))
+    };
     let target = selection
         .iter()
         .rev()
         .copied()
-        .find(|&id| is_lake(id))
+        .find(|&id| is_lake(id) && overlaps(id))
         .or_else(|| {
             map.draw_order().into_iter().rev().find(|&id| {
                 is_lake(id)

@@ -17,6 +17,7 @@
   },
   "defaults": {
     "land_fill": "#f3d9b0",
+    "lake_fill": "#abc4bff0",
     "roughness": { "amount": 0.0, "scale": 32.0, "seed": 0 },
     "fill_style": {
       "grain": { "amount": 0.07, "size": 6.0 },
@@ -36,9 +37,10 @@
       "preset": "Inked"
     },
     "lake_shore": {
-      "outline": { "color": "#3a6a8a", "width": 1.0 },
+      "outline": { "color": "#687a74", "width": 1.1 },
       "ripples": { "color": "#ffffff90", "count": 0, "fade": 0.6, "spacing": 12.0, "width": 1.5 },
-      "shading": { "color": "#a8d8eab0", "width": 24.0 }
+      "shading": { "color": "#687a7480", "width": 2.5, "falloff": 0.8 },
+      "glow": { "color": "#9670466b", "width": 12.0, "falloff": 0.8 }
     },
     "label_styles": [
       {

@@ -93,8 +93,12 @@ Generated fractal detail added to a Coastline from an amount, a scale and a seed
 _Avoid_: Noise, jitter, fractalisation
 
 **Irregularity**:
-How far the Land Brush pushes a stroke's outline out and in, at the scale of the brush, so strokes paint lobed, natural shapes instead of round ones. Unlike Roughness it is stored in the outline, as points that can be edited; Roughness then adds its finer detail on top. Zero paints round strokes. Raise and Lower have an Irregularity of their own, which varies how much each dab moves the land, so it makes bays, headlands and specks.
+How far the Land Brush pushes a stroke's outline out and in, at the scale of the brush, so strokes paint lobed, natural shapes instead of round ones. Unlike Roughness it is stored in the outline, as points that can be edited; Roughness then adds its finer detail on top. Zero paints round strokes. Raise and Lower have an Irregularity of their own, which varies how much each dab moves the land, so it makes bays, headlands and specks. The Lake Brush has one too: how much the brush varies a Lake's edge, giving arms, necks and small droplets of water beside it, with each click a different Lake. Zero paints round Lakes (ADR 0025).
 _Avoid_: Wobble
+
+**Detail**:
+How fine the Lake Brush's variation goes, from 1 to 3: higher values add smaller wiggles to a Lake's edge on top of its large lobes. It has no effect at an Irregularity of zero.
+_Avoid_: Octaves, complexity
 
 **Raise**:
 A Land Brush mode that builds land up a little with each pass of a soft brush, most at the brush's centre and nothing at its edge: a few passes over water grow an island, and a pass across a narrow strait bridges it (ADR 0024). Alt switches it to Lower.
@@ -109,7 +113,7 @@ How a Landmass's fill colour is drawn: flat, or with Grain (fine speckle with an
 _Avoid_: Texture, pattern, Mottled (the finish's old name)
 
 **Shore style**:
-The set of effects drawn along a Coastline: outline, ripple lines, inner shading, and for a Landmass an outer glow over the water and short horizontal water lines. A Map has a default, and each Landmass, Lake or River may override it. Rivers use the Lakes' default.
+The set of effects drawn along a Coastline: outline, ripple lines, inner shading, an outer glow, and for a Landmass short horizontal water lines. A Landmass's glow lies over the water and a Lake's over the land around it; a River draws none. A Map has a default, and each Landmass, Lake or River may override it. Rivers use the Lakes' default. New Maps draw Lakes flat and pale with a soft brown shadow on the land; the deep blue look of older Maps is the Deep preset.
 _Avoid_: Coast effect, border style
 
 **Paint stroke**:

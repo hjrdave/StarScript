@@ -668,7 +668,7 @@ fn the_shore_preset_picker_shows_custom_when_no_preset_matches() {
 }
 
 /// The Shore groups only Landmasses draw (ADR 0016).
-const LANDMASS_ONLY_GROUPS: [&str; 3] = ["Outer glow", "Water lines", "Wave marks"];
+const LANDMASS_ONLY_GROUPS: [&str; 2] = ["Water lines", "Wave marks"];
 
 #[test]
 fn a_lake_s_shore_tab_offers_only_what_lakes_draw() {
@@ -676,7 +676,8 @@ fn a_lake_s_shore_tab_offers_only_what_lakes_draw() {
     let lake = add_lake(&mut fixture, group);
     fixture.editor.select(vec![lake]);
     let mut harness = harness(fixture);
-    for group in ["Outline", "Ripples", "Inner shade"] {
+    // A Lake draws an outer glow, the shadow on the land around it (#947).
+    for group in ["Outline", "Ripples", "Inner shade", "Outer glow"] {
         harness.get_by_label(group);
     }
     for group in LANDMASS_ONLY_GROUPS {
@@ -691,12 +692,41 @@ fn a_lake_s_shore_tab_offers_only_what_lakes_draw() {
 }
 
 #[test]
+fn a_river_s_shore_offers_no_outer_glow() {
+    let (mut fixture, group, _) = fixture();
+    let river = Id::new();
+    let points = vec![
+        starscript_core::RiverPoint::new([0.0, 0.0], 6.0),
+        starscript_core::RiverPoint::new([100.0, 0.0], 6.0),
+    ];
+    assert!(
+        fixture
+            .editor
+            .run(Command::CreateRiver {
+                id: river,
+                parent: Some(group),
+                index: None,
+                river: Box::new(starscript_core::River::new(points)),
+            })
+            .is_ok()
+    );
+    fixture.editor.select(vec![river]);
+    let harness = harness(fixture);
+    harness.get_by_label("Ripples");
+    // Rivers draw no glow, though they share the Lakes' Shore kind.
+    for group in ["Outer glow", "Water lines", "Wave marks"] {
+        assert!(harness.query_by_label(group).is_none(), "{group}");
+    }
+}
+
+#[test]
 fn the_default_lake_shore_offers_only_what_lakes_draw() {
     let mut harness = map_harness(parchment_fixture());
     click(&mut harness, "Shores");
     open_customise(&mut harness);
-    // Both shores are open: the groups they share show twice, the Landmass-only ones once.
-    for group in ["Outline", "Ripples", "Inner shade"] {
+    // Both shores are open: the groups they share show twice, the Landmass-only ones once. A
+    // Lake draws an outer glow, so it is shared too (#947).
+    for group in ["Outline", "Ripples", "Inner shade", "Outer glow"] {
         assert_eq!(harness.get_all_by_label(group).count(), 2, "{group}");
     }
     for group in LANDMASS_ONLY_GROUPS {
@@ -1332,14 +1362,72 @@ fn the_lake_brush_has_paint_and_erase_only_and_the_stamp_places_from_the_top() {
 }
 
 #[test]
-fn only_the_land_brush_has_irregularity() {
+fn the_land_brush_and_the_lake_brush_s_paint_mode_have_irregularity() {
     let (mut fixture, _, _) = fixture();
     fixture.editor.active_tool = ToolId::LandBrush;
     let mut harness = harness(fixture);
     assert!(harness.query_by_label("Irregularity").is_some());
+    // Only the Lake Brush has Detail.
+    assert!(harness.query_by_label("Detail").is_none());
     harness.state_mut().editor.active_tool = ToolId::WaterBrush;
     harness.run();
-    assert!(harness.query_by_label("Irregularity").is_none());
+    for label in ["Size", "Irregularity", "Detail"] {
+        harness.get_by_label(label);
+    }
+    // Erasing is round: only Size.
+    harness.get_by_label("Erase").click();
+    harness.run();
+    harness.get_by_label("Size");
+    for label in ["Irregularity", "Detail"] {
+        assert!(harness.query_by_label(label).is_none(), "{label}");
+    }
+}
+
+#[test]
+fn the_lake_brush_s_erase_modifier_shows_only_size() {
+    let (mut fixture, _, _) = fixture();
+    fixture.editor.active_tool = ToolId::WaterBrush;
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(320.0, 1500.0))
+        .build_ui_state(
+            |ui, fixture: &mut Fixture| {
+                theme::install(&ui.ctx().clone());
+                crate::tool_section::tool_sections(ui, &mut fixture.editor, true);
+            },
+            fixture,
+        );
+    harness.run();
+    harness.get_by_label("Size");
+    for label in ["Irregularity", "Detail"] {
+        assert!(harness.query_by_label(label).is_none(), "{label}");
+    }
+}
+
+#[test]
+fn the_lake_brush_s_irregularity_and_detail_write_its_brush_settings() {
+    let (mut fixture, _, _) = fixture();
+    fixture.editor.active_tool = ToolId::WaterBrush;
+    {
+        let settings = fixture.editor.brush_settings_mut();
+        settings.water_irregularity = 0.0;
+        settings.water_detail = 1;
+    }
+    let mut harness = harness(fixture);
+    let undo = harness.state().editor.undo_label().map(str::to_owned);
+    // A click on the middle of a track sets the value halfway along it.
+    harness.get_by_label("Irregularity").click();
+    harness.run();
+    harness.get_by_label("Detail").click();
+    harness.run();
+    let settings = &harness.state().editor.map().brush_settings;
+    assert!(
+        (settings.water_irregularity - 0.5).abs() < 0.02,
+        "{}",
+        settings.water_irregularity
+    );
+    assert_eq!(settings.water_detail, 2);
+    // Neither is an Undo step (ADR 0020).
+    assert_eq!(harness.state().editor.undo_label(), undo.as_deref());
 }
 
 #[test]
@@ -2614,6 +2702,19 @@ fn the_shores_tab_shows_roughness_then_both_shores_with_no_switch() {
     open_customise(&mut harness);
     for label in SHORE_FIELDS {
         assert!(harness.get_all_by_label(label).count() >= 1, "{label}");
+    }
+}
+
+#[test]
+fn the_map_panel_s_lake_shore_offers_an_outer_glow_but_no_landmass_only_groups() {
+    let mut harness = map_harness(parchment_fixture());
+    click(&mut harness, "Shores");
+    open_customise(&mut harness);
+    // The Landmass shore and the Lake shore each have an Outer glow (#947).
+    assert_eq!(harness.get_all_by_label("Outer glow").count(), 2);
+    // Only the Landmass shore has Water lines and Wave marks.
+    for group in LANDMASS_ONLY_GROUPS {
+        assert_eq!(harness.get_all_by_label(group).count(), 1, "{group}");
     }
 }
 

@@ -201,6 +201,8 @@ const EDGE_GRAB: f64 = 6.0;
 pub struct ToolState {
     drag: Option<Drag>,
     stroke: Option<Stroke>,
+    /// The Lake Brush cursor's Lake, kept until the brush or its seed changes.
+    lake_cursor: Option<brush::LakeCursor>,
     /// A Raise or Lower stroke in progress with the Land Brush.
     sculpt: Option<brush::SculptDrag>,
     /// A paint stroke being dragged with the Paint tool.
