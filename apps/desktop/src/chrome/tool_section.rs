@@ -1,5 +1,5 @@
 //! The active tool's settings, as sections of Properties laid out like a selected Object's:
-//! the Land and Lake Brush's size and mode, the River's width and bending, the Stamp's
+//! the Land and Lake Brush's size, mode and shape, the River's width and bending, the Stamp's
 //! scatter settings and the Stamp Eraser's size. Tools without settings get no section.
 //! [`tool_sections`] lays them out; the Stamp's chosen Asset is [`ToolSection::stamp_asset`].
 
@@ -180,6 +180,8 @@ pub(crate) fn tool_sections(ui: &mut egui::Ui, editor: &mut Editor, alt: bool) {
                     size(ui, editor, erase);
                     if land {
                         irregularity(ui, editor, erase);
+                    } else if !erase {
+                        lake_shape(ui, editor);
                     }
                 });
             }
@@ -381,6 +383,33 @@ fn irregularity(ui: &mut egui::Ui, editor: &mut Editor, erase: bool) {
         .default_value(crate::editor::DEFAULT_BRUSH_IRREGULARITY * 100.0);
     if prop_widgets::slider(ui, &mut percent, &spec).changed {
         settings.irregularity = percent / 100.0;
+    }
+}
+
+/// The Lake Brush's Irregularity (how far the noise pushes a Lake's outline out and in, as a
+/// percentage: 0 paints round Lakes) and Detail (how fine the noise goes, 1 to 3). Erasing is
+/// always round, so it has neither.
+fn lake_shape(ui: &mut egui::Ui, editor: &mut Editor) {
+    use starscript_core::land::{MAX_LAKE_DETAIL, MAX_LAKE_IRREGULARITY, MIN_LAKE_DETAIL};
+    let settings = editor.brush_settings_mut();
+    let mut percent = settings.water_irregularity * 100.0;
+    let spec = ScrubSpec::new("Irregularity")
+        .range(0.0, MAX_LAKE_IRREGULARITY * 100.0)
+        .unit("%")
+        .default_value(starscript_core::DEFAULT_LAKE_IRREGULARITY * 100.0);
+    if prop_widgets::slider(ui, &mut percent, &spec).changed {
+        settings.water_irregularity = percent / 100.0;
+    }
+    let mut detail = f64::from(settings.water_detail);
+    let spec = ScrubSpec::new("Detail")
+        .range(f64::from(MIN_LAKE_DETAIL), f64::from(MAX_LAKE_DETAIL))
+        .default_value(f64::from(starscript_core::DEFAULT_LAKE_DETAIL));
+    if prop_widgets::slider(ui, &mut detail, &spec).changed {
+        // The slider keeps to whole numbers, but a fine nudge can leave a fraction.
+        let detail = detail
+            .round()
+            .clamp(f64::from(MIN_LAKE_DETAIL), f64::from(MAX_LAKE_DETAIL));
+        settings.water_detail = detail as u32;
     }
 }
 

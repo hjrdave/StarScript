@@ -1332,14 +1332,72 @@ fn the_lake_brush_has_paint_and_erase_only_and_the_stamp_places_from_the_top() {
 }
 
 #[test]
-fn only_the_land_brush_has_irregularity() {
+fn the_land_brush_and_the_lake_brush_s_paint_mode_have_irregularity() {
     let (mut fixture, _, _) = fixture();
     fixture.editor.active_tool = ToolId::LandBrush;
     let mut harness = harness(fixture);
     assert!(harness.query_by_label("Irregularity").is_some());
+    // Only the Lake Brush has Detail.
+    assert!(harness.query_by_label("Detail").is_none());
     harness.state_mut().editor.active_tool = ToolId::WaterBrush;
     harness.run();
-    assert!(harness.query_by_label("Irregularity").is_none());
+    for label in ["Size", "Irregularity", "Detail"] {
+        harness.get_by_label(label);
+    }
+    // Erasing is round: only Size.
+    harness.get_by_label("Erase").click();
+    harness.run();
+    harness.get_by_label("Size");
+    for label in ["Irregularity", "Detail"] {
+        assert!(harness.query_by_label(label).is_none(), "{label}");
+    }
+}
+
+#[test]
+fn the_lake_brush_s_erase_modifier_shows_only_size() {
+    let (mut fixture, _, _) = fixture();
+    fixture.editor.active_tool = ToolId::WaterBrush;
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(320.0, 1500.0))
+        .build_ui_state(
+            |ui, fixture: &mut Fixture| {
+                theme::install(&ui.ctx().clone());
+                crate::tool_section::tool_sections(ui, &mut fixture.editor, true);
+            },
+            fixture,
+        );
+    harness.run();
+    harness.get_by_label("Size");
+    for label in ["Irregularity", "Detail"] {
+        assert!(harness.query_by_label(label).is_none(), "{label}");
+    }
+}
+
+#[test]
+fn the_lake_brush_s_irregularity_and_detail_write_its_brush_settings() {
+    let (mut fixture, _, _) = fixture();
+    fixture.editor.active_tool = ToolId::WaterBrush;
+    {
+        let settings = fixture.editor.brush_settings_mut();
+        settings.water_irregularity = 0.0;
+        settings.water_detail = 1;
+    }
+    let mut harness = harness(fixture);
+    let undo = harness.state().editor.undo_label().map(str::to_owned);
+    // A click on the middle of a track sets the value halfway along it.
+    harness.get_by_label("Irregularity").click();
+    harness.run();
+    harness.get_by_label("Detail").click();
+    harness.run();
+    let settings = &harness.state().editor.map().brush_settings;
+    assert!(
+        (settings.water_irregularity - 0.5).abs() < 0.02,
+        "{}",
+        settings.water_irregularity
+    );
+    assert_eq!(settings.water_detail, 2);
+    // Neither is an Undo step (ADR 0020).
+    assert_eq!(harness.state().editor.undo_label(), undo.as_deref());
 }
 
 #[test]
