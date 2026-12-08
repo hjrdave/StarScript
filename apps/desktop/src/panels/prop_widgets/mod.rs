@@ -620,11 +620,21 @@ pub fn toggle_disclosure(ui: &egui::Ui, id: egui::Id) {
     ui.ctx().data_mut(|d| d.insert_temp(id, !open));
 }
 
+/// What the "Customise <preset>" row did this frame.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Customise {
+    /// Whether the fields under the row show.
+    pub open: bool,
+    /// Whether its reset icon was clicked.
+    pub reset: bool,
+}
+
 /// The row under a section's preset thumbnails that shows or hides the preset's fields: a
-/// chevron, a sliders icon and "Customise <name>", with a small "Modified" tag at the right
-/// while it is closed and the values no longer match the preset. Clicking it opens or closes
-/// the section remembered under `id`. Returns whether the section is open now.
-pub fn customise_row(ui: &mut egui::Ui, id: egui::Id, name: &str, modified: bool) -> bool {
+/// chevron, a sliders icon and "Customise <name>", and at its right end, while `modified` (the
+/// values no longer match the preset), the reset icon that puts every value back
+/// (`docs/design/presets.md`). Clicking the row opens or closes the section remembered under
+/// `id`.
+pub fn customise_row(ui: &mut egui::Ui, id: egui::Id, name: &str, modified: bool) -> Customise {
     let palette = theme::palette(ui.ctx());
     let label = format!("Customise {name}");
     let width = ui.available_width();
@@ -667,56 +677,50 @@ pub fn customise_row(ui: &mut egui::Ui, id: egui::Id, name: &str, modified: bool
         egui::FontId::proportional(theme::BODY),
         tint,
     );
-    if modified && !open {
-        modified_tag(ui, rect);
-    }
-    if response.clicked() {
+    let reset = modified && {
+        let at = egui::Rect::from_center_size(
+            egui::pos2(rect.right() - RESET_SIZE / 2.0, rect.center().y),
+            Vec2::splat(RESET_SIZE),
+        );
+        let tooltip = format!("Reset all of {name}");
+        reset_icon_at(ui, at, id.with("reset"), &format!("Reset {name}"), &tooltip)
+    };
+    if response.clicked() && !reset {
         toggle_disclosure(ui, id);
     }
-    disclosure_open(ui, id)
+    Customise {
+        open: disclosure_open(ui, id),
+        reset,
+    }
 }
 
-/// The small "Modified" chip at the right end of `row`.
-fn modified_tag(ui: &mut egui::Ui, row: egui::Rect) {
-    let palette = theme::palette(ui.ctx());
-    let galley = ui.painter().layout_no_wrap(
-        "Modified".to_owned(),
-        egui::FontId::proportional(theme::CAPTION),
-        palette.gold_text,
-    );
-    let size = galley.size() + Vec2::new(8.0, 2.0);
-    let chip = egui::Rect::from_min_size(
-        egui::pos2(
-            row.right() - theme::SPACING[1] - size.x,
-            row.center().y - size.y / 2.0,
-        ),
-        size,
-    );
-    ui.painter()
-        .rect_filled(chip, theme::RADIUS_CHIP, palette.gold_subtle);
-    ui.painter()
-        .galley(chip.min + Vec2::new(4.0, 1.0), galley, palette.gold_text);
-    let response = ui.interact(chip, ui.scope_id().with("modified tag"), Sense::hover());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, "Modified"));
+/// The side of a preset reset icon's hit area, in points.
+const RESET_SIZE: f32 = 20.0;
+
+/// A preset reset icon (`docs/design/presets.md`) at the right end of the row it is added to,
+/// vertically centred: [`Icon::Reset`] in a 20 pt square, named `label` for assistive tools,
+/// with `tooltip` on hover. Call it only while what it resets differs from the preset. Returns
+/// whether it was clicked.
+pub fn preset_reset(ui: &mut egui::Ui, label: &str, tooltip: &str) -> bool {
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        let (rect, _) = ui.allocate_exact_size(Vec2::splat(RESET_SIZE), Sense::hover());
+        let id = ui.id().with(("preset reset", label));
+        reset_icon_at(ui, rect, id, label, tooltip)
+    })
+    .inner
 }
 
-/// The small button with the reset icon and "Reset" at the right of a section title, shown
-/// while the values no longer match the preset `name`. Its accessible name is
-/// "Reset <name>". Returns whether it was clicked.
-pub fn reset_button(ui: &mut egui::Ui, name: &str) -> bool {
+/// The reset icon in `rect`, as [`preset_reset`] draws it.
+fn reset_icon_at(
+    ui: &mut egui::Ui,
+    rect: egui::Rect,
+    id: egui::Id,
+    label: &str,
+    tooltip: &str,
+) -> bool {
     let palette = theme::palette(ui.ctx());
-    let label = format!("Reset {name}");
-    let galley = ui.painter().layout_no_wrap(
-        "Reset".to_owned(),
-        egui::FontId::proportional(theme::CAPTION),
-        palette.text_secondary,
-    );
-    let size = Vec2::new(
-        icons::GRID + theme::SPACING[1] + galley.size().x + 2.0 * theme::SPACING[1],
-        20.0,
-    );
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &label));
+    let response = ui.interact(rect, id, Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
     let tint = if response.hovered() {
         ui.painter()
             .rect_filled(rect, theme::RADIUS_BUTTON, palette.hover_fill);
@@ -724,38 +728,29 @@ pub fn reset_button(ui: &mut egui::Ui, name: &str) -> bool {
     } else {
         palette.text_secondary
     };
-    let icon = egui::Rect::from_min_size(
-        egui::pos2(
-            rect.left() + theme::SPACING[1],
-            rect.center().y - icons::GRID / 2.0,
-        ),
-        Vec2::splat(icons::GRID),
-    );
+    let icon = egui::Rect::from_center_size(rect.center(), Vec2::splat(icons::GRID));
     icons::paint(ui, icon, Icon::Reset, icons::GRID, tint);
-    ui.painter().galley(
-        egui::pos2(
-            icon.right() + theme::SPACING[1],
-            rect.center().y - galley.size().y / 2.0,
-        ),
-        galley,
-        tint,
-    );
-    response
-        .on_hover_text(format!("Go back to {name}"))
-        .clicked()
+    response.on_hover_text(tooltip).clicked()
 }
 
-/// The small accent dot in the top-right corner of a preset thumbnail at `rect`, which says
-/// the values were changed since the preset was picked.
-pub fn modified_dot(ui: &egui::Ui, rect: egui::Rect) {
+/// The pencil on a preset thumbnail whose image is at `image` (`docs/design/presets.md`): the
+/// gold line icon at 14 pt in a 16 pt box inset 3 pt from the image's top-right corner, with
+/// nothing behind it. It says the values were changed since the preset was picked. It is a
+/// marker, not a button: assistive tools read it as "Customised", and clicks go to the
+/// thumbnail under it.
+pub fn preset_pencil(ui: &egui::Ui, image: egui::Rect) {
+    const BOX: f32 = 16.0;
+    const INSET: f32 = 3.0;
+    const SIZE: f32 = 14.0;
     let palette = theme::palette(ui.ctx());
-    let centre = rect.right_top() + Vec2::new(-6.0, 6.0);
-    ui.painter().circle(
-        centre,
-        3.5,
-        palette.gold,
-        egui::Stroke::new(1.0, palette.bg_panel),
+    let at = egui::Rect::from_min_size(
+        egui::pos2(image.right() - INSET - BOX, image.top() + INSET),
+        Vec2::splat(BOX),
     );
+    let icon = egui::Rect::from_center_size(at.center(), Vec2::splat(SIZE));
+    icons::paint(ui, icon, Icon::Pencil, SIZE, palette.gold);
+    let response = ui.interact(at, ui.id().with(("preset pencil", image.min.x as i32, image.min.y as i32)), Sense::hover());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "Customised"));
 }
 
 /// A mode control of icon-only buttons side by side (Paint, Paint Lasso, Erase). `options` are

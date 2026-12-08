@@ -473,7 +473,7 @@ impl PropertiesPanel {
             };
             let customise = egui::Id::unique(("map panel customise shore", title));
             ui.push_id(title, |ui| {
-                self.shore_fields(ui, editor, kind, &group, Some((customise, title)));
+                self.shore_fields(ui, editor, kind, &group, customise, Some(title));
             });
         }
     }
@@ -525,7 +525,7 @@ fn background_distance(a: &starscript_core::Background, b: &starscript_core::Bac
 }
 
 /// The button for a template's look in the template row: a thumbnail of it (issue 929), with
-/// its name under it, ringed when `same` and with the accent dot when `modified`. Without a
+/// its name under it, ringed when `same` and with the pencil when `modified`. Without a
 /// thumbnail (no GPU) it is a [`look_card`]. Named "<name> look" for assistive tools. Returns
 /// whether it was clicked.
 fn template_look(
@@ -548,7 +548,7 @@ fn template_look(
 }
 
 /// A swatch card for a template's look, where there is no thumbnail of it (no GPU): its water
-/// colour with its name on it, ringed when `same`, with the accent dot when `modified`. Named
+/// colour with its name on it, ringed when `same`, with the pencil when `modified`. Named
 /// "<name> look" for assistive tools.
 fn look_card(
     ui: &mut egui::Ui,
@@ -581,7 +581,7 @@ fn look_card(
         egui::StrokeKind::Inside,
     );
     if modified {
-        prop_widgets::modified_dot(ui, rect);
+        prop_widgets::preset_pencil(ui, rect);
     }
     let luma = 0.299 * f32::from(water.r) + 0.587 * f32::from(water.g) + 0.114 * f32::from(water.b);
     let text = if luma > 140.0 {

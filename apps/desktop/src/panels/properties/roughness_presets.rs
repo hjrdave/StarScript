@@ -130,7 +130,7 @@ fn paint_island(ui: &egui::Ui, rect: egui::Rect, roughness: &Roughness, water: C
 }
 
 /// A thumbnail button for each of [`PRESETS`], drawn with `roughness`'s Seed on `water` and
-/// in `land`, with `current` ringed, and with the accent dot when `modified`. Returns the
+/// in `land`, with `current` ringed, and with the pencil when `modified`. Returns the
 /// preset clicked.
 pub(super) fn preset_row(
     ui: &mut egui::Ui,

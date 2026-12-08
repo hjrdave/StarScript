@@ -104,81 +104,17 @@ fn render(
     Some(ctx.load_texture(key, pixels, egui::TextureOptions::LINEAR))
 }
 
-/// The preset every member matches, if they all match the same one.
-pub(super) fn shared_preset(kind: ShoreKind, members: &[ShoreStyle]) -> Option<&'static str> {
-    let mut names = members.iter().map(|s| s.preset_name(kind));
-    names
-        .next()
-        .flatten()
-        .filter(|first| names.all(|n| n == Some(*first)))
-}
-
-/// The preset the members were last given, by its current name, if they all were given the
-/// same one.
-fn last_picked(kind: ShoreKind, members: &[ShoreStyle]) -> Option<&str> {
-    let first = members.first()?.last_preset(kind)?;
-    members
-        .iter()
-        .all(|s| s.last_preset(kind) == Some(first))
-        .then_some(first)
-}
-
-/// How the Map panel marks its preset row (issue 927), in place of the "Custom" caption: the
-/// preset the style came from, ringed, and whether it was changed since, which puts the accent
-/// dot on its thumbnail and a Reset button at the right of the caption.
-pub(super) struct Marked<'a> {
-    /// The preset the style came from, if it is one still offered.
-    pub(super) name: Option<&'a str>,
-    pub(super) modified: bool,
-}
-
-/// What was clicked in the preset row.
-pub(super) enum PresetClick {
-    /// A preset's thumbnail.
-    Picked(&'static str),
-    /// The Reset button of a [`Marked`] row.
-    Reset,
-}
-
-/// The "Preset" caption, then a row of thumbnail buttons, one per preset for `kind`. The one
-/// every member matches is ringed in gold. With none, the caption says "Custom", and which
-/// preset they were last given when that is known. With `marked`, the row is marked as it
-/// says instead and there is no caption: the section heading above names it and holds its
-/// Reset button. Returns what was clicked.
+/// A row of thumbnail buttons, one per Shore preset for `kind`, with `current` (the preset
+/// the style came from) ringed in gold, and with the pencil on it while `modified`
+/// (`docs/design/presets.md`). Returns the preset clicked.
 pub(super) fn preset_row(
     ui: &mut egui::Ui,
     kind: ShoreKind,
-    members: &[ShoreStyle],
+    current: Option<&str>,
+    modified: bool,
     sample: &ShoreSample,
-    marked: Option<&Marked<'_>>,
-) -> Option<PresetClick> {
-    let palette = theme::palette(ui.ctx());
-    let current = match marked {
-        Some(marked) => marked.name,
-        None => shared_preset(kind, members),
-    };
-    let modified = marked.is_some_and(|m| m.modified);
+) -> Option<&'static str> {
     let mut clicked = None;
-    if marked.is_none() {
-        ui.horizontal(|ui| {
-            ui.label(
-                egui::RichText::new("Preset")
-                    .size(theme::CAPTION)
-                    .color(palette.text_secondary),
-            );
-            if current.is_none() {
-                let custom = match last_picked(kind, members) {
-                    Some(name) => format!("Custom, from {name}"),
-                    None => "Custom".to_owned(),
-                };
-                ui.label(
-                    egui::RichText::new(custom)
-                        .size(theme::CAPTION)
-                        .color(palette.gold_text),
-                );
-            }
-        });
-    }
     let presets = ShoreStyle::presets(kind);
     let size = thumbnail_size(ui, SHORE_THUMBNAIL_SIZE);
     thumbnail_grid(ui, |ui| {
@@ -186,7 +122,7 @@ pub(super) fn preset_row(
             let texture = thumbnail(ui.ctx(), kind, name, &style, sample);
             let on = current == Some(name);
             if thumbnail_button(ui, name, texture.as_ref(), size, on, on && modified) {
-                clicked = Some(PresetClick::Picked(name));
+                clicked = Some(name);
             }
         }
     });
@@ -212,7 +148,7 @@ pub(super) fn thumbnail_grid(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui))
 }
 
 /// One choice: its thumbnail with its name under it, ringed in gold when `on`, with the
-/// accent dot in its corner when `modified` (the values were changed since it was picked).
+/// pencil in its corner when `modified` (the values were changed since it was picked).
 pub(super) fn thumbnail_button(
     ui: &mut egui::Ui,
     name: &str,
@@ -277,7 +213,7 @@ pub(super) fn thumbnail_button_labelled(
     ui.painter()
         .rect_stroke(image, radius, ring, egui::StrokeKind::Inside);
     if modified {
-        prop_widgets::modified_dot(ui, image);
+        prop_widgets::preset_pencil(ui, image);
     }
     let text = if on {
         palette.gold_text
