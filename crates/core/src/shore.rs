@@ -516,10 +516,15 @@ impl ShoreStyle {
     }
 
     /// The name of the preset last picked for this style, under the name `kind` gives it
-    /// now: a Landmass style saved with "Classic" gives "Waves". It may name a preset that is
-    /// no longer offered.
+    /// now: a Landmass style saved with "Classic" gives "Waves", and a Lake style saved with
+    /// "Default" that looks like Deep gives "Deep", since that was the Lake default until issue
+    /// 947. It may name a preset that is no longer offered.
     pub fn last_preset(&self, kind: ShoreKind) -> Option<&str> {
-        self.preset.as_deref().map(|name| current_name(kind, name))
+        let name = current_name(kind, self.preset.as_deref()?);
+        if kind == ShoreKind::Lake && name == "Default" && self.same_look(&Self::lake_deep()) {
+            return Some("Deep");
+        }
+        Some(name)
     }
 
     /// The preset for `kind` called `name`, or once called it, with `preset` set to its name:
@@ -539,7 +544,7 @@ impl ShoreStyle {
     /// style no longer looks like it. `None` when no preset was picked, its name is not a
     /// preset for `kind`, or nothing changed since.
     pub fn changed_from_preset(&self, kind: ShoreKind) -> Option<Self> {
-        let picked = Self::picked(kind, self.preset.as_deref()?)?;
+        let picked = Self::picked(kind, self.last_preset(kind)?)?;
         (!picked.same_look(self)).then_some(picked)
     }
 

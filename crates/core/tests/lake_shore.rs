@@ -181,6 +181,23 @@ fn the_old_lake_defaults_still_read_as_presets() {
 }
 
 #[test]
+fn a_lake_style_saved_as_default_before_issue_947_reads_as_deep() {
+    // Until issue 947 the Lake "Default" preset was the look now called Deep.
+    let saved = ShoreStyle {
+        preset: Some("Default".to_owned()),
+        ..ShoreStyle::lake_deep()
+    };
+    assert_eq!(saved.last_preset(ShoreKind::Lake), Some("Deep"));
+    assert_eq!(saved.preset_name(ShoreKind::Lake), Some("Deep"));
+    // Not changed from its preset, so nothing offers a reset to the flat look.
+    assert_eq!(saved.changed_from_preset(ShoreKind::Lake), None);
+    // A Default that looks like the flat look is still Default.
+    let flat = ShoreStyle::picked(ShoreKind::Lake, "Default").unwrap();
+    assert_eq!(flat.last_preset(ShoreKind::Lake), Some("Default"));
+    assert_eq!(flat.changed_from_preset(ShoreKind::Lake), None);
+}
+
+#[test]
 fn a_map_saved_with_an_old_default_keeps_it() {
     for old in [ShoreStyle::lake_classic(), ShoreStyle::lake_deep()] {
         let mut defaults = serde_json::to_value(MapDefaults::default()).unwrap();
