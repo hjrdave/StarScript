@@ -108,13 +108,13 @@ impl DesktopApp {
             });
         tool_dock::show(&ctx, canvas.response.rect, &mut tab.editor.active_tool);
         tab.editor.show_toasts(&ctx, canvas.response.rect);
-        // After the Canvas, so the strips on its edges win the pointer over it.
+        // After the Canvas, so the edge lines are drawn over it.
         for (side, rect) in [
             (shell::Side::Left, layers_divider),
             (shell::Side::Right, properties_divider),
         ] {
             if let Some(rect) = rect {
-                shell::divider(ui, &mut self.win.shell, side, rect);
+                shell::divider(ui, side, rect);
             }
         }
         self.show_overlays(&ctx, canvas.response.rect, [layers_rail, properties_rail]);

@@ -8,8 +8,6 @@ use crate::icons::Icon;
 use crate::theme::metrics;
 
 const STORAGE_KEY: &str = "shell";
-/// How wide the draggable strip on a column's inner edge is, in points.
-const DIVIDER: f32 = 5.0;
 
 /// Which side of the Canvas a column sits on.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -70,11 +68,6 @@ impl SidebarSection {
 pub struct Shell {
     /// The sidebar section the left bar shows.
     sidebar_section: SidebarSection,
-    layers_width: f32,
-    /// The width of the left bar while it shows the Map section, which has wide fields.
-    #[serde(default = "map_width_default")]
-    map_width: f32,
-    properties_width: f32,
     /// The user collapsed Layers to its rail.
     layers_collapsed: bool,
     /// The Layers panel's Show bounds toggle: selecting there draws the box on the Map.
@@ -93,27 +86,19 @@ pub struct Shell {
     properties_overlay: bool,
 }
 
-fn map_width_default() -> f32 {
-    metrics::MAP_PANEL_DEFAULT
-}
-
 fn default_window_width() -> f32 {
     FULL_WIDTH
 }
 
-/// The window width, in points, from which both panels show in full.
+/// The window width, in points, a new window opens at; both panels show in full.
 pub const FULL_WIDTH: f32 = 1360.0;
-/// From here Layers narrows; below it, Layers is the rail.
+/// Below this, Layers is the rail.
 pub const NARROW_WIDTH: f32 = 1180.0;
 /// Below this Properties is a rail too, opening as a floating inspector. The window cannot be
 /// made smaller than `theme::metrics::MIN_WINDOW`.
 pub const MINIMUM_WIDTH: f32 = 1100.0;
 /// The Canvas is never narrower than this, in points.
 pub const CANVAS_MIN_WIDTH: f32 = 480.0;
-/// The Layers width in the 1180–1359 band.
-const LAYERS_NARROW: f32 = 200.0;
-/// The width of the Map section in that band.
-const MAP_NARROW: f32 = 264.0;
 
 /// How a panel takes part in the layout.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -165,9 +150,6 @@ impl Default for Shell {
     fn default() -> Self {
         Self {
             sidebar_section: SidebarSection::default(),
-            layers_width: metrics::LAYERS_PANEL_DEFAULT,
-            map_width: metrics::MAP_PANEL_DEFAULT,
-            properties_width: metrics::PROPERTIES_PANEL_DEFAULT,
             layers_collapsed: true,
             show_bounds: false,
             panels_hidden: false,
@@ -184,7 +166,6 @@ impl Shell {
             .and_then(|storage| storage.get_string(STORAGE_KEY))
             .and_then(|json| serde_json::from_str::<Self>(&json).ok())
             .unwrap_or_default()
-            .clamped()
     }
 
     /// Whether selecting in the Layers panel draws the selection's box on the Map.
@@ -202,61 +183,13 @@ impl Shell {
         storage.set_string(STORAGE_KEY, json);
     }
 
-    fn clamped(mut self) -> Self {
-        let section = self.sidebar_section;
-        for each in SidebarSection::ALL {
-            self.sidebar_section = each;
-            self.set_width(Side::Left, self.width(Side::Left));
-        }
-        self.sidebar_section = section;
-        self.set_width(Side::Right, self.properties_width);
-        self
-    }
-
-    /// The width of the column on `side`, as last set. The left bar keeps one width for the
-    /// Map section and one for the others.
+    /// The width of the column on `side`. Both are fixed (issue 941): the left panel is the
+    /// same for every section, so switching sections leaves the Canvas where it is.
     pub fn width(&self, side: Side) -> f32 {
         match side {
-            Side::Left if self.sidebar_section == SidebarSection::Map => self.map_width,
-            Side::Left => self.layers_width,
-            Side::Right => self.properties_width,
+            Side::Left => metrics::SIDEBAR_WIDTH,
+            Side::Right => metrics::PROPERTIES_PANEL_WIDTH,
         }
-    }
-
-    /// Sets a column's width, held to its range.
-    pub fn set_width(&mut self, side: Side, width: f32) {
-        let (range, slot) = match side {
-            Side::Left if self.sidebar_section == SidebarSection::Map => (
-                metrics::LAYERS_PANEL_MIN..=metrics::MAP_PANEL_MAX,
-                &mut self.map_width,
-            ),
-            Side::Left => (
-                metrics::LAYERS_PANEL_MIN..=metrics::LAYERS_PANEL_MAX,
-                &mut self.layers_width,
-            ),
-            Side::Right => (
-                metrics::PROPERTIES_PANEL_MIN..=metrics::PROPERTIES_PANEL_MAX,
-                &mut self.properties_width,
-            ),
-        };
-        *slot = if width.is_nan() {
-            *range.start()
-        } else {
-            width.clamp(*range.start(), *range.end())
-        };
-    }
-
-    pub fn reset_width(&mut self, side: Side) {
-        self.set_width(
-            side,
-            match side {
-                Side::Left if self.sidebar_section == SidebarSection::Map => {
-                    metrics::MAP_PANEL_DEFAULT
-                }
-                Side::Left => metrics::LAYERS_PANEL_DEFAULT,
-                Side::Right => metrics::PROPERTIES_PANEL_DEFAULT,
-            },
-        );
     }
 
     /// Whether the Layers column shows, as the full panel or as the rail.
@@ -346,19 +279,13 @@ impl Shell {
         } else {
             let layers = if self.layers_collapsed || window_width < NARROW_WIDTH {
                 PanelMode::Rail
-            } else if window_width < FULL_WIDTH {
-                PanelMode::Full(if self.sidebar_section == SidebarSection::Map {
-                    MAP_NARROW
-                } else {
-                    LAYERS_NARROW
-                })
             } else {
                 PanelMode::Full(self.width(Side::Left))
             };
             let properties = if window_width < MINIMUM_WIDTH {
                 PanelMode::Rail
             } else {
-                PanelMode::Full(self.properties_width)
+                PanelMode::Full(self.width(Side::Right))
             };
             (layers, properties)
         };
