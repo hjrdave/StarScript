@@ -1387,3 +1387,66 @@ fn show_only_skips_a_locked_group_and_shows_a_hidden_one() {
     assert!(!settings_row::can_show_only(editor.map(), ids[1]));
     assert_eq!(settings_row::show_only(&mut editor, ids[1]), None);
 }
+
+/// Right-clicks the Layers list near the bottom of the panel, below any rows.
+fn right_click_empty_area(harness: &mut Harness<'static, Fixture>) {
+    let at = egui::pos2(130.0, 600.0);
+    harness
+        .input_mut()
+        .events
+        .push(egui::Event::PointerMoved(at));
+    harness.run();
+    for pressed in [true, false] {
+        harness.input_mut().events.push(egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Secondary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+        harness.run();
+    }
+}
+
+#[test]
+fn right_clicking_the_empty_list_makes_a_new_group_in_one_undo_step() {
+    let editor = Editor::new(Map::new(Canvas::new(
+        100,
+        100,
+        Scale::new(1.0, DistanceUnit::Miles),
+    )));
+    let mut harness = harness(editor);
+    harness.get_by_label("No Layers yet. Draw on the Map, or right-click here to add a Group.");
+    right_click_empty_area(&mut harness);
+    harness.get_by_label_contains("New Group").click();
+    harness.run();
+    assert!(
+        harness.query_by_label_contains("New Group").is_none(),
+        "the menu closes"
+    );
+    let editor = &harness.state().editor;
+    let [id] = editor.selection() else {
+        panic!("one Group is selected: {:?}", editor.selection());
+    };
+    assert!(matches!(editor.map().node(*id), Some(Node::Group(_))));
+
+    // With rows on the list the space under them still has the menu.
+    right_click_empty_area(&mut harness);
+    harness.get_by_label_contains("New Group").click();
+    harness.run();
+    assert_eq!(harness.state().editor.selection().len(), 1);
+    let groups =
+        |harness: &Harness<'static, Fixture>| harness.state().editor.map().children(None).len();
+    assert_eq!(groups(&harness), 2);
+    harness.state_mut().editor.undo();
+    harness.run();
+    assert_eq!(groups(&harness), 1, "one Undo step");
+}
+
+#[test]
+fn right_clicking_a_row_opens_the_row_menu_not_new_group() {
+    let (editor, a, _) = editor_with_two_groups();
+    let mut harness = harness(editor);
+    open_menu(&mut harness, a);
+    harness.get_by_label("Rename");
+    assert!(harness.query_by_label_contains("New Group").is_none());
+}

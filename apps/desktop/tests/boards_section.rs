@@ -115,7 +115,7 @@ fn the_shortcut_lists_the_boards() {
     harness.get_by_label("Canvas");
     harness.get_by_label("Art board 1");
     // Only one section shows at a time.
-    assert!(harness.query_by_label("New Group (⇧⌘N)").is_none());
+    assert!(harness.query_by_label("Search Layers").is_none());
 }
 
 #[test]
