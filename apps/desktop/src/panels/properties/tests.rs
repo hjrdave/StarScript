@@ -668,7 +668,7 @@ fn the_shore_preset_picker_shows_custom_when_no_preset_matches() {
 }
 
 /// The Shore groups only Landmasses draw (ADR 0016).
-const LANDMASS_ONLY_GROUPS: [&str; 3] = ["Outer glow", "Water lines", "Wave marks"];
+const LANDMASS_ONLY_GROUPS: [&str; 2] = ["Water lines", "Wave marks"];
 
 #[test]
 fn a_lake_s_shore_tab_offers_only_what_lakes_draw() {
@@ -676,7 +676,8 @@ fn a_lake_s_shore_tab_offers_only_what_lakes_draw() {
     let lake = add_lake(&mut fixture, group);
     fixture.editor.select(vec![lake]);
     let mut harness = harness(fixture);
-    for group in ["Outline", "Ripples", "Inner shade"] {
+    // A Lake draws an outer glow, the shadow on the land around it (#947).
+    for group in ["Outline", "Ripples", "Inner shade", "Outer glow"] {
         harness.get_by_label(group);
     }
     for group in LANDMASS_ONLY_GROUPS {
@@ -691,12 +692,41 @@ fn a_lake_s_shore_tab_offers_only_what_lakes_draw() {
 }
 
 #[test]
+fn a_river_s_shore_offers_no_outer_glow() {
+    let (mut fixture, group, _) = fixture();
+    let river = Id::new();
+    let points = vec![
+        starscript_core::RiverPoint::new([0.0, 0.0], 6.0),
+        starscript_core::RiverPoint::new([100.0, 0.0], 6.0),
+    ];
+    assert!(
+        fixture
+            .editor
+            .run(Command::CreateRiver {
+                id: river,
+                parent: Some(group),
+                index: None,
+                river: Box::new(starscript_core::River::new(points)),
+            })
+            .is_ok()
+    );
+    fixture.editor.select(vec![river]);
+    let harness = harness(fixture);
+    harness.get_by_label("Ripples");
+    // Rivers draw no glow, though they share the Lakes' Shore kind.
+    for group in ["Outer glow", "Water lines", "Wave marks"] {
+        assert!(harness.query_by_label(group).is_none(), "{group}");
+    }
+}
+
+#[test]
 fn the_default_lake_shore_offers_only_what_lakes_draw() {
     let mut harness = map_harness(parchment_fixture());
     click(&mut harness, "Shores");
     open_customise(&mut harness);
-    // Both shores are open: the groups they share show twice, the Landmass-only ones once.
-    for group in ["Outline", "Ripples", "Inner shade"] {
+    // Both shores are open: the groups they share show twice, the Landmass-only ones once. A
+    // Lake draws an outer glow, so it is shared too (#947).
+    for group in ["Outline", "Ripples", "Inner shade", "Outer glow"] {
         assert_eq!(harness.get_all_by_label(group).count(), 2, "{group}");
     }
     for group in LANDMASS_ONLY_GROUPS {

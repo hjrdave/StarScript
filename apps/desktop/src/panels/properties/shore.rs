@@ -7,7 +7,7 @@
 use eframe::egui;
 use starscript_core::{
     Color, Command, MAX_REACH, MAX_RIPPLES, MAX_SHADING_BANDS, MAX_WAVE_DENSITY, MAX_WAVE_SIZE,
-    MIN_LINE_SPACING, Node, ShoreKind, ShoreStyle,
+    MIN_LINE_SPACING, Node, ObjectKind, ShoreKind, ShoreStyle,
 };
 
 use super::object_style::Frame;
@@ -133,12 +133,17 @@ struct Group {
     on: f64,
 }
 
-/// The groups of the Details that `kind` draws, in order. Lakes draw no outer glow, water
-/// lines or wave marks (ADR 0016), so their Details leave those out (#700).
-fn groups(kind: ShoreKind) -> Vec<Group> {
+/// The groups of the Details that `kind` draws, in order. Lakes draw no water lines or wave
+/// marks (ADR 0016), so their Details leave those out (#700); they do draw an outer glow, the
+/// shadow on the land around them (#947). Rivers share the Lakes' Shore kind but draw no glow,
+/// so `glow` is false when every style edited is a River's.
+fn groups(kind: ShoreKind, glow: bool) -> Vec<Group> {
     let mut groups = vec![outline(), ripples(), inner_shade()];
+    if glow || kind == ShoreKind::Landmass {
+        groups.push(outer_glow());
+    }
     if kind == ShoreKind::Landmass {
-        groups.extend([outer_glow(), water_lines(), wave_marks()]);
+        groups.extend([water_lines(), wave_marks()]);
     }
     groups
 }
@@ -459,6 +464,7 @@ impl PropertiesPanel {
         let mut members = Vec::new();
         let mut defaults = Vec::new();
         let mut any_own = false;
+        let mut glow = false;
         for &id in ids {
             let Some(Node::Object(object)) = editor.map().node(id) else {
                 continue;
@@ -470,6 +476,7 @@ impl PropertiesPanel {
                 shore_kind = kind;
             }
             shored.push(id);
+            glow |= !matches!(object.kind, ObjectKind::River(_));
             let default = editor.map().defaults().shore_for(kind).clone();
             members.push(match object.kind.shore() {
                 Some(own) => {
@@ -510,7 +517,7 @@ impl PropertiesPanel {
         };
         let mut body = |ui: &mut egui::Ui| {
             ui.push_id(("shore", &shored), |ui| {
-                self.shore_fields(ui, editor, shore_kind, &group, None);
+                self.shore_fields(ui, editor, shore_kind, glow, &group, None);
             });
         };
         match frame {
@@ -525,16 +532,18 @@ impl PropertiesPanel {
     /// changed since its last pick, then the groups. With `customise` (the Map panel, issues
     /// 927 and 940), the presets sit in a section under that title and the groups hide behind a
     /// "Customise <preset>" row instead, open or closed as the row remembered under that id says.
+    /// `glow` says whether the styles draw an outer glow (see [`groups`]).
     pub(super) fn shore_fields(
         &mut self,
         ui: &mut egui::Ui,
         editor: &mut Editor,
         kind: ShoreKind,
+        glow: bool,
         group: &Inherit<'_, ShoreStyle>,
         customise: Option<(egui::Id, &str)>,
     ) {
         if let Some((id, title)) = customise {
-            self.customised_shore_fields(ui, editor, kind, group, id, title);
+            self.customised_shore_fields(ui, editor, kind, glow, group, id, title);
             return;
         }
         self.shore_preset_picker(ui, editor, kind, group);
@@ -558,7 +567,7 @@ impl PropertiesPanel {
                 }
             },
             |ui| {
-                for each in groups(kind) {
+                for each in groups(kind, glow) {
                     self.shore_group(ui, editor, kind, group, &each);
                 }
             },
@@ -577,6 +586,7 @@ impl PropertiesPanel {
         ui: &mut egui::Ui,
         editor: &mut Editor,
         kind: ShoreKind,
+        glow: bool,
         group: &Inherit<'_, ShoreStyle>,
         id: egui::Id,
         title: &str,
@@ -609,7 +619,7 @@ impl PropertiesPanel {
                 clicked =
                     shore_presets::preset_row(ui, kind, group.members, &sample, Some(&marked));
                 if prop_widgets::customise_row(ui, id, name.unwrap_or("shore"), modified) {
-                    for each in groups(kind) {
+                    for each in groups(kind, glow) {
                         self.shore_group(ui, editor, kind, group, &each);
                     }
                 }

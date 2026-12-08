@@ -472,8 +472,9 @@ impl PropertiesPanel {
                 defaults: None,
             };
             let customise = egui::Id::unique(("map panel customise shore", title));
+            // The Lake default is also the Rivers', but Lakes draw its glow.
             ui.push_id(title, |ui| {
-                self.shore_fields(ui, editor, kind, &group, Some((customise, title)));
+                self.shore_fields(ui, editor, kind, true, &group, Some((customise, title)));
             });
         }
     }
