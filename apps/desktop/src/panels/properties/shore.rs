@@ -522,19 +522,19 @@ impl PropertiesPanel {
     }
 
     /// The preset, then the Details heading with "Reset to preset" while a Landmass or Lake was
-    /// changed since its last pick, then the groups. With `customise` (the Map panel, issue
-    /// 927), the groups hide behind a "Customise <preset>" row instead, open or closed as the
-    /// row remembered under that id says.
+    /// changed since its last pick, then the groups. With `customise` (the Map panel, issues
+    /// 927 and 940), the presets sit in a section under that title and the groups hide behind a
+    /// "Customise <preset>" row instead, open or closed as the row remembered under that id says.
     pub(super) fn shore_fields(
         &mut self,
         ui: &mut egui::Ui,
         editor: &mut Editor,
         kind: ShoreKind,
         group: &Inherit<'_, ShoreStyle>,
-        customise: Option<egui::Id>,
+        customise: Option<(egui::Id, &str)>,
     ) {
-        if let Some(id) = customise {
-            self.customised_shore_fields(ui, editor, kind, group, id);
+        if let Some((id, title)) = customise {
+            self.customised_shore_fields(ui, editor, kind, group, id, title);
             return;
         }
         self.shore_preset_picker(ui, editor, kind, group);
@@ -568,8 +568,9 @@ impl PropertiesPanel {
         }
     }
 
-    /// The Map panel's Shore fields: the preset row marked with the preset the style came from,
-    /// then the "Customise <preset>" row, then, while it is open, the groups. Clicking the
+    /// The Map panel's Shore fields, as a section headed `title` with the Reset button while the
+    /// style was changed from its preset: the preset row marked with the preset the style came
+    /// from, then the "Customise <preset>" row, then, while it is open, the groups. Clicking the
     /// preset already chosen opens or closes them too.
     fn customised_shore_fields(
         &mut self,
@@ -578,6 +579,7 @@ impl PropertiesPanel {
         kind: ShoreKind,
         group: &Inherit<'_, ShoreStyle>,
         id: egui::Id,
+        title: &str,
     ) {
         let style = group.current();
         let offered: Vec<&'static str> = ShoreStyle::presets(kind)
@@ -593,7 +595,27 @@ impl PropertiesPanel {
         let modified = name.is_some() && style.changed_from_preset(kind).is_some();
         let sample = ShoreSample::of(editor.map());
         let marked = shore_presets::Marked { name, modified };
-        match shore_presets::preset_row(ui, kind, group.members, &sample, Some(&marked)) {
+        let mut reset = false;
+        let mut clicked = None;
+        prop_widgets::divider_section(
+            ui,
+            title,
+            |ui| {
+                if let Some(name) = name.filter(|_| modified) {
+                    reset = prop_widgets::reset_button(ui, name);
+                }
+            },
+            |ui| {
+                clicked =
+                    shore_presets::preset_row(ui, kind, group.members, &sample, Some(&marked));
+                if prop_widgets::customise_row(ui, id, name.unwrap_or("shore"), modified) {
+                    for each in groups(kind) {
+                        self.shore_group(ui, editor, kind, group, &each);
+                    }
+                }
+            },
+        );
+        match clicked.or(reset.then_some(PresetClick::Reset)) {
             Some(PresetClick::Picked(picked)) if Some(picked) == name => {
                 prop_widgets::toggle_disclosure(ui, id);
             }
@@ -607,11 +629,6 @@ impl PropertiesPanel {
             }
             Some(PresetClick::Reset) => self.back_to_preset(editor, kind, group),
             None => {}
-        }
-        if prop_widgets::customise_row(ui, id, name.unwrap_or("shore"), modified) {
-            for each in groups(kind) {
-                self.shore_group(ui, editor, kind, group, &each);
-            }
         }
     }
 

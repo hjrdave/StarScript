@@ -442,52 +442,40 @@ impl PropertiesPanel {
         }
     }
 
-    /// The Map's default Roughness, which applies to Landmasses and Lakes alike, then one set of
-    /// shore fields, for the Landmass shore or the Lake shore. A labelled `Landmass | Lake`
-    /// switch on its own row under Roughness picks which; the tab already says Shores, so there
-    /// is no heading row. The two keep their own values, and each remembers for the session
-    /// whether its "Customise <preset>" row is open (issue 927).
+    /// The Map's default Roughness, which applies to Landmasses and Lakes alike, then the
+    /// Landmass shore and the Lake shore as sections of their own, both shown at once. Each
+    /// keeps its own values and remembers for the session whether its "Customise <preset>" row
+    /// is open (issues 927, 940).
     fn shores_tab(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
         self.default_roughness(ui, editor);
-        let switch_id = egui::Id::unique("map panel shore");
-        let mut which = ui
-            .ctx()
-            .data(|d| d.get_temp::<usize>(switch_id))
-            .unwrap_or(0);
-        ui.add_space(crate::theme::SPACING[3]);
-        ui.push_id("shore kind", |ui| {
-            if prop_widgets::tab_bar(ui, &["Landmass", "Lake"], &mut which) {
-                ui.ctx().data_mut(|d| d.insert_temp(switch_id, which));
-            }
-        });
-        ui.add_space(crate::theme::SPACING[2]);
-        let (kind, title, label) = if which == 0 {
+        for (kind, title, label) in [
             (
                 ShoreKind::Landmass,
                 "Landmass shore",
                 "Change Default Shore Style",
-            )
-        } else {
+            ),
             (
                 ShoreKind::Lake,
                 "Lake shore",
                 "Change Default Lake Shore Style",
-            )
-        };
-        let current = [editor.map().defaults().shore_for(kind).clone()];
-        let set = move |_, shore| Command::SetDefaultShore { kind, shore };
-        let group = Inherit {
-            members: &current,
-            provenance: Provenance::Plain,
-            label,
-            set: &set,
-            reset: None,
-            defaults: None,
-        };
-        let customise = egui::Id::unique(("map panel customise shore", title));
-        ui.push_id(title, |ui| {
-            self.shore_fields(ui, editor, kind, &group, Some(customise));
-        });
+            ),
+        ] {
+            ui.add_space(crate::theme::SPACING[3]);
+            let current = [editor.map().defaults().shore_for(kind).clone()];
+            let set = move |_, shore| Command::SetDefaultShore { kind, shore };
+            let group = Inherit {
+                members: &current,
+                provenance: Provenance::Plain,
+                label,
+                set: &set,
+                reset: None,
+                defaults: None,
+            };
+            let customise = egui::Id::unique(("map panel customise shore", title));
+            ui.push_id(title, |ui| {
+                self.shore_fields(ui, editor, kind, &group, Some((customise, title)));
+            });
+        }
     }
 }
 

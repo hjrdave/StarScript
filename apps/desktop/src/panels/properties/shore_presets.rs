@@ -143,7 +143,8 @@ pub(super) enum PresetClick {
 /// The "Preset" caption, then a row of thumbnail buttons, one per preset for `kind`. The one
 /// every member matches is ringed in gold. With none, the caption says "Custom", and which
 /// preset they were last given when that is known. With `marked`, the row is marked as it
-/// says instead. Returns what was clicked.
+/// says instead and there is no caption: the section heading above names it and holds its
+/// Reset button. Returns what was clicked.
 pub(super) fn preset_row(
     ui: &mut egui::Ui,
     kind: ShoreKind,
@@ -158,21 +159,14 @@ pub(super) fn preset_row(
     };
     let modified = marked.is_some_and(|m| m.modified);
     let mut clicked = None;
-    ui.horizontal(|ui| {
-        ui.label(
-            egui::RichText::new("Preset")
-                .size(theme::CAPTION)
-                .color(palette.text_secondary),
-        );
-        match (marked, current) {
-            (Some(_), Some(name)) if modified => {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if prop_widgets::reset_button(ui, name) {
-                        clicked = Some(PresetClick::Reset);
-                    }
-                });
-            }
-            (None, None) => {
+    if marked.is_none() {
+        ui.horizontal(|ui| {
+            ui.label(
+                egui::RichText::new("Preset")
+                    .size(theme::CAPTION)
+                    .color(palette.text_secondary),
+            );
+            if current.is_none() {
                 let custom = match last_picked(kind, members) {
                     Some(name) => format!("Custom, from {name}"),
                     None => "Custom".to_owned(),
@@ -183,9 +177,8 @@ pub(super) fn preset_row(
                         .color(palette.gold_text),
                 );
             }
-            _ => {}
-        }
-    });
+        });
+    }
     let presets = ShoreStyle::presets(kind);
     let size = thumbnail_size(ui, SHORE_THUMBNAIL_SIZE);
     thumbnail_grid(ui, |ui| {
