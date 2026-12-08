@@ -468,7 +468,8 @@ fn wave_marks() -> Group {
 }
 
 impl PropertiesPanel {
-    /// The Shore style section of a Landmass or Lake: its own settings, or the Map default.
+    /// The Shore style section of a Landmass or Lake (or the "new Landmass" settings): its own
+    /// settings, or the Map default. On a tab it sits under a "Shore style" divider heading.
     pub(super) fn object_shore(
         &mut self,
         ui: &mut egui::Ui,
@@ -483,22 +484,29 @@ impl PropertiesPanel {
         let mut any_own = false;
         let mut glow = false;
         for &id in ids {
-            let Some(Node::Object(object)) = editor.map().node(id) else {
-                continue;
-            };
-            let Some(kind) = object.kind.shore_kind() else {
-                continue;
+            let (kind, own, river) = match editor.map().node(id) {
+                Some(Node::Object(object)) => {
+                    let Some(kind) = object.kind.shore_kind() else {
+                        continue;
+                    };
+                    let river = matches!(object.kind, ObjectKind::River(_));
+                    (kind, object.kind.shore().cloned(), river)
+                }
+                _ => match super::object_style::draft(editor, id) {
+                    Some(draft) => (ShoreKind::Landmass, draft.shore.clone(), false),
+                    None => continue,
+                },
             };
             if shored.is_empty() {
                 shore_kind = kind;
             }
             shored.push(id);
-            glow |= !matches!(object.kind, ObjectKind::River(_));
+            glow |= !river;
             let default = editor.map().defaults().shore_for(kind).clone();
-            members.push(match object.kind.shore() {
+            members.push(match own {
                 Some(own) => {
                     any_own = true;
-                    own.clone()
+                    own
                 }
                 None => default.clone(),
             });
@@ -535,7 +543,8 @@ impl PropertiesPanel {
         let mut body = |ui: &mut egui::Ui| {
             ui.push_id(("shore", &shored), |ui| {
                 let customise = object_shore_customise();
-                self.shore_fields(ui, editor, shore_kind, glow, &group, (customise, None));
+                let title = (frame == Frame::Tab).then_some("Shore style");
+                self.shore_fields(ui, editor, shore_kind, glow, &group, (customise, title));
             });
         };
         match frame {
@@ -549,8 +558,9 @@ impl PropertiesPanel {
     /// The preset row, then the "Customise <preset>" row and, while it is open, the groups
     /// (docs/design/presets.md). The pencil marks the preset the styles came from while any of
     /// them differs from it; the Customise row's reset puts every member back to it, and each
-    /// group's reset only that group. On the Map panel (issues 927 and 940) the rows sit in a
-    /// section under `title`; a Landmass or Lake has a "Preset" caption above them instead.
+    /// group's reset only that group. On the Map panel (issues 927 and 940) and the Shore tab
+    /// of a Landmass or Lake the rows sit in a section under `title`; a multi-selection has a
+    /// "Preset" caption above them instead.
     /// The row remembered under `id` says whether the groups show, and clicking the preset
     /// already chosen opens or closes them too. `glow` says whether the styles draw an outer
     /// glow (see [`groups`]).

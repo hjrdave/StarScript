@@ -178,7 +178,7 @@ fn an_overridden_roughness_resets_to_the_map_default() {
     );
     fixture.editor.select(vec![island]);
     let mut harness = harness(fixture);
-    open_tab(&mut harness, "Shape");
+    open_tab(&mut harness, "Shore");
 
     harness.get_by_label("Reset Amount").click();
     harness.run();
@@ -196,7 +196,7 @@ fn re_rolling_overrides_the_roughness_with_another_seed() {
     let (mut fixture, _, island) = fixture();
     fixture.editor.select(vec![island]);
     let mut harness = harness(fixture);
-    open_tab(&mut harness, "Shape");
+    open_tab(&mut harness, "Shore");
 
     harness.get_by_label("Re-roll").click();
     harness.run();
@@ -216,7 +216,7 @@ fn a_landmass_s_shape_tab_has_the_roughness_presets_and_a_pick_is_its_own() {
     let (mut fixture, _, island) = fixture();
     fixture.editor.select(vec![island]);
     let mut harness = closed_harness(fixture);
-    open_tab(&mut harness, "Shape");
+    open_tab(&mut harness, "Shore");
     for preset in ["Smooth", "Gentle", "Rugged"] {
         harness.get_by_role_and_label(egui::accesskit::Role::RadioButton, preset);
     }
@@ -705,17 +705,16 @@ fn the_shore_preset_picker_shows_custom_when_no_preset_matches() {
     );
     fixture.editor.select(vec![island]);
     let mut harness = harness(fixture);
-    // No preset is ringed, and with none picked before, nothing names one.
+    // No preset is ringed. The Shore tab has no "Preset" caption to say "Custom".
     for name in ["Waves", "Inked"] {
         assert!(!preset_picked(&harness, name), "{name}");
     }
-    harness.get_by_label("Custom");
     pick_preset(&mut harness, "Inked");
     assert_eq!(
         harness.state().editor.map().shore(island),
         starscript_core::ShoreStyle::picked(starscript_core::ShoreKind::Landmass, "Inked").as_ref()
     );
-    // The row now rings the preset, and no longer says "Custom".
+    // The row now rings the preset.
     assert!(preset_picked(&harness, "Inked"));
     assert!(!preset_picked(&harness, "Waves"));
     assert!(harness.query_by_label("Custom").is_none());
@@ -818,7 +817,7 @@ fn combine_is_disabled_with_one_landmass() {
     let (mut fixture, _, island) = fixture();
     fixture.editor.select(vec![island]);
     let mut harness = harness(fixture);
-    open_tab(&mut harness, "Shape");
+    open_tab(&mut harness, "Shore");
     assert!(harness.get_by_label("Union").accesskit_node().is_disabled());
     assert!(
         harness
@@ -1159,13 +1158,13 @@ fn a_tool_with_settings_hides_the_selection_s_properties() {
             "{label}"
         );
     }
-    for label in ["Fill", "Shore", "Shape", "Outline width"] {
+    for label in ["Fill", "Shore", "Outline width"] {
         assert!(harness.query_by_label(label).is_none(), "{label}");
     }
     // The Select tool shows the selection's, and not the brush's.
     harness.state_mut().editor.active_tool = ToolId::Select;
     harness.run();
-    for label in ["Fill", "Shore", "Shape", "Outline width"] {
+    for label in ["Fill", "Shore", "Outline width"] {
         assert!(harness.query_by_label(label).is_some(), "{label}");
     }
     assert!(harness.query_by_label("Irregularity").is_none());
@@ -1177,13 +1176,17 @@ fn the_land_brush_edits_the_landmass_it_paints_into() {
     fixture.editor.select(vec![island]);
     fixture.editor.active_tool = ToolId::LandBrush;
     let mut harness = harness(fixture);
-    // The brush's settings first, then the land's tabs, with no preview or name above them.
+    // The Landmass's name row, then the brush's settings, then the land's tabs, with no
+    // preview.
+    let name = node_name(harness.state().editor.map(), island);
+    let header = harness.get_by_label(&name).rect();
     let size = harness.get_by_label("Irregularity").rect();
-    let tabs = harness.get_by_label("Fill").rect();
+    let tabs = harness
+        .get_by_role_and_label(egui::accesskit::Role::Button, "Fill")
+        .rect();
+    assert!(header.bottom() <= size.top(), "{header:?} above {size:?}");
     assert!(size.bottom() <= tabs.top(), "{size:?} above {tabs:?}");
     assert!(harness.query_by_label("Land preview").is_none());
-    let name = node_name(harness.state().editor.map(), island);
-    assert!(harness.query_by_label(&name).is_none(), "{name}");
     open_tab(&mut harness, "Fill");
     harness.get_by_label("Aged").click();
     harness.run();
@@ -1217,7 +1220,7 @@ fn the_land_brush_shape_tab_has_roughness_but_not_the_selection_s_actions() {
     fixture.editor.select(vec![island]);
     fixture.editor.active_tool = ToolId::LandBrush;
     let mut harness = harness(fixture);
-    open_tab(&mut harness, "Shape");
+    open_tab(&mut harness, "Shore");
     harness.get_by_label("Amount");
     for label in ["Union", "Subtract", "Split Apart"] {
         assert!(harness.query_by_label(label).is_none(), "{label}");
@@ -1225,7 +1228,7 @@ fn the_land_brush_shape_tab_has_roughness_but_not_the_selection_s_actions() {
 }
 
 #[test]
-fn the_land_brush_with_no_landmass_selected_shows_a_hint() {
+fn the_land_brush_with_no_landmass_selected_shows_the_new_landmass_tabs() {
     let (mut fixture, _, _) = fixture();
     fixture.editor.active_tool = ToolId::LandBrush;
     let harness = harness(fixture);
@@ -1234,10 +1237,10 @@ fn the_land_brush_with_no_landmass_selected_shows_a_hint() {
     assert!(
         harness
             .query_by_label_contains("The Landmass you paint into shows here")
-            .is_some()
+            .is_none()
     );
-    for label in ["Fill", "Shore", "Shape"] {
-        assert!(harness.query_by_label(label).is_none(), "{label}");
+    for label in ["Fill", "Shore"] {
+        harness.get_by_role_and_label(egui::accesskit::Role::Button, label);
     }
 }
 
@@ -1323,7 +1326,7 @@ fn an_object_off_the_boards_shows_the_warning_and_no_board_row() {
     }
     harness.state_mut().editor.select(vec![island]);
     harness.run();
-    open_tab(&mut harness, "Shape");
+    open_tab(&mut harness, "Shore");
     harness.get_by_label_contains("Not exported");
     assert!(harness.query_by_label("Board").is_none());
 }
@@ -1621,12 +1624,14 @@ fn a_landmass_opens_on_the_shore_tab_and_each_tab_holds_its_settings() {
     let (mut fixture, _, island) = fixture();
     fixture.editor.select(vec![island]);
     let mut harness = harness(fixture);
-    for tab in ["Fill", "Shore", "Shape"] {
+    for tab in ["Fill", "Shore"] {
         harness.get_by_role_and_label(egui::accesskit::Role::Button, tab);
     }
-    // Shore: the preset and the Shore style fields, and nothing from the other tabs.
-    harness.get_by_label("Outline width");
-    for label in ["Fill colour", "Flat", "Roughness", "Union", "Board"] {
+    // Shore: Roughness, the Shore style fields and Combine, and nothing from the Fill tab.
+    for label in ["Roughness", "Outline width", "Union"] {
+        harness.get_by_label(label);
+    }
+    for label in ["Fill colour", "Flat", "Board"] {
         assert!(harness.query_by_label(label).is_none(), "{label}");
     }
 
@@ -1637,13 +1642,12 @@ fn a_landmass_opens_on_the_shore_tab_and_each_tab_holds_its_settings() {
     assert!(harness.query_by_label("Grain").is_none());
     assert!(harness.query_by_label("Outline width").is_none());
 
-    open_tab(&mut harness, "Shape");
+    open_tab(&mut harness, "Shore");
     for label in ["Roughness", "Amount", "Combine", "Union"] {
         harness.get_by_label(label);
     }
     assert_no_board_row(&harness);
     assert!(harness.query_by_label("Fill colour").is_none());
-    assert!(harness.query_by_label("Outline width").is_none());
 }
 
 #[test]
@@ -1652,7 +1656,7 @@ fn the_chosen_tab_is_kept_when_another_landmass_or_lake_is_selected() {
     let lake = add_lake(&mut fixture, group);
     fixture.editor.select(vec![island]);
     let mut harness = harness(fixture);
-    open_tab(&mut harness, "Shape");
+    open_tab(&mut harness, "Shore");
     harness.state_mut().editor.select(vec![lake]);
     harness.run();
     harness.get_by_label("Roughness");
@@ -1661,7 +1665,7 @@ fn the_chosen_tab_is_kept_when_another_landmass_or_lake_is_selected() {
     harness.state_mut().editor.select(vec![island]);
     harness.run();
     harness.get_by_label("Roughness");
-    assert!(harness.query_by_label("Outline width").is_none());
+    assert!(harness.query_by_label("Fill colour").is_none());
 }
 
 #[test]
@@ -1672,7 +1676,7 @@ fn a_lake_has_the_same_tabs_and_its_shape_tab_has_no_combine() {
     let mut harness = harness(fixture);
     assert!(harness.query_by_label("Lock Lake").is_some());
     harness.get_by_label("Outline width");
-    open_tab(&mut harness, "Shape");
+    open_tab(&mut harness, "Shore");
     for label in ["Roughness", "Amount"] {
         harness.get_by_label(label);
     }
@@ -2354,7 +2358,7 @@ fn a_selected_landmass_has_a_lock_in_its_header_and_no_locked_checkbox() {
     assert!(harness.query_by_label("Lock Landmass").is_some());
     open_tab(&mut harness, "Fill");
     assert!(harness.query_by_label("Fill colour").is_some());
-    open_tab(&mut harness, "Shape");
+    open_tab(&mut harness, "Shore");
     for label in ["Roughness", "Amount", "Re-roll"] {
         assert!(harness.query_by_label(label).is_some(), "{label}");
     }

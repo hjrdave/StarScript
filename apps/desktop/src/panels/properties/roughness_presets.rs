@@ -1,7 +1,7 @@
 //! The Roughness preset row of the Map panel (issue 926): Smooth, Gentle and Rugged, each a
 //! thumbnail of a small island on water, roughened as the preset roughens a coast. The
 //! thumbnails are drawn with the egui painter, so they show without a GPU too. The same row,
-//! with its "Customise <preset>" row, is on a Landmass's or Lake's Shape tab.
+//! with its "Customise <preset>" row, is on a Landmass's or Lake's Shore tab.
 
 use eframe::egui;
 use starscript_core::{Color, Command, MultiPolygon, Polygon, Roughness, roughen};

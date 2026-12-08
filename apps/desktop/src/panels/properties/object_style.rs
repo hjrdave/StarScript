@@ -10,14 +10,14 @@ use starscript_core::{
 use super::fill_thumbnails;
 use super::roughness_presets::RoughnessRow;
 use super::{Inherit, PropertiesPanel};
-use crate::editor::Editor;
+use crate::editor::{Editor, NewLandmass};
 use crate::icons::{self, Icon};
 use crate::prop_widgets::{self, Edit, Provenance, ScrubSpec, SectionHeader};
 
 /// What the Fill style fields change: one Landmass's override, or the Map-wide default.
 #[derive(Clone, Copy)]
 pub(super) enum FillTarget {
-    /// A Landmass's own Fill style.
+    /// A Landmass's own Fill style, or the "new Landmass" settings' when `id` is their draft.
     Landmass(Id),
     /// The Fill style of every Landmass without its own.
     MapDefault,
@@ -35,17 +35,25 @@ impl FillTarget {
         }
     }
 
-    /// The fill colour the thumbnails are drawn in: the Landmass's own, or the Map default.
+    /// The fill colour the thumbnails are drawn in: the Landmass's own (or the "new Landmass"
+    /// settings'), or the Map default.
     fn land(self, editor: &Editor) -> Color {
         let default = editor.map().defaults().land_fill;
         match self {
             FillTarget::Landmass(id) => match editor.map().node(id) {
                 Some(Node::Object(o)) => o.kind.fill().unwrap_or(default),
-                _ => default,
+                _ => draft(editor, id).and_then(|d| d.fill).unwrap_or(default),
             },
             FillTarget::MapDefault => default,
         }
     }
+}
+
+/// The session's "new Landmass" settings when `id` is their draft id, which is never on the
+/// Map: what the Land Brush shows while no Landmass is selected.
+pub(super) fn draft(editor: &Editor, id: Id) -> Option<&NewLandmass> {
+    let draft = editor.new_landmass();
+    (draft.id == id).then_some(draft)
 }
 
 /// How a group of settings is framed: as a section of its own, or on a tab of the Landmass
@@ -54,8 +62,8 @@ impl FillTarget {
 pub(super) enum Frame {
     /// A section with its heading and the "overridden" badge (a multi-selection).
     Section,
-    /// On a tab: Roughness as a preset row under a divider heading, Shore style with no
-    /// heading of its own, since the tab already names it.
+    /// On the Shore tab: Roughness and Shore style as preset rows, each under a divider
+    /// heading.
     Tab,
 }
 
@@ -109,10 +117,13 @@ impl PropertiesPanel {
         customise: egui::Id,
     ) {
         if let FillTarget::Landmass(id) = target {
-            let own = matches!(
-                editor.map().node(id),
-                Some(Node::Object(o)) if o.kind.fill_style().is_some()
-            );
+            let own = match draft(editor, id) {
+                Some(draft) => draft.fill_style.is_some(),
+                None => matches!(
+                    editor.map().node(id),
+                    Some(Node::Object(o)) if o.kind.fill_style().is_some()
+                ),
+            };
             if own && ui.button("Use Map default").clicked() {
                 let clear = Command::SetFillStyle {
                     ids: vec![id],
@@ -260,8 +271,8 @@ impl PropertiesPanel {
         }
     }
 
-    /// The Roughness section of a Landmass or Lake: its own settings, or the Map default. On a
-    /// tab it is the preset row, as in the Map panel.
+    /// The Roughness section of a Landmass or Lake (or the "new Landmass" settings): its own
+    /// settings, or the Map default. On a tab it is the preset row, as in the Map panel.
     /// Rivers have none, so a selection with one shows none.
     pub(super) fn object_roughness(
         &mut self,
@@ -279,6 +290,7 @@ impl PropertiesPanel {
             .copied()
             .filter(|&id| {
                 matches!(editor.map().node(id), Some(Node::Object(o)) if o.kind.geometry().is_some())
+                    || draft(editor, id).is_some()
             })
             .collect();
         if ids.is_empty() {
@@ -288,15 +300,18 @@ impl PropertiesPanel {
         let mut any_own = false;
         let members: Vec<Roughness> = ids
             .iter()
-            .map(|&id| match editor.map().node(id) {
-                Some(Node::Object(o)) => o.kind.roughness().map_or_else(
+            .map(|&id| {
+                let own = match editor.map().node(id) {
+                    Some(Node::Object(o)) => o.kind.roughness().cloned(),
+                    _ => draft(editor, id).and_then(|d| d.roughness.clone()),
+                };
+                own.map_or_else(
                     || default.clone(),
                     |own| {
                         any_own = true;
-                        own.clone()
+                        own
                     },
-                ),
-                _ => default.clone(),
+                )
             })
             .collect();
         let provenance = if any_own {

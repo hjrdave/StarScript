@@ -20,7 +20,9 @@ mod stamp;
 mod tests;
 
 use eframe::egui;
-use starscript_core::{AssetRef, Color, Command, Id, Map, MapTemplate, Node, ObjectKind};
+use starscript_core::{
+    AssetRef, Color, Command, FillStyle, Id, Map, MapTemplate, Node, ObjectKind,
+};
 
 use self::object_style::{FillTarget, Frame};
 use crate::asset_browser::ThumbArt;
@@ -211,6 +213,9 @@ impl PropertiesPanel {
                 let tool = editor.active_tool;
                 let alt = ui.input(|i| i.modifiers.alt);
                 if crate::tool_section::has_settings(tool) {
+                    if tool == crate::tools::ToolId::LandBrush {
+                        self.land_brush_header(ui, editor);
+                    }
                     if tool == crate::tools::ToolId::Stamp {
                         crate::tool_section::place_on(ui, editor);
                         let art = editor
@@ -292,7 +297,7 @@ impl PropertiesPanel {
     }
 
     /// A Landmass, Lake or River: the header with the lock, then for a River its own settings,
-    /// Appearance and Shore style, and for a Landmass or Lake the Fill, Shore and Shape tabs.
+    /// Appearance and Shore style, and for a Landmass or Lake the Fill and Shore tabs.
     fn object_properties(
         &mut self,
         ui: &mut egui::Ui,
@@ -316,76 +321,50 @@ impl PropertiesPanel {
                     badge: None,
                     action: None,
                 };
-                prop_widgets::section(ui, header, |ui| self.fill(ui, editor, id, fill));
+                prop_widgets::section(ui, header, |ui| {
+                    self.fill(ui, editor, id, fill, Provenance::Plain);
+                });
             }
             self.object_shore(ui, editor, &[id], Frame::Section);
             return;
         }
-        self.object_tabs(ui, editor, id, object, false);
+        self.object_tabs(ui, editor, id, false);
     }
 
-    /// Under the Land Brush's settings, the Fill, Shore and Shape tabs of the Landmass a stroke
-    /// paints into, each edit one Undo step as with Select. With no Landmass selected, a hint,
-    /// since the next stroke may make a new one.
+    /// Above the Land Brush's settings, the name row of the Landmass a stroke paints into
+    /// (Group › Landmass, with the pin and lock), as with Select. Nothing while there is none.
+    fn land_brush_header(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
+        if let Some(id) = editor.land_brush_target() {
+            let title = node_name(editor.map(), id);
+            self.object_header(ui, editor, &[id], &title, "Landmass", |_| {});
+        }
+    }
+
+    /// Under the Land Brush's settings, the Fill and Shore tabs of the Landmass a stroke paints
+    /// into, each edit one Undo step as with Select. With no Landmass selected, the same tabs
+    /// edit the session's "new Landmass" settings, which the next new Landmass takes, with no
+    /// Undo step.
     fn land_brush_land(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
-        ui.add_space(theme::SPACING[3]);
-        let target = editor
+        let id = editor
             .land_brush_target()
-            .and_then(|id| match editor.map().node(id) {
-                Some(Node::Object(object)) if matches!(object.kind, ObjectKind::Landmass(_)) => {
-                    Some((id, object.clone()))
-                }
-                _ => None,
-            });
-        prop_widgets::divider_section(
-            ui,
-            "Land",
-            |_| {},
-            |ui| match target {
-                Some((id, object)) => {
-                    self.object_tabs(ui, editor, id, &object, true);
-                }
-                None => caption(
-                    ui,
-                    "Paint to make a Landmass. The Landmass you paint into shows here, to edit its Fill, Shore and Shape.",
-                ),
-            },
-        );
+            .unwrap_or(editor.new_landmass().id);
+        self.object_tabs(ui, editor, id, true);
     }
 
-    /// The Fill, Shore and Shape tabs of Landmass or Lake `id`. Under the Land Brush (`brush`)
-    /// the Shape tab has Roughness only: Combine is for the Selection.
-    fn object_tabs(
-        &mut self,
-        ui: &mut egui::Ui,
-        editor: &mut Editor,
-        id: Id,
-        object: &starscript_core::Object,
-        brush: bool,
-    ) {
-        let landmass = matches!(object.kind, ObjectKind::Landmass(_));
+    /// The Fill and Shore tabs of Landmass or Lake `id`, or of the session's "new Landmass"
+    /// settings when `id` is their draft. With Select (not `brush`) a Landmass's Shore tab ends
+    /// with Combine; under the Land Brush it has none, since Combine is for the Selection.
+    fn object_tabs(&mut self, ui: &mut egui::Ui, editor: &mut Editor, id: Id, brush: bool) {
+        let Some(target) = TabTarget::of(editor, id) else {
+            return;
+        };
         match object_tab(ui) {
-            ObjectTab::Fill => {
-                if let Some(fill) = object.kind.fill() {
-                    ui.add_space(theme::SPACING[2]);
-                    self.fill(ui, editor, id, fill);
-                    if landmass {
-                        let style = editor.map().fill_style(id);
-                        let customise = object_style::object_fill_customise();
-                        self.fill_style(ui, editor, FillTarget::Landmass(id), style, customise);
-                    }
-                }
-            }
+            ObjectTab::Fill => self.fill_tab(ui, editor, id, target),
             ObjectTab::Shore => {
-                ui.add_space(theme::SPACING[2]);
-                self.object_shore(ui, editor, &[id], Frame::Tab);
-            }
-            ObjectTab::Shape => {
                 self.object_roughness(ui, editor, &[id], Frame::Tab);
-                if brush {
-                    return;
-                }
-                if landmass {
+                ui.add_space(theme::SPACING[3]);
+                self.object_shore(ui, editor, &[id], Frame::Tab);
+                if !brush && target.landmass && !target.draft {
                     ui.add_space(theme::SPACING[3]);
                     self.combine(ui, editor, Frame::Tab);
                 }
@@ -393,9 +372,38 @@ impl PropertiesPanel {
         }
     }
 
+    /// The Fill tab: under a "Fill" heading, the colour swatch, then for a Landmass the finish
+    /// thumbnails and the Customise row.
+    fn fill_tab(&mut self, ui: &mut egui::Ui, editor: &mut Editor, id: Id, target: TabTarget) {
+        let Some(fill) = target.fill else {
+            return;
+        };
+        prop_widgets::divider_section(
+            ui,
+            "Fill",
+            |_| {},
+            |ui| {
+                self.fill(ui, editor, id, fill, target.fill_provenance);
+                if target.landmass {
+                    let customise = object_style::object_fill_customise();
+                    let style = target.fill_style;
+                    self.fill_style(ui, editor, FillTarget::Landmass(id), style, customise);
+                }
+            },
+        );
+    }
+
     /// The fill swatch, whose popover changes the fill live. Everything picked until the
-    /// pointer is released is one Undo step.
-    fn fill(&mut self, ui: &mut egui::Ui, editor: &mut Editor, id: Id, fill: Color) {
+    /// pointer is released is one Undo step. The "new Landmass" settings' reset arrow puts
+    /// their fill back to the Map default.
+    fn fill(
+        &mut self,
+        ui: &mut egui::Ui,
+        editor: &mut Editor,
+        id: Id,
+        fill: Color,
+        provenance: Provenance,
+    ) {
         let mut colour = Some(fill);
         let response = prop_widgets::swatch_shown_as(
             ui,
@@ -403,8 +411,14 @@ impl PropertiesPanel {
             "Colour",
             &mut colour,
             false,
-            Provenance::Plain,
+            provenance,
         );
+        if response.edit.reset {
+            if editor.new_landmass().id == id {
+                editor.new_landmass_mut().fill = None;
+            }
+            return;
+        }
         let fill = colour.unwrap_or(fill);
         self.live
             .apply(editor, response.edit, "Change Fill", || Command::SetFill {
@@ -467,17 +481,71 @@ impl PropertiesPanel {
     }
 }
 
-/// The tabs of a selected Landmass or Lake.
+/// What the Fill and Shore tabs show for a Landmass, a Lake or the "new Landmass" settings.
+struct TabTarget {
+    /// A Landmass (or the "new Landmass" settings), with a Fill style; else a Lake.
+    landmass: bool,
+    /// The "new Landmass" settings, not an Object on the Map.
+    draft: bool,
+    /// The fill colour shown.
+    fill: Option<Color>,
+    /// Where the fill colour comes from: the "new Landmass" settings follow the Map default
+    /// until set.
+    fill_provenance: Provenance,
+    /// The Fill style shown, the Map default where there is none of its own.
+    fill_style: FillStyle,
+}
+
+impl TabTarget {
+    /// The tabs' values for `id`: a Landmass or Lake on the Map, or the draft id of the "new
+    /// Landmass" settings. `None` for anything else.
+    fn of(editor: &Editor, id: Id) -> Option<Self> {
+        let map = editor.map();
+        if let Some(draft) = object_style::draft(editor, id) {
+            let defaults = map.defaults();
+            return Some(TabTarget {
+                landmass: true,
+                draft: true,
+                fill: Some(draft.fill.unwrap_or(defaults.land_fill)),
+                fill_provenance: if draft.fill.is_some() {
+                    Provenance::Overridden
+                } else {
+                    Provenance::Inherited
+                },
+                fill_style: draft
+                    .fill_style
+                    .clone()
+                    .unwrap_or_else(|| defaults.fill_style.clone()),
+            });
+        }
+        let Some(Node::Object(object)) = map.node(id) else {
+            return None;
+        };
+        let landmass = match object.kind {
+            ObjectKind::Landmass(_) => true,
+            ObjectKind::Lake(_) => false,
+            _ => return None,
+        };
+        Some(TabTarget {
+            landmass,
+            draft: false,
+            fill: object.kind.fill(),
+            fill_provenance: Provenance::Plain,
+            fill_style: map.fill_style(id),
+        })
+    }
+}
+
+/// The tabs of a Landmass or Lake, and of the Land Brush's "new Landmass" settings.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum ObjectTab {
     Fill,
     Shore,
-    Shape,
 }
 
 impl ObjectTab {
-    const ALL: [ObjectTab; 3] = [ObjectTab::Fill, ObjectTab::Shore, ObjectTab::Shape];
-    const NAMES: [&str; 3] = ["Fill", "Shore", "Shape"];
+    const ALL: [ObjectTab; 2] = [ObjectTab::Fill, ObjectTab::Shore];
+    const TABS: [(Icon, &str); 2] = [(Icon::PaintBucket, "Fill"), (Icon::Waves, "Shore")];
 }
 
 /// Where the chosen tab is kept in UI memory: for as long as the app is open, and the same for
@@ -486,7 +554,8 @@ fn object_tab_id() -> egui::Id {
     egui::Id::unique("object panel tab")
 }
 
-/// The tab bar of a Landmass or Lake, and the tab chosen. Shore until another is picked.
+/// The segmented Fill / Shore control of a Landmass or Lake, and the tab chosen. Shore until
+/// another is picked.
 fn object_tab(ui: &mut egui::Ui) -> ObjectTab {
     let id = object_tab_id();
     let mut tab = ui
@@ -494,7 +563,7 @@ fn object_tab(ui: &mut egui::Ui) -> ObjectTab {
         .data(|d| d.get_temp::<usize>(id))
         .unwrap_or(1)
         .min(ObjectTab::ALL.len() - 1);
-    if prop_widgets::tab_bar(ui, &ObjectTab::NAMES, &mut tab) {
+    if prop_widgets::segmented_tabs(ui, &ObjectTab::TABS, &mut tab) {
         ui.ctx().data_mut(|d| d.insert_temp(id, tab));
     }
     ObjectTab::ALL[tab]
