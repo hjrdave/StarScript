@@ -58,6 +58,12 @@ pub(super) enum Frame {
     Tab,
 }
 
+/// Where a Landmass's Fill tab remembers whether its "Customise <finish>" row is open: one
+/// place for every Landmass, for the session.
+pub(super) fn object_fill_customise() -> egui::Id {
+    egui::Id::unique("object fill customise")
+}
+
 impl PropertiesPanel {
     /// Applies what a field did. A reset goes back to the default; anything else is an edit of
     /// `value`, one Undo step per scrub.
@@ -78,20 +84,22 @@ impl PropertiesPanel {
             .apply_all(editor, edit, group.label, || group.commands(apply));
     }
 
-    /// How a Landmass's fill is drawn: a row of Flat and Aged thumbnails, then the mottle's
-    /// settings when it is Aged. Picking a finish replaces the style with that finish at its
-    /// defaults, clearing any texture from before issue 915. Each scrub of a value is
-    /// one Undo step. A Landmass with an override of its own also gets a button that returns
-    /// it to the Map default. With `customise` (the Map panel, issue 926), the settings hide
-    /// behind a "Customise <finish>" row, open or closed as the row remembered under that id
-    /// says, and clicking the finish already chosen opens or closes them too.
+    /// How a Landmass's fill is drawn: a row of Flat and Aged thumbnails, then the
+    /// "Customise <finish>" row and, while it is open (as the row remembered under `customise`
+    /// says), the mottle's settings when it is Aged. Picking a finish replaces the style with
+    /// that finish at its defaults, clearing any texture from before issue 915, and clicking
+    /// the finish already chosen opens or closes the settings. Once they no longer match the
+    /// finish, its thumbnail has the pencil and the Customise row a reset that puts the finish
+    /// back (docs/design/presets.md); the settings have no groups, so there are no section
+    /// resets. Each scrub of a value is one Undo step. A Landmass with an override of its own
+    /// also gets a button that returns it to the Map default.
     pub(super) fn fill_style(
         &mut self,
         ui: &mut egui::Ui,
         editor: &mut Editor,
         target: FillTarget,
         style: FillStyle,
-        customise: Option<egui::Id>,
+        customise: egui::Id,
     ) {
         if let FillTarget::Landmass(id) = target {
             let own = matches!(
@@ -109,7 +117,7 @@ impl PropertiesPanel {
         }
         let land = target.land(editor);
         let current = fill_thumbnails::finish_of(&style);
-        let modified = customise.is_some() && fill_thumbnails::fill_modified(&style);
+        let modified = fill_thumbnails::fill_modified(&style);
         match fill_thumbnails::finish_row(ui, current, land, modified) {
             Some(finish) if finish != current => {
                 let next = fill_thumbnails::finish_sample(finish);
@@ -118,23 +126,29 @@ impl PropertiesPanel {
                         target.set(next)
                     });
             }
-            Some(_) => {
-                if let Some(id) = customise {
-                    prop_widgets::toggle_disclosure(ui, id);
-                }
-            }
+            Some(_) => prop_widgets::toggle_disclosure(ui, customise),
             None => {}
         }
-        let open = customise.is_none_or(|id| {
-            prop_widgets::customise_row(ui, id, fill_thumbnails::FINISHES[current], modified)
-        });
-        if !open {
+        let row = prop_widgets::customise_row(
+            ui,
+            customise,
+            fill_thumbnails::FINISHES[current],
+            modified,
+        );
+        if row.reset {
+            let next = fill_thumbnails::finish_sample(current);
+            self.live
+                .apply(editor, Edit::instant(), "Change Fill Style", || {
+                    target.set(next)
+                });
+            return;
+        }
+        if !row.open {
             return;
         }
         match style.mottle {
             Some(mottle) => self.mottle_fields(ui, editor, target, style, mottle),
-            None if customise.is_some() => super::caption(ui, "A flat fill has no settings."),
-            None => {}
+            None => super::caption(ui, "A flat fill has no settings."),
         }
     }
 

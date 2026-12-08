@@ -1,5 +1,6 @@
 //! The Shore style fields, for Landmasses and Lakes and for the Map defaults (issue 651): the
-//! preset, then the Details in groups. Fields sit two to a row with short names in their boxes,
+//! preset row, then behind the "Customise <preset>" row the groups (docs/design/presets.md).
+//! Fields sit two to a row with short names in their boxes,
 //! and each colour has its opacity beside it. A group that is off (its width, count, length or
 //! density is 0) shrinks to one line with a box to turn it on. On a Landmass or Lake, only the
 //! fields that override the Map default show it, with a reset arrow; the others show nothing.
@@ -121,7 +122,7 @@ struct Colour {
     set: fn(&mut ShoreStyle, Color),
 }
 
-/// One group of the Details: its rows of numbers, then its colour with the opacity. The first
+/// One group of the Shore fields, a section with a reset of its own: its rows of numbers, then its colour with the opacity. The first
 /// number is the one that turns the group off at 0.
 struct Group {
     name: &'static str,
@@ -131,9 +132,13 @@ struct Group {
     /// What the first number becomes when the group is turned on with nothing better to take
     /// it from.
     on: f64,
+    /// Whether two styles have the same values in this group.
+    same: fn(&ShoreStyle, &ShoreStyle) -> bool,
+    /// Copies this group's values from the second style into the first.
+    restore: fn(&mut ShoreStyle, &ShoreStyle),
 }
 
-/// The groups of the Details that `kind` draws, in order. Lakes draw no water lines or wave
+/// The groups of the Shore fields that `kind` draws, in order. Lakes draw no water lines or wave
 /// marks (ADR 0016), so their Details leave those out (#700); they do draw an outer glow, the
 /// shadow on the land around them (#947). Rivers share the Lakes' Shore kind but draw no glow,
 /// so `glow` is false when every style edited is a River's.
@@ -172,6 +177,8 @@ fn outline() -> Group {
             |s, v| s.outline.color.a = alpha(v),
         ),
         on: 1.5,
+        same: |a, b| a.outline == b.outline,
+        restore: |s, p| s.outline = p.outline.clone(),
     }
 }
 
@@ -228,6 +235,8 @@ fn ripples() -> Group {
             |s, v| s.ripples.color.a = alpha(v),
         ),
         on: 3.0,
+        same: |a, b| a.ripples == b.ripples,
+        restore: |s, p| s.ripples = p.ripples.clone(),
     }
 }
 
@@ -272,6 +281,8 @@ fn inner_shade() -> Group {
             |s, v| s.shading.color.a = alpha(v),
         ),
         on: 18.0,
+        same: |a, b| a.shading == b.shading,
+        restore: |s, p| s.shading = p.shading.clone(),
     }
 }
 
@@ -304,6 +315,8 @@ fn outer_glow() -> Group {
             |s, v| s.glow.color.a = alpha(v),
         ),
         on: 26.0,
+        same: |a, b| a.glow == b.glow,
+        restore: |s, p| s.glow = p.glow,
     }
 }
 
@@ -396,6 +409,8 @@ fn water_lines() -> Group {
             |s, v| s.lines.color.a = alpha(v),
         ),
         on: 36.0,
+        same: |a, b| a.lines == b.lines,
+        restore: |s, p| s.lines = p.lines,
     }
 }
 
@@ -447,6 +462,8 @@ fn wave_marks() -> Group {
             |s, v| s.waves.color.a = alpha(v),
         ),
         on: 2.0,
+        same: |a, b| a.waves == b.waves,
+        restore: |s, p| s.waves = p.waves,
     }
 }
 
@@ -517,7 +534,8 @@ impl PropertiesPanel {
         };
         let mut body = |ui: &mut egui::Ui| {
             ui.push_id(("shore", &shored), |ui| {
-                self.shore_fields(ui, editor, shore_kind, glow, &group, None);
+                let customise = object_shore_customise();
+                self.shore_fields(ui, editor, shore_kind, glow, &group, (customise, None));
             });
         };
         match frame {
@@ -528,11 +546,14 @@ impl PropertiesPanel {
         }
     }
 
-    /// The preset, then the Details heading with "Reset to preset" while a Landmass or Lake was
-    /// changed since its last pick, then the groups. With `customise` (the Map panel, issues
-    /// 927 and 940), the presets sit in a section under that title and the groups hide behind a
-    /// "Customise <preset>" row instead, open or closed as the row remembered under that id says.
-    /// `glow` says whether the styles draw an outer glow (see [`groups`]).
+    /// The preset row, then the "Customise <preset>" row and, while it is open, the groups
+    /// (docs/design/presets.md). The pencil marks the preset the styles came from while any of
+    /// them differs from it; the Customise row's reset puts every member back to it, and each
+    /// group's reset only that group. On the Map panel (issues 927 and 940) the rows sit in a
+    /// section under `title`; a Landmass or Lake has a "Preset" caption above them instead.
+    /// The row remembered under `id` says whether the groups show, and clicking the preset
+    /// already chosen opens or closes them too. `glow` says whether the styles draw an outer
+    /// glow (see [`groups`]).
     pub(super) fn shore_fields(
         &mut self,
         ui: &mut egui::Ui,
@@ -540,91 +561,48 @@ impl PropertiesPanel {
         kind: ShoreKind,
         glow: bool,
         group: &Inherit<'_, ShoreStyle>,
-        customise: Option<(egui::Id, &str)>,
+        (id, title): (egui::Id, Option<&str>),
     ) {
-        if let Some(customise) = customise {
-            self.customised_shore_fields(ui, editor, kind, glow, group, customise);
-            return;
-        }
-        self.shore_preset_picker(ui, editor, kind, group);
-        // Only a Landmass or Lake remembers the preset it was given.
-        let changed = group.defaults.is_some()
+        let bases: Vec<Option<&'static str>> =
+            group.members.iter().map(|s| came_from(kind, s)).collect();
+        let presets: Vec<Option<ShoreStyle>> = bases
+            .iter()
+            .map(|name| name.and_then(|name| ShoreStyle::picked(kind, name)))
+            .collect();
+        let mixed = bases.windows(2).any(|pair| pair[0] != pair[1]);
+        let name = if mixed { None } else { bases[0] };
+        let modified = name.is_some()
             && group
                 .members
                 .iter()
-                .any(|s| s.changed_from_preset(kind).is_some());
-        let mut back = false;
-        prop_widgets::divider_section(
-            ui,
-            "Details",
-            |ui| {
-                if changed {
-                    let link = egui::RichText::new("Reset to preset").size(theme::CAPTION);
-                    back = ui
-                        .link(link)
-                        .on_hover_text("Go back to the preset last picked")
-                        .clicked();
-                }
-            },
-            |ui| {
-                for each in groups(kind, glow) {
-                    self.shore_group(ui, editor, kind, group, &each);
-                }
-            },
-        );
-        if back {
-            self.back_to_preset(editor, kind, group);
-        }
-    }
-
-    /// The Map panel's Shore fields, as a section headed `title` with the Reset button while the
-    /// style was changed from its preset: the preset row marked with the preset the style came
-    /// from, then the "Customise <preset>" row, then, while it is open, the groups. Clicking the
-    /// preset already chosen opens or closes them too.
-    fn customised_shore_fields(
-        &mut self,
-        ui: &mut egui::Ui,
-        editor: &mut Editor,
-        kind: ShoreKind,
-        glow: bool,
-        group: &Inherit<'_, ShoreStyle>,
-        (id, title): (egui::Id, &str),
-    ) {
-        let style = group.current();
-        let offered: Vec<&'static str> = ShoreStyle::presets(kind)
-            .into_iter()
-            .map(|(name, _)| name)
-            .collect();
-        // The preset last picked; a style that never had one is named for the preset it
-        // looks like, as a new Map's Lake shore is.
-        let name = match style.last_preset(kind) {
-            Some(last) => offered.iter().copied().find(|&n| n == last),
-            None => style.preset_name(kind),
-        };
-        let modified = name.is_some() && style.changed_from_preset(kind).is_some();
+                .zip(&presets)
+                .any(|(s, p)| p.as_ref().is_some_and(|p| !p.same_look(s)));
         let sample = ShoreSample::of(editor.map());
-        let marked = shore_presets::Marked { name, modified };
-        let mut reset = false;
+        let marked = shore_presets::Marked {
+            name,
+            modified,
+            caption: title.is_none(),
+            mixed,
+        };
         let mut clicked = None;
-        prop_widgets::divider_section(
-            ui,
-            title,
-            |ui| {
-                if let Some(name) = name.filter(|_| modified) {
-                    reset = prop_widgets::reset_button(ui, name);
+        let mut body = |ui: &mut egui::Ui| {
+            clicked = shore_presets::preset_row(ui, kind, &sample, &marked);
+            let row = prop_widgets::customise_row(ui, id, name.unwrap_or("shore"), modified);
+            if row.reset {
+                clicked = Some(PresetClick::Reset);
+            }
+            if row.open {
+                let preset = name.unwrap_or("its preset");
+                for each in groups(kind, glow) {
+                    self.shore_group(ui, editor, kind, group, &each, (&presets, preset));
                 }
-            },
-            |ui| {
-                clicked =
-                    shore_presets::preset_row(ui, kind, group.members, &sample, Some(&marked));
-                if prop_widgets::customise_row(ui, id, name.unwrap_or("shore"), modified) {
-                    for each in groups(kind, glow) {
-                        self.shore_group(ui, editor, kind, group, &each);
-                    }
-                }
-            },
-        );
-        match clicked.or(reset.then_some(PresetClick::Reset)) {
+            }
+        };
+        match title {
+            Some(title) => prop_widgets::divider_section(ui, title, |_| {}, body),
+            None => body(ui),
+        }
+        match clicked {
             Some(PresetClick::Picked(picked)) if Some(picked) == name => {
                 prop_widgets::toggle_disclosure(ui, id);
             }
@@ -636,23 +614,32 @@ impl PropertiesPanel {
                         });
                 }
             }
-            Some(PresetClick::Reset) => self.back_to_preset(editor, kind, group),
+            Some(PresetClick::Reset) => {
+                self.back_to_presets(editor, group, &presets, |s, p| *s = p.clone());
+            }
             None => {}
         }
     }
 
-    /// Gives each member changed since its last pick that preset again, as one Undo step.
-    fn back_to_preset(
+    /// Gives each member that differs from its preset (`presets`, one per member) the
+    /// preset's values as `restore` copies them, as one Undo step.
+    fn back_to_presets(
         &mut self,
         editor: &mut Editor,
-        kind: ShoreKind,
         group: &Inherit<'_, ShoreStyle>,
+        presets: &[Option<ShoreStyle>],
+        restore: impl Fn(&mut ShoreStyle, &ShoreStyle),
     ) {
         let commands = group
             .members
             .iter()
+            .zip(presets)
             .enumerate()
-            .filter_map(|(i, s)| s.changed_from_preset(kind).map(|p| (group.set)(i, p)))
+            .filter_map(|(i, (member, preset))| {
+                let mut next = member.clone();
+                restore(&mut next, preset.as_ref()?);
+                (next != *member).then(|| (group.set)(i, next))
+            })
             .collect();
         self.live
             .apply_all(editor, Edit::instant(), group.label, || commands);
@@ -666,6 +653,7 @@ impl PropertiesPanel {
         kind: ShoreKind,
         group: &Inherit<'_, ShoreStyle>,
         each: &Group,
+        (presets, preset): (&[Option<ShoreStyle>], &str),
     ) {
         let switch = &each.rows[0].0;
         let was_on = (switch.get)(group.current()) > 0.0;
@@ -675,7 +663,20 @@ impl PropertiesPanel {
         let name = egui::RichText::new(each.name)
             .size(theme::CAPTION)
             .color(palette.text_secondary);
-        if ui.checkbox(&mut on, name).changed() {
+        let differs = group
+            .members
+            .iter()
+            .zip(presets)
+            .any(|(s, p)| p.as_ref().is_some_and(|p| !(each.same)(s, p)));
+        let (toggled, reset) =
+            prop_widgets::section_heading(ui, each.name, preset, differs, |ui| {
+                ui.checkbox(&mut on, name).changed()
+            });
+        if reset {
+            self.back_to_presets(editor, group, presets, each.restore);
+            return;
+        }
+        if toggled {
             let value = if on {
                 on_value(kind, group, switch, each.on)
             } else {
@@ -779,38 +780,6 @@ impl PropertiesPanel {
         self.live
             .apply_all(editor, Edit::instant(), group.label, || commands);
     }
-
-    /// The row of Shore preset thumbnails for `kind`, with the one every selected style
-    /// matches ringed, or "Custom". Choosing one sets the whole Shore style (an override, on a
-    /// Landmass or Lake, which remembers the name); the fields below stay editable.
-    fn shore_preset_picker(
-        &mut self,
-        ui: &mut egui::Ui,
-        editor: &mut Editor,
-        kind: ShoreKind,
-        group: &Inherit<'_, ShoreStyle>,
-    ) {
-        let sample = ShoreSample::of(editor.map());
-        let Some(PresetClick::Picked(name)) =
-            shore_presets::preset_row(ui, kind, group.members, &sample, None)
-        else {
-            return;
-        };
-        // Only a Landmass or Lake remembers the preset it was given.
-        let style = if group.defaults.is_some() {
-            ShoreStyle::picked(kind, name)
-        } else {
-            ShoreStyle::presets(kind)
-                .into_iter()
-                .find_map(|(preset, style)| (preset == name).then_some(style))
-        };
-        if let Some(style) = style {
-            self.live
-                .apply_all(editor, Edit::instant(), group.label, || {
-                    group.commands(|s| *s = style.clone())
-                });
-        }
-    }
 }
 
 /// A number's field in a half-width column, with its short name in the box. Returns what it
@@ -861,4 +830,21 @@ fn on_value(
         .map(|style| (number.get)(&style))
         .find(|&value| value > 0.0)
         .unwrap_or(fallback)
+}
+
+/// Where the Landmass and Lake panels remember whether their Shore "Customise <preset>" row
+/// is open: one place for every Landmass and Lake, for the session.
+pub(super) fn object_shore_customise() -> egui::Id {
+    egui::Id::unique("object shore customise")
+}
+
+/// The preset `style` came from, if it is one still offered for `kind`: the preset last
+/// picked, or for a style that never had one, the preset it looks like, as a new Map's Lake
+/// shore does.
+fn came_from(kind: ShoreKind, style: &ShoreStyle) -> Option<&'static str> {
+    let mut offered = ShoreStyle::presets(kind).into_iter().map(|(name, _)| name);
+    match style.last_preset(kind) {
+        Some(last) => offered.find(|&name| name == last),
+        None => style.preset_name(kind),
+    }
 }

@@ -377,7 +377,8 @@ impl PropertiesPanel {
                     self.fill(ui, editor, id, fill);
                     if landmass {
                         let style = editor.map().fill_style(id);
-                        self.fill_style(ui, editor, FillTarget::Landmass(id), style, None);
+                        let customise = object_style::object_fill_customise();
+                        self.fill_style(ui, editor, FillTarget::Landmass(id), style, customise);
                     }
                 }
             }
@@ -572,6 +573,26 @@ fn group_caption(ui: &mut egui::Ui, text: &str) {
     );
     ui.painter().galley(rect.min, galley, palette.text_tertiary);
     ui.add_space(theme::SPACING[1]);
+}
+
+/// [`group_caption`] with the reset icon at its right end while `differs`, which puts the
+/// group back to the preset `preset` (docs/design/presets.md). Returns whether it was clicked.
+fn group_caption_with_reset(ui: &mut egui::Ui, text: &str, preset: &str, differs: bool) -> bool {
+    if !differs {
+        group_caption(ui, text);
+        return false;
+    }
+    let palette = theme::palette(ui.ctx());
+    ui.add_space(theme::SPACING[3]);
+    let ((), reset) = prop_widgets::section_heading(ui, text, preset, true, |ui| {
+        ui.label(
+            egui::RichText::new(text)
+                .size(theme::CAPTION)
+                .color(palette.text_tertiary),
+        );
+    });
+    ui.add_space(theme::SPACING[1]);
+    reset
 }
 
 /// A label with something other than a scrub field next to it.

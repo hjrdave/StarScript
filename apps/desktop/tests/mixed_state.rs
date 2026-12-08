@@ -76,6 +76,11 @@ fn app() -> (Harness<'static, DesktopApp>, [Id; 2]) {
     }
     editor.select(vec![a, b]);
     harness.run();
+    // The Shore settings sit behind the closed "Customise <preset>" row (docs/design/presets.md).
+    harness
+        .get_by(|n| n.label().is_some_and(|l| l.starts_with("Customise ")))
+        .click();
+    harness.run();
     (harness, [a, b])
 }
 

@@ -758,6 +758,11 @@ fn a_landmass_gets_its_own_shore_style_in_one_undo_step() {
     // Typing a new outline width gives the island its own copy of the default style.
     let default = harness.state().editor().map().defaults().shore.clone();
     let shown = format!("{:.1} u", default.outline.width);
+    // The Shore settings sit behind the closed "Customise <preset>" row (docs/design/presets.md).
+    harness
+        .get_by(|n| n.label().is_some_and(|l| l.starts_with("Customise ")))
+        .click();
+    harness.run();
     harness
         .get_all_by_value(&shown)
         .next()

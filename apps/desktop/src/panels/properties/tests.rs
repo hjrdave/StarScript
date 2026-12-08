@@ -97,7 +97,23 @@ fn boards_harness(fixture: Fixture) -> Harness<'static, Fixture> {
     harness
 }
 
+/// The Properties panel, with the Landmass and Lake panels' Customise rows open, as most tests
+/// look at the fields behind them.
 fn harness(fixture: Fixture) -> Harness<'static, Fixture> {
+    let harness = closed_harness(fixture);
+    for id in [
+        super::object_style::object_fill_customise(),
+        super::shore::object_shore_customise(),
+    ] {
+        harness.ctx.data_mut(|d| d.insert_temp(id, true));
+    }
+    let mut harness = harness;
+    harness.run();
+    harness
+}
+
+/// The Properties panel as it opens, with every Customise row closed.
+fn closed_harness(fixture: Fixture) -> Harness<'static, Fixture> {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(320.0, 1500.0))
         .build_ui_state(
@@ -548,37 +564,37 @@ fn a_shore_group_turns_on_with_a_width_and_folds_to_one_line_when_off() {
 }
 
 #[test]
-fn reset_to_preset_shows_after_an_edit_and_goes_back_to_the_preset_last_picked() {
+fn an_edited_landmass_shore_shows_the_pencil_and_its_reset_goes_back_to_the_preset_last_picked() {
     use starscript_core::{ShoreKind, ShoreStyle};
     let (mut fixture, _, island) = fixture();
     fixture.editor.select(vec![island]);
     let mut harness = harness(fixture);
-    assert!(harness.query_by_label("Reset to preset").is_none());
-
     pick_preset(&mut harness, "Inked");
     // Just picked: nothing to go back to.
-    assert!(harness.query_by_label("Reset to preset").is_none());
+    assert!(harness.query_by_label("Customised").is_none());
+    assert!(harness.query_by_label("Reset Inked").is_none());
 
     let mut edited = ShoreStyle::picked(ShoreKind::Landmass, "Inked").expect("a preset");
     edited.outline.width += 3.0;
     set_shore(harness.state_mut(), island, Some(edited));
     harness.run();
-    // Custom now, naming the preset it came from, with none of them ringed.
-    harness.get_by_label("Custom, from Inked");
-    assert!(!preset_picked(&harness, "Inked"));
+    // Still ringed, as the preset it came from, with the pencil on it.
+    assert!(preset_picked(&harness, "Inked"));
+    harness.get_by_label("Customised");
 
-    click(&mut harness, "Reset to preset");
+    click(&mut harness, "Reset Inked");
     let editor = &harness.state().editor;
     assert_eq!(
         editor.map().shore(island),
         ShoreStyle::picked(ShoreKind::Landmass, "Inked").as_ref()
     );
     assert_eq!(editor.undo_label(), Some("Change Shore Style"));
-    assert!(harness.query_by_label("Reset to preset").is_none());
+    assert!(harness.query_by_label("Customised").is_none());
+    assert!(harness.query_by_label("Reset Inked").is_none());
 }
 
 #[test]
-fn an_edited_landmass_style_saved_as_classic_reads_custom_from_waves() {
+fn an_edited_landmass_style_saved_as_classic_is_marked_as_changed_from_waves() {
     use starscript_core::{ShoreKind, ShoreStyle};
     let (mut fixture, _, island) = fixture();
     // As a Map saved before issue 916 has it: picked as "Classic", then edited.
@@ -588,8 +604,9 @@ fn an_edited_landmass_style_saved_as_classic_reads_custom_from_waves() {
     set_shore(&mut fixture, island, Some(saved));
     fixture.editor.select(vec![island]);
     let mut harness = harness(fixture);
-    harness.get_by_label("Custom, from Waves");
-    click(&mut harness, "Reset to preset");
+    assert!(preset_picked(&harness, "Waves"));
+    harness.get_by_label("Customised");
+    click(&mut harness, "Reset Waves");
     assert_eq!(
         harness.state().editor.map().shore(island),
         ShoreStyle::picked(ShoreKind::Landmass, "Waves").as_ref()
@@ -3328,7 +3345,7 @@ fn a_new_map_s_fills_tab_shows_the_thumbnails_and_hides_the_controls() {
     }
     assert!(preset_picked(&harness, "Aged"));
     assert!(!customise_open(&harness, "Customise Aged"));
-    for label in ["Mottle colour", "Texture strength", "Modified"] {
+    for label in ["Mottle colour", "Texture strength", "Customised"] {
         assert!(harness.query_by_label(label).is_none(), "{label}");
     }
     // Roughness is on the Shores tab.
@@ -3382,7 +3399,7 @@ fn clicking_the_chosen_thumbnail_opens_and_closes_the_controls() {
 }
 
 #[test]
-fn a_changed_roughness_shows_modified_and_reset_which_undo_reverts() {
+fn a_changed_roughness_shows_the_pencil_and_reset_which_undo_reverts() {
     let mut harness = new_map_harness();
     let seed = harness.state().editor.map().defaults().roughness.seed;
     click(&mut harness, "Shores");
@@ -3392,11 +3409,10 @@ fn a_changed_roughness_shows_modified_and_reset_which_undo_reverts() {
         harness.state().editor.map().defaults().roughness.amount,
         5.0
     );
-    // Still named for the preset it came from, with the Reset button; Modified shows once
-    // the row is closed.
-    assert!(harness.query_by_label("Modified").is_none());
+    // Still named for the preset it came from, with the pencil and the reset, open or closed.
+    harness.get_by_label("Customised");
     click(&mut harness, "Customise Smooth");
-    harness.get_by_label("Modified");
+    harness.get_by_label("Customised");
     assert!(preset_picked(&harness, "Smooth"));
     click(&mut harness, "Reset Smooth");
     let roughness = harness.state().editor.map().defaults().roughness.clone();
@@ -3404,7 +3420,7 @@ fn a_changed_roughness_shows_modified_and_reset_which_undo_reverts() {
         (roughness.amount, roughness.scale, roughness.seed),
         (0.0, 32.0, seed)
     );
-    assert!(harness.query_by_label("Modified").is_none());
+    assert!(harness.query_by_label("Customised").is_none());
     assert!(harness.query_by_label("Reset Smooth").is_none());
     harness.state_mut().editor.undo();
     harness.run();
@@ -3412,11 +3428,11 @@ fn a_changed_roughness_shows_modified_and_reset_which_undo_reverts() {
         harness.state().editor.map().defaults().roughness.amount,
         5.0
     );
-    harness.get_by_label("Modified");
+    harness.get_by_label("Customised");
 }
 
 #[test]
-fn a_changed_fill_and_background_show_modified_and_reset() {
+fn a_changed_fill_and_background_show_the_pencil_and_reset() {
     let mut harness = new_map_harness();
     let mut style = starscript_core::FillStyle::AGED;
     if let Some(mottle) = style.mottle.as_mut() {
@@ -3440,7 +3456,7 @@ fn a_changed_fill_and_background_show_modified_and_reset() {
             .is_ok()
     );
     harness.run();
-    assert_eq!(harness.get_all_by_label("Modified").count(), 2);
+    assert_eq!(harness.get_all_by_label("Customised").count(), 2);
     // The background no longer matches any template, so it is named for the one the Map
     // was made from.
     assert!(harness.query_by_label("Customise Parchment").is_some());
@@ -3487,7 +3503,7 @@ fn a_roughness_preset_sets_amount_and_scale_and_keeps_the_seed() {
         (12.0, 18.0, 77)
     );
     assert!(preset_picked(&harness, "Rugged"));
-    assert!(harness.query_by_label("Modified").is_none());
+    assert!(harness.query_by_label("Customised").is_none());
     assert_eq!(
         harness.state().editor.undo_label(),
         Some("Change Default Roughness")
@@ -3506,7 +3522,7 @@ fn a_new_map_s_shores_tab_has_both_shores_thumbnails_and_hides_the_groups() {
     for label in ["Customise Inked", "Customise Default"] {
         assert!(!customise_open(&harness, label), "{label}");
     }
-    for label in ["Outline", "Outline width", "Details", "Modified"] {
+    for label in ["Outline", "Outline width", "Details", "Customised"] {
         assert!(harness.query_by_label(label).is_none(), "{label}");
     }
 }
@@ -3549,7 +3565,7 @@ fn the_landmass_and_lake_customise_rows_open_independently() {
 }
 
 #[test]
-fn a_changed_shore_shows_modified_and_reset_which_undo_reverts() {
+fn a_changed_shore_shows_the_pencil_and_reset_which_undo_reverts() {
     use starscript_core::{ShoreKind, ShoreStyle};
     let mut harness = new_map_harness();
     click(&mut harness, "Shores");
@@ -3566,7 +3582,7 @@ fn a_changed_shore_shows_modified_and_reset_which_undo_reverts() {
             .is_ok()
     );
     harness.run();
-    harness.get_by_label("Modified");
+    harness.get_by_label("Customised");
     harness.get_by_label("Customise Inked");
     assert!(preset_picked(&harness, "Inked"));
     click(&mut harness, "Reset Inked");
@@ -3574,7 +3590,7 @@ fn a_changed_shore_shows_modified_and_reset_which_undo_reverts() {
         Some(&harness.state().editor.map().defaults().shore),
         ShoreStyle::picked(ShoreKind::Landmass, "Inked").as_ref()
     );
-    assert!(harness.query_by_label("Modified").is_none());
+    assert!(harness.query_by_label("Customised").is_none());
     assert!(harness.query_by_label("Reset Inked").is_none());
     harness.state_mut().editor.undo();
     assert_eq!(harness.state().editor.map().defaults().shore, edited);
@@ -3596,6 +3612,236 @@ fn editing_a_map_shore_field_keeps_the_preset_name() {
     assert_eq!(shore.outline.width, 6.0);
     assert_eq!(shore.preset.as_deref(), Some("Inked"));
     click(&mut harness, "Customise Inked");
-    harness.get_by_label("Modified");
+    harness.get_by_label("Customised");
     harness.get_by_label("Reset Inked");
+}
+
+// ---------------------------------------------------------------------------------------------
+// The presets design standard (docs/design/presets.md, issue 942)
+
+/// A second Landmass beside the fixture's island.
+fn add_landmass(fixture: &mut Fixture, group: Id) -> Id {
+    let id = Id::new();
+    assert!(
+        fixture
+            .editor
+            .run(Command::CreateLandmass {
+                id,
+                parent: Some(group),
+                index: None,
+                geometry: square(50.0, 30.0),
+                fill: None,
+            })
+            .is_ok()
+    );
+    id
+}
+
+/// The Inked preset with its outline widened and one more ripple.
+fn edited_inked() -> starscript_core::ShoreStyle {
+    use starscript_core::{ShoreKind, ShoreStyle};
+    let mut edited = ShoreStyle::picked(ShoreKind::Landmass, "Inked").unwrap();
+    edited.outline.width += 3.0;
+    edited.ripples.count += 1;
+    edited
+}
+
+#[test]
+fn a_section_reset_puts_back_only_its_section_and_undo_brings_it_back() {
+    use starscript_core::{ShoreKind, ShoreStyle};
+    let mut harness = new_map_harness();
+    click(&mut harness, "Shores");
+    let edited = edited_inked();
+    assert!(
+        harness
+            .state_mut()
+            .editor
+            .run(Command::SetDefaultShore {
+                kind: ShoreKind::Landmass,
+                shore: edited.clone(),
+            })
+            .is_ok()
+    );
+    harness.run();
+    click(&mut harness, "Customise Inked");
+    // Only the sections that differ from the preset have a reset.
+    harness.get_by_label("Reset Outline");
+    harness.get_by_label("Reset Ripples");
+    for section in ["Inner shade", "Water lines", "Wave marks"] {
+        assert!(
+            harness
+                .query_by_label(&format!("Reset {section}"))
+                .is_none(),
+            "{section}"
+        );
+    }
+    let inked = ShoreStyle::picked(ShoreKind::Landmass, "Inked").unwrap();
+    click(&mut harness, "Reset Outline");
+    let shore = harness.state().editor.map().defaults().shore.clone();
+    assert_eq!(shore.outline, inked.outline);
+    assert_eq!(shore.ripples, edited.ripples);
+    assert!(harness.query_by_label("Reset Outline").is_none());
+    // Still changed in Ripples, so still marked.
+    harness.get_by_label("Customised");
+    harness.get_by_label("Reset Inked");
+    harness.state_mut().editor.undo();
+    harness.run();
+    assert_eq!(harness.state().editor.map().defaults().shore, edited);
+
+    // Resetting the last section that differs leaves nothing marked.
+    click(&mut harness, "Reset Outline");
+    click(&mut harness, "Reset Ripples");
+    assert!(harness.query_by_label("Customised").is_none());
+    assert!(harness.query_by_label("Reset Inked").is_none());
+}
+
+#[test]
+fn a_background_section_reset_puts_back_only_that_group() {
+    let mut harness = new_map_harness();
+    let mut background = harness.state().editor.map().canvas().background.clone();
+    let texture = background.texture.clone();
+    background.water = Color::rgb(1, 2, 3);
+    background.texture.vignette = (background.texture.vignette + 0.3).min(1.0);
+    assert!(
+        harness
+            .state_mut()
+            .editor
+            .run(Command::SetBackground { background })
+            .is_ok()
+    );
+    harness.run();
+    click(&mut harness, "Customise Parchment");
+    harness.get_by_label("Reset Water");
+    harness.get_by_label("Reset Vignette");
+    for section in ["Texture", "Paper", "Wave marks"] {
+        assert!(
+            harness
+                .query_by_label(&format!("Reset {section}"))
+                .is_none(),
+            "{section}"
+        );
+    }
+    click(&mut harness, "Reset Water");
+    let after = harness.state().editor.map().canvas().background.clone();
+    assert_eq!(after.water, look_of("Parchment").water);
+    assert_ne!(after.texture.vignette, texture.vignette);
+    assert_eq!(
+        harness.state().editor.undo_label(),
+        Some("Change Background")
+    );
+}
+
+#[test]
+fn a_landmass_fill_tab_hides_its_settings_behind_customise_with_a_reset() {
+    let (mut fixture, _, island) = fixture();
+    let mut style = starscript_core::FillStyle::AGED;
+    if let Some(mottle) = style.mottle.as_mut() {
+        mottle.contrast = 0.9;
+    }
+    assert!(
+        fixture
+            .editor
+            .run(Command::SetFillStyle {
+                ids: vec![island],
+                style: Some(style.clone()),
+            })
+            .is_ok()
+    );
+    fixture.editor.select(vec![island]);
+    let mut harness = closed_harness(fixture);
+    open_tab(&mut harness, "Fill");
+    assert!(preset_picked(&harness, "Aged"));
+    harness.get_by_label("Customised");
+    assert!(!customise_open(&harness, "Customise Aged"));
+    assert!(harness.query_by_label("Mottle scale").is_none());
+    harness.get_by_label("Use Map default");
+    click(&mut harness, "Customise Aged");
+    harness.get_by_label("Mottle scale");
+    click(&mut harness, "Reset Aged");
+    assert_eq!(
+        fill_style_of(&harness.state().editor, island),
+        starscript_core::FillStyle::AGED
+    );
+    assert!(harness.query_by_label("Customised").is_none());
+    assert!(harness.query_by_label("Reset Aged").is_none());
+    harness.state_mut().editor.undo();
+    harness.run();
+    assert_eq!(fill_style_of(&harness.state().editor, island), style);
+}
+
+#[test]
+fn a_landmass_shore_tab_starts_with_customise_closed() {
+    let (mut fixture, _, island) = fixture();
+    fixture.editor.select(vec![island]);
+    let mut harness = closed_harness(fixture);
+    harness.get_by_label("Customise Waves");
+    assert!(!customise_open(&harness, "Customise Waves"));
+    assert!(harness.query_by_label("Outline width").is_none());
+    click(&mut harness, "Customise Waves");
+    harness.get_by_label("Outline width");
+}
+
+#[test]
+fn several_landmasses_from_one_preset_are_reset_together_in_one_step() {
+    use starscript_core::{ShoreKind, ShoreStyle};
+    let (mut fixture, group, island) = fixture();
+    let other = add_landmass(&mut fixture, group);
+    let inked = ShoreStyle::picked(ShoreKind::Landmass, "Inked").unwrap();
+    set_shore(&mut fixture, island, Some(inked.clone()));
+    set_shore(&mut fixture, other, Some(edited_inked()));
+    fixture.editor.select(vec![island, other]);
+    let mut harness = harness(fixture);
+    // Both came from Inked: it is ringed, and the pencil shows as one of them differs.
+    assert!(preset_picked(&harness, "Inked"));
+    harness.get_by_label("Customised");
+    click(&mut harness, "Reset Inked");
+    let editor = &harness.state().editor;
+    assert_eq!(editor.map().shore(island), Some(&inked));
+    assert_eq!(editor.map().shore(other), Some(&inked));
+    assert!(harness.query_by_label("Customised").is_none());
+    // One Undo step brings the edited one back.
+    harness.state_mut().editor.undo();
+    harness.run();
+    let editor = &harness.state().editor;
+    assert_eq!(editor.map().shore(other), Some(&edited_inked()));
+    assert_eq!(editor.map().shore(island), Some(&inked));
+}
+
+#[test]
+fn several_landmasses_from_different_presets_say_mixed_and_reset_each_section_to_its_own() {
+    use starscript_core::{ShoreKind, ShoreStyle};
+    let (mut fixture, group, island) = fixture();
+    let other = add_landmass(&mut fixture, group);
+    let mut waves = ShoreStyle::picked(ShoreKind::Landmass, "Waves").unwrap();
+    waves.outline.width += 2.0;
+    set_shore(&mut fixture, island, Some(waves));
+    set_shore(&mut fixture, other, Some(edited_inked()));
+    fixture.editor.select(vec![island, other]);
+    let mut harness = harness(fixture);
+    harness.get_by_label("Mixed presets");
+    for name in ["Waves", "Inked"] {
+        assert!(!preset_picked(&harness, name), "{name}");
+        assert!(
+            harness.query_by_label(&format!("Reset {name}")).is_none(),
+            "{name}"
+        );
+    }
+    assert!(harness.query_by_label("Customised").is_none());
+    click(&mut harness, "Reset Outline");
+    let editor = &harness.state().editor;
+    let outline = |name| {
+        ShoreStyle::picked(ShoreKind::Landmass, name)
+            .unwrap()
+            .outline
+    };
+    assert_eq!(
+        editor.map().shore(island).unwrap().outline,
+        outline("Waves")
+    );
+    assert_eq!(editor.map().shore(other).unwrap().outline, outline("Inked"));
+    // Only the Outline went back: the Inked one still has its extra ripple.
+    assert_eq!(
+        editor.map().shore(other).unwrap().ripples,
+        edited_inked().ripples
+    );
 }

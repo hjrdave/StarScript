@@ -136,7 +136,7 @@ fn caption(ui: &mut egui::Ui, text: &str) {
 }
 
 /// The "Finish" caption, then a thumbnail button for each of [`FINISHES`] on land of colour
-/// `land`, with `current` ringed, and with the accent dot when `modified`. Returns the finish
+/// `land`, with `current` ringed, and with the pencil when `modified`. Returns the finish
 /// clicked.
 pub(super) fn finish_row(
     ui: &mut egui::Ui,

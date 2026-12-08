@@ -12,7 +12,9 @@ use crate::icons::{self, Icon};
 use super::background_thumbnails;
 use super::object_style::FillTarget;
 use super::shore_presets::{thumbnail_button_labelled, thumbnail_grid, thumbnail_size};
-use super::{Inherit, PropertiesPanel, caption, fill_thumbnails, group_caption, roughness_presets};
+use super::{
+    Inherit, PropertiesPanel, caption, group_caption, group_caption_with_reset, roughness_presets,
+};
 use crate::editor::Editor;
 use crate::prop_widgets::{self, Edit, Handle, Provenance, ScrubSpec};
 
@@ -162,10 +164,11 @@ impl PropertiesPanel {
 
     /// The Fills tab's Background section: the template looks as cards, then the
     /// "Customise <template>" row and, while it is open, the Water colour, the Texture, the
-    /// Paper (grain and stains) and the Vignette, each group under a quiet caption. Picking a
-    /// card or editing a field changes the background. The card of the template the background
-    /// came from has the gold ring, and once a field was edited the dot, with a Reset button
-    /// at the right of the title (issue 926).
+    /// Paper (grain and stains), the Vignette and the Wave marks, each group under a quiet
+    /// caption. Picking a card or editing a field changes the background. The card of the
+    /// template the background came from has the gold ring, and once a field was edited the
+    /// pencil; the Customise row then resets it all, and each group's caption that group
+    /// (docs/design/presets.md).
     fn background_section(
         &mut self,
         ui: &mut egui::Ui,
@@ -213,7 +216,7 @@ impl PropertiesPanel {
         prop_widgets::divider_section(
             ui,
             "Background",
-            |ui| reset = modified && prop_widgets::reset_button(ui, base_name),
+            |_| {},
             |ui| {
                 group_caption(ui, "Template");
                 let size = thumbnail_size(ui, BACKGROUND_THUMBNAIL_PIXELS);
@@ -230,8 +233,11 @@ impl PropertiesPanel {
                         }
                     }
                 });
-                if prop_widgets::customise_row(ui, customise, base_name, modified) {
-                    self.background_fields(ui, editor, canvas, &set);
+                let row = prop_widgets::customise_row(ui, customise, base_name, modified);
+                reset = row.reset;
+                if row.open {
+                    let preset = base.map(|i| (base_name, &looks[i].1));
+                    self.background_fields(ui, editor, canvas, preset, &set);
                 }
             },
         );
@@ -242,14 +248,29 @@ impl PropertiesPanel {
         }
     }
 
-    /// The Background's fields, each change made with `set`.
+    /// The Background's fields, each change made with `set`. Each group's caption has the
+    /// reset icon while the group differs from `preset`, the template look it came from.
     fn background_fields(
         &mut self,
         ui: &mut egui::Ui,
         editor: &mut Editor,
         canvas: &Canvas,
+        preset: Option<(&str, &starscript_core::Background)>,
         set: &dyn Fn(starscript_core::Background) -> Command,
     ) {
+        let mut restored = None;
+        let mut caption = |ui: &mut egui::Ui, section: BackgroundSection| {
+            let Some((name, look)) = preset else {
+                group_caption(ui, section.name());
+                return;
+            };
+            let current = &canvas.background;
+            let mut back = current.clone();
+            section.restore(&mut back, look);
+            if group_caption_with_reset(ui, section.name(), name, back != *current) {
+                restored = Some(back);
+            }
+        };
         let mut next = canvas.background.clone();
         let mut edit = Edit::default();
         let mut merge = |next_edit: Edit| {
@@ -257,9 +278,9 @@ impl PropertiesPanel {
             edit.changed |= next_edit.changed;
             edit.finished |= next_edit.finished;
         };
-        group_caption(ui, "Water");
+        caption(ui, BackgroundSection::Water);
         merge(colour_row(ui, "Water colour", "Colour", &mut next.water));
-        group_caption(ui, "Texture");
+        caption(ui, BackgroundSection::Texture);
         merge(style_row(ui, &mut next.texture.style));
         let mut strength = f64::from(next.texture.strength);
         let mut scale = f64::from(next.texture.scale);
@@ -307,10 +328,16 @@ impl PropertiesPanel {
         if next.texture.style == BackgroundStyle::Clouds {
             merge(cloud_fields(ui, &mut next.texture));
         }
-        merge(paper_fields(ui, &mut next.texture));
-        merge(wave_fields(ui, &mut next.waves));
+        merge(paper_fields(ui, &mut next.texture, &mut caption));
+        merge(wave_fields(ui, &mut next.waves, &mut caption));
         self.live
             .apply(editor, edit, "Change Background", || set(next.clone()));
+        if let Some(background) = restored {
+            self.live
+                .apply(editor, Edit::instant(), "Change Background", || {
+                    set(background)
+                });
+        }
     }
 
     /// The Map section of the sidebar: Canvas, Scale, background and the Map-wide defaults.
@@ -349,8 +376,9 @@ impl PropertiesPanel {
     /// The Roughness that Landmasses and Lakes take unless they set their own: the Smooth,
     /// Gentle and Rugged thumbnails, then the "Customise <preset>" row and, while it is open,
     /// the fields. The preset the values came from is the one they match, else the one they
-    /// last matched or was last picked this session, else the nearest; once they no longer match it, its thumbnail has
-    /// the dot and the title a Reset button (issue 926).
+    /// last matched or was last picked this session, else the nearest; once they no longer
+    /// match it, its thumbnail has the pencil and the Customise row a reset
+    /// (docs/design/presets.md). Its fields have no groups, so there are no section resets.
     fn default_roughness(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
         let roughness = editor.map().defaults().roughness.clone();
         let base_id = egui::Id::unique("map panel roughness base");
@@ -373,7 +401,7 @@ impl PropertiesPanel {
         prop_widgets::divider_section(
             ui,
             "Roughness",
-            |ui| reset = modified && prop_widgets::reset_button(ui, name),
+            |_| {},
             |ui| {
                 match roughness_presets::preset_row(ui, base, modified, &roughness, water, land) {
                     Some(index) if index == base && !modified => {
@@ -382,7 +410,9 @@ impl PropertiesPanel {
                     Some(index) => picked = Some(index),
                     None => {}
                 }
-                if prop_widgets::customise_row(ui, customise, name, modified) {
+                let row = prop_widgets::customise_row(ui, customise, name, modified);
+                reset = row.reset;
+                if row.open {
                     let current = [roughness.clone()];
                     let set = |_, roughness| Command::SetDefaultRoughness { roughness };
                     let group = Inherit {
@@ -410,36 +440,23 @@ impl PropertiesPanel {
     }
 
     /// The Fill style that Landmasses take unless they set their own: the Flat and Aged
-    /// thumbnails, then the "Customise <finish>" row and, while it is open, the settings.
-    /// Once they no longer match the finish, the title has a Reset button (issue 926).
+    /// thumbnails, then the "Customise <finish>" row and, while it is open, the settings. Once
+    /// they no longer match the finish, the thumbnail has the pencil and the Customise row a
+    /// reset (docs/design/presets.md).
     fn default_fill(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
         let style = editor.map().defaults().fill_style.clone();
-        let finish = fill_thumbnails::finish_of(&style);
-        let modified = fill_thumbnails::fill_modified(&style);
-        let mut reset = false;
         prop_widgets::divider_section(
             ui,
             "Landmass fill",
-            |ui| {
-                if modified {
-                    reset = prop_widgets::reset_button(ui, fill_thumbnails::FINISHES[finish]);
-                }
-            },
+            |_| {},
             |ui| {
                 ui.push_id("default fill style", |ui| {
                     let customise = egui::Id::unique("map panel customise fill");
                     let target = FillTarget::MapDefault;
-                    self.fill_style(ui, editor, target, style, Some(customise));
+                    self.fill_style(ui, editor, target, style, customise);
                 });
             },
         );
-        if reset {
-            let style = fill_thumbnails::finish_sample(finish);
-            self.live
-                .apply(editor, Edit::instant(), "Change Fill Style", || {
-                    Command::SetDefaultFillStyle { style }
-                });
-        }
     }
 
     /// The Map's default Roughness, which applies to Landmasses and Lakes alike, then the
@@ -474,7 +491,7 @@ impl PropertiesPanel {
             let customise = egui::Id::unique(("map panel customise shore", title));
             // The Lake default is also the Rivers', but Lakes draw its glow.
             ui.push_id(title, |ui| {
-                self.shore_fields(ui, editor, kind, true, &group, Some((customise, title)));
+                self.shore_fields(ui, editor, kind, true, &group, (customise, Some(title)));
             });
         }
     }
@@ -526,7 +543,7 @@ fn background_distance(a: &starscript_core::Background, b: &starscript_core::Bac
 }
 
 /// The button for a template's look in the template row: a thumbnail of it (issue 929), with
-/// its name under it, ringed when `same` and with the accent dot when `modified`. Without a
+/// its name under it, ringed when `same` and with the pencil when `modified`. Without a
 /// thumbnail (no GPU) it is a [`look_card`]. Named "<name> look" for assistive tools. Returns
 /// whether it was clicked.
 fn template_look(
@@ -549,7 +566,7 @@ fn template_look(
 }
 
 /// A swatch card for a template's look, where there is no thumbnail of it (no GPU): its water
-/// colour with its name on it, ringed when `same`, with the accent dot when `modified`. Named
+/// colour with its name on it, ringed when `same`, with the pencil when `modified`. Named
 /// "<name> look" for assistive tools.
 fn look_card(
     ui: &mut egui::Ui,
@@ -582,7 +599,7 @@ fn look_card(
         egui::StrokeKind::Inside,
     );
     if modified {
-        prop_widgets::modified_dot(ui, rect);
+        prop_widgets::preset_pencil(ui, rect);
     }
     let luma = 0.299 * f32::from(water.r) + 0.587 * f32::from(water.g) + 0.114 * f32::from(water.b);
     let text = if luma > 140.0 {
@@ -641,8 +658,12 @@ fn percent_field(ui: &mut egui::Ui, value: &mut f32, spec: ScrubSpec<'_>) -> Edi
 
 /// The background's Paper (a fine grain and faint stain lines) and Vignette (a tint towards
 /// the edges), each under a quiet caption. All of them are off at 0%.
-fn paper_fields(ui: &mut egui::Ui, texture: &mut starscript_core::BackgroundTexture) -> Edit {
-    group_caption(ui, "Paper");
+fn paper_fields(
+    ui: &mut egui::Ui,
+    texture: &mut starscript_core::BackgroundTexture,
+    caption: &mut impl FnMut(&mut egui::Ui, BackgroundSection),
+) -> Edit {
+    caption(ui, BackgroundSection::Paper);
     let mut grain_size = f64::from(texture.grain_size);
     let (grain, size) = prop_widgets::pair(
         ui,
@@ -669,7 +690,7 @@ fn paper_fields(ui: &mut egui::Ui, texture: &mut starscript_core::BackgroundText
     let stains = percent_field(ui, &mut texture.stains, ScrubSpec::new("Stains"));
     let seed = seed_row(ui, &mut texture.seed);
 
-    group_caption(ui, "Vignette");
+    caption(ui, BackgroundSection::Vignette);
     let (strength, reach) = prop_widgets::pair(
         ui,
         |ui| {
@@ -755,8 +776,12 @@ fn size_field(ui: &mut egui::Ui, value: &mut f32, spec: ScrubSpec<'_>, min: f64,
 
 /// The background's Wave marks: a checkbox that adds or removes them, then their colour,
 /// opacity, spacing, size, shape and scatter.
-fn wave_fields(ui: &mut egui::Ui, waves: &mut Option<WaveMarks>) -> Edit {
-    group_caption(ui, "Wave marks");
+fn wave_fields(
+    ui: &mut egui::Ui,
+    waves: &mut Option<WaveMarks>,
+    caption: &mut impl FnMut(&mut egui::Ui, BackgroundSection),
+) -> Edit {
+    caption(ui, BackgroundSection::WaveMarks);
     let mut on = waves.is_some();
     if prop_widgets::checkbox_row(ui, "Wave marks", &mut on) {
         *waves = on.then(WaveMarks::default);
@@ -984,5 +1009,63 @@ pub(super) fn anchor_name(x: u8, y: u8) -> String {
         (1, _) => format!("Anchor {v}"),
         (_, 1) => format!("Anchor {h}"),
         _ => format!("Anchor {v} {h}"),
+    }
+}
+
+/// A group of the Background's fields with a caption of its own: a section that its reset
+/// icon puts back on its own (docs/design/presets.md).
+#[derive(Clone, Copy)]
+enum BackgroundSection {
+    Water,
+    Texture,
+    Paper,
+    Vignette,
+    WaveMarks,
+}
+
+impl BackgroundSection {
+    fn name(self) -> &'static str {
+        match self {
+            BackgroundSection::Water => "Water",
+            BackgroundSection::Texture => "Texture",
+            BackgroundSection::Paper => "Paper",
+            BackgroundSection::Vignette => "Vignette",
+            BackgroundSection::WaveMarks => "Wave marks",
+        }
+    }
+
+    /// Copies this section's values from `preset` into `background`.
+    fn restore(
+        self,
+        background: &mut starscript_core::Background,
+        preset: &starscript_core::Background,
+    ) {
+        let (to, from) = (&mut background.texture, &preset.texture);
+        match self {
+            BackgroundSection::Water => background.water = preset.water,
+            BackgroundSection::Texture => {
+                to.style = from.style;
+                to.strength = from.strength;
+                to.scale = from.scale;
+                to.light = from.light;
+                to.dark = from.dark;
+                to.cloud_detail = from.cloud_detail;
+                to.cloud_coverage = from.cloud_coverage;
+            }
+            BackgroundSection::Paper => {
+                to.grain = from.grain;
+                to.grain_size = from.grain_size;
+                to.stains = from.stains;
+                to.seed = from.seed;
+            }
+            BackgroundSection::Vignette => {
+                to.vignette = from.vignette;
+                to.vignette_width = from.vignette_width;
+                to.vignette_corners = from.vignette_corners;
+                to.vignette_mottle = from.vignette_mottle;
+                to.vignette_color = from.vignette_color;
+            }
+            BackgroundSection::WaveMarks => background.waves = preset.waves.clone(),
+        }
     }
 }
