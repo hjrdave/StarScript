@@ -243,6 +243,27 @@ impl Content {
         }
     }
 
+    /// The content with its clip scopes holding the groups `ranges`, one per scope.
+    pub(crate) fn reclipped(mut self, ranges: Vec<Range<usize>>) -> Self {
+        debug_assert_eq!(ranges.len(), self.clips.len());
+        let clips: Vec<ClipScope> = self
+            .clips
+            .iter()
+            .zip(ranges)
+            .map(|(clip, groups)| ClipScope {
+                groups,
+                ..clip.clone()
+            })
+            .collect();
+        debug_assert!(
+            clips
+                .iter()
+                .all(|clip| clip.groups.end <= self.groups.len())
+        );
+        self.clips = clips.into();
+        self
+    }
+
     pub fn clips(&self) -> &[ClipScope] {
         &self.clips
     }

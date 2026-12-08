@@ -62,5 +62,5 @@ Erase stays the round `brush_region` and keeps its rule: cut from the selected L
 
 - One stroke's cost is bounded twice: the grid has at most 250,000 nodes, and the centreline's segments visit at most 3,000,000 nodes in all, since each segment visits every node within reach of it and a stroke scribbling over a small area would otherwise cost its length times the area. Past that budget the grid's cells grow (to an eighth of a radius), then the centreline is spaced wider. A click and ordinary strokes stay under both and are sampled at full detail. The preview and the cursor run the same function.
 - Lakes in new Maps look different from old ones. The Deep preset switches a Map's Lake shore; the fill of each Lake is its own.
-- Clipping a Lake to the land it is painted on is out of scope here; it is issue #948.
+- Clipping a Lake to the land it is painted on is out of scope here; it is issue #948 (ADR 0027).
 - Golden images that draw the new Lake look need a software GPU to compare (see `AGENTS.md`).
