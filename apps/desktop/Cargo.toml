@@ -49,7 +49,7 @@ tempfile.workspace = true
 rusqlite.workspace = true
 # Tests build pack zips to add.
 zip.workspace = true
-egui_kittest = { version = "0.37", features = ["eframe"] }
+egui_kittest = { version = "0.38", features = ["eframe"] }
 
 # Not `workspace = true`: that forbids `unsafe`, and `native_menu/dock.rs` needs it to add the
 # Dock-click method to winit's app delegate. Keep in step with the workspace table.
