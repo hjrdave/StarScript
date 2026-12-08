@@ -81,7 +81,7 @@ The boundary of a Landmass. It is not an Object of its own; it is what shore sty
 _Avoid_: Shore path, outline
 
 **Lake**:
-An Object that is a closed region of fresh water drawn above land, separate from any Landmass.
+An Object that is a closed region of fresh water drawn above land, separate from any Landmass. It shows only where there is land under it, and the Coastline draws across it (ADR 0027).
 _Avoid_: Pond, hole
 
 **River**:
