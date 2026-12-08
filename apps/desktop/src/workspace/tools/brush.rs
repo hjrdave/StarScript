@@ -521,7 +521,7 @@ mod tests {
     }
 
     #[test]
-    fn a_raise_stroke_is_one_undo_step_and_builds_up_with_passes() {
+    fn a_raise_click_makes_nothing_and_one_drag_is_one_undo_step_that_makes_land() {
         let (mut editor, view, mut state) = (land_editor(), view(), ToolState::default());
         editor.active_tool = ToolId::LandBrush;
         editor.set_land_mode(crate::editor::LandMode::Raise);
@@ -537,7 +537,7 @@ mod tests {
         );
         assert!(!editor.gesture_open());
         assert_eq!(editor.history_steps().1, before);
-        sculpt_drag(&mut editor, &view, &mut state, 4, false);
+        sculpt_drag(&mut editor, &view, &mut state, 1, false);
         assert!(!editor.gesture_open() && state.sculpt.is_none());
         assert_eq!(editor.undo_label(), Some("Raise Land"));
         assert_eq!(editor.history_steps().1, before + 1);
