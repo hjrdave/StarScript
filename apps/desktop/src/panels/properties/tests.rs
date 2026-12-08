@@ -3067,10 +3067,10 @@ fn narrow_harness(
     harness
 }
 
-/// The Properties panel goes down to 260 pt (`PROPERTIES_PANEL_MIN`); 240 leaves some room.
+/// The Properties panel is a fixed 288 pt (`PROPERTIES_PANEL_WIDTH`, issue 941).
 #[test]
-fn no_properties_state_reaches_outside_a_narrow_panel() {
-    let sizes = [260.0, 240.0]
+fn no_properties_state_reaches_outside_the_panel() {
+    let sizes = [crate::theme::metrics::PROPERTIES_PANEL_WIDTH]
         .into_iter()
         .flat_map(|width| (0..3_usize).map(move |tab| (width, tab)));
     for (width, tab) in sizes {
@@ -3099,10 +3099,10 @@ fn no_properties_state_reaches_outside_a_narrow_panel() {
     }
 }
 
-/// The Map section shares the sidebar column, which goes down to 200 pt (`LAYERS_PANEL_MIN`).
+/// The Map section shares the sidebar column, a fixed 288 pt (`SIDEBAR_WIDTH`, issue 941).
 #[test]
-fn the_map_panel_tabs_fit_down_to_the_sidebar_minimum() {
-    for width in [200.0, 240.0] {
+fn the_map_panel_tabs_fit_the_sidebar() {
+    for width in [crate::theme::metrics::SIDEBAR_WIDTH] {
         for tab in 0..2_usize {
             let (fixture, _, _) = fixture();
             let harness = narrow_harness(fixture, width, move |ui, f| {

@@ -287,16 +287,12 @@ pub mod metrics {
     pub const LAYER_ROW: f32 = 26.0;
     /// Field height range.
     pub const FIELD: [f32; 2] = [22.0, 26.0];
-    pub const LAYERS_PANEL_DEFAULT: f32 = 232.0;
-    pub const LAYERS_PANEL_MIN: f32 = 200.0;
-    pub const LAYERS_PANEL_MAX: f32 = 360.0;
+    /// The left sidebar's panel beside the rail, the same for every section. Fixed: it can't
+    /// be resized (issue 941).
+    pub const SIDEBAR_WIDTH: f32 = 288.0;
     pub const LAYERS_PANEL_RAIL: f32 = 64.0;
-    /// The left bar while it shows the Map section, whose fields and look buttons need room.
-    pub const MAP_PANEL_DEFAULT: f32 = 320.0;
-    pub const MAP_PANEL_MAX: f32 = 480.0;
-    pub const PROPERTIES_PANEL_DEFAULT: f32 = 288.0;
-    pub const PROPERTIES_PANEL_MIN: f32 = 260.0;
-    pub const PROPERTIES_PANEL_MAX: f32 = 360.0;
+    /// The Properties panel. Fixed: it can't be resized (issue 941).
+    pub const PROPERTIES_PANEL_WIDTH: f32 = 288.0;
     /// Tool button size, width then height.
     pub const TOOL_BUTTON: [f32; 2] = [40.0, 38.0];
     /// Size the tool dock paints its icons at; the icon atlas rasterises them at this size.

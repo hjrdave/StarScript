@@ -1,5 +1,5 @@
 //! The window shell: the left sidebar's rail and the panel it opens, collapsing Properties,
-//! hiding both with Tab, divider drags and the status bar (no window needed).
+//! hiding both with Tab, the fixed-width dividers and the status bar (no window needed).
 
 use eframe::egui;
 use egui_kittest::Harness;
@@ -142,59 +142,57 @@ fn tab_hides_both_panels_and_brings_back_what_was_collapsed() {
     assert!(harness.query_by_label(PANEL_HEADER).is_some());
 }
 
-#[test]
-fn dragging_a_divider_resizes_within_its_range() {
-    let mut harness = app();
-    let y = 400.0;
-    // The panel's edge is just right of the rail at the window's left edge.
-    let rail = metrics::LAYERS_PANEL_RAIL;
-    drag(
-        &mut harness,
-        rail + metrics::LAYERS_PANEL_DEFAULT,
-        5000.0,
-        y,
-    );
-    assert_eq!(
-        harness.state().shell().width(Side::Left),
-        metrics::LAYERS_PANEL_MAX
-    );
-    drag(&mut harness, rail + metrics::LAYERS_PANEL_MAX, 0.0, y);
-    assert_eq!(
-        harness.state().shell().width(Side::Left),
-        metrics::LAYERS_PANEL_MIN
-    );
-    // Properties is anchored to the right edge of the window.
-    let edge = WIDTH - metrics::PROPERTIES_PANEL_DEFAULT;
-    drag(&mut harness, edge, 0.0, y);
-    assert_eq!(
-        harness.state().shell().width(Side::Right),
-        metrics::PROPERTIES_PANEL_MAX
-    );
+/// The left edges of a node in each panel: the Layers panel's New Group button, and the
+/// Properties header.
+fn panel_lefts(harness: &Harness<'_, DesktopApp>) -> (f32, f32) {
+    (
+        harness.get_by_label("New Group (⇧⌘N)").rect().left(),
+        harness.get_by_label(PANEL_HEADER).rect().left(),
+    )
 }
 
 #[test]
-fn double_clicking_a_divider_resets_its_width() {
+fn the_dividers_cannot_be_dragged_or_double_clicked_and_show_no_resize_cursor() {
     // Frames a few milliseconds apart, so two clicks make a double click.
     let mut harness = app_with_step(0.01);
     let y = 400.0;
-    let rail = metrics::LAYERS_PANEL_RAIL;
-    drag(&mut harness, rail + metrics::LAYERS_PANEL_DEFAULT, 340.0, y);
-    let width = harness.state().shell().width(Side::Left);
-    assert_ne!(width, metrics::LAYERS_PANEL_DEFAULT);
-    let at = egui::pos2(rail + width, y);
-    harness.hover_at(at);
-    harness.run();
-    for _ in 0..2 {
-        harness.drag_at(at);
-        harness.step();
-        harness.drop_at(at);
-        harness.step();
+    let left = metrics::LAYERS_PANEL_RAIL + metrics::SIDEBAR_WIDTH;
+    let right = WIDTH - metrics::PROPERTIES_PANEL_WIDTH;
+    let before = panel_lefts(&harness);
+    for edge in [left, right] {
+        let at = egui::pos2(edge, y);
+        harness.hover_at(at);
+        harness.run();
+        let cursor = harness.ctx.output(|o| o.cursor_icon);
+        assert_ne!(cursor, egui::CursorIcon::ResizeHorizontal, "at {edge}");
+        drag(&mut harness, edge, edge - 150.0, y);
+        drag(&mut harness, edge, edge + 150.0, y);
+        for _ in 0..2 {
+            harness.drag_at(at);
+            harness.step();
+            harness.drop_at(at);
+            harness.step();
+        }
+        harness.run();
+        assert_eq!(panel_lefts(&harness), before, "at {edge}");
     }
-    harness.run();
-    assert_eq!(
-        harness.state().shell().width(Side::Left),
-        metrics::LAYERS_PANEL_DEFAULT
-    );
+    assert_eq!(harness.state().shell().width(Side::Left), 288.0);
+    assert_eq!(harness.state().shell().width(Side::Right), 288.0);
+    for name in ["Layers divider", "Properties divider"] {
+        assert!(harness.query_by_label(name).is_none(), "{name}");
+    }
+}
+
+#[test]
+fn switching_sidebar_sections_leaves_the_canvas_width_alone() {
+    let mut harness = app();
+    let header = |harness: &Harness<'_, DesktopApp>| harness.get_by_label(PANEL_HEADER).rect();
+    let before = header(&harness);
+    for (key, _) in [(egui::Key::Num6, "Map"), (egui::Key::Num1, "Layers")] {
+        harness.key_press_modifiers(BOTH, key);
+        harness.run();
+        assert_eq!(header(&harness), before);
+    }
 }
 
 /// Presses at `from` on the row `y`, moves to `to` over a few frames and releases.

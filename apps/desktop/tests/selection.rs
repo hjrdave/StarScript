@@ -170,7 +170,10 @@ fn a_box_drag_can_start_on_the_off_canvas() {
     let (mut harness, [a, b, _]) = app();
     // Starting outside the Canvas edge, above everything. The Canvas's left edge now sits under
     // the sidebar, so start past it.
-    let origin = screen(&harness, [0.0, 0.0]) + egui::vec2(100.0, -20.0);
+    let corner = screen(&harness, [0.0, 0.0]);
+    let sidebar = starscript_desktop::theme::metrics::LAYERS_PANEL_RAIL
+        + starscript_desktop::theme::metrics::SIDEBAR_WIDTH;
+    let origin = egui::pos2(corner.x.max(sidebar + 20.0), corner.y - 20.0);
     let to = screen(&harness, B) + egui::vec2(30.0, 30.0);
     box_drag(&mut harness, origin, to, egui::Modifiers::NONE);
     assert_eq!(selection(&harness), sorted(vec![a, b]));

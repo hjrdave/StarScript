@@ -3,7 +3,7 @@
 
 use eframe::egui;
 
-use super::{DIVIDER, Shell, Side, SidebarSection, history_icon};
+use super::{Shell, Side, SidebarSection, history_icon};
 use crate::icons::{self, Icon};
 use crate::theme::{self, metrics};
 
@@ -173,52 +173,19 @@ pub fn history_list(ui: &mut egui::Ui, steps: &[String], applied: usize) -> Opti
     clicked
 }
 
-/// Drags the strip on a column's inner edge, resizing it; a double click resets the width.
-/// `panel` is the column's rect.
-pub fn divider(ui: &mut egui::Ui, shell: &mut Shell, side: Side, panel: egui::Rect) {
+/// The line on a column's inner edge. The columns have fixed widths (issue 941), so it is
+/// only drawn: it can't be dragged and shows no resize cursor. `panel` is the column's rect.
+pub fn divider(ui: &egui::Ui, side: Side, panel: egui::Rect) {
     let x = match side {
         Side::Left => panel.right(),
         Side::Right => panel.left(),
     };
-    let strip =
-        egui::Rect::from_x_y_ranges((x - DIVIDER / 2.0)..=(x + DIVIDER / 2.0), panel.y_range());
-    let id = ui
-        .scope_id()
-        .with(("shell divider", matches!(side, Side::Left)));
-    let response = ui
-        .interact(strip, id, egui::Sense::click_and_drag())
-        .on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(
-            egui::Role::Unknown,
-            true,
-            match side {
-                Side::Left => "Layers divider",
-                Side::Right => "Properties divider",
-            },
-        )
-    });
-    if response.double_clicked() {
-        shell.reset_width(side);
-    } else if response.dragged() {
-        let delta = response.drag_delta().x;
-        let width = shell.width(side);
-        shell.set_width(
-            side,
-            match side {
-                Side::Left => width + delta,
-                Side::Right => width - delta,
-            },
-        );
-    }
     let palette = theme::palette(ui.ctx());
-    let color = if response.hovered() || response.dragged() {
-        palette.gold
-    } else {
-        palette.border_subtle
-    };
-    ui.painter()
-        .vline(x, panel.y_range(), egui::Stroke::new(1.0, color));
+    ui.painter().vline(
+        x,
+        panel.y_range(),
+        egui::Stroke::new(1.0, palette.border_subtle),
+    );
 }
 
 /// The size a rail icon is drawn at; it has its own crisp atlas.

@@ -3,55 +3,59 @@ use super::*;
 use starscript_core::{Canvas, DistanceUnit, Scale};
 
 #[test]
-fn widths_are_held_to_their_ranges_and_reset_to_the_defaults() {
-    let mut shell = Shell::default();
-    shell.set_width(Side::Left, 10.0);
-    assert_eq!(shell.width(Side::Left), metrics::LAYERS_PANEL_MIN);
-    shell.set_width(Side::Left, 9000.0);
-    assert_eq!(shell.width(Side::Left), metrics::LAYERS_PANEL_MAX);
-    shell.set_width(Side::Right, 10.0);
-    assert_eq!(shell.width(Side::Right), metrics::PROPERTIES_PANEL_MIN);
-    shell.set_width(Side::Right, 9000.0);
-    assert_eq!(shell.width(Side::Right), metrics::PROPERTIES_PANEL_MAX);
-    shell.reset_width(Side::Left);
-    shell.reset_width(Side::Right);
-    assert_eq!(shell, Shell::default());
+fn both_columns_are_288_points_wide() {
+    let shell = Shell::default();
+    assert_eq!(shell.width(Side::Left), 288.0);
+    assert_eq!(shell.width(Side::Right), 288.0);
+    assert_eq!(metrics::SIDEBAR_WIDTH, 288.0);
+    assert_eq!(metrics::PROPERTIES_PANEL_WIDTH, 288.0);
 }
 
 #[test]
-fn the_map_section_is_wider_by_default_and_keeps_its_own_width() {
+fn every_section_has_the_same_width_so_switching_leaves_the_canvas_alone() {
+    let mut shell = expanded();
+    for window in [1180.0, 1280.0, 1360.0, 2400.0] {
+        let widths: Vec<f32> = SidebarSection::ALL
+            .into_iter()
+            .map(|section| {
+                shell.set_sidebar_section(section);
+                shell.layout(window).canvas_width(window)
+            })
+            .collect();
+        assert!(
+            widths.windows(2).all(|w| w[0] == w[1]),
+            "{window}: {widths:?}"
+        );
+    }
+}
+
+#[test]
+fn stored_state_survives_a_round_trip_and_has_no_widths() {
     let mut shell = Shell::default();
-    assert_eq!(shell.width(Side::Left), metrics::LAYERS_PANEL_DEFAULT);
     shell.set_sidebar_section(SidebarSection::Map);
-    assert_eq!(shell.width(Side::Left), metrics::MAP_PANEL_DEFAULT);
-    shell.set_width(Side::Left, 9000.0);
-    assert_eq!(shell.width(Side::Left), metrics::MAP_PANEL_MAX);
-    shell.reset_width(Side::Left);
-    assert_eq!(shell.width(Side::Left), metrics::MAP_PANEL_DEFAULT);
-    // Resizing it leaves the other sections' width alone.
-    shell.set_width(Side::Left, 400.0);
-    shell.set_sidebar_section(SidebarSection::Layers);
-    assert_eq!(shell.width(Side::Left), metrics::LAYERS_PANEL_DEFAULT);
-    // In a narrower window the Map section still gets more than the other sections.
     shell.layers_collapsed = false;
-    shell.set_sidebar_section(SidebarSection::Layers);
-    let narrow = shell.layout(1280.0).layers.width();
-    shell.set_sidebar_section(SidebarSection::Map);
-    assert!(shell.layout(1280.0).layers.width() > narrow);
-    // A layout saved before the Map section existed gets the default.
-    let old: Shell = serde_json::from_str(r#"{"layers_width": 300}"#).unwrap();
-    assert_eq!(old.map_width, metrics::MAP_PANEL_DEFAULT);
+    let json = serde_json::to_string(&shell).unwrap();
+    assert!(!json.contains("width"), "{json}");
+    assert_eq!(serde_json::from_str::<Shell>(&json).unwrap(), shell);
 }
 
 #[test]
-fn stored_state_is_clamped_when_loaded_and_survives_a_round_trip() {
-    let mut shell = Shell::default();
-    shell.set_width(Side::Left, 300.0);
-    shell.layers_collapsed = true;
-    let json = serde_json::to_string(&shell).unwrap();
-    assert_eq!(serde_json::from_str::<Shell>(&json).unwrap(), shell);
-    let wild: Shell = serde_json::from_str(r#"{"layers_width": 5000}"#).unwrap();
-    assert_eq!(wild.clamped().width(Side::Left), metrics::LAYERS_PANEL_MAX);
+fn state_saved_with_widths_by_an_older_version_still_loads() {
+    let json = r#"{
+        "sidebar_section": "Map",
+        "layers_width": 300.0,
+        "map_width": 5000.0,
+        "properties_width": 10.0,
+        "layers_collapsed": false,
+        "show_bounds": true,
+        "panels_hidden": false
+    }"#;
+    let old: Shell = serde_json::from_str(json).unwrap();
+    assert_eq!(old.sidebar_section(), SidebarSection::Map);
+    assert!(!old.layers_collapsed() && old.show_bounds());
+    // The saved widths are ignored.
+    assert_eq!(old.width(Side::Left), metrics::SIDEBAR_WIDTH);
+    assert_eq!(old.width(Side::Right), metrics::PROPERTIES_PANEL_WIDTH);
 }
 
 #[test]
@@ -105,20 +109,23 @@ fn full(width: f32) -> PanelMode {
 #[test]
 fn at_1360_and_wider_both_panels_show_in_full() {
     let layout = expanded().layout(1360.0);
-    assert_eq!(layout.layers, full(232.0));
+    assert_eq!(layout.layers, full(288.0));
     assert_eq!(layout.properties, full(288.0));
     assert!(layout.real_world_coordinates);
-    assert_eq!(expanded().layout(2400.0).layers, full(232.0));
+    assert_eq!(layout.canvas_width(1360.0), 720.0);
+    assert_eq!(expanded().layout(2400.0).layers, full(288.0));
 }
 
 #[test]
-fn from_1180_to_1359_layers_narrows() {
+fn from_1180_to_1359_both_panels_keep_their_full_width() {
     for width in [1180.0, 1359.0] {
         let layout = expanded().layout(width);
-        assert_eq!(layout.layers, full(200.0));
+        assert_eq!(layout.layers, full(288.0));
         assert_eq!(layout.properties, full(288.0));
         assert!(layout.real_world_coordinates);
     }
+    // At the narrow end the Canvas still has more than its minimum.
+    assert_eq!(expanded().layout(1180.0).canvas_width(1180.0), 540.0);
 }
 
 #[test]
@@ -144,18 +151,11 @@ fn at_the_minimum_both_panels_are_rails() {
 
 #[test]
 fn the_canvas_keeps_480_points() {
-    let mut shell = expanded();
-    shell.set_width(Side::Right, 360.0);
-    for width in [640.0, 700.0, 900.0, 1024.0, 1250.0, 1500.0] {
+    let shell = expanded();
+    for width in [640.0, 700.0, 900.0, 1024.0, 1180.0, 1250.0, 1500.0] {
         let layout = shell.layout(width);
         assert!(layout.canvas_width(width) >= CANVAS_MIN_WIDTH, "{width}");
     }
-    // Properties gives way before Layers.
-    let layout = shell.layout(1360.0);
-    assert_eq!(
-        (layout.layers, layout.properties),
-        (full(232.0), full(360.0))
-    );
     let layout = Shell::default().layout(700.0);
     assert_eq!(layout.layers, PanelMode::Rail);
 }
@@ -186,7 +186,7 @@ fn narrowing_the_window_leaves_the_users_state_alone() {
     assert_eq!(shell, before);
     // And growing back restores the full layout.
     assert_eq!(shell.layout(1024.0).layers, PanelMode::Rail);
-    assert_eq!(shell.layout(1400.0).layers, full(232.0));
+    assert_eq!(shell.layout(1400.0).layers, full(288.0));
 }
 
 #[test]
@@ -319,7 +319,7 @@ fn in_a_narrow_window_a_rail_click_opens_over_the_canvas_and_the_same_icon_close
 fn the_panel_beside_the_rail_pushes_the_canvas_over_by_the_rail_and_the_panel() {
     let closed = Shell::default().layout(1500.0);
     let open = expanded().layout(1500.0);
-    let (rail, panel) = (metrics::LAYERS_PANEL_RAIL, metrics::LAYERS_PANEL_DEFAULT);
+    let (rail, panel) = (metrics::LAYERS_PANEL_RAIL, metrics::SIDEBAR_WIDTH);
     assert_eq!(
         closed.canvas_width(1500.0) - open.canvas_width(1500.0),
         panel

@@ -10,7 +10,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use starscript_core::{Canvas, DistanceUnit, Scale};
 use starscript_desktop::DesktopApp;
-use starscript_desktop::theme::PANEL_INSET_X;
+use starscript_desktop::theme::{PANEL_INSET_X, metrics};
 
 #[test]
 fn label_properties_are_inset_from_both_panel_edges() {
@@ -30,9 +30,9 @@ fn label_properties_are_inset_from_both_panel_edges() {
     editor.select(vec![id]);
     harness.run();
     harness.run();
-    let divider = harness.get_by_label("Properties divider").rect();
-    let panel_left = divider.right();
+    // Properties has a fixed width at the window's right edge (issue 941).
     let panel_right = 1280.0;
+    let panel_left = panel_right - metrics::PROPERTIES_PANEL_WIDTH;
     for name in ["Weight", "Size", "Line height", "Opacity"] {
         let left = harness.get_by_label(name).rect().left();
         assert!(
