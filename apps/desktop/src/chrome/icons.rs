@@ -185,6 +185,7 @@ icons! {
     Sliders, "Sliders", "sliders";
     PaintBucket, "Paint bucket", "paint-bucket";
     Waves, "Waves", "waves";
+    Pencil, "Pencil", "pencil";
 }
 
 /// Hand-hinted 1x replacements, by icon. None yet: the thinned 1 px stroke is crisp enough
