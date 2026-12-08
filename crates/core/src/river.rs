@@ -140,7 +140,7 @@ fn default_meander() -> f64 {
 }
 
 fn default_fill() -> Color {
-    Lake::DEFAULT_FILL
+    Lake::DEEP_FILL
 }
 
 impl From<RiverData> for River {
@@ -171,7 +171,7 @@ impl River {
             path,
             meander: Self::DEFAULT_MEANDER,
             seed: 0,
-            fill: Lake::DEFAULT_FILL,
+            fill: Lake::DEEP_FILL,
             shore: None,
             open_source: false,
             extra: Extra::new(),
@@ -970,7 +970,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(back.meander(), River::DEFAULT_MEANDER);
-        assert_eq!(back.fill(), Lake::DEFAULT_FILL);
+        assert_eq!(back.fill(), Lake::DEEP_FILL);
         assert_eq!(back.problem(), None);
     }
 
