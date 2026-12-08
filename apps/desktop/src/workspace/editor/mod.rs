@@ -8,6 +8,7 @@ mod caches;
 mod clipboard;
 mod gesture;
 mod history;
+mod new_landmass;
 mod nudge;
 mod paste;
 mod placement;
@@ -50,6 +51,7 @@ use caches::Caches;
 use clipboard::ClipboardSlot;
 use gesture::OpenGesture;
 pub use gesture::{Gesture, GestureId};
+pub use new_landmass::NewLandmass;
 pub use rivers::DEFAULT_RIVER_WIDTH;
 
 pub use starscript_core::{DEFAULT_BRUSH_IRREGULARITY, DEFAULT_BRUSH_SIZE};
@@ -149,6 +151,9 @@ pub struct Editor {
     clipboard: ClipboardSlot,
     /// A node the Canvas menu asked the Layers panel to start renaming.
     rename_request: Option<Id>,
+    /// What the Land Brush gives each Landmass it creates while nothing is selected. Kept for
+    /// the session only: not in the Map, not saved, no Undo step.
+    new_landmass: NewLandmass,
 }
 
 /// What a new Object is, for choosing the Group it goes into.
@@ -359,6 +364,7 @@ impl Editor {
             stamp_scale: DEFAULT_STAMP_SCALE,
             clipboard: ClipboardSlot::default(),
             rename_request: None,
+            new_landmass: NewLandmass::default(),
             brush_size: DEFAULT_BRUSH_SIZE,
             draw_mode: DrawMode::default(),
             erase_default: false,
