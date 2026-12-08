@@ -120,6 +120,80 @@ pub const LABEL_FAMILIES: &[&str] = &[
     "MedievalSharp",
 ];
 
+/// A short description of a Label family's lettering, for the font picker ("Capitals").
+/// `None` for a family that is not in [`LABEL_FAMILIES`].
+pub fn kind(family: &str) -> Option<&'static str> {
+    Some(match family {
+        "Cinzel" => "Capitals",
+        "IM Fell Double Pica" => "Old-style serif",
+        "Almendra" => "Calligraphic",
+        "Uncial Antiqua" => "Uncial",
+        "MedievalSharp" => "Medieval",
+        _ => return None,
+    })
+}
+
+/// Which weights and styles a family's bundled files give, worked out from the files so it
+/// can't drift: "Weights 400–900" for a variable weight axis (its real range), else the faces
+/// the separate files name, such as "Regular, Bold, Italic". Tells the user whether Weight and
+/// Italic do anything. `None` for a family with no bundled files.
+pub fn faces(family: &str) -> Option<String> {
+    let files: Vec<&BundledFont> = FONTS.iter().filter(|f| f.family == family).collect();
+    if files.is_empty() {
+        return None;
+    }
+    if let Some((min, max)) = files.iter().find_map(|f| weight_axis(f.data)) {
+        return Some(if min == max {
+            format!("Weight {min}")
+        } else {
+            format!("Weights {min}–{max}")
+        });
+    }
+    let mut names: Vec<&str> = files.iter().map(|f| face_name(f.file)).collect();
+    names.sort_by_key(|name| FACE_ORDER.iter().position(|n| n == name));
+    names.dedup();
+    Some(names.join(", "))
+}
+
+/// The faces in the order [`faces`] lists them.
+const FACE_ORDER: [&str; 4] = ["Regular", "Bold", "Italic", "Bold Italic"];
+
+/// The face a static font file holds, from its name: "Almendra-BoldItalic.ttf" is
+/// "Bold Italic", and a file with no style after the family ("MedievalSharp.ttf") is "Regular".
+fn face_name(file: &str) -> &'static str {
+    let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
+    match stem.rsplit_once('-').map(|(_, style)| style) {
+        Some("Bold") => "Bold",
+        Some("Italic") => "Italic",
+        Some("BoldItalic") => "Bold Italic",
+        _ => "Regular",
+    }
+}
+
+/// The range of the `wght` axis of a variable font's `fvar` table, rounded to whole weights.
+/// `None` for a static font, or data that isn't a well-formed font.
+fn weight_axis(data: &[u8]) -> Option<(u16, u16)> {
+    let u16_at = |at: usize| Some(u16::from_be_bytes(data.get(at..at + 2)?.try_into().ok()?));
+    let u32_at = |at: usize| Some(u32::from_be_bytes(data.get(at..at + 4)?.try_into().ok()?));
+    let tables = usize::from(u16_at(4)?);
+    let fvar = (0..tables).find_map(|i| {
+        let record = 12 + i * 16;
+        (data.get(record..record + 4)? == b"fvar").then(|| u32_at(record + 8))?
+    })? as usize;
+    let axes = fvar + usize::from(u16_at(fvar + 4)?);
+    let count = usize::from(u16_at(fvar + 8)?);
+    let size = usize::from(u16_at(fvar + 10)?);
+    (0..count).find_map(|i| {
+        let axis = axes + i * size;
+        if data.get(axis..axis + 4)? != b"wght" {
+            return None;
+        }
+        // Fixed 16.16 values: min, default, max.
+        let fixed = |at: usize| u32_at(at).map(|v| (f64::from(v as i32) / 65536.0).round() as u16);
+        Some((fixed(axis + 4)?, fixed(axis + 12)?))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -177,5 +251,37 @@ mod tests {
                 font.file
             );
         }
+    }
+
+    #[test]
+    fn every_label_family_has_a_kind() {
+        for family in LABEL_FAMILIES {
+            assert!(kind(family).is_some(), "{family}");
+        }
+        assert_eq!(kind("Cinzel"), Some("Capitals"));
+        assert_eq!(kind(FALLBACK_FAMILY), None);
+    }
+
+    #[test]
+    fn faces_come_from_the_bundled_files() {
+        assert_eq!(faces("Cinzel").as_deref(), Some("Weights 400–900"));
+        assert_eq!(
+            faces("Almendra").as_deref(),
+            Some("Regular, Bold, Italic, Bold Italic")
+        );
+        assert_eq!(
+            faces("IM Fell Double Pica").as_deref(),
+            Some("Regular, Italic")
+        );
+        assert_eq!(faces("MedievalSharp").as_deref(), Some("Regular"));
+        assert_eq!(faces("Uncial Antiqua").as_deref(), Some("Regular"));
+        assert_eq!(faces("Nope"), None);
+    }
+
+    #[test]
+    fn a_static_font_has_no_weight_axis() {
+        let almendra = FONTS.iter().find(|f| f.family == "Almendra").unwrap();
+        assert_eq!(weight_axis(almendra.data), None);
+        assert_eq!(weight_axis(b"short"), None);
     }
 }

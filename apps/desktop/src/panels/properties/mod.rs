@@ -233,7 +233,7 @@ impl PropertiesPanel {
     }
 
     fn selection(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
-        // Stamps name themselves in their header and show the board under Transform.
+        // Stamps name themselves in their header.
         if let Some(members) = stamp::stamps(editor.map(), editor.selection()) {
             self.stamp_properties(ui, editor, &members);
             return;
@@ -288,12 +288,6 @@ impl PropertiesPanel {
                 self.object_shore(ui, editor, &many, Frame::Section);
                 self.combine(ui, editor, Frame::Section);
             }
-        }
-        // A Label shows its Board inside its Appearance section, and a Landmass or Lake on
-        // its Shape tab.
-        let own_board = |id: Id| is_label(editor.map(), id) || is_tabbed(editor.map(), id);
-        if !matches!(editor.selection(), [id] if own_board(*id)) {
-            self.membership_row(ui, editor, false);
         }
     }
 
@@ -360,7 +354,7 @@ impl PropertiesPanel {
     }
 
     /// The Fill, Shore and Shape tabs of Landmass or Lake `id`. Under the Land Brush (`brush`)
-    /// the Shape tab has Roughness only: Combine and the Board are for the Selection.
+    /// the Shape tab has Roughness only: Combine is for the Selection.
     fn object_tabs(
         &mut self,
         ui: &mut egui::Ui,
@@ -395,8 +389,6 @@ impl PropertiesPanel {
                     ui.add_space(theme::SPACING[3]);
                     self.combine(ui, editor, Frame::Tab);
                 }
-                ui.add_space(theme::SPACING[3]);
-                self.membership_row(ui, editor, false);
             }
         }
     }
@@ -508,15 +500,6 @@ fn object_tab(ui: &mut egui::Ui) -> ObjectTab {
     ObjectTab::ALL[tab]
 }
 
-/// Whether `id` is a Landmass or Lake, which show their properties on tabs.
-fn is_tabbed(map: &Map, id: Id) -> bool {
-    matches!(
-        map.node(id),
-        Some(Node::Object(object))
-            if matches!(object.kind, ObjectKind::Landmass(_) | ObjectKind::Lake(_))
-    )
-}
-
 /// "Group › Object" for a selected Object, or the Group's own name.
 /// Whether `id` is a Label.
 fn is_label(map: &Map, id: Id) -> bool {
@@ -593,22 +576,6 @@ fn group_caption_with_reset(ui: &mut egui::Ui, text: &str, preset: &str, differs
     });
     ui.add_space(theme::SPACING[1]);
     reset
-}
-
-/// A label with something other than a scrub field next to it.
-fn row(ui: &mut egui::Ui, label: &str, body: impl FnOnce(&mut egui::Ui)) {
-    let palette = theme::palette(ui.ctx());
-    ui.horizontal(|ui| {
-        ui.add_sized(
-            [64.0, 22.0],
-            egui::Label::new(
-                egui::RichText::new(label)
-                    .size(theme::BODY)
-                    .color(palette.text_secondary),
-            ),
-        );
-        body(ui);
-    });
 }
 
 /// "2 Landmasses + 1 Lake": what a multi-selection holds.

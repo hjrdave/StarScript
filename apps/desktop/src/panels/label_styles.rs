@@ -47,18 +47,56 @@ pub(crate) struct StylePreviews {
     /// Loaded on first use: parsing the bundled fonts is not free.
     fonts: Option<Fonts>,
     previews: HashMap<Id, Preview>,
+    /// The "Aa" samples of the Properties panel's Style and Font cards, by what they show.
+    samples: HashMap<Sample, Preview>,
 }
+
+/// What an "Aa" sample on a Style or Font card shows.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub(crate) enum Sample {
+    /// A Label style.
+    Style(Id),
+    /// The selected Label as it is now, overrides included.
+    Label,
+    /// A font family, in the Label's ink.
+    Font(String),
+}
+
+/// The text of a Style or Font card's sample.
+pub(crate) const SAMPLE_TEXT: &str = "Aa";
 
 impl StylePreviews {
     /// The style's preview, shaped again only if the style changed since.
     pub(crate) fn get(&mut self, style: &LabelStyle) -> &Preview {
         let fonts = self.fonts.get_or_insert_with(Fonts::bundled);
+        let look = style_look(style, &style.name);
         let entry = self
             .previews
             .entry(style.id)
-            .or_insert_with(|| Preview::build(fonts, style));
-        if entry.style != *style {
-            *entry = Preview::build(fonts, style);
+            .or_insert_with(|| Preview::build(fonts, &look));
+        if entry.look != look {
+            *entry = Preview::build(fonts, &look);
+        }
+        entry
+    }
+
+    /// The "Aa" sample `key` drawn in `look`, shaped again only if `look` changed since. Its
+    /// text, arch and opacity are the sample's own, so it reads at card size.
+    pub(crate) fn sample(&mut self, key: Sample, look: &ResolvedLabel) -> &Preview {
+        let fonts = self.fonts.get_or_insert_with(Fonts::bundled);
+        let look = ResolvedLabel {
+            text: SAMPLE_TEXT.to_owned(),
+            arch: 0.0,
+            opacity: 1.0,
+            rotation: 0.0,
+            ..look.clone()
+        };
+        let entry = self
+            .samples
+            .entry(key)
+            .or_insert_with(|| Preview::build(fonts, &look));
+        if entry.look != look {
+            *entry = Preview::build(fonts, &look);
         }
         entry
     }
@@ -66,6 +104,10 @@ impl StylePreviews {
     /// Forgets the previews of styles that are no longer in `styles`.
     pub(crate) fn retain(&mut self, mut keep: impl FnMut(Id) -> bool) {
         self.previews.retain(|id, _| keep(*id));
+        self.samples.retain(|key, _| match key {
+            Sample::Style(id) => keep(*id),
+            Sample::Label | Sample::Font(_) => true,
+        });
     }
 
     /// How many previews are held.
@@ -75,10 +117,32 @@ impl StylePreviews {
     }
 }
 
-/// A style's name shaped and tessellated in the style, in the Label's own frame.
+/// What a style's name looks like drawn in the style, with `text` for its text.
+fn style_look(style: &LabelStyle, text: &str) -> ResolvedLabel {
+    ResolvedLabel {
+        text: text.to_owned(),
+        font: style.font.clone(),
+        size: style.size,
+        letter_spacing: style.letter_spacing,
+        line_height: style.line_height,
+        arch: style.arch,
+        all_caps: style.all_caps,
+        fill: style.fill,
+        opacity: style.opacity,
+        halo: style.halo.clone(),
+        ..ResolvedLabel::default()
+    }
+}
+
+/// What a style looks like as a card's "Aa" sample.
+pub(crate) fn style_sample(style: &LabelStyle) -> ResolvedLabel {
+    style_look(style, SAMPLE_TEXT)
+}
+
+/// A text shaped and tessellated in a Label's look, in the Label's own frame.
 pub(crate) struct Preview {
-    /// The style it was built from; the preview is rebuilt when the style differs.
-    style: LabelStyle,
+    /// The look it was built from; the preview is rebuilt when the look differs.
+    look: ResolvedLabel,
     fill: VertexBuffers<[f32; 2], u32>,
     halo: VertexBuffers<[f32; 2], u32>,
     /// `[min, max]` of the text block.
@@ -86,30 +150,17 @@ pub(crate) struct Preview {
 }
 
 impl Preview {
-    fn build(fonts: &mut Fonts, style: &LabelStyle) -> Self {
-        let resolved = ResolvedLabel {
-            text: style.name.clone(),
-            font: style.font.clone(),
-            size: style.size,
-            letter_spacing: style.letter_spacing,
-            line_height: style.line_height,
-            arch: style.arch,
-            all_caps: style.all_caps,
-            fill: style.fill,
-            opacity: style.opacity,
-            halo: style.halo.clone(),
-            ..ResolvedLabel::default()
-        };
-        let layout = LabelLayout::shape(fonts, &resolved);
-        let tolerance = (style.size as f32 * 0.005).max(0.01);
+    fn build(fonts: &mut Fonts, look: &ResolvedLabel) -> Self {
+        let layout = LabelLayout::shape(fonts, look);
+        let tolerance = (look.size as f32 * 0.005).max(0.01);
         let fill = tessellate_fill(layout.outlines(), tolerance);
-        let halo = if style.halo.width > 0.0 {
-            tessellate_halo(layout.outlines(), style.halo.width as f32, tolerance)
+        let halo = if look.halo.width > 0.0 {
+            tessellate_halo(layout.outlines(), look.halo.width as f32, tolerance)
         } else {
             VertexBuffers::new()
         };
         Self {
-            style: style.clone(),
+            look: look.clone(),
             fill,
             halo,
             bounds: layout.bounds(),
@@ -120,18 +171,45 @@ impl Preview {
     pub(crate) fn paint(&self, painter: &egui::Painter, left: f32, centre_y: f32, max_width: f32) {
         let [min, max] = self.bounds;
         let width = (max[0] - min[0]) as f32;
-        let mut scale = PREVIEW_EM / self.style.size.max(0.1) as f32;
+        let mut scale = PREVIEW_EM / self.look.size.max(0.1) as f32;
         if width * scale > max_width && width > 0.0 {
             scale = max_width / width;
         }
-        let origin = egui::pos2(left, centre_y);
+        self.paint_scaled(painter, egui::pos2(left, centre_y), scale);
+    }
+
+    /// Draws the text centred in `rect` at the preview size, made smaller to fit, halo included.
+    pub(crate) fn paint_in(&self, painter: &egui::Painter, rect: egui::Rect) {
+        let [min, max] = self.bounds;
+        let halo = if self.halo.indices.is_empty() {
+            0.0
+        } else {
+            self.look.halo.width
+        };
+        let (width, height) = (
+            (max[0] - min[0] + 2.0 * halo) as f32,
+            (max[1] - min[1] + 2.0 * halo) as f32,
+        );
+        let mut scale = PREVIEW_EM / self.look.size.max(0.1) as f32;
+        if width > 0.0 && height > 0.0 {
+            scale = scale.min(rect.width() / width).min(rect.height() / height);
+        }
+        let centre = egui::vec2(
+            ((min[0] + max[0]) / 2.0) as f32,
+            ((min[1] + max[1]) / 2.0) as f32,
+        );
+        self.paint_scaled(painter, rect.center() - centre * scale, scale);
+    }
+
+    /// Draws the halo, then the fill, with the Label frame's origin at `origin`.
+    fn paint_scaled(&self, painter: &egui::Painter, origin: egui::Pos2, scale: f32) {
         let faded = |c: Color| {
-            let alpha = (f32::from(c.a) * self.style.opacity.clamp(0.0, 1.0)).round() as u8;
+            let alpha = (f32::from(c.a) * self.look.opacity.clamp(0.0, 1.0)).round() as u8;
             Color32::from_rgba_unmultiplied(c.r, c.g, c.b, alpha)
         };
         for (buffers, colour) in [
-            (&self.halo, faded(self.style.halo.color)),
-            (&self.fill, faded(self.style.fill)),
+            (&self.halo, faded(self.look.halo.color)),
+            (&self.fill, faded(self.look.fill)),
         ] {
             if buffers.indices.is_empty() {
                 continue;
@@ -490,7 +568,7 @@ mod tests {
         assert_eq!(previews.len(), 1);
         style.name = "A much longer name".to_owned();
         assert_ne!(previews.get(&style).bounds, first);
-        assert_eq!(previews.get(&style).style, style);
+        assert_eq!(previews.get(&style).look.text, style.name);
         previews.retain(|_| false);
         assert_eq!(previews.len(), 0);
     }

@@ -211,7 +211,7 @@ impl PropertiesPanel {
         self.stamp_thumb.as_ref().and_then(|(_, art)| art.clone())
     }
 
-    /// X, Y, Scale and Rotation in a 2 × 2 grid, then Flip and the board.
+    /// X, Y, Scale and Rotation in a 2 × 2 grid, then Flip.
     fn stamp_transform(
         &mut self,
         ui: &mut egui::Ui,
@@ -284,8 +284,6 @@ impl PropertiesPanel {
             } else if vertical {
                 self.stamps_apply(editor, members, Edit::instant(), flip_vertical);
             }
-
-            self.membership_row(ui, editor, false);
         });
     }
 

@@ -40,7 +40,8 @@ fn label_properties_are_inset_from_both_panel_edges() {
             "{name} starts at {left}, panel at {panel_left}"
         );
     }
-    let fill = harness.get_by_label("Halo colour").rect();
+    // Full width, so it reaches the inset at the right.
+    let fill = harness.get_by_label("Fill").rect();
     assert!(
         fill.right() <= panel_right - PANEL_INSET_X + 0.5,
         "{fill:?}"
