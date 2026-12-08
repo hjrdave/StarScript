@@ -52,6 +52,15 @@ const CELLS_PER_RADIUS: f64 = 32.0;
 /// The most grid nodes one stroke samples, so a long drag stays quick.
 const MAX_GRID_NODES: usize = 250_000;
 
+/// The most node visits, summed over the centreline's segments, that one stroke's nearness
+/// takes. Each segment visits every node within reach of it, so a stroke scribbling over a
+/// small area would otherwise cost its length times the area's nodes, at every preview.
+const MAX_VISITS: f64 = 3_000_000.0;
+
+/// The fewest grid cells per brush radius that [`MAX_VISITS`] coarsens the grid to; past it
+/// the centreline is thinned instead.
+const MIN_CELLS_PER_RADIUS: f64 = 8.0;
+
 /// Parts smaller than this share of the brush's disc are dropped: specks, not droplets.
 const MIN_PART_SHARE: f64 = 0.004;
 
@@ -86,10 +95,67 @@ pub fn lake_region(
         return MultiPolygon::default();
     }
     let tolerance = tolerance.max(0.0);
-    let centreline = spaced(points, (radius * SPACING).max(tolerance));
-    let grid = Grid::around(&centreline, press, radius);
+    let (centreline, grid) = sampling(points, press, radius, tolerance);
     let values = field(&grid, &centreline, radius, shape);
     outline(contours(&grid, &values), radius, tolerance)
+}
+
+/// The centreline of `points` and the grid to sample its field on, within [`MAX_VISITS`]: a
+/// stroke over that grows the cells, down to [`MIN_CELLS_PER_RADIUS`], and past that also
+/// spaces the centreline wider. A click, and any stroke under it, is sampled as before.
+fn sampling(points: &[Point], press: Point, radius: f64, tolerance: f64) -> (Vec<Point>, Grid) {
+    let reach = radius * REACH;
+    let mut spacing = (radius * SPACING).max(tolerance);
+    let mut centreline = spaced(points, spacing);
+    let coarsest = radius / MIN_CELLS_PER_RADIUS;
+    // Each doubling at least halves the segments of a scribble; a few dozen reach one segment.
+    for _ in 0..64 {
+        if centreline.len() <= 2
+            || visits(&centreline_segments(&centreline), reach, coarsest) <= MAX_VISITS
+        {
+            break;
+        }
+        spacing *= 2.0;
+        centreline = spaced(points, spacing);
+    }
+    let mut cell = radius / CELLS_PER_RADIUS;
+    let all = centreline_segments(&centreline);
+    let work = visits(&all, reach, cell);
+    if work > MAX_VISITS {
+        cell *= (work / MAX_VISITS).sqrt();
+        // A few steps at most: the nodes each segment's range rounds out to are all that is
+        // left to fit.
+        for _ in 0..64 {
+            if visits(&all, reach, cell) <= MAX_VISITS {
+                break;
+            }
+            cell *= 1.05;
+        }
+    }
+    let grid = Grid::around(&centreline, press, radius, cell);
+    (centreline, grid)
+}
+
+/// The segments of `centreline`. A click has no segment, so its one point stands in for one.
+fn centreline_segments(centreline: &[Point]) -> Vec<(Point, Point)> {
+    match centreline {
+        [only] => vec![(*only, *only)],
+        _ => centreline
+            .windows(2)
+            .map(|pair| (pair[0], pair[1]))
+            .collect(),
+    }
+}
+
+/// At most how many nodes [`nearness`] visits for `segments` with cells of `cell`: each
+/// segment's box grown by `reach`, plus the node its range rounds out to on each side and the
+/// one it ends on. It depends only on the segments' shapes, not where they are.
+fn visits(segments: &[(Point, Point)], reach: f64, cell: f64) -> f64 {
+    let along = |a: f64, b: f64| ((a - b).abs() + 2.0 * reach) / cell + 3.0;
+    segments
+        .iter()
+        .map(|(a, b)| along(a[0], b[0]) * along(a[1], b[1]))
+        .sum()
 }
 
 /// `points` without those closer than `spacing` to the last one kept. The last point always
@@ -126,8 +192,8 @@ struct Grid {
 
 impl Grid {
     /// The grid over `centreline` grown by [`REACH`] radii, with a spare node on each side
-    /// that is always outside, so every contour closes.
-    fn around(centreline: &[Point], press: Point, radius: f64) -> Self {
+    /// that is always outside, so every contour closes. Its cells are at least `min_cell`.
+    fn around(centreline: &[Point], press: Point, radius: f64, min_cell: f64) -> Self {
         let (mut lo, mut hi) = (press, press);
         for p in centreline {
             lo = [lo[0].min(p[0]), lo[1].min(p[1])];
@@ -135,7 +201,7 @@ impl Grid {
         }
         let reach = radius * REACH;
         let (width, height) = (hi[0] - lo[0] + 2.0 * reach, hi[1] - lo[1] + 2.0 * reach);
-        let cell = cell_size(width, height, radius);
+        let cell = cell_size(width, height, radius).max(min_cell);
         let first = |low: f64, at: f64| ((low - reach - at) / cell).floor() - 1.0;
         let last = |high: f64, at: f64| ((high + reach - at) / cell).ceil() + 1.0;
         let start = [first(lo[0], press[0]), first(lo[1], press[1])];
@@ -155,6 +221,22 @@ impl Grid {
             self.press[0] + (self.start[0] + x) * self.cell,
             self.press[1] + (self.start[1] + y) * self.cell,
         ]
+    }
+
+    /// The first and last node, along each axis, within `reach` of the box of `a` and `b`.
+    fn within(&self, a: Point, b: Point, reach: f64) -> ((usize, usize), (usize, usize)) {
+        let range = |axis: usize, count: usize| {
+            let low = self
+                .index(axis, a[axis].min(b[axis]) - reach)
+                .floor()
+                .max(0.0);
+            let high = self.index(axis, a[axis].max(b[axis]) + reach).ceil();
+            (
+                low as usize,
+                (high.max(0.0) as usize).min(count.saturating_sub(1)),
+            )
+        };
+        (range(0, self.nx), range(1, self.ny))
     }
 
     /// A Canvas position along one axis, in node indices.
@@ -207,32 +289,12 @@ fn field(grid: &Grid, centreline: &[Point], radius: f64, shape: LakeShape) -> Ve
 }
 
 /// Each node's squared distance from the centreline, in squared radii, or infinity past
-/// [`REACH`]. Each segment only visits the nodes within reach of it.
+/// [`REACH`]. Each segment only visits the nodes within reach of it, [`MAX_VISITS`] in all.
 fn nearness(grid: &Grid, centreline: &[Point], radius: f64) -> Vec<f64> {
     let mut near = vec![f64::INFINITY; grid.nx * grid.ny];
     let reach = radius * REACH;
-    // A click has no segment, so its one point stands in for one.
-    let segments: Vec<(Point, Point)> = match centreline {
-        [only] => vec![(*only, *only)],
-        _ => centreline
-            .windows(2)
-            .map(|pair| (pair[0], pair[1]))
-            .collect(),
-    };
-    for (a, b) in segments {
-        let range = |axis: usize, count: usize| {
-            let low = grid
-                .index(axis, a[axis].min(b[axis]) - reach)
-                .floor()
-                .max(0.0);
-            let high = grid.index(axis, a[axis].max(b[axis]) + reach).ceil();
-            (
-                low as usize,
-                (high.max(0.0) as usize).min(count.saturating_sub(1)),
-            )
-        };
-        let (i0, i1) = range(0, grid.nx);
-        let (j0, j1) = range(1, grid.ny);
+    for (a, b) in centreline_segments(centreline) {
+        let ((i0, i1), (j0, j1)) = grid.within(a, b, reach);
         for j in j0..=j1 {
             for i in i0..=i1 {
                 let k = j * grid.nx + i;
@@ -614,8 +676,7 @@ mod tests {
                 [t * 5.0, (t * 0.05).sin() * 300.0]
             })
             .collect();
-        let centreline = spaced(&points, RADIUS * SPACING);
-        let grid = Grid::around(&centreline, points[0], RADIUS);
+        let (_, grid) = sampling(&points, points[0], RADIUS, TOLERANCE);
         assert!(grid.nx * grid.ny <= MAX_GRID_NODES, "{grid:?}");
         let lake = lake_region(&points, RADIUS, TOLERANCE, shape(1.0, 2, 3));
         assert!(lake.contains(points[0]));
@@ -624,7 +685,37 @@ mod tests {
 
     #[test]
     fn a_click_samples_the_full_grid() {
-        let grid = Grid::around(&[[0.0, 0.0]], [0.0, 0.0], RADIUS);
+        let (_, grid) = sampling(&[[0.0, 0.0]], [0.0, 0.0], RADIUS, TOLERANCE);
+        assert!(grid.cell == RADIUS / CELLS_PER_RADIUS, "{grid:?}");
+    }
+
+    /// How many nodes [`nearness`] visits for `points`, as [`lake_region`] samples them.
+    fn visited(points: &[Point]) -> usize {
+        let (centreline, grid) = sampling(points, points[0], RADIUS, TOLERANCE);
+        centreline_segments(&centreline)
+            .into_iter()
+            .map(|(a, b)| {
+                let ((i0, i1), (j0, j1)) = grid.within(a, b, RADIUS * REACH);
+                (i1 + 1 - i0) * (j1 + 1 - j0)
+            })
+            .sum()
+    }
+
+    #[test]
+    fn a_scribble_over_a_small_area_stays_under_the_work_limit() {
+        // Back and forth across two radii, thousands of times.
+        let points: Vec<Point> = (0..20_000)
+            .map(|i| {
+                let t = f64::from(i);
+                [(t * 0.9).sin() * RADIUS, (t * 0.013).sin() * RADIUS]
+            })
+            .collect();
+        let visits = visited(&points);
+        assert!(visits as f64 <= MAX_VISITS, "{visits}");
+        let lake = lake_region(&points, RADIUS, TOLERANCE, shape(1.0, 2, 5));
+        assert!(lake.contains([0.0, 0.0]));
+        // An ordinary drag is sampled as finely as a click.
+        let (_, grid) = sampling(&drag(), drag()[0], RADIUS, TOLERANCE);
         assert!(grid.cell == RADIUS / CELLS_PER_RADIUS, "{grid:?}");
     }
 
