@@ -8,6 +8,7 @@ use starscript_core::{
 };
 
 use super::fill_thumbnails;
+use super::roughness_presets::RoughnessRow;
 use super::{Inherit, PropertiesPanel};
 use crate::editor::Editor;
 use crate::icons::{self, Icon};
@@ -53,8 +54,8 @@ impl FillTarget {
 pub(super) enum Frame {
     /// A section with its heading and the "overridden" badge (a multi-selection).
     Section,
-    /// On a tab: Roughness under a divider heading, Shore style with no heading of its own,
-    /// since the tab already names it.
+    /// On a tab: Roughness as a preset row under a divider heading, Shore style with no
+    /// heading of its own, since the tab already names it.
     Tab,
 }
 
@@ -62,6 +63,12 @@ pub(super) enum Frame {
 /// place for every Landmass, for the session.
 pub(super) fn object_fill_customise() -> egui::Id {
     egui::Id::unique("object fill customise")
+}
+
+/// Where the Landmass and Lake panels remember whether their Roughness "Customise <preset>"
+/// row is open: one place for every Landmass and Lake, for the session.
+pub(super) fn object_roughness_customise() -> egui::Id {
+    egui::Id::unique("object roughness customise")
 }
 
 impl PropertiesPanel {
@@ -253,7 +260,8 @@ impl PropertiesPanel {
         }
     }
 
-    /// The Roughness section of a Landmass or Lake: its own settings, or the Map default.
+    /// The Roughness section of a Landmass or Lake: its own settings, or the Map default. On a
+    /// tab it is the preset row, as in the Map panel.
     /// Rivers have none, so a selection with one shows none.
     pub(super) fn object_roughness(
         &mut self,
@@ -311,22 +319,33 @@ impl PropertiesPanel {
             }),
             defaults: None,
         };
-        let header = SectionHeader {
-            kind: "roughness",
-            title: "Roughness",
-            badge: any_own.then_some("overridden"),
-            action: None,
-        };
-        let body = |ui: &mut egui::Ui| {
-            ui.push_id(("roughness", &ids), |ui| {
-                self.roughness_fields(ui, editor, &group);
-            });
-        };
         match frame {
             Frame::Section => {
-                prop_widgets::section(ui, header, body);
+                let header = SectionHeader {
+                    kind: "roughness",
+                    title: "Roughness",
+                    badge: any_own.then_some("overridden"),
+                    action: None,
+                };
+                prop_widgets::section(ui, header, |ui| {
+                    ui.push_id(("roughness", &ids), |ui| {
+                        self.roughness_fields(ui, editor, &group);
+                    });
+                });
             }
-            Frame::Tab => prop_widgets::divider_section(ui, header.title, |_| {}, body),
+            Frame::Tab => {
+                let apply = |roughness| Command::SetRoughness {
+                    ids: ids.clone(),
+                    roughness: Some(roughness),
+                };
+                let row = RoughnessRow {
+                    group,
+                    base_id: egui::Id::unique("object roughness base"),
+                    customise: object_roughness_customise(),
+                    apply: &apply,
+                };
+                self.roughness_row(ui, editor, &row, ("roughness", &ids));
+            }
         }
     }
 

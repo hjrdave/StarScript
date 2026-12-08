@@ -104,6 +104,7 @@ fn harness(fixture: Fixture) -> Harness<'static, Fixture> {
     for id in [
         super::object_style::object_fill_customise(),
         super::shore::object_shore_customise(),
+        super::object_style::object_roughness_customise(),
     ] {
         harness.ctx.data_mut(|d| d.insert_temp(id, true));
     }
@@ -208,6 +209,42 @@ fn re_rolling_overrides_the_roughness_with_another_seed() {
     assert_eq!((own.amount, own.scale), (default.amount, default.scale));
     assert_ne!(own.seed, default.seed);
     assert_eq!(editor.undo_label(), Some("Change Roughness"));
+}
+
+#[test]
+fn a_landmass_s_shape_tab_has_the_roughness_presets_and_a_pick_is_its_own() {
+    let (mut fixture, _, island) = fixture();
+    fixture.editor.select(vec![island]);
+    let mut harness = closed_harness(fixture);
+    open_tab(&mut harness, "Shape");
+    for preset in ["Smooth", "Gentle", "Rugged"] {
+        harness.get_by_role_and_label(egui::accesskit::Role::RadioButton, preset);
+    }
+    assert!(!customise_open(&harness, "Customise Smooth"));
+    assert!(harness.query_by_label("Amount").is_none());
+    click(&mut harness, "Customise Smooth");
+    harness.get_by_label("Amount");
+
+    let default = harness.state().editor.map().defaults().roughness.clone();
+    pick_preset(&mut harness, "Rugged");
+    let editor = &harness.state().editor;
+    let Some(Node::Object(object)) = editor.map().node(island) else {
+        panic!("an Object")
+    };
+    let own = object.kind.roughness().expect("an override");
+    assert_eq!(
+        (own.amount, own.scale, own.seed),
+        (12.0, 18.0, default.seed)
+    );
+    // The Map default is untouched.
+    assert_eq!(editor.map().defaults().roughness, default);
+    assert_eq!(editor.undo_label(), Some("Change Roughness"));
+    assert!(preset_picked(&harness, "Rugged"));
+    harness.state_mut().editor.undo();
+    let Some(Node::Object(object)) = harness.state().editor.map().node(island) else {
+        panic!("an Object")
+    };
+    assert_eq!(object.kind.roughness(), None);
 }
 
 fn fill_style_of(editor: &Editor, id: Id) -> starscript_core::FillStyle {
