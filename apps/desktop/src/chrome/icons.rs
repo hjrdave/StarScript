@@ -183,6 +183,8 @@ icons! {
     DistributeVertically, "Distribute vertically", "distribute-vertically";
     ShowBounds, "Show bounds", "show-bounds";
     Sliders, "Sliders", "sliders";
+    PaintBucket, "Paint bucket", "paint-bucket";
+    Waves, "Waves", "waves";
 }
 
 /// Hand-hinted 1x replacements, by icon. None yet: the thinned 1 px stroke is crisp enough

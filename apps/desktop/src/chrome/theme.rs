@@ -248,7 +248,7 @@ pub(crate) fn panel_scope<R>(
 
 /// The x-range a [`panel_rule`] spans: the enclosing [`panel_scope`]'s edges, or `ui`'s
 /// content width outside one.
-fn rule_range(ui: &egui::Ui) -> egui::Rangef {
+pub(crate) fn rule_range(ui: &egui::Ui) -> egui::Rangef {
     ui.ctx()
         .data(|data| data.get_temp::<egui::Rangef>(panel_edges_id()))
         .unwrap_or_else(|| ui.max_rect().x_range())

@@ -160,7 +160,7 @@ impl PropertiesPanel {
         caption(ui, &format!("The {} stays put.", stays_put(x, y)));
     }
 
-    /// The Style tab's Background section: the template looks as cards, then the
+    /// The Fills tab's Background section: the template looks as cards, then the
     /// "Customise <template>" row and, while it is open, the Water colour, the Texture, the
     /// Paper (grain and stains) and the Vignette, each group under a quiet caption. Picking a
     /// card or editing a field changes the background. The card of the template the background
@@ -324,21 +324,21 @@ impl PropertiesPanel {
             .show(ui, |ui| self.map_fields(ui, editor));
     }
 
-    /// Two tabs: the Style (background and Roughness), and the Shores that Landmasses and Lakes
-    /// inherit. The Canvas is in the Art boards section. The tab is remembered for the session.
+    /// Two tabs: Fills (the Background and the Landmass fill), and Shores (the Roughness and the
+    /// shore styles that Landmasses and Lakes inherit). The Canvas is in the Art boards section.
+    /// The tab is remembered for the session.
     fn map_fields(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
         let canvas = editor.map().canvas().clone();
         let primary = editor.map().primary_board();
         let tab_id = egui::Id::unique("map panel tab");
         let mut tab = ui.ctx().data(|d| d.get_temp::<usize>(tab_id)).unwrap_or(0);
-        if prop_widgets::tab_bar(ui, &["Style", "Shores"], &mut tab) {
+        let tabs = [(Icon::PaintBucket, "Fills"), (Icon::Waves, "Shores")];
+        if prop_widgets::segmented_tabs(ui, &tabs, &mut tab) {
             ui.ctx().data_mut(|d| d.insert_temp(tab_id, tab));
         }
         match tab {
             0 => {
                 self.background_section(ui, editor, primary, &canvas);
-                ui.add_space(crate::theme::SPACING[3]);
-                self.default_roughness(ui, editor);
                 ui.add_space(crate::theme::SPACING[3]);
                 self.default_fill(ui, editor);
             }
@@ -442,11 +442,13 @@ impl PropertiesPanel {
         }
     }
 
-    /// One set of shore fields, for the Landmass shore or the Lake shore. A labelled
-    /// `Landmass | Lake` switch on its own row under the tab bar picks which; the tab already
-    /// says Shores, so there is no heading row. The two keep their own values, and each
-    /// remembers for the session whether its "Customise <preset>" row is open (issue 927).
+    /// The Map's default Roughness, which applies to Landmasses and Lakes alike, then one set of
+    /// shore fields, for the Landmass shore or the Lake shore. A labelled `Landmass | Lake`
+    /// switch on its own row under Roughness picks which; the tab already says Shores, so there
+    /// is no heading row. The two keep their own values, and each remembers for the session
+    /// whether its "Customise <preset>" row is open (issue 927).
     fn shores_tab(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
+        self.default_roughness(ui, editor);
         let switch_id = egui::Id::unique("map panel shore");
         let mut which = ui
             .ctx()

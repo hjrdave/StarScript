@@ -1773,9 +1773,9 @@ fn look_of(name: &str) -> starscript_core::Background {
 }
 
 #[test]
-fn the_style_tab_shows_the_template_cards_and_no_template_row() {
+fn the_fills_tab_shows_the_template_cards_and_no_template_row() {
     let mut harness = map_harness(parchment_fixture());
-    click(&mut harness, "Style");
+    click(&mut harness, "Fills");
     // The card of the current look is the one sign of which template it is.
     let parchment = harness.get_by_label("Parchment look");
     assert_eq!(
@@ -1791,7 +1791,7 @@ fn the_style_tab_shows_the_template_cards_and_no_template_row() {
 #[test]
 fn clicking_a_template_look_applies_its_background() {
     let mut harness = map_harness(parchment_fixture());
-    click(&mut harness, "Style");
+    click(&mut harness, "Fills");
     let seed = harness
         .state()
         .editor
@@ -1815,9 +1815,9 @@ fn clicking_a_template_look_applies_its_background() {
 }
 
 #[test]
-fn the_style_tab_keeps_every_field_findable_by_its_whole_name() {
+fn the_fills_tab_keeps_every_field_findable_by_its_whole_name() {
     let mut harness = map_harness(parchment_fixture());
-    click(&mut harness, "Style");
+    click(&mut harness, "Fills");
     open_customise(&mut harness);
     // The rows show "Colour", "Light", "Dark" and the numbers carry "Strength" and "Scale" in
     // the box, but assistive tools and tests still find them by the whole name.
@@ -1833,11 +1833,13 @@ fn the_style_tab_keeps_every_field_findable_by_its_whole_name() {
         "Vignette strength",
         "Vignette reach",
         "Vignette colour",
-        "Amount",
-        "Scale",
-        "Seed",
-        "Re-roll",
     ] {
+        assert!(harness.query_by_label(name).is_some(), "{name}");
+    }
+    // The Roughness fields are on the Shores tab.
+    click(&mut harness, "Shores");
+    open_customise(&mut harness);
+    for name in ["Amount", "Scale", "Seed", "Re-roll"] {
         assert!(harness.query_by_label(name).is_some(), "{name}");
     }
 }
@@ -1857,7 +1859,7 @@ fn paper_and_vignette_fields_edit_the_background_as_percentages() {
     fixture.editor.map_mut().set_canvas(canvas);
     let original = fixture.editor.map().canvas().background.clone();
     let mut harness = map_harness(fixture);
-    click(&mut harness, "Style");
+    click(&mut harness, "Fills");
     open_customise(&mut harness);
 
     for (shown, typed) in [("11%", "25"), ("22%", "70"), ("33%", "60"), ("44%", "30")] {
@@ -1894,7 +1896,7 @@ fn the_paper_switch_sets_the_background_style() {
         starscript_core::BackgroundStyle::Mottled
     );
     let mut harness = map_harness(fixture);
-    click(&mut harness, "Style");
+    click(&mut harness, "Fills");
     open_customise(&mut harness);
     click(&mut harness, "Paper");
     let background = &harness.state().editor.map().canvas().background;
@@ -1916,7 +1918,7 @@ fn the_paper_switch_sets_the_background_style() {
 #[test]
 fn the_still_waters_card_brings_clouds_and_wave_marks_that_the_panel_edits() {
     let mut harness = map_harness(parchment_fixture());
-    click(&mut harness, "Style");
+    click(&mut harness, "Fills");
     click(&mut harness, "Still Waters look");
     open_customise(&mut harness);
     let background = harness.state().editor.map().canvas().background.clone();
@@ -1953,7 +1955,7 @@ fn the_still_waters_card_brings_clouds_and_wave_marks_that_the_panel_edits() {
 }
 
 #[test]
-fn the_style_tab_swatches_start_at_one_x_at_every_width() {
+fn the_fills_tab_swatches_start_at_one_x_at_every_width() {
     for width in [480.0, 320.0, 240.0, 200.0] {
         let (fixture, _, _) = fixture();
         let mut harness = narrow_harness(fixture, width, |ui, f| {
@@ -2005,7 +2007,7 @@ fn taking_another_templates_look_is_one_undo_step_and_keeps_the_template() {
     let fixture = parchment_fixture();
     let original = fixture.editor.map().canvas().background.clone();
     let mut harness = map_harness(fixture);
-    click(&mut harness, "Style");
+    click(&mut harness, "Fills");
     click(&mut harness, "Flat Colour look");
     let state = harness.state();
     assert_eq!(
@@ -2030,7 +2032,7 @@ fn changing_one_background_field_leaves_the_rest_and_is_one_undo_step() {
     let fixture = parchment_fixture();
     let original = fixture.editor.map().canvas().background.clone();
     let mut harness = map_harness(fixture);
-    click(&mut harness, "Style");
+    click(&mut harness, "Fills");
     open_customise(&mut harness);
     type_into(&mut harness, "1.2", "2.5");
     let state = harness.state();
@@ -2061,7 +2063,7 @@ fn changing_one_background_field_leaves_the_rest_and_is_one_undo_step() {
 #[test]
 fn a_changed_background_and_the_template_name_survive_save_and_reopen() {
     let mut harness = map_harness(parchment_fixture());
-    click(&mut harness, "Style");
+    click(&mut harness, "Fills");
     click(&mut harness, "Flat Colour look");
     open_customise(&mut harness);
     let shown = format!("{:.1}", look_of("Flat Colour").texture.scale);
@@ -2463,9 +2465,9 @@ fn board_size(harness: &Harness<'static, Fixture>) -> (u32, u32) {
 }
 
 #[test]
-fn the_map_panel_has_style_and_shores_tabs_and_no_canvas_tab() {
+fn the_map_panel_has_fills_and_shores_tabs_and_no_canvas_tab() {
     let mut harness = map_harness(parchment_fixture());
-    for tab in ["Style", "Shores"] {
+    for tab in ["Fills", "Shores"] {
         harness.get_by_role_and_label(egui::accesskit::Role::Button, tab);
     }
     assert!(
@@ -3144,7 +3146,7 @@ fn re_rolling_the_background_draws_a_new_sheet_in_one_step() {
     let fixture = parchment_fixture();
     let original = fixture.editor.map().canvas().background.clone();
     let mut harness = map_harness(fixture);
-    click(&mut harness, "Style");
+    click(&mut harness, "Fills");
     open_customise(&mut harness);
     click(&mut harness, "Re-roll background");
 
@@ -3186,20 +3188,36 @@ fn customise_open(harness: &Harness<'static, Fixture>, label: &str) -> bool {
 }
 
 #[test]
-fn a_new_map_s_style_tab_shows_the_thumbnails_and_hides_the_controls() {
+fn a_new_map_s_fills_tab_shows_the_thumbnails_and_hides_the_controls() {
     let harness = new_map_harness();
     harness.get_by_label("Parchment look");
-    for preset in ["Smooth", "Gentle", "Rugged", "Flat", "Aged"] {
+    for preset in ["Flat", "Aged"] {
+        harness.get_by_role_and_label(egui::accesskit::Role::RadioButton, preset);
+    }
+    assert!(preset_picked(&harness, "Aged"));
+    assert!(!customise_open(&harness, "Customise Aged"));
+    for label in ["Mottle colour", "Texture strength", "Modified"] {
+        assert!(harness.query_by_label(label).is_none(), "{label}");
+    }
+    // Roughness is on the Shores tab.
+    for label in ["Roughness", "Smooth", "Customise Smooth", "Amount"] {
+        assert!(harness.query_by_label(label).is_none(), "{label}");
+    }
+}
+
+#[test]
+fn a_new_map_s_shores_tab_starts_with_roughness_above_the_switch() {
+    let mut harness = new_map_harness();
+    click(&mut harness, "Shores");
+    for preset in ["Smooth", "Gentle", "Rugged"] {
         harness.get_by_role_and_label(egui::accesskit::Role::RadioButton, preset);
     }
     assert!(preset_picked(&harness, "Smooth"));
-    assert!(preset_picked(&harness, "Aged"));
-    for label in ["Customise Smooth", "Customise Aged"] {
-        assert!(!customise_open(&harness, label), "{label}");
-    }
-    for label in ["Mottle colour", "Texture strength", "Amount", "Modified"] {
-        assert!(harness.query_by_label(label).is_none(), "{label}");
-    }
+    assert!(!customise_open(&harness, "Customise Smooth"));
+    assert!(harness.query_by_label("Amount").is_none());
+    let top = |label: &str| harness.get_by_label(label).rect().top();
+    assert!(top("Roughness") < top("Landmass"));
+    assert!(top("Smooth") < top("Landmass"));
 }
 
 #[test]
@@ -3225,7 +3243,8 @@ fn clicking_the_chosen_thumbnail_opens_and_closes_the_controls() {
     assert_eq!(harness.state().editor.map().defaults().fill_style, fill);
     pick_preset(&mut harness, "Aged");
     assert!(harness.query_by_label("Mottle colour").is_none());
-    // The same for Roughness.
+    // The same for Roughness, on the Shores tab.
+    click(&mut harness, "Shores");
     pick_preset(&mut harness, "Smooth");
     harness.get_by_label("Amount");
 }
@@ -3234,6 +3253,7 @@ fn clicking_the_chosen_thumbnail_opens_and_closes_the_controls() {
 fn a_changed_roughness_shows_modified_and_reset_which_undo_reverts() {
     let mut harness = new_map_harness();
     let seed = harness.state().editor.map().defaults().roughness.seed;
+    click(&mut harness, "Shores");
     click(&mut harness, "Customise Smooth");
     type_into(&mut harness, "0.0 u", "5");
     assert_eq!(
@@ -3327,6 +3347,7 @@ fn a_roughness_preset_sets_amount_and_scale_and_keeps_the_seed() {
             .is_ok()
     );
     harness.run();
+    click(&mut harness, "Shores");
     pick_preset(&mut harness, "Rugged");
     let roughness = harness.state().editor.map().defaults().roughness.clone();
     assert_eq!(

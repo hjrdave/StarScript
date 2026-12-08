@@ -260,7 +260,7 @@ fn the_canvas_tab_is_gone_from_the_map_panel() {
     let mut harness = app();
     harness.key_press_modifiers(BOTH, egui::Key::Num6);
     harness.run();
-    harness.get_by_label("Style");
+    harness.get_by_label("Fills");
     harness.get_by_label("Shores");
     assert!(harness.query_by_label("Canvas width").is_none());
 }
