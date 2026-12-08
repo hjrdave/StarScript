@@ -456,6 +456,133 @@ pub fn tab_bar(ui: &mut egui::Ui, tabs: &[&str], selected: &mut usize) -> bool {
     changed
 }
 
+/// The padding around a [`segmented_tabs`] track: across, from the panel's edges, and down.
+const SEGMENTED_PAD: Vec2 = Vec2::new(theme::SPACING[4], 10.0);
+/// The height of a [`segmented_tabs`] track, its border included.
+const SEGMENTED_TRACK: f32 = 36.0;
+/// The gap between a [`segmented_tabs`] track's edge and its thumb.
+const SEGMENTED_INSET: f32 = 3.0;
+/// How long the thumb takes to slide to a clicked tab, in seconds.
+const SEGMENTED_SLIDE: f32 = 0.2;
+
+/// A sliding segmented control at the top of a panel, with an icon on each tab: a track the
+/// panel's width less 12 pt each side, and a raised thumb behind the selected tab that slides to
+/// a clicked one. A panel rule runs under the row. Each tab is a button named for its label
+/// that reports whether it is selected. Returns whether the selection changed.
+pub fn segmented_tabs(ui: &mut egui::Ui, tabs: &[(Icon, &str)], selected: &mut usize) -> bool {
+    let palette = theme::palette(ui.ctx());
+    let mut changed = false;
+    let width = ui.available_width();
+    let height = SEGMENTED_TRACK + 2.0 * SEGMENTED_PAD.y;
+    let (row, _) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
+    let edges = theme::rule_range(ui);
+    let track = egui::Rect::from_x_y_ranges(
+        (edges.min + SEGMENTED_PAD.x)..=(edges.max - SEGMENTED_PAD.x),
+        (row.top() + SEGMENTED_PAD.y)..=(row.bottom() - SEGMENTED_PAD.y),
+    );
+    ui.painter().rect(
+        track,
+        theme::RADIUS_POPOVER,
+        palette.bg_field,
+        Stroke::new(1.0, palette.border_subtle),
+        StrokeKind::Inside,
+    );
+    let inner = track.shrink(SEGMENTED_INSET);
+    let count = tabs.len().max(1);
+    let each = inner.width() / count as f32;
+    let half = |index: f32| {
+        egui::Rect::from_min_size(
+            egui::pos2(inner.left() + each * index, inner.top()),
+            Vec2::new(each, inner.height()),
+        )
+    };
+
+    let mut target = (*selected).min(count - 1);
+    let mut responses = Vec::with_capacity(tabs.len());
+    for (index, &(_, name)) in tabs.iter().enumerate() {
+        let rect = half(index as f32);
+        let response = ui.interact(rect, ui.scope_id().with(("segment", name)), Sense::click());
+        if response.clicked() && index != target {
+            *selected = index;
+            target = index;
+            changed = true;
+        }
+        responses.push(response);
+    }
+
+    let thumb = half(slide_position(ui, target));
+    ui.painter().rect(
+        thumb,
+        theme::RADIUS_BUTTON,
+        palette.bg_raised,
+        Stroke::new(1.0, palette.border_strong),
+        StrokeKind::Inside,
+    );
+
+    for (index, (&(icon, name), response)) in tabs.iter().zip(&responses).enumerate() {
+        let on = index == target;
+        response.widget_info(|| {
+            egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), on, name)
+        });
+        let (text, tint) = if on {
+            (palette.text_primary, palette.gold)
+        } else if response.hovered() {
+            (palette.text_primary, palette.text_primary)
+        } else {
+            (palette.text_secondary, palette.text_secondary)
+        };
+        let galley = ui.painter().layout_no_wrap(
+            name.to_owned(),
+            egui::FontId::proportional(theme::HEADING),
+            text,
+        );
+        let icon_size = 14.0;
+        let gap = theme::SPACING[2];
+        let content = icon_size + gap + galley.size().x;
+        let rect = response.rect;
+        let left = rect.center().x - content / 2.0;
+        let glyph = egui::Rect::from_center_size(
+            egui::pos2(left + icon_size / 2.0, rect.center().y),
+            Vec2::splat(icon_size),
+        );
+        icons::paint(ui, glyph, icon, icon_size, tint);
+        let label = egui::pos2(
+            left + icon_size + gap,
+            rect.center().y - galley.size().y / 2.0,
+        );
+        ui.painter().galley(label, galley, text);
+    }
+    theme::panel_rule(ui, row.bottom());
+    changed
+}
+
+/// Where a [`segmented_tabs`] thumb is drawn, in tabs from the left: it slides to `target` over
+/// [`SEGMENTED_SLIDE`] seconds and eases out.
+fn slide_position(ui: &egui::Ui, target: usize) -> f32 {
+    let id = ui.scope_id().with("segment slide");
+    // The tab the slide started from, and the one it is going to.
+    let from_id = id.with("from");
+    let stored = ui.ctx().data(|d| d.get_temp::<(f32, usize)>(from_id));
+    let linear = ui
+        .ctx()
+        .animate_value_with_time(id, target as f32, SEGMENTED_SLIDE);
+    let from = match stored {
+        Some((from, to)) if to == target => from,
+        // First shown, or a new target: start from where the thumb is now.
+        _ => {
+            ui.ctx()
+                .data_mut(|d| d.insert_temp(from_id, (linear, target)));
+            linear
+        }
+    };
+    let span = target as f32 - from;
+    if span.abs() < f32::EPSILON {
+        return target as f32;
+    }
+    let progress = ((linear - from) / span).clamp(0.0, 1.0);
+    from + span * egui::emath::easing::cubic_out(progress)
+}
+
 /// A section that is always open: its title, whatever `trailing` puts at the right edge, and a
 /// divider line, then `body`. The panels of a tabbed page use these in place of [`section`].
 pub fn divider_section(
@@ -1297,5 +1424,61 @@ mod tests {
         assert_eq!(editor.undo_label(), Some("Change Opacity"));
         editor.undo();
         assert_ne!(editor.undo_label(), Some("Change Opacity"));
+    }
+
+    #[test]
+    fn segmented_tabs_fill_the_padded_row_and_select_the_clicked_half() {
+        use egui::accesskit::Toggled;
+        use egui_kittest::Harness;
+        use egui_kittest::kittest::{NodeT as _, Queryable};
+
+        // The selected tab, and the panel's left edge, width and top.
+        type State = (usize, egui::Rect);
+        let mut harness = Harness::builder()
+            .with_size(Vec2::new(288.0, 120.0))
+            .build_ui_state(
+                |ui, (selected, panel): &mut State| {
+                    *panel = ui.max_rect();
+                    theme::panel_scope(ui, panel.x_range(), |ui| {
+                        let tabs = [(Icon::PaintBucket, "Fills"), (Icon::Waves, "Shores")];
+                        segmented_tabs(ui, &tabs, selected);
+                    });
+                },
+                (0, egui::Rect::NOTHING),
+            );
+        harness.run();
+        let toggled = |harness: &Harness<'_, State>, label| {
+            harness.get_by_label(label).accesskit_node().toggled()
+        };
+        assert_eq!(toggled(&harness, "Fills"), Some(Toggled::True));
+        assert_eq!(toggled(&harness, "Shores"), Some(Toggled::False));
+
+        // The track is 12 pt in from the panel's edges, 10 pt down and 36 pt tall; each tab is
+        // half of it inside the 3 pt inset.
+        let panel = harness.state().1;
+        let fills = harness.get_by_label("Fills").rect();
+        let shores = harness.get_by_label("Shores").rect();
+        let near = |a: f32, b: f32| (a - b).abs() < 0.5;
+        assert!(
+            near(fills.left(), panel.left() + 15.0),
+            "{fills:?} {panel:?}"
+        );
+        assert!(
+            near(shores.right(), panel.right() - 15.0),
+            "{shores:?} {panel:?}"
+        );
+        assert!(near(fills.top(), panel.top() + 13.0), "{fills:?} {panel:?}");
+        assert!(near(fills.height(), 30.0), "{fills:?}");
+        assert!(
+            near(fills.width(), (panel.width() - 30.0) / 2.0),
+            "{fills:?}"
+        );
+        assert!(near(shores.left(), fills.right()), "{fills:?} {shores:?}");
+
+        harness.get_by_label("Shores").click();
+        harness.run();
+        assert_eq!(harness.state().0, 1);
+        assert_eq!(toggled(&harness, "Shores"), Some(Toggled::True));
+        assert_eq!(toggled(&harness, "Fills"), Some(Toggled::False));
     }
 }
