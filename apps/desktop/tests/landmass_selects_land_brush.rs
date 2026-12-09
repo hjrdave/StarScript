@@ -229,3 +229,32 @@ fn selecting_a_landmass_puts_the_land_brush_in_paint() {
         assert_eq!(toggled("Erase"), Some(Toggled::False), "{last:?}");
     }
 }
+
+#[test]
+fn picking_another_landmass_with_the_land_brush_active_keeps_its_mode() {
+    use starscript_desktop::editor::LandMode;
+    for mode in [
+        LandMode::Erase,
+        LandMode::Raise,
+        LandMode::Lower,
+        LandMode::PaintLasso,
+    ] {
+        let (mut harness, west, east, _) = app();
+        click_row(&mut harness, "Westland");
+        assert_land_brush_for(&harness, west, "Westland");
+        harness
+            .state_mut()
+            .active_editor_mut()
+            .unwrap()
+            .set_land_mode(mode);
+        harness.run();
+        click_row(&mut harness, "Eastland");
+        // The panel's rows depend on the mode, so check the editor rather than the panel.
+        let editor = harness.state().editor();
+        assert_eq!(editor.active_tool, ToolId::LandBrush, "{mode:?}");
+        assert_eq!(editor.selection(), [east], "{mode:?}");
+        assert_eq!(editor.land_brush_target(), Some(east), "{mode:?}");
+        assert_eq!(editor.land_mode(), mode, "{mode:?}");
+        assert_eq!(editor.undo_label(), None, "{mode:?}");
+    }
+}

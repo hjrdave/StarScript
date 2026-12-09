@@ -510,10 +510,11 @@ impl Editor {
 
     /// Replaces the Selection with what the person picked in the layer tree or with the
     /// Select tool. A pick that changes the Selection to exactly one Landmass makes the Land
-    /// Brush the active tool in Paint, so a stroke paints into that Landmass. Picking the same
-    /// Selection again leaves the tool alone, so choosing Select afterwards sticks, and so
-    /// does a tool the Export dialog is drawing a region with. Switching tools is not a Map
-    /// edit: it makes no Undo step.
+    /// Brush the active tool, so a stroke paints into that Landmass. Switching into it from
+    /// another tool puts it in Paint; when the Land Brush is already active its mode (Erase,
+    /// Raise, Lower, a lasso) stays. Picking the same Selection again leaves the tool alone,
+    /// so choosing Select afterwards sticks, and so does a tool the Export dialog is drawing a
+    /// region with. Switching tools is not a Map edit: it makes no Undo step.
     pub(crate) fn pick_selection(&mut self, ids: Vec<Id>) {
         let changed = self.selection != ids;
         self.select(ids);
@@ -525,9 +526,12 @@ impl Editor {
                 Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_))
             )
         {
+            let switching = self.active_tool != ToolId::LandBrush;
             self.active_tool = ToolId::LandBrush;
-            self.set_land_mode(LandMode::Paint);
-            self.picked_land_brush = true;
+            if switching {
+                self.set_land_mode(LandMode::Paint);
+                self.picked_land_brush = true;
+            }
         }
     }
 
