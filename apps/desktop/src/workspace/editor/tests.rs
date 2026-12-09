@@ -215,7 +215,7 @@ fn pasting_into_another_map_needs_nothing_when_it_has_it_all() {
     assert_eq!(to.paste_gaps(), Some(PasteGaps::default()));
     let pasted = to.paste([5.0, 5.0]).unwrap();
     assert_eq!(to.map.parent(pasted[0]), Some(target));
-    // Cancelling the popup is not pasting: the Map is as it was.
+    // Canceling the popup is not pasting: the Map is as it was.
     assert_eq!(to.undo_label(), Some("Paste"));
     to.undo();
     assert!(to.map.children(Some(target)).is_empty());
@@ -284,7 +284,7 @@ fn an_asset_the_other_map_lacks_pastes_as_a_placeholder_and_cancel_pastes_nothin
     )));
     let gaps = to.paste_gaps().unwrap();
     assert_eq!(gaps.assets, vec!["pack/asset".parse::<AssetRef>().unwrap()]);
-    // Cancelling the popup never reaches paste: the Map is untouched.
+    // Canceling the popup never reaches paste: the Map is untouched.
     assert!(to.map.children(Some(target)).is_empty());
     assert_ne!(to.undo_label(), Some("Paste"));
     // Pasting anyway keeps the Stamp, which draws as a placeholder.
@@ -598,7 +598,7 @@ fn placing_a_label_creates_a_group_and_is_one_undo_step() {
 }
 
 #[test]
-fn cancelling_a_placement_restores_the_selection() {
+fn canceling_a_placement_restores_the_selection() {
     let mut editor = editor();
     let group = editor.new_empty_group().unwrap();
     let (_, gesture) = editor.place_label([50.0, 50.0]).unwrap();
@@ -1446,7 +1446,7 @@ fn a_gesture_commits_one_undo_step() {
 }
 
 #[test]
-fn cancelling_a_gesture_rolls_it_back() {
+fn canceling_a_gesture_rolls_it_back() {
     let mut editor = editor();
     let group = editor.new_empty_group().unwrap();
     let undo_steps = editor.history.undo_len();

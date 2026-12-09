@@ -28,8 +28,8 @@ impl DesktopApp {
                     None => {}
                 }
             }
-            Polled::Cancelled if self.win.close.is_awaiting_save() => {
-                // The Save As dialog was closed without saving: the question is cancelled.
+            Polled::Canceled if self.win.close.is_awaiting_save() => {
+                // The Save As dialog was closed without saving: the question is canceled.
                 self.win.close.take_awaiting_save();
                 self.cancel_quit();
             }
@@ -87,7 +87,7 @@ impl DesktopApp {
             });
             dialog::buttons(ui, |ui| closed = ui.button("Close").clicked());
         });
-        if picked || closed || shown.cancelled {
+        if picked || closed || shown.canceled {
             self.win.asset_picker = false;
         }
     }
@@ -162,7 +162,7 @@ impl DesktopApp {
                 });
             },
         );
-        if shown.cancelled || dialog::enter_confirms(ctx) {
+        if shown.canceled || dialog::enter_confirms(ctx) {
             cancel = true;
         }
         if delete {
@@ -214,7 +214,7 @@ impl DesktopApp {
                 });
             },
         );
-        if shown.cancelled || dialog::enter_confirms(ctx) {
+        if shown.canceled || dialog::enter_confirms(ctx) {
             cancel = true;
         }
         if delete {
@@ -269,7 +269,7 @@ impl DesktopApp {
             },
         );
         // Enter cancels, as in the Delete dialog: throwing changes away takes a click.
-        if shown.cancelled || dialog::enter_confirms(ctx) {
+        if shown.canceled || dialog::enter_confirms(ctx) {
             cancel = true;
         }
         if revert {
@@ -415,7 +415,7 @@ impl DesktopApp {
                 if export_run::show_progress(ctx, &dest, progress, run.time_left()) {
                     run.cancel();
                     self.win.export.end();
-                    export_run::report(&mut tab.editor, Ended::Cancelled, &dest);
+                    export_run::report(&mut tab.editor, Ended::Canceled, &dest);
                 } else {
                     // Keep stepping even when no input arrives.
                     ctx.request_repaint();

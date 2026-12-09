@@ -482,7 +482,7 @@ fn a_stepped_export_writes_the_same_pixels_as_a_streamed_one() {
 }
 
 #[test]
-fn cancelling_leaves_no_file() {
+fn canceling_leaves_no_file() {
     let Some(headless) = gpu() else { return };
     let map = coastal_map();
     let mut setup = Setup::new(&headless, SpriteStore::synchronous(library()));

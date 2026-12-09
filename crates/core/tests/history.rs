@@ -117,7 +117,7 @@ fn recorded_ops_replay_commits_undos_and_redos_onto_the_starting_map() {
         history.execute(&mut map, &rename).unwrap();
     }
     history.commit(vec![]).unwrap();
-    history.begin("Cancelled", vec![]).unwrap();
+    history.begin("Canceled", vec![]).unwrap();
     history.execute(&mut map, &create(Id::new(), "C")).unwrap();
     history.rollback(&mut map).unwrap();
     // A rewound gesture counts only what it holds when it commits.

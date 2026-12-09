@@ -5,7 +5,7 @@
 //! waiting. Then each step renders one tile, and the last step of a tile row writes that row
 //! to a temporary file that is renamed over the destination when the image is complete.
 //! Dropping the job, or [`ExportJob::cancel`], at any point removes the temporary file, so a
-//! cancelled or failed export leaves no partial PNG.
+//! canceled or failed export leaves no partial PNG.
 
 use std::path::Path;
 

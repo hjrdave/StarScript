@@ -412,7 +412,7 @@ impl NewMapDialog {
             return None;
         }
         let mut created = None;
-        let mut cancelled = false;
+        let mut canceled = false;
         let width = CARD_WIDTH * CARDS_PER_ROW as f32 + CARD_GAP * (CARDS_PER_ROW - 1) as f32;
         let shown = dialog::show(ctx, "new_map", "New Map", width, |ui| {
             if !self.templates.is_empty() {
@@ -488,7 +488,7 @@ impl NewMapDialog {
                     created = self.canvas();
                 }
                 if ui.button("Cancel").clicked() {
-                    cancelled = true;
+                    canceled = true;
                 }
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     ui.checkbox(&mut self.remember, "Use these settings next time");
@@ -499,11 +499,11 @@ impl NewMapDialog {
         if created.is_none() && self.delete_prompt.is_none() && dialog::enter_confirms(ctx) {
             created = self.canvas();
         }
-        if cancelled || shown.cancelled {
+        if canceled || shown.canceled {
             // The checkbox only takes effect on Create.
             self.remember = self.remembered.is_some();
         }
-        if created.is_some() || cancelled || shown.cancelled {
+        if created.is_some() || canceled || shown.canceled {
             self.open = false;
         }
         let canvas = created?;
@@ -613,7 +613,7 @@ impl NewMapDialog {
                 });
             },
         );
-        if shown.cancelled {
+        if shown.canceled {
             cancel = true;
         }
         if delete {

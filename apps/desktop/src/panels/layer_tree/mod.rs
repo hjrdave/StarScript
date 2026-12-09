@@ -226,7 +226,7 @@ impl LayerTree {
 
         let mut actions = Vec::new();
         ui.spacing_mut().item_spacing.y = 0.0;
-        // A change ends when the pointer is released, or when Escape cancelled it.
+        // A change ends when the pointer is released, or when Escape canceled it.
         self.live.apply(editor, Edit::default(), "", || {
             unreachable!("nothing changed")
         });

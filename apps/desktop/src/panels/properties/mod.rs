@@ -186,7 +186,7 @@ impl PropertiesPanel {
     }
 
     pub(crate) fn show(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
-        // A change ends when the pointer is released, or when Escape cancelled it.
+        // A change ends when the pointer is released, or when Escape canceled it.
         self.live.apply(editor, Edit::default(), "", || {
             unreachable!("nothing changed")
         });

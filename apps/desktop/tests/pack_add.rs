@@ -506,7 +506,7 @@ fn importing_an_installed_wonderdraft_pack_again_replaces_it_and_updates_open_ma
 }
 
 #[test]
-fn cancelling_the_replace_leaves_the_installed_pack_alone() {
+fn canceling_the_replace_leaves_the_installed_pack_alone() {
     let mut f = fixture();
     let source = import_old_style(&mut f, "Test Pack 3");
     let before = fs::read_to_string(f.user.join("test-pack-3/pack.toml")).unwrap();

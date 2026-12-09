@@ -63,7 +63,7 @@ impl ExportFlow {
         self.run.as_mut()
     }
 
-    /// Forgets the run, finished, failed or cancelled.
+    /// Forgets the run, finished, failed or canceled.
     pub(super) fn end(&mut self) {
         self.run = None;
     }

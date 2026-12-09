@@ -171,7 +171,7 @@ impl DesktopApp {
                 });
             },
         );
-        if shown.cancelled || dialog::enter_confirms(ctx) {
+        if shown.canceled || dialog::enter_confirms(ctx) {
             cancel = true;
         }
         if replace {
@@ -282,7 +282,7 @@ impl DesktopApp {
                 });
             },
         );
-        if shown.cancelled || dialog::enter_confirms(ctx) {
+        if shown.canceled || dialog::enter_confirms(ctx) {
             cancel = true;
         }
         if delete {
@@ -383,7 +383,7 @@ impl DesktopApp {
                 }
             });
         });
-        if shown.cancelled {
+        if shown.canceled {
             cancel = true;
         }
         if save {

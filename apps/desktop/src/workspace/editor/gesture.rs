@@ -7,7 +7,7 @@ static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
 /// Proof that a gesture is open, handed out by [`Editor::begin_gesture`]. It has to be
 /// given back to [`Editor::end_gesture`] or [`Editor::cancel_gesture`]. A token
 /// whose gesture is over, or that another Editor issued, is stale: calls with it do nothing.
-#[must_use = "a gesture has to be ended or cancelled with its GestureId"]
+#[must_use = "a gesture has to be ended or canceled with its GestureId"]
 #[derive(Debug)]
 pub struct GestureId {
     generation: u64,
@@ -32,7 +32,7 @@ impl Drop for GestureId {
     fn drop(&mut self) {
         debug_assert!(
             self.consumed || std::thread::panicking(),
-            "a GestureId was dropped without ending or cancelling its gesture"
+            "a GestureId was dropped without ending or canceling its gesture"
         );
     }
 }
@@ -40,7 +40,7 @@ impl Drop for GestureId {
 /// A gesture whose History transaction is open.
 pub(super) struct OpenGesture {
     id: u64,
-    /// The Selection when the gesture began, restored if it is cancelled.
+    /// The Selection when the gesture began, restored if it is canceled.
     selection: Selection,
 }
 

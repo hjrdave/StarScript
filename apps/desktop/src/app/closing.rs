@@ -104,7 +104,7 @@ impl DesktopApp {
     pub(super) fn cancel_quit(&mut self) {
         for tab in &mut self.win.tabs {
             tab.quit_decided = false;
-            // Cancelling one tab of Close Other Tabs leaves the rest open too.
+            // Canceling one tab of Close Other Tabs leaves the rest open too.
             tab.close_queued = false;
         }
         self.app.quit.cancel();
@@ -191,7 +191,7 @@ impl DesktopApp {
             },
         );
         if choice.is_none() {
-            if shown.cancelled {
+            if shown.canceled {
                 choice = Some(UnsavedChoice::Cancel);
             } else if dialog::enter_confirms(ctx) {
                 choice = Some(UnsavedChoice::Save);

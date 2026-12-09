@@ -145,7 +145,7 @@ fn confirming_moves_the_pack_to_the_trash_and_refreshes_the_picker() {
 }
 
 #[test]
-fn cancelling_keeps_the_pack() {
+fn canceling_keeps_the_pack() {
     let mut f = fixture(false);
     f.open_packs_page();
     f.open_card_menu();

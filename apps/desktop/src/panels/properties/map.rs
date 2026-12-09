@@ -342,7 +342,7 @@ impl PropertiesPanel {
 
     /// The Map section of the sidebar: Canvas, Scale, background and the Map-wide defaults.
     pub(crate) fn map_panel(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
-        // A change ends when the pointer is released, or when Escape cancelled it.
+        // A change ends when the pointer is released, or when Escape canceled it.
         self.live.apply(editor, Edit::default(), "", || {
             unreachable!("nothing changed")
         });

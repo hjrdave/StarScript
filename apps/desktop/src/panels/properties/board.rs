@@ -36,7 +36,7 @@ impl PropertiesPanel {
         editor: &mut Editor,
         list: &mut BoardList,
     ) {
-        // A change ends when the pointer is released, or when Escape cancelled it.
+        // A change ends when the pointer is released, or when Escape canceled it.
         self.live.apply(editor, Edit::default(), "", || {
             unreachable!("nothing changed")
         });

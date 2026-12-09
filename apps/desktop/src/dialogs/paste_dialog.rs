@@ -56,7 +56,7 @@ pub fn show(ctx: &egui::Context, gaps: &PasteGaps) -> Option<Choice> {
             });
         },
     );
-    if shown.cancelled {
+    if shown.canceled {
         choice = Some(Choice::Cancel);
     }
     choice

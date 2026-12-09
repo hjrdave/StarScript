@@ -493,14 +493,14 @@ fn the_paste_popup_pastes_on_confirm_and_not_on_cancel() {
 #[test]
 fn esc_cancels_the_export_progress_dialog() {
     let mut harness = dialog_harness(
-        |ui, cancelled: &mut bool| {
+        |ui, canceled: &mut bool| {
             if export_run::show_progress(
                 ui.ctx(),
                 Path::new("/maps/world.png"),
                 Progress::Rendering { done: 3, total: 12 },
                 Some(Duration::from_secs(20)),
             ) {
-                *cancelled = true;
+                *canceled = true;
             }
         },
         false,
