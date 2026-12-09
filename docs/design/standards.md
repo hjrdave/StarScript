@@ -8,7 +8,21 @@ When an issue settles a general rule, add it here.
 
 A panel header's icon and title are never tinted by state or mode. They are always `text_primary`. State goes in the mode chip at the header's right edge (`shell::mode_chip`): gold for a mode, danger for an erase mode. `shell::icon_header` takes no tint, so a header can't break this rule (issue 976).
 
+## Sections
+
+A tool's own controls (its modes, the hint under them and its brush settings) form one bordered section with no heading. A tabbed group, the tabs and their contents, forms one bordered section, so there is no rule between the tabs and what they show (`prop_widgets::segmented_tabs` with `rule_below` off). The Land Brush panel has two rules below its header: none inside the brush section, one between it and the Fill / Shore section (issue 977).
+
+## Headings inside a section
+
+A heading inside a section, such as "Fill", "Roughness" or "Shore style" on a Landmass's tabs, is a plain label with no rule under it (`prop_widgets::plain_section`). The label is the divider, and about 12 pt of space separates one group from the next (issue 977).
+
+## Fill Color
+
+A Fill's Color lives in its finish's "Customize <finish>" dropdown, above the finish's own settings, not at the top of the Fill tab. A Flat fill's dropdown holds only the Color (issue 977).
+
 ## Spelling
+
+UI text uses US English: "Color", "Customize", "Gray". The app still has British spellings in many strings; they move to US English as each panel is touched (issue 978).
 
 "Artboard" is one word in all UI text (issue 972).
 

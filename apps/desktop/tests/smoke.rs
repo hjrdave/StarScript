@@ -631,13 +631,13 @@ fn a_landmass_gets_its_own_roughness_in_one_undo_step() {
     assert_eq!(harness.state().editor().selection(), [island]);
     assert_eq!(roughness(&harness), None);
 
-    // Re-rolling, on the Shore tab under "Customise Smooth", gives the island its own copy of
+    // Re-rolling, on the Shore tab under "Customize Smooth", gives the island its own copy of
     // the default, with another seed.
     harness
         .get_by_role_and_label(egui::accesskit::Role::Button, "Shore")
         .click();
     harness.run();
-    harness.get_by_label("Customise Smooth").click();
+    harness.get_by_label("Customize Smooth").click();
     harness.run();
     harness.get_by_label("Re-roll").click();
     harness.run();
@@ -774,12 +774,12 @@ fn a_landmass_gets_its_own_shore_style_in_one_undo_step() {
     // Typing a new outline width gives the island its own copy of the default style.
     let default = harness.state().editor().map().defaults().shore.clone();
     let shown = format!("{:.1} u", default.outline.width);
-    // The Shore settings sit behind the closed "Customise <preset>" row (docs/design/presets.md),
+    // The Shore settings sit behind the closed "Customize <preset>" row (docs/design/presets.md),
     // the last one on the Shore tab, after Roughness's.
     harness
-        .get_all_by(|n| n.label().is_some_and(|l| l.starts_with("Customise ")))
+        .get_all_by(|n| n.label().is_some_and(|l| l.starts_with("Customize ")))
         .last()
-        .expect("a Customise row")
+        .expect("a Customize row")
         .click();
     harness.run();
     harness

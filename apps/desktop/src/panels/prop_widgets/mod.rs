@@ -486,9 +486,15 @@ const SEGMENTED_SLIDE: f32 = 0.2;
 
 /// A sliding segmented control at the top of a panel, with an icon on each tab: a track the
 /// panel's width less 12 pt each side, and a raised thumb behind the selected tab that slides to
-/// a clicked one. A panel rule runs under the row. Each tab is a button named for its label
-/// that reports whether it is selected. Returns whether the selection changed.
-pub fn segmented_tabs(ui: &mut egui::Ui, tabs: &[(Icon, &str)], selected: &mut usize) -> bool {
+/// a clicked one. With `rule_below`, a panel rule runs under the row; tabs that share a section
+/// with their contents have none (docs/design/standards.md). Each tab is a button named for its
+/// label that reports whether it is selected. Returns whether the selection changed.
+pub fn segmented_tabs(
+    ui: &mut egui::Ui,
+    tabs: &[(Icon, &str)],
+    selected: &mut usize,
+    rule_below: bool,
+) -> bool {
     let palette = theme::palette(ui.ctx());
     let mut changed = false;
     let width = ui.available_width();
@@ -571,7 +577,9 @@ pub fn segmented_tabs(ui: &mut egui::Ui, tabs: &[(Icon, &str)], selected: &mut u
         );
         ui.painter().galley(label, galley, text);
     }
-    theme::panel_rule(ui, row.bottom());
+    if rule_below {
+        theme::panel_rule(ui, row.bottom());
+    }
     changed
 }
 
@@ -627,6 +635,43 @@ pub fn divider_section(
     body(ui);
 }
 
+/// A group inside a section, headed by `title` as a plain label with no rule: the label is the
+/// divider, and the 12 pt above it separates it from the group before (docs/design/standards.md).
+pub fn plain_section(ui: &mut egui::Ui, title: &str, body: impl FnOnce(&mut egui::Ui)) {
+    let palette = theme::palette(ui.ctx());
+    ui.add_space(theme::SPACING[4]);
+    ui.label(
+        egui::RichText::new(title)
+            .size(theme::HEADING)
+            .strong()
+            .color(palette.text_primary),
+    );
+    ui.add_space(theme::SPACING[2]);
+    body(ui);
+}
+
+/// How a group that several panels share is headed.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Heading {
+    /// A heading with a rule under it ([`divider_section`]), as the Map panel still has.
+    Ruled,
+    /// A plain label ([`plain_section`]), as inside a Landmass's or Lake's Fill / Shore tabs.
+    Plain,
+}
+
+/// `body` under `title`, headed as `heading` says.
+pub fn headed_section(
+    ui: &mut egui::Ui,
+    heading: Heading,
+    title: &str,
+    body: impl FnOnce(&mut egui::Ui),
+) {
+    match heading {
+        Heading::Ruled => divider_section(ui, title, |_| {}, body),
+        Heading::Plain => plain_section(ui, title, body),
+    }
+}
+
 /// Whether the section remembered under `id` shows its fields: closed until the user opens
 /// it, then as they left it for the rest of the session (egui temp data).
 pub fn disclosure_open(ui: &egui::Ui, id: egui::Id) -> bool {
@@ -649,12 +694,12 @@ pub struct Customise {
 }
 
 /// The row under a section's preset thumbnails that shows or hides the preset's fields: a
-/// chevron, a sliders icon and "Customise <name>", with the reset icon at its right end while
+/// chevron, a sliders icon and "Customize <name>", with the reset icon at its right end while
 /// `modified`, the values no longer matching the preset (docs/design/presets.md). Clicking the
 /// row opens or closes the section remembered under `id`.
 pub fn customise_row(ui: &mut egui::Ui, id: egui::Id, name: &str, modified: bool) -> Customise {
     let palette = theme::palette(ui.ctx());
-    let label = format!("Customise {name}");
+    let label = format!("Customize {name}");
     let width = ui.available_width();
     let (rect, response) = ui.allocate_exact_size(Vec2::new(width, 24.0), Sense::click());
     let open = disclosure_open(ui, id);
@@ -770,7 +815,7 @@ pub fn section_heading<R>(
 /// The pencil that marks a preset thumbnail whose values were changed since it was picked
 /// (docs/design/presets.md): the gold line icon alone, 14 pt in a 16 pt box inset 3 pt from
 /// the top-right corner of the thumbnail's `image`. A marker, not a button: it only reports
-/// hover, and is named "Customised" for assistive tools.
+/// hover, and is named "Customized" for assistive tools.
 pub fn preset_pencil(ui: &egui::Ui, image: egui::Rect) {
     const BOX: f32 = 16.0;
     const INSET: f32 = 3.0;
@@ -788,7 +833,7 @@ pub fn preset_pencil(ui: &egui::Ui, image: egui::Rect) {
         image.min.y.to_bits(),
     ));
     let response = ui.interact(at, id, Sense::hover());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "Customised"));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "Customized"));
 }
 
 /// A group of icon buttons on one track, the height of a field (Align, Format): a `bg_field`
@@ -1609,7 +1654,7 @@ mod tests {
                     *panel = ui.max_rect();
                     theme::panel_scope(ui, panel.x_range(), |ui| {
                         let tabs = [(Icon::PaintBucket, "Fills"), (Icon::Waves, "Shores")];
-                        segmented_tabs(ui, &tabs, selected);
+                        segmented_tabs(ui, &tabs, selected, true);
                     });
                 },
                 (0, egui::Rect::NOTHING),

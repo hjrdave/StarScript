@@ -1,7 +1,7 @@
 //! The Roughness preset row of the Map panel (issue 926): Smooth, Gentle and Rugged, each a
 //! thumbnail of a small island on water, roughened as the preset roughens a coast. The
 //! thumbnails are drawn with the egui painter, so they show without a GPU too. The same row,
-//! with its "Customise <preset>" row, is on a Landmass's or Lake's Shore tab.
+//! with its "Customize <preset>" row, is on a Landmass's or Lake's Shore tab.
 
 use eframe::egui;
 use starscript_core::{Color, Command, MultiPolygon, Polygon, Roughness, roughen};
@@ -167,10 +167,12 @@ pub(super) struct RoughnessRow<'a> {
     pub(super) group: Inherit<'a, Roughness>,
     /// Where the preset the values came from is remembered for the session.
     pub(super) base_id: egui::Id,
-    /// Where whether the "Customise <preset>" row is open is remembered for the session.
+    /// Where whether the "Customize <preset>" row is open is remembered for the session.
     pub(super) customise: egui::Id,
     /// The Command that sets the whole Roughness, for a picked or reset preset.
     pub(super) apply: &'a dyn Fn(Roughness) -> Command,
+    /// How the "Roughness" heading is drawn.
+    pub(super) heading: prop_widgets::Heading,
 }
 
 impl PropertiesPanel {
@@ -203,27 +205,22 @@ impl PropertiesPanel {
         let land = editor.map().defaults().land_fill;
         let mut picked = None;
         let mut reset = false;
-        prop_widgets::divider_section(
-            ui,
-            "Roughness",
-            |_| {},
-            |ui| {
-                match preset_row(ui, base, modified, &roughness, water, land) {
-                    Some(index) if index == base && !modified => {
-                        prop_widgets::toggle_disclosure(ui, row.customise);
-                    }
-                    Some(index) => picked = Some(index),
-                    None => {}
+        prop_widgets::headed_section(ui, row.heading, "Roughness", |ui| {
+            match preset_row(ui, base, modified, &roughness, water, land) {
+                Some(index) if index == base && !modified => {
+                    prop_widgets::toggle_disclosure(ui, row.customise);
                 }
-                let customise = prop_widgets::customise_row(ui, row.customise, name, modified);
-                reset = customise.reset;
-                if customise.open {
-                    ui.push_id(fields_salt, |ui| {
-                        self.roughness_fields(ui, editor, &row.group);
-                    });
-                }
-            },
-        );
+                Some(index) => picked = Some(index),
+                None => {}
+            }
+            let customise = prop_widgets::customise_row(ui, row.customise, name, modified);
+            reset = customise.reset;
+            if customise.open {
+                ui.push_id(fields_salt, |ui| {
+                    self.roughness_fields(ui, editor, &row.group);
+                });
+            }
+        });
         if let Some(index) = picked.or(reset.then_some(base)) {
             ui.ctx().data_mut(|d| d.insert_temp(row.base_id, index));
             let roughness = PRESETS[index].applied_to(&roughness);

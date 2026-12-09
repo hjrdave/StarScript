@@ -335,12 +335,17 @@ impl PropertiesPanel {
         let id = editor
             .land_brush_target()
             .unwrap_or(editor.new_landmass().id());
+        // The one rule between the brush's section and this one (docs/design/standards.md).
+        ui.add_space(theme::SPACING[2]);
+        theme::panel_rule(ui, ui.cursor().top());
         self.object_tabs(ui, editor, id, true);
     }
 
     /// The Fill and Shore tabs of Landmass or Lake `id`, or of the session's "new Landmass"
-    /// settings when `id` is their draft. With Select (not `brush`) a Landmass's Shore tab ends
-    /// with Combine; under the Land Brush it has none, since Combine is for the Selection.
+    /// settings when `id` is their draft: one section, the tabs and their contents, whose groups
+    /// are headed by plain labels (docs/design/standards.md). With Select (not `brush`) a
+    /// Landmass's Shore tab ends with Combine; under the Land Brush it has none, since Combine
+    /// is for the Selection.
     fn object_tabs(&mut self, ui: &mut egui::Ui, editor: &mut Editor, id: Id, brush: bool) {
         let Some(target) = TabTarget::of(editor, id) else {
             return;
@@ -349,35 +354,37 @@ impl PropertiesPanel {
             ObjectTab::Fill => self.fill_tab(ui, editor, id, target),
             ObjectTab::Shore => {
                 self.object_roughness(ui, editor, &[id], Frame::Tab);
-                ui.add_space(theme::SPACING[3]);
                 self.object_shore(ui, editor, &[id], Frame::Tab);
                 if !brush && target.landmass && !target.draft {
-                    ui.add_space(theme::SPACING[3]);
                     self.combine(ui, editor, Frame::Tab);
                 }
             }
         }
     }
 
-    /// The Fill tab: under a "Fill" heading, the colour swatch, then for a Landmass the finish
-    /// thumbnails and the Customise row.
+    /// The Fill tab, under a plain "Fill" heading: for a Landmass the finish thumbnails and the
+    /// Customize row, whose dropdown starts with the Color; for a Lake, which has no finish,
+    /// the Color alone.
     fn fill_tab(&mut self, ui: &mut egui::Ui, editor: &mut Editor, id: Id, target: TabTarget) {
         let Some(fill) = target.fill else {
             return;
         };
-        prop_widgets::divider_section(
-            ui,
-            "Fill",
-            |_| {},
-            |ui| {
+        prop_widgets::plain_section(ui, "Fill", |ui| {
+            if target.landmass {
+                let customise = object_style::object_fill_customise();
+                let style = target.fill_style;
+                let colour = (id, fill, target.fill_provenance);
+                self.fill_style(
+                    ui,
+                    editor,
+                    FillTarget::Landmass(id),
+                    style,
+                    (customise, Some(colour)),
+                );
+            } else {
                 self.fill(ui, editor, id, fill, target.fill_provenance);
-                if target.landmass {
-                    let customise = object_style::object_fill_customise();
-                    let style = target.fill_style;
-                    self.fill_style(ui, editor, FillTarget::Landmass(id), style, customise);
-                }
-            },
-        );
+            }
+        });
     }
 
     /// The fill swatch, whose popover changes the fill live. Everything picked until the
@@ -394,8 +401,8 @@ impl PropertiesPanel {
         let mut colour = Some(fill);
         let response = prop_widgets::swatch_shown_as(
             ui,
-            "Fill colour",
-            "Colour",
+            "Fill color",
+            "Color",
             &mut colour,
             false,
             provenance,
@@ -463,7 +470,7 @@ impl PropertiesPanel {
             Frame::Section => {
                 prop_widgets::section(ui, header, body);
             }
-            Frame::Tab => prop_widgets::divider_section(ui, header.title, |_| {}, body),
+            Frame::Tab => prop_widgets::plain_section(ui, header.title, body),
         }
     }
 }
@@ -550,7 +557,7 @@ fn object_tab(ui: &mut egui::Ui) -> ObjectTab {
         .data(|d| d.get_temp::<usize>(id))
         .unwrap_or(1)
         .min(ObjectTab::ALL.len() - 1);
-    if prop_widgets::segmented_tabs(ui, &ObjectTab::TABS, &mut tab) {
+    if prop_widgets::segmented_tabs(ui, &ObjectTab::TABS, &mut tab, false) {
         ui.ctx().data_mut(|d| d.insert_temp(id, tab));
     }
     ObjectTab::ALL[tab]

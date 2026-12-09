@@ -1,5 +1,5 @@
 //! The Shore style fields, for Landmasses and Lakes and for the Map defaults (issue 651): the
-//! preset row, then behind the "Customise <preset>" row the groups (docs/design/presets.md).
+//! preset row, then behind the "Customize <preset>" row the groups (docs/design/presets.md).
 //! Fields sit two to a row with short names in their boxes,
 //! and each colour has its opacity beside it. A group that is off (its width, count, length or
 //! density is 0) shrinks to one line with a box to turn it on. On a Landmass or Lake, only the
@@ -15,7 +15,7 @@ use super::object_style::Frame;
 use super::shore_presets::{self, PresetClick};
 use super::{Defaults, Inherit, PropertiesPanel};
 use crate::editor::Editor;
-use crate::prop_widgets::{self, Edit, ScrubSpec, SectionHeader};
+use crate::prop_widgets::{self, Edit, Heading, ScrubSpec, SectionHeader};
 use crate::theme;
 use starscript_render::ShoreSample;
 
@@ -543,7 +543,7 @@ impl PropertiesPanel {
         let mut body = |ui: &mut egui::Ui| {
             ui.push_id(("shore", &shored), |ui| {
                 let customise = object_shore_customise();
-                let title = (frame == Frame::Tab).then_some("Shore style");
+                let title = (frame == Frame::Tab).then_some(("Shore style", Heading::Plain));
                 self.shore_fields(ui, editor, shore_kind, glow, &group, (customise, title));
             });
         };
@@ -555,11 +555,12 @@ impl PropertiesPanel {
         }
     }
 
-    /// The preset row, then the "Customise <preset>" row and, while it is open, the groups
+    /// The preset row, then the "Customize <preset>" row and, while it is open, the groups
     /// (docs/design/presets.md). The pencil marks the preset the styles came from while any of
     /// them differs from it; the Customise row's reset puts every member back to it, and each
     /// group's reset only that group. On the Map panel (issues 927 and 940) and the Shore tab
-    /// of a Landmass or Lake the rows sit in a section under `title`; a multi-selection has a
+    /// of a Landmass or Lake the rows sit in a section under `title`, headed as its `Heading`
+    /// says; a multi-selection has a
     /// "Preset" caption above them instead.
     /// The row remembered under `id` says whether the groups show, and clicking the preset
     /// already chosen opens or closes them too. `glow` says whether the styles draw an outer
@@ -571,7 +572,7 @@ impl PropertiesPanel {
         kind: ShoreKind,
         glow: bool,
         group: &Inherit<'_, ShoreStyle>,
-        (id, title): (egui::Id, Option<&str>),
+        (id, title): (egui::Id, Option<(&str, Heading)>),
     ) {
         let bases: Vec<Option<&'static str>> =
             group.members.iter().map(|s| came_from(kind, s)).collect();
@@ -609,7 +610,7 @@ impl PropertiesPanel {
             }
         };
         match title {
-            Some(title) => prop_widgets::divider_section(ui, title, |_| {}, body),
+            Some((title, heading)) => prop_widgets::headed_section(ui, heading, title, body),
             None => body(ui),
         }
         match clicked {
@@ -842,7 +843,7 @@ fn on_value(
         .unwrap_or(fallback)
 }
 
-/// Where the Landmass and Lake panels remember whether their Shore "Customise <preset>" row
+/// Where the Landmass and Lake panels remember whether their Shore "Customize <preset>" row
 /// is open: one place for every Landmass and Lake, for the session.
 pub(super) fn object_shore_customise() -> egui::Id {
     egui::Id::unique("object shore customise")
