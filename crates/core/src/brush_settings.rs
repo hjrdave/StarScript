@@ -46,13 +46,14 @@ impl Default for LandBrushSettings {
 /// land up is broad work.
 pub const DEFAULT_SCULPT_SIZE: f64 = 128.0;
 
-/// How much one Raise or Lower pass moves the coast to start with, as a share of the radius.
+/// How much one Raise or Lower click or dab moves the coast to start with: enough that a few
+/// clicks grow a clear Landmass, which stops at about 0.6 of the brush's diameter.
 pub const DEFAULT_SCULPT_STRENGTH: f64 = 0.4;
 
-/// The least Strength: below it a pass would do nothing anyone could see.
+/// The least Strength: a click still makes land, but repeated clicks grow it very slowly.
 pub const MIN_SCULPT_STRENGTH: f64 = 0.05;
 
-/// Raise and Lower's starting Irregularity.
+/// Raise and Lower's starting Irregularity: a ragged coast, not a round one.
 pub const DEFAULT_SCULPT_IRREGULARITY: f64 = 0.5;
 
 /// What one Land Brush sculpt mode (Raise or Lower) keeps.
@@ -61,10 +62,11 @@ pub const DEFAULT_SCULPT_IRREGULARITY: f64 = 0.5;
 pub struct SculptBrushSettings {
     /// The brush diameter, in Canvas units.
     pub size: f64,
-    /// How much one pass moves the coast, as a share of the brush radius, from
-    /// [`MIN_SCULPT_STRENGTH`] to 1.
+    /// How much one click or dab moves the coast, from [`MIN_SCULPT_STRENGTH`] to 1: each click
+    /// moves it less than the last, so land built by clicking grows and then stops.
     pub strength: f64,
-    /// How much the noise varies each dab, from 0 (smooth) to 1: the bays and specks it makes.
+    /// How ragged the coast each dab leaves is, from 0 (smooth) to 1. It shapes the outline
+    /// only: a drag scatters islets (or pits) at every Irregularity.
     pub irregularity: f64,
 }
 
