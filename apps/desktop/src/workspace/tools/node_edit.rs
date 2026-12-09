@@ -1,5 +1,5 @@
-//! Node-edit mode: moving, adding and removing the nodes of a Landmass or Lake, or the points
-//! of a River's path.
+//! Node-edit mode: moving, adding and removing the nodes of a Lake, or the points of a River's
+//! path. A Landmass has none: it is shaped with the Land Brush.
 
 use eframe::egui;
 use starscript_core::{Command, MultiPolygon, NodeRef, Point};
@@ -98,7 +98,7 @@ fn nearest_on_segment(a: Point, b: Point, p: Point) -> (f64, Point) {
     ((p[0] - nearest[0]).hypot(p[1] - nearest[1]), nearest)
 }
 
-/// Node-edit mode (double-click a Landmass, Lake or River): click a node to select it (Shift adds),
+/// Node-edit mode (double-click a Lake or River): click a node to select it (Shift adds),
 /// drag nodes to move them, drag empty space to box-select, double-click an edge to add a node,
 /// Delete removes the selected nodes, and Escape or a click outside the shape leaves. Each
 /// drag is one Undo step.
@@ -464,14 +464,14 @@ mod tests {
         assert!(matches!(outside, NodeHit::Outside));
     }
 
-    /// An Editor in node-edit mode on a Landmass shaped like `outline()`.
+    /// An Editor in node-edit mode on a Lake shaped like `outline()`.
     fn node_editor() -> Editor {
         let mut editor = land_editor();
         let group = editor.map().children(None).first().copied();
         let id = Id::new();
         assert!(
             editor
-                .run(Command::CreateLandmass {
+                .run(Command::CreateLake {
                     id,
                     parent: Some(group.unwrap_or_else(Id::new)),
                     index: None,
@@ -480,7 +480,7 @@ mod tests {
                 })
                 .is_ok()
         );
-        editor.enter_node_edit(id);
+        assert!(editor.enter_node_edit(id));
         editor
     }
 
@@ -588,7 +588,7 @@ mod tests {
                 })
                 .is_ok()
         );
-        editor.enter_node_edit(id);
+        assert!(editor.enter_node_edit(id));
         editor
     }
 

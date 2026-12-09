@@ -77,8 +77,9 @@ pub(super) fn select_tool(
                 } else if editor.label(id).is_some() {
                     editor.select(vec![id]);
                     state.edit_text(editor, id);
-                } else {
-                    editor.enter_node_edit(id);
+                } else if !editor.enter_node_edit(id) {
+                    // A Landmass has no node-edit mode: the double-click is a click.
+                    click_select(editor, Some(id), shift);
                 }
             }
         } else if input.clicked {
@@ -547,14 +548,70 @@ mod tests {
     }
 
     #[test]
-    fn double_click_on_a_shape_enters_node_edit() {
+    fn double_click_on_a_landmass_selects_it_without_node_edit() {
         let (mut editor, view, mut state) = with_land();
         let double = CanvasFrame {
             double_clicked: true,
             ..click(150.0, 125.0)
         };
         select_tool(&mut editor, &view, &mut state, &double);
-        assert!(editor.node_edit().is_some());
+        assert!(editor.node_edit().is_none());
+        // As a click would: the Landmass is selected, and the Land Brush picks it up.
+        assert_eq!(editor.selection().len(), 1);
+        assert_eq!(
+            editor.land_brush_target(),
+            editor.selection().first().copied()
+        );
+        assert_eq!(editor.active_tool, ToolId::LandBrush);
+    }
+
+    #[test]
+    fn double_click_on_a_lake_or_river_enters_node_edit() {
+        let mut editor = land_editor();
+        let group = editor.map().children(None).first().copied();
+        let (lake, river) = (Id::new(), Id::new());
+        let square = starscript_core::MultiPolygon(vec![starscript_core::Polygon {
+            exterior: vec![
+                [300.0, 300.0],
+                [400.0, 300.0],
+                [400.0, 400.0],
+                [300.0, 400.0],
+            ],
+            holes: Vec::new(),
+        }]);
+        let path = starscript_core::River::new(vec![
+            starscript_core::RiverPoint::new([50.0, 450.0], 8.0),
+            starscript_core::RiverPoint::new([250.0, 450.0], 8.0),
+        ])
+        .with_meander(0.0);
+        for command in [
+            Command::CreateLake {
+                id: lake,
+                parent: group,
+                index: None,
+                geometry: square,
+                fill: None,
+            },
+            Command::CreateRiver {
+                id: river,
+                parent: group,
+                index: None,
+                river: Box::new(path),
+            },
+        ] {
+            assert!(editor.run(command).is_ok());
+        }
+        let (view, mut state) = (view(), ToolState::default());
+        editor.active_tool = ToolId::Select;
+        for ((x, y), id) in [((350.0, 350.0), lake), ((150.0, 450.0), river)] {
+            editor.leave_node_edit();
+            let double = CanvasFrame {
+                double_clicked: true,
+                ..click(x, y)
+            };
+            select_tool(&mut editor, &view, &mut state, &double);
+            assert_eq!(editor.node_edit().map(|edit| edit.id), Some(id));
+        }
     }
 
     #[test]
