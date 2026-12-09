@@ -1738,6 +1738,58 @@ fn the_land_brush_adds_to_the_last_selected_landmass() {
     assert_eq!(editor.land_brush_target(), None);
 }
 
+#[test]
+fn the_land_brush_s_select_mode_selects_only_the_landmass_it_paints_into() {
+    let mut editor = editor();
+    let [island, other, lake] = [Id::new(), Id::new(), Id::new()];
+    for (id, x) in [(island, 0.0), (other, 100.0)] {
+        assert!(
+            editor
+                .run(Command::CreateLandmass {
+                    id,
+                    parent: None,
+                    index: None,
+                    geometry: square(x, 50.0),
+                    fill: None,
+                })
+                .is_ok()
+        );
+    }
+    assert!(
+        editor
+            .run(Command::CreateLake {
+                id: lake,
+                parent: None,
+                index: None,
+                geometry: square(10.0, 5.0),
+                fill: None,
+            })
+            .is_ok()
+    );
+    editor.active_tool = ToolId::LandBrush;
+    editor.select(vec![other, island, lake]);
+    let steps = editor.history_steps();
+    editor.set_land_mode(LandMode::Select);
+    assert_eq!(editor.land_mode(), LandMode::Select);
+    assert!(editor.selects());
+    // Only the Landmass a stroke would add to, and no Undo step for the mode.
+    assert_eq!(editor.selection(), [island]);
+    assert_eq!(editor.history_steps(), steps);
+
+    // Paint hides the box; the Landmass stays the one painted into.
+    editor.set_land_mode(LandMode::Paint);
+    assert!(!editor.selects());
+    assert_eq!(editor.land_brush_target(), Some(island));
+
+    // With no Landmass to paint into there is nothing to select.
+    editor.select(vec![lake]);
+    editor.set_land_mode(LandMode::Select);
+    assert!(editor.selection().is_empty());
+    // B goes back to the stroke mode.
+    editor.use_stroke_mode();
+    assert_eq!(editor.land_mode(), LandMode::Paint);
+}
+
 /// A Group holding `n` Stamps, bottom first.
 fn group_of_stamps(editor: &mut Editor, n: usize) -> (Id, Vec<Id>) {
     let group = editor.new_empty_group().unwrap();

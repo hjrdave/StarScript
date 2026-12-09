@@ -1451,6 +1451,40 @@ fn the_land_brush_has_raise_and_lower_modes_with_their_own_settings() {
 }
 
 #[test]
+fn the_land_brush_s_select_mode_comes_first_with_its_own_badge_and_hint() {
+    use crate::editor::LandMode;
+    let (mut fixture, _, island) = fixture();
+    fixture.editor.select(vec![island]);
+    fixture.editor.active_tool = ToolId::LandBrush;
+    let mut harness = harness(fixture);
+    // Select is the first mode button, left of Paint and the other painting modes.
+    let left = |label: &str| harness.get_by_label(label).rect().left();
+    let order = ["Select", "Paint", "Paint Lasso", "Erase", "Raise", "Lower"].map(left);
+    assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
+    // Picking the Land Brush still starts in Paint.
+    harness.get_by_label("Mode: Paint");
+
+    harness.get_by_label("Select").click();
+    harness.run();
+    assert_eq!(harness.state().editor.land_mode(), LandMode::Select);
+    harness.get_by_label("Mode: Select");
+    harness.get_by_label_contains("Drag the box to move this Landmass");
+    assert!(
+        harness
+            .query_by_label_contains("to get the other mode")
+            .is_none()
+    );
+    // Nothing to paint, so no brush settings.
+    assert!(harness.query_by_label("Size").is_none());
+
+    harness.get_by_label("Paint").click();
+    harness.run();
+    assert_eq!(harness.state().editor.land_mode(), LandMode::Paint);
+    harness.get_by_label("Mode: Paint");
+    harness.get_by_label("Size");
+}
+
+#[test]
 fn the_lake_brush_has_paint_and_erase_only_and_the_stamp_places_from_the_top() {
     let (mut fixture, _, _) = fixture();
     fixture.editor.active_tool = ToolId::WaterBrush;

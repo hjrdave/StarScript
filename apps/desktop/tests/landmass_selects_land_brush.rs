@@ -127,7 +127,9 @@ fn assert_land_brush_for(harness: &Harness<'static, DesktopApp>, id: Id, name: &
     // Switching tools is not a Map edit.
     assert_eq!(editor.undo_label(), None);
     harness.get_by_label("Land Brush");
-    assert!(harness.query_by_label("Select").is_none());
+    // Not the Select tool's panel: the only "Select" is the Land Brush's mode button.
+    harness.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Select");
+    assert_eq!(harness.query_all_by_label("Select").count(), 1);
     for label in ["Raise", "Lower", "Irregularity"] {
         harness.get_by_label(label);
     }
