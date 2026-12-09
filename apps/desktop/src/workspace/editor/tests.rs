@@ -2056,3 +2056,44 @@ fn new_landmass_edits_change_the_draft_and_not_the_map() {
     }
     assert_eq!(editor.map.revision(), revision);
 }
+
+#[test]
+fn picking_one_landmass_makes_the_land_brush_active_without_an_undo_step() {
+    let mut editor = editor();
+    let group = editor.new_empty_group().unwrap();
+    let island = Id::new();
+    let square = MultiPolygon(vec![starscript_core::Polygon {
+        exterior: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]],
+        holes: Vec::new(),
+    }]);
+    let created = editor.run(Command::CreateLandmass {
+        id: island,
+        parent: Some(group),
+        index: None,
+        geometry: square,
+        fill: None,
+    });
+    assert!(created.is_ok());
+    editor.select(Vec::new());
+    let undo = editor.undo_label().map(str::to_owned);
+
+    // A Group, or the Landmass with the Group, leaves the tool alone.
+    editor.pick_selection(vec![group]);
+    assert_eq!(editor.active_tool, ToolId::Select);
+    editor.pick_selection(vec![group, island]);
+    assert_eq!(editor.active_tool, ToolId::Select);
+    // The Landmass alone: the Land Brush, painting into it.
+    editor.pick_selection(vec![island]);
+    assert_eq!(editor.active_tool, ToolId::LandBrush);
+    assert_eq!(editor.land_brush_target(), Some(island));
+    assert_eq!(editor.undo_label().map(str::to_owned), undo);
+    // Select chosen again stays while the same Landmass is picked again.
+    editor.active_tool = ToolId::Select;
+    editor.pick_selection(vec![island]);
+    assert_eq!(editor.active_tool, ToolId::Select);
+    assert_eq!(editor.selection(), [island]);
+    // A plain select (undo, paste, a new Object) never switches.
+    editor.select(Vec::new());
+    editor.select(vec![island]);
+    assert_eq!(editor.active_tool, ToolId::Select);
+}

@@ -503,6 +503,25 @@ impl Editor {
         }
     }
 
+    /// Replaces the Selection with what the person picked in the layer tree or with the
+    /// Select tool. A pick that changes the Selection to exactly one Landmass makes the Land
+    /// Brush the active tool, so a stroke paints into that Landmass. Picking the same
+    /// Selection again leaves the tool alone, so choosing Select afterwards sticks. Switching
+    /// tools is not a Map edit: it makes no Undo step.
+    pub fn pick_selection(&mut self, ids: Vec<Id>) {
+        let changed = self.selection != ids;
+        self.select(ids);
+        if changed
+            && let [id] = self.selection[..]
+            && matches!(
+                self.map.node(id),
+                Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_))
+            )
+        {
+            self.active_tool = ToolId::LandBrush;
+        }
+    }
+
     /// The board selected with the Art board tool: the Canvas or an Art board. A board that
     /// no longer exists (deleted, or undone away) is not selected.
     pub fn selected_board(&self) -> Option<Id> {

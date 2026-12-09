@@ -147,7 +147,7 @@ fn select_box_tool(editor: &mut Editor, view: &View, state: &mut ToolState, inpu
                 selection.push(id);
             }
         }
-        editor.select(selection);
+        editor.pick_selection(selection);
     }
 }
 
@@ -211,11 +211,11 @@ fn click_select(editor: &mut Editor, hit: Option<Id>, shift: bool) {
                 }
                 None => selection.push(id),
             }
-            editor.select(selection);
+            editor.pick_selection(selection);
         }
-        (Some(id), false) => editor.select(vec![id]),
+        (Some(id), false) => editor.pick_selection(vec![id]),
         (None, true) => {}
-        (None, false) => editor.select(Vec::new()),
+        (None, false) => editor.pick_selection(Vec::new()),
     }
 }
 
