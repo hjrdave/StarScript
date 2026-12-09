@@ -186,20 +186,16 @@ fn a_lake_or_two_landmasses_keep_the_select_tool() {
 }
 
 #[test]
-fn choosing_select_with_the_landmass_still_selected_stays_on_select() {
+fn choosing_select_after_a_landmass_pick_deselects_it() {
     let (mut harness, west, _, _) = app();
     click_row(&mut harness, "Westland");
     assert_eq!(harness.state().editor().active_tool, ToolId::LandBrush);
     choose_select(&mut harness);
     assert_eq!(harness.state().editor().active_tool, ToolId::Select);
-    assert_eq!(harness.state().editor().selection(), [west]);
-    // Clicking it again, in the Layers panel or on the Canvas, changes nothing.
-    click_row(&mut harness, "Westland");
-    click_canvas(&mut harness, [350.0, 550.0]);
-    assert_eq!(harness.state().editor().active_tool, ToolId::Select);
-    assert_eq!(harness.state().editor().selection(), [west]);
-    // The next change into a Landmass switches again.
+    assert!(harness.state().editor().selection().is_empty());
+    // Clicking empty Canvas changes nothing; the next pick of a Landmass switches again.
     click_canvas(&mut harness, [500.0, 100.0]);
+    assert_eq!(harness.state().editor().active_tool, ToolId::Select);
     assert!(harness.state().editor().selection().is_empty());
     click_canvas(&mut harness, [350.0, 550.0]);
     assert_eq!(harness.state().editor().active_tool, ToolId::LandBrush);

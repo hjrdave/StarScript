@@ -2202,3 +2202,38 @@ fn picking_a_landmass_while_drawing_an_export_region_keeps_that_tool() {
     assert_eq!(editor.selection(), [island]);
     assert_eq!(editor.active_tool, ToolId::ExportRegion);
 }
+
+#[test]
+fn choosing_select_from_another_tool_clears_the_selection() {
+    let mut editor = editor();
+    let island = Id::new();
+    let square = MultiPolygon(vec![starscript_core::Polygon {
+        exterior: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]],
+        holes: Vec::new(),
+    }]);
+    let created = editor.run(Command::CreateLandmass {
+        id: island,
+        parent: None,
+        index: None,
+        geometry: square,
+        fill: None,
+    });
+    assert!(created.is_ok());
+    editor.select(Vec::new());
+    // Picking the Landmass makes the Land Brush the active tool, painting into it.
+    editor.pick_selection(vec![island]);
+    assert_eq!(editor.active_tool, ToolId::LandBrush);
+    let undo = editor.undo_label().map(str::to_owned);
+    // Choosing Select from there starts it fresh, with no Undo step.
+    editor.choose_tool(ToolId::Select);
+    assert_eq!(editor.active_tool, ToolId::Select);
+    assert!(editor.selection().is_empty());
+    assert_eq!(editor.undo_label().map(str::to_owned), undo);
+    // Choosing Select while it is already active keeps the Selection.
+    editor.select(vec![island]);
+    editor.choose_tool(ToolId::Select);
+    assert_eq!(editor.selection(), [island]);
+    // Choosing another tool keeps it too.
+    editor.choose_tool(ToolId::Label);
+    assert_eq!(editor.selection(), [island]);
+}

@@ -152,6 +152,28 @@ fn nothing_selected_shows_no_map_settings() {
 }
 
 #[test]
+fn choosing_select_after_the_land_brush_shows_nothing_selected() {
+    let (fixture, _, island) = fixture();
+    let mut harness = harness(fixture);
+    harness.state_mut().editor.pick_selection(vec![island]);
+    harness.run();
+    assert_eq!(harness.state().editor.active_tool, ToolId::LandBrush);
+    assert!(
+        harness
+            .query_by_label_contains("Nothing selected")
+            .is_none()
+    );
+    harness.state_mut().editor.choose_tool(ToolId::Select);
+    harness.run();
+    assert!(
+        harness
+            .query_by_label_contains("Nothing selected")
+            .is_some()
+    );
+    assert!(harness.query_by_label("Fill").is_none());
+}
+
+#[test]
 fn a_selected_group_shows_no_map_section_and_no_group_section() {
     let (mut fixture, group, _) = fixture();
     fixture.editor.select(vec![group]);

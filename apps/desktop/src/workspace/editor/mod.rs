@@ -569,6 +569,17 @@ impl Editor {
         }
     }
 
+    /// Makes `tool` the active tool, as the person picked it from the tool dock or with its
+    /// key. Picking the Select tool from another tool starts it fresh: nothing is selected, so
+    /// the Properties panel shows the Select tool's empty state. Picking the active tool again
+    /// changes nothing.
+    pub(crate) fn choose_tool(&mut self, tool: ToolId) {
+        if tool == ToolId::Select && self.active_tool != ToolId::Select {
+            self.select(Vec::new());
+        }
+        self.active_tool = tool;
+    }
+
     /// Whether the last pick switched to the Land Brush and no press has come since; the
     /// mark is cleared. See [`crate::tools::canvas_input`].
     pub(crate) fn take_picked_land_brush(&mut self) -> bool {

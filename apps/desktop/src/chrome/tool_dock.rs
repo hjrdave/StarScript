@@ -40,9 +40,11 @@ pub(crate) fn anchor(canvas: egui::Rect) -> egui::Pos2 {
     )
 }
 
-/// Draws the dock centred in `canvas` and sets `active` to the tool the user clicks.
-pub(crate) fn show(ctx: &egui::Context, canvas: egui::Rect, active: &mut ToolId) {
+/// Draws the dock centred in `canvas`, with `active` shown pressed, and returns the tool the
+/// user clicks.
+pub(crate) fn show(ctx: &egui::Context, canvas: egui::Rect, active: ToolId) -> Option<ToolId> {
     let palette = theme::palette(ctx);
+    let mut chosen = None;
     egui::Area::new(egui::Id::unique("tool_dock"))
         .order(egui::Order::Foreground)
         .pivot(egui::Align2::CENTER_CENTER)
@@ -62,14 +64,15 @@ pub(crate) fn show(ctx: &egui::Context, canvas: egui::Rect, active: &mut ToolId)
                                 divider(ui, palette);
                             }
                             for &tool in *group {
-                                if tool_button(ui, palette, tool, *active == tool).clicked() {
-                                    *active = tool;
+                                if tool_button(ui, palette, tool, active == tool).clicked() {
+                                    chosen = Some(tool);
                                 }
                             }
                         }
                     });
                 });
         });
+    chosen
 }
 
 fn divider(ui: &mut egui::Ui, palette: &Palette) {

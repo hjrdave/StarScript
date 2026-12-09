@@ -106,7 +106,9 @@ impl DesktopApp {
             .show(ui, |ui| {
                 tab.canvas_view.show(ui, &mut tab.editor, show_bounds)
             });
-        tool_dock::show(&ctx, canvas.response.rect, &mut tab.editor.active_tool);
+        if let Some(tool) = tool_dock::show(&ctx, canvas.response.rect, tab.editor.active_tool) {
+            tab.editor.choose_tool(tool);
+        }
         tab.editor.show_toasts(&ctx, canvas.response.rect);
         // After the Canvas, so the edge lines are drawn over it.
         for (side, rect) in [

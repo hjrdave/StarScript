@@ -624,7 +624,7 @@ fn edit_shortcuts(
             continue;
         };
         if input.consume_key(modifiers, key) {
-            editor.active_tool = tool;
+            editor.choose_tool(tool);
             // B is the Land Brush in the stroke mode it was last used in, not the lasso.
             if tool == ToolId::LandBrush {
                 editor.use_stroke_mode();
@@ -982,5 +982,50 @@ mod tests {
         );
         assert_eq!(order, ids);
         assert!(size > before, "{size} > {before}");
+    }
+    /// How many Objects are selected after `key` with `tool` active and one Landmass selected.
+    fn selection_after_key(tool: ToolId, key: egui::Key) -> usize {
+        use starscript_core::{Canvas, DistanceUnit, Map, MultiPolygon, Polygon, Scale};
+        let mut editor = Editor::new(Map::new(Canvas::new(
+            100,
+            100,
+            Scale::new(1.0, DistanceUnit::Miles),
+        )));
+        let id = starscript_core::Id::new();
+        let created = editor.run(starscript_core::Command::CreateLandmass {
+            id,
+            parent: None,
+            index: None,
+            geometry: MultiPolygon(vec![Polygon {
+                exterior: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]],
+                holes: vec![],
+            }]),
+            fill: None,
+        });
+        assert!(created.is_ok());
+        editor.select(vec![id]);
+        editor.active_tool = tool;
+        let ctx = egui::Context::default();
+        let mut raw = egui::RawInput::default();
+        raw.events.push(egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        });
+        let mut output = ctx.run_ui(raw, |ui| {
+            ui.ctx()
+                .input_mut(|input| edit_shortcuts(&mut editor, input, &HashSet::new(), false));
+        });
+        output.textures_delta.clear();
+        assert_eq!(editor.active_tool, ToolId::Select);
+        editor.selection().len()
+    }
+
+    #[test]
+    fn v_from_another_tool_clears_the_selection_but_not_from_select() {
+        assert_eq!(selection_after_key(ToolId::LandBrush, egui::Key::V), 0);
+        assert_eq!(selection_after_key(ToolId::Select, egui::Key::V), 1);
     }
 }
