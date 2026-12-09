@@ -110,6 +110,9 @@ pub struct Editor {
     /// The Map revision [`Editor::rebuild_outlines_for_defaults`] last looked at.
     outlines_checked: u64,
     pub active_tool: ToolId,
+    /// Set when a pick switched to the Land Brush, until the next press on the Canvas: the
+    /// second click of the double-click that made the pick must not paint.
+    picked_land_brush: bool,
     /// The Stamp and Stamp Eraser's brush diameter, in Canvas units (the scatter brush uses
     /// half of it as its radius). The Land and Lake brushes keep their own per mode.
     pub brush_size: f64,
@@ -360,6 +363,7 @@ impl Editor {
             repaint: None,
             outlines_checked: 0,
             active_tool: ToolId::Select,
+            picked_land_brush: false,
             scatter: ScatterBrush::default(),
             stamp_scale: DEFAULT_STAMP_SCALE,
             clipboard: ClipboardSlot::default(),
@@ -495,6 +499,7 @@ impl Editor {
         }
         self.selection = ids;
         self.selected_board = None;
+        self.picked_land_brush = false;
         if let Some(&last) = self.selection.last() {
             self.active_group = match self.map.node(last) {
                 Some(Node::Group(_)) => Some(last),
@@ -505,13 +510,15 @@ impl Editor {
 
     /// Replaces the Selection with what the person picked in the layer tree or with the
     /// Select tool. A pick that changes the Selection to exactly one Landmass makes the Land
-    /// Brush the active tool, so a stroke paints into that Landmass. Picking the same
-    /// Selection again leaves the tool alone, so choosing Select afterwards sticks. Switching
-    /// tools is not a Map edit: it makes no Undo step.
-    pub fn pick_selection(&mut self, ids: Vec<Id>) {
+    /// Brush the active tool in Paint, so a stroke paints into that Landmass. Picking the same
+    /// Selection again leaves the tool alone, so choosing Select afterwards sticks, and so
+    /// does a tool the Export dialog is drawing a region with. Switching tools is not a Map
+    /// edit: it makes no Undo step.
+    pub(crate) fn pick_selection(&mut self, ids: Vec<Id>) {
         let changed = self.selection != ids;
         self.select(ids);
         if changed
+            && self.active_tool != ToolId::ExportRegion
             && let [id] = self.selection[..]
             && matches!(
                 self.map.node(id),
@@ -519,7 +526,15 @@ impl Editor {
             )
         {
             self.active_tool = ToolId::LandBrush;
+            self.set_land_mode(LandMode::Paint);
+            self.picked_land_brush = true;
         }
+    }
+
+    /// Whether the last pick switched to the Land Brush and no press has come since; the
+    /// mark is cleared. See [`crate::tools::canvas_input`].
+    pub(crate) fn take_picked_land_brush(&mut self) -> bool {
+        std::mem::take(&mut self.picked_land_brush)
     }
 
     /// The board selected with the Art board tool: the Canvas or an Art board. A board that

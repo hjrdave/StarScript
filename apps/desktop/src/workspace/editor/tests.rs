@@ -2082,8 +2082,11 @@ fn picking_one_landmass_makes_the_land_brush_active_without_an_undo_step() {
     assert_eq!(editor.active_tool, ToolId::Select);
     editor.pick_selection(vec![group, island]);
     assert_eq!(editor.active_tool, ToolId::Select);
-    // The Landmass alone: the Land Brush, painting into it.
+    // The Landmass alone: the Land Brush in Paint, whatever mode it was left in, painting
+    // into it.
+    editor.set_land_mode(crate::editor::LandMode::Lower);
     editor.pick_selection(vec![island]);
+    assert_eq!(editor.land_mode(), crate::editor::LandMode::Paint);
     assert_eq!(editor.active_tool, ToolId::LandBrush);
     assert_eq!(editor.land_brush_target(), Some(island));
     assert_eq!(editor.undo_label().map(str::to_owned), undo);
@@ -2096,4 +2099,27 @@ fn picking_one_landmass_makes_the_land_brush_active_without_an_undo_step() {
     editor.select(Vec::new());
     editor.select(vec![island]);
     assert_eq!(editor.active_tool, ToolId::Select);
+}
+
+#[test]
+fn picking_a_landmass_while_drawing_an_export_region_keeps_that_tool() {
+    let mut editor = editor();
+    let island = Id::new();
+    let square = MultiPolygon(vec![starscript_core::Polygon {
+        exterior: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]],
+        holes: Vec::new(),
+    }]);
+    let created = editor.run(Command::CreateLandmass {
+        id: island,
+        parent: None,
+        index: None,
+        geometry: square,
+        fill: None,
+    });
+    assert!(created.is_ok());
+    editor.select(Vec::new());
+    editor.active_tool = ToolId::ExportRegion;
+    editor.pick_selection(vec![island]);
+    assert_eq!(editor.selection(), [island]);
+    assert_eq!(editor.active_tool, ToolId::ExportRegion);
 }

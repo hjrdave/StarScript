@@ -203,3 +203,29 @@ fn choosing_select_with_the_landmass_still_selected_stays_on_select() {
     assert_eq!(harness.state().editor().active_tool, ToolId::LandBrush);
     assert_eq!(harness.state().editor().selection(), [west]);
 }
+
+#[test]
+fn selecting_a_landmass_puts_the_land_brush_in_paint() {
+    use egui::accesskit::{Role, Toggled};
+    use egui_kittest::kittest::NodeT as _;
+    use starscript_desktop::editor::LandMode;
+    for last in [LandMode::Erase, LandMode::Raise, LandMode::PaintLasso] {
+        let (mut harness, west, _, _) = app();
+        harness
+            .state_mut()
+            .active_editor_mut()
+            .unwrap()
+            .set_land_mode(last);
+        click_row(&mut harness, "Westland");
+        assert_land_brush_for(&harness, west, "Westland");
+        assert_eq!(harness.state().editor().land_mode(), LandMode::Paint);
+        let toggled = |label| {
+            harness
+                .get_by_role_and_label(Role::RadioButton, label)
+                .accesskit_node()
+                .toggled()
+        };
+        assert_eq!(toggled("Paint"), Some(Toggled::True), "{last:?}");
+        assert_eq!(toggled("Erase"), Some(Toggled::False), "{last:?}");
+    }
+}
