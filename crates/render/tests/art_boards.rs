@@ -35,9 +35,9 @@ fn is(actual: [u8; 4], expected: Color) -> bool {
     actual.iter().zip(expected).all(|(a, e)| a.abs_diff(e) <= 2)
 }
 
-/// A Canvas of flat blue water 200 wide at the origin and an Art board of flat red water 200
+/// A Canvas of flat blue water 200 wide at the origin and an Artboard of flat red water 200
 /// wide with its corner at `art_origin`, plus a block spanning workspace `x` from `left` to
-/// `right` and `y` from 50 to 150 that belongs to the Canvas or to the Art board, as `on`
+/// `right` and `y` from 50 to 150 that belongs to the Canvas or to the Artboard, as `on`
 /// says. Returns the Map.
 fn map(art_origin: [f64; 2], [left, right]: [f64; 2], on_art_board: Option<bool>) -> Map {
     let mut canvas = Canvas::new(200, 200, Scale::new(1.0, DistanceUnit::Miles));
@@ -124,7 +124,7 @@ fn render(headless: &Headless, map: &Map, view: &View) -> RgbaImage {
 }
 
 /// A 600 x 300 px view from (-50, -50): the Canvas covers pixels 50 to 250 across, and an
-/// Art board with its corner at (300, 0) covers 350 to 550.
+/// Artboard with its corner at (300, 0) covers 350 to 550.
 fn view() -> View {
     View {
         origin: [-50.0, -50.0],
@@ -140,14 +140,14 @@ fn each_board_draws_its_own_background() {
     let outside = pixel(&image, 5, 5);
     assert!(!is(outside, WATER) && !is(outside, ART_WATER));
     assert!(is(pixel(&image, 150, 150), WATER), "the Canvas");
-    assert!(is(pixel(&image, 450, 150), ART_WATER), "the Art board");
+    assert!(is(pixel(&image, 450, 150), ART_WATER), "the Artboard");
     assert_eq!(pixel(&image, 300, 150), outside, "between the boards");
 }
 
 #[test]
 fn an_art_board_clips_its_members_at_its_own_edge() {
     let Some(headless) = gpu() else { return };
-    // The block runs from between the boards to the middle of the Art board.
+    // The block runs from between the boards to the middle of the Artboard.
     let map = map([300.0, 0.0], [250.0, 450.0], Some(true));
     let image = render(&headless, &map, &view());
     let outside = pixel(&image, 5, 5);
@@ -156,15 +156,15 @@ fn an_art_board_clips_its_members_at_its_own_edge() {
         outside,
         "clipped between the boards"
     );
-    assert!(is(pixel(&image, 380, 150), LAND), "inside the Art board");
-    assert!(is(pixel(&image, 450, 150), LAND), "inside the Art board");
+    assert!(is(pixel(&image, 380, 150), LAND), "inside the Artboard");
+    assert!(is(pixel(&image, 450, 150), LAND), "inside the Artboard");
     assert!(is(pixel(&image, 520, 150), ART_WATER), "past the block");
 }
 
 #[test]
 fn a_canvas_member_is_not_shown_on_an_art_board() {
     let Some(headless) = gpu() else { return };
-    // The block reaches from the Canvas into the Art board but belongs to the Canvas.
+    // The block reaches from the Canvas into the Artboard but belongs to the Canvas.
     let map = map([300.0, 0.0], [100.0, 450.0], Some(false));
     let image = render(&headless, &map, &view());
     let outside = pixel(&image, 5, 5);
@@ -176,7 +176,7 @@ fn a_canvas_member_is_not_shown_on_an_art_board() {
     );
     assert!(
         is(pixel(&image, 450, 150), ART_WATER),
-        "not on the Art board"
+        "not on the Artboard"
     );
 }
 
@@ -192,7 +192,7 @@ fn an_object_off_every_board_is_drawn_in_full() {
     .unwrap();
     let image = render(&headless, &map, &view());
     assert!(is(pixel(&image, 330, 150), LAND), "between the boards");
-    assert!(is(pixel(&image, 450, 150), LAND), "over the Art board");
+    assert!(is(pixel(&image, 450, 150), LAND), "over the Artboard");
 }
 
 fn export(headless: &Headless, map: &Map, max_tile_side: Option<u32>) -> RgbaImage {
@@ -233,7 +233,7 @@ fn export(headless: &Headless, map: &Map, max_tile_side: Option<u32>) -> RgbaIma
 #[test]
 fn export_covers_only_the_canvas_and_leaves_art_board_members_out() {
     let Some(headless) = gpu() else { return };
-    // The Art board overlaps the Canvas, and its block sits where both are.
+    // The Artboard overlaps the Canvas, and its block sits where both are.
     let map = map([100.0, 0.0], [120.0, 180.0], Some(true));
     for tiles in [None, Some(128)] {
         let image = export(&headless, &map, tiles);

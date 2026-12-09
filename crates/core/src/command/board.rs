@@ -1,4 +1,4 @@
-//! The Commands that create, change and delete boards: the Canvas and the Art boards.
+//! The Commands that create, change and delete boards: the Canvas and the Artboards.
 
 use crate::background::Background;
 use crate::geometry::Point;
@@ -37,7 +37,7 @@ fn members(map: &Map, membership: Membership) -> Vec<Id> {
     ids
 }
 
-/// Creates an Art board with the default background and the Map-wide scale, after the others
+/// Creates an Artboard with the default background and the Map-wide scale, after the others
 /// unless `index` says otherwise.
 pub(super) fn create_board(
     map: &Map,
@@ -107,7 +107,7 @@ pub(super) fn set_board_background(
     }])
 }
 
-/// Deletes an Art board. Its Objects go off-board instead of being deleted. The primary
+/// Deletes an Artboard. Its Objects go off-board instead of being deleted. The primary
 /// board is refused.
 pub(super) fn delete_board(map: &Map, id: Id) -> Result<Vec<Op>, CommandError> {
     existing_board(map, id)?;
@@ -131,7 +131,7 @@ pub(super) fn reorder_board(map: &Map, id: Id, index: usize) -> Result<Vec<Op>, 
     }])
 }
 
-/// Makes `id` the Canvas and the old Canvas an Art board. Each board keeps its Objects.
+/// Makes `id` the Canvas and the old Canvas an Artboard. Each board keeps its Objects.
 pub(super) fn set_primary_board(map: &Map, id: Id) -> Result<Vec<Op>, CommandError> {
     existing_board(map, id)?;
     let old = map.primary_board();

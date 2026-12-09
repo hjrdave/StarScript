@@ -419,7 +419,7 @@ impl CanvasView {
             };
             handles::paint(&painter, &bounds, &view, rect.min, ppp, plain, select);
         }
-        // The Art board tool names the boards itself, in the colour of the selection.
+        // The Artboard tool names the boards itself, in the colour of the selection.
         if editor.active_tool != tools::ToolId::Canvas {
             paint_board_labels(
                 &painter,

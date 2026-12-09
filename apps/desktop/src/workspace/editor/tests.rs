@@ -95,7 +95,7 @@ fn a_paste_joins_the_board_under_the_paste_point_in_one_undo_step() {
     assert!(editor.copy_selection());
     assert_eq!(member(&editor, a), Membership::Canvas);
 
-    // The Art board starts 256 units right of the 100 wide Canvas.
+    // The Artboard starts 256 units right of the 100 wide Canvas.
     let on_board = editor.paste([400.0, 50.0]).unwrap();
     assert_eq!(member(&editor, on_board[0]), Membership::Board(board));
     assert_eq!(editor.undo_label(), Some("Paste"));

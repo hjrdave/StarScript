@@ -41,7 +41,7 @@ pub struct MapTab {
     pub(crate) layer_tree: LayerTree,
     /// The Assets section of the sidebar: its search and filters.
     pub(crate) asset_browser: AssetBrowser,
-    /// The Art boards section of the sidebar.
+    /// The Artboards section of the sidebar.
     pub(crate) board_list: BoardList,
     pub(crate) properties: PropertiesPanel,
     pub(crate) label_styles: LabelStylesPanel,

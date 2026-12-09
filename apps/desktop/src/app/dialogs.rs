@@ -126,7 +126,7 @@ impl DesktopApp {
         }
     }
 
-    /// Confirms deleting an Art board. Its Objects stay, off the boards. Cancel is the
+    /// Confirms deleting an Artboard. Its Objects stay, off the boards. Cancel is the
     /// default: Enter and Esc cancel.
     fn delete_board_dialog(&mut self, ctx: &egui::Context) {
         let Some(board) = self.win.delete_board_prompt else {

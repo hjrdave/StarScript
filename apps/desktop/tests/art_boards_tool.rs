@@ -1,4 +1,4 @@
-//! Art boards in the editor: New Art Board, the board section of Properties, deleting with a
+//! Artboards in the editor: New Artboard, the board section of Properties, deleting with a
 //! confirmation, making a board the Canvas, duplicating, and framing boards. The real app,
 //! driven headlessly.
 #![allow(
@@ -44,7 +44,7 @@ fn boards(harness: &Harness<'_, DesktopApp>) -> usize {
     harness.state().editor().map().boards().len()
 }
 
-/// A Map with one Art board, selected.
+/// A Map with one Artboard, selected.
 fn with_art_board() -> Harness<'static, DesktopApp> {
     let mut harness = app();
     harness.state_mut().run_command(Command::NewArtBoard);
@@ -63,8 +63,8 @@ fn new_art_board_adds_and_selects_a_board_beside_the_canvas() {
     let board = editor.selected_board().expect("the new board is selected");
     assert_ne!(board, editor.map().primary_board());
     assert!(editor.map().board(board).unwrap().canvas.origin[0] > 4096.0);
-    assert_eq!(editor.undo_label(), Some("Add Art board"));
-    // The Art boards section shows the board.
+    assert_eq!(editor.undo_label(), Some("Add Artboard"));
+    // The Artboards section shows the board.
     harness.state_mut().run_command(Command::ShowBoards);
     harness.run();
     harness.get_by_role_and_label(egui::accesskit::Role::SpinButton, "Board width");
@@ -76,7 +76,7 @@ fn deleting_a_selected_board_asks_first_and_cancel_keeps_it() {
     let mut harness = with_art_board();
     harness.state_mut().run_command(Command::Delete);
     harness.run();
-    harness.get_by_label("Delete “Art board 1”?");
+    harness.get_by_label("Delete “Artboard 1”?");
     harness.get_by_label("Cancel").click();
     harness.run();
     assert_eq!(boards(&harness), 2);

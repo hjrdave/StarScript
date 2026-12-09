@@ -1,4 +1,4 @@
-//! Art boards: the board Ops each restore the Map with their inverse, the Commands are one Undo
+//! Artboards: the board Ops each restore the Map with their inverse, the Commands are one Undo
 //! step, and Objects keep their positions and membership through every board edit.
 #![allow(
     clippy::unwrap_used,
@@ -382,7 +382,7 @@ fn a_new_primary_swaps_roles_and_objects_stay_on_their_boards() {
     assert_eq!(map.primary_board(), id);
     assert_eq!(map.canvas().origin, [200.0, 0.0]);
     assert_eq!(map.board_label(id).unwrap(), "Canvas");
-    assert_eq!(map.board_label(old).unwrap(), "Art board 1");
+    assert_eq!(map.board_label(old).unwrap(), "Artboard 1");
     assert_eq!(membership(&map, on_board), Membership::Canvas);
     assert_eq!(membership(&map, on_canvas), Membership::Board(old));
     assert_eq!(membership(&map, off), Membership::OffCanvas);
@@ -465,8 +465,8 @@ fn names_default_by_position_and_may_repeat() {
     let mut map = new_map();
     let a = create_board(&mut map, 200.0);
     let b = create_board(&mut map, 400.0);
-    assert_eq!(map.board_label(a).unwrap(), "Art board 1");
-    assert_eq!(map.board_label(b).unwrap(), "Art board 2");
+    assert_eq!(map.board_label(a).unwrap(), "Artboard 1");
+    assert_eq!(map.board_label(b).unwrap(), "Artboard 2");
     for id in [a, b] {
         map.execute(&Command::RenameBoard {
             id,
@@ -477,7 +477,7 @@ fn names_default_by_position_and_may_repeat() {
     assert_eq!(map.board_label(a), map.board_label(b));
     map.execute(&Command::RenameBoard { id: a, name: None })
         .unwrap();
-    assert_eq!(map.board_label(a).unwrap(), "Art board 1");
+    assert_eq!(map.board_label(a).unwrap(), "Artboard 1");
 }
 
 #[test]
@@ -585,7 +585,7 @@ fn a_file_saved_before_boards_that_is_not_changed_still_gets_the_new_shape() {
 #[test]
 fn membership_at_picks_the_topmost_board_under_the_point() {
     let mut map = new_map();
-    // The Canvas covers 0..100 by 0..80. Two Art boards: one beside it, one over its corner.
+    // The Canvas covers 0..100 by 0..80. Two Artboards: one beside it, one over its corner.
     let beside = create_board(&mut map, 200.0);
     let over = Id::new();
     map.execute(&Command::CreateBoard {
@@ -606,7 +606,7 @@ fn membership_at_picks_the_topmost_board_under_the_point() {
     assert_eq!(map.membership_at([150.0, 20.0]), Membership::OffCanvas);
     assert_eq!(map.membership_at([-1.0, 10.0]), Membership::OffCanvas);
 
-    // Reordering puts the Art board under the Canvas, so the Canvas wins the overlap.
+    // Reordering puts the Artboard under the Canvas, so the Canvas wins the overlap.
     map.execute(&Command::ReorderBoard { id: over, index: 0 })
         .unwrap();
     assert_eq!(map.membership_at([90.0, 70.0]), Membership::Canvas);

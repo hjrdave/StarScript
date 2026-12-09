@@ -1,4 +1,4 @@
-//! Art boards from the editor's side: making, duplicating, deleting and promoting them, each
+//! Artboards from the editor's side: making, duplicating, deleting and promoting them, each
 //! one Undo step.
 
 use starscript_core::{Command, Id, Point};
@@ -20,7 +20,7 @@ impl Editor {
         [right + BOARD_GAP, self.map.canvas().origin[1]]
     }
 
-    /// Adds an Art board the size of the Canvas, to the right of the other boards, and selects
+    /// Adds an Artboard the size of the Canvas, to the right of the other boards, and selects
     /// it. `None` if the Command was refused.
     pub fn new_art_board(&mut self) -> Option<Id> {
         let (width, height) = (self.map.canvas().width, self.map.canvas().height);
@@ -33,7 +33,7 @@ impl Editor {
             height,
             index: None,
         };
-        self.in_gesture("Add Art board", |g| {
+        self.in_gesture("Add Artboard", |g| {
             if !g.run(command) {
                 return Err(());
             }
@@ -61,7 +61,7 @@ impl Editor {
             id: copy,
             background: source.background,
         };
-        self.in_gesture("Duplicate Art board", |g| {
+        self.in_gesture("Duplicate Artboard", |g| {
             if !g.run(create) || !g.run(background) {
                 return Err(());
             }
@@ -71,7 +71,7 @@ impl Editor {
         .ok()
     }
 
-    /// Deletes the Art board `id`. Its Objects are kept and sit off the boards. The Canvas is
+    /// Deletes the Artboard `id`. Its Objects are kept and sit off the boards. The Canvas is
     /// refused, with a message on the status bar.
     pub fn delete_board(&mut self, id: Id) -> bool {
         if id == self.map.primary_board() {
@@ -81,8 +81,8 @@ impl Editor {
         self.run(Command::DeleteBoard { id }).is_ok()
     }
 
-    /// Names the Art board `id`; `None` or an empty name goes back to the default
-    /// "Art board N". One Undo step.
+    /// Names the Artboard `id`; `None` or an empty name goes back to the default
+    /// "Artboard N". One Undo step.
     pub fn rename_board(&mut self, id: Id, name: Option<String>) -> bool {
         let name = name
             .map(|name| name.trim().to_owned())
@@ -105,7 +105,7 @@ impl Editor {
         self.run(Command::ReorderBoard { id, index }).is_ok()
     }
 
-    /// Makes the board `id` the Canvas, which exports. The old Canvas becomes an Art board and
+    /// Makes the board `id` the Canvas, which exports. The old Canvas becomes an Artboard and
     /// every Object stays on its board.
     pub fn make_canvas(&mut self, id: Id) -> bool {
         id != self.map.primary_board() && self.run(Command::SetPrimaryBoard { id }).is_ok()
@@ -133,7 +133,7 @@ mod tests {
         assert_eq!((made.width, made.height), (500, 400));
         assert_eq!(made.origin, [500.0 + BOARD_GAP, 0.0]);
         assert_eq!(editor.selected_board(), Some(board));
-        assert_eq!(editor.undo_label(), Some("Add Art board"));
+        assert_eq!(editor.undo_label(), Some("Add Artboard"));
         // The next one goes after it.
         let next = editor.new_art_board().unwrap();
         let next = &editor.map().board(next).unwrap().canvas;
@@ -160,10 +160,10 @@ mod tests {
         assert_eq!(copy_canvas.background, background);
         assert_eq!(
             editor.map().board_label(copy).as_deref(),
-            Some("Art board 1 copy")
+            Some("Artboard 1 copy")
         );
         assert_eq!(editor.selected_board(), Some(copy));
-        assert_eq!(editor.undo_label(), Some("Duplicate Art board"));
+        assert_eq!(editor.undo_label(), Some("Duplicate Artboard"));
         // Both Commands are one step.
         editor.undo();
         assert!(editor.map().board(copy).is_none());
@@ -207,7 +207,7 @@ mod tests {
         assert!(editor.rename_board(board, Some("   ".into())));
         assert_eq!(
             editor.map().board_label(board).as_deref(),
-            Some("Art board 1")
+            Some("Artboard 1")
         );
         editor.undo();
         assert_eq!(editor.map().board_label(board).as_deref(), Some("Harbour"));

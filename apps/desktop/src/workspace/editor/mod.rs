@@ -129,7 +129,7 @@ pub struct Editor {
     pub river_meander: f64,
     node_edit: Option<NodeEdit>,
     /// Whether the Canvas is what's selected, rather than groups or Objects.
-    /// The board selected with the Art board tool: the Canvas or an Art board.
+    /// The board selected with the Artboard tool: the Canvas or an Artboard.
     selected_board: Option<Id>,
     /// Set by a tool while it holds something Escape should drop (a lasso half drawn).
     pub tool_busy: bool,
@@ -541,7 +541,7 @@ impl Editor {
         std::mem::take(&mut self.picked_land_brush)
     }
 
-    /// The board selected with the Art board tool: the Canvas or an Art board. A board that
+    /// The board selected with the Artboard tool: the Canvas or an Artboard. A board that
     /// no longer exists (deleted, or undone away) is not selected.
     pub fn selected_board(&self) -> Option<Id> {
         self.selected_board
@@ -556,7 +556,7 @@ impl Editor {
         self.selected_board = id.filter(|&id| self.map.board(id).is_some());
     }
 
-    /// Whether the Canvas itself is selected (by the Art board tool).
+    /// Whether the Canvas itself is selected (by the Artboard tool).
     pub fn canvas_selected(&self) -> bool {
         self.selected_board() == Some(self.map.primary_board())
     }
