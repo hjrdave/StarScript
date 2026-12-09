@@ -684,9 +684,9 @@ pub fn toggle_disclosure(ui: &egui::Ui, id: egui::Id) {
     ui.ctx().data_mut(|d| d.insert_temp(id, !open));
 }
 
-/// What the user did with a [`customise_row`].
+/// What the user did with a [`customize_row`].
 #[derive(Clone, Copy, Default, Debug)]
-pub struct Customise {
+pub struct Customize {
     /// Whether the section's fields show now.
     pub open: bool,
     /// Whether the reset icon at the right end was clicked: put every value back to the preset.
@@ -697,7 +697,7 @@ pub struct Customise {
 /// chevron, a sliders icon and "Customize <name>", with the reset icon at its right end while
 /// `modified`, the values no longer matching the preset (docs/design/presets.md). Clicking the
 /// row opens or closes the section remembered under `id`.
-pub fn customise_row(ui: &mut egui::Ui, id: egui::Id, name: &str, modified: bool) -> Customise {
+pub fn customize_row(ui: &mut egui::Ui, id: egui::Id, name: &str, modified: bool) -> Customize {
     let palette = theme::palette(ui.ctx());
     let label = format!("Customize {name}");
     let width = ui.available_width();
@@ -751,7 +751,7 @@ pub fn customise_row(ui: &mut egui::Ui, id: egui::Id, name: &str, modified: bool
     if response.clicked() {
         toggle_disclosure(ui, id);
     }
-    Customise {
+    Customize {
         open: disclosure_open(ui, id),
         reset,
     }
@@ -789,7 +789,7 @@ fn reset_icon_at(ui: &mut egui::Ui, rect: egui::Rect, name: &str, tooltip: &str)
     response.on_hover_text(tooltip).clicked()
 }
 
-/// A section's heading row inside Customise: `heading` at the left, then, while `differs`, the
+/// A section's heading row inside Customize: `heading` at the left, then, while `differs`, the
 /// reset icon at the right end that puts back only this section of the preset `preset`.
 /// Returns what `heading` returned and whether the reset was clicked.
 pub fn section_heading<R>(

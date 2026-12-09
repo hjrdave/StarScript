@@ -167,7 +167,7 @@ impl PropertiesPanel {
     /// Paper (grain and stains), the Vignette and the Wave marks, each group under a quiet
     /// caption. Picking a card or editing a field changes the background. The card of the
     /// template the background came from has the gold ring, and once a field was edited the
-    /// pencil; the Customise row then resets it all, and each group's caption that group
+    /// pencil; the Customize row then resets it all, and each group's caption that group
     /// (docs/design/presets.md).
     fn background_section(
         &mut self,
@@ -210,7 +210,7 @@ impl PropertiesPanel {
             ui.ctx().data_mut(|d| d.insert_temp(base_id, name));
         }
         let base_name = base.map_or("background", |i| looks[i].0.as_str());
-        let customise = egui::Id::unique(("map panel customise background", board));
+        let customize = egui::Id::unique(("map panel customize background", board));
         let mut picked = None;
         let mut reset = false;
         prop_widgets::divider_section(
@@ -226,14 +226,14 @@ impl PropertiesPanel {
                         let clicked = template_look(ui, name, look, size, on, on && modified);
                         if clicked {
                             if on && !modified {
-                                prop_widgets::toggle_disclosure(ui, customise);
+                                prop_widgets::toggle_disclosure(ui, customize);
                             } else {
                                 picked = Some(index);
                             }
                         }
                     }
                 });
-                let row = prop_widgets::customise_row(ui, customise, base_name, modified);
+                let row = prop_widgets::customize_row(ui, customize, base_name, modified);
                 reset = row.reset;
                 if row.open {
                     let preset = base.map(|i| (base_name, &looks[i].1));
@@ -389,7 +389,7 @@ impl PropertiesPanel {
                 defaults: None,
             },
             base_id: egui::Id::unique("map panel roughness base"),
-            customise: egui::Id::unique("map panel customise roughness"),
+            customize: egui::Id::unique("map panel customize roughness"),
             apply: &apply,
             heading: Heading::Ruled,
         };
@@ -398,7 +398,7 @@ impl PropertiesPanel {
 
     /// The Fill style that Landmasses take unless they set their own: the Flat and Aged
     /// thumbnails, then the "Customize <finish>" row and, while it is open, the settings. Once
-    /// they no longer match the finish, the thumbnail has the pencil and the Customise row a
+    /// they no longer match the finish, the thumbnail has the pencil and the Customize row a
     /// reset (docs/design/presets.md).
     fn default_fill(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
         let style = editor.map().defaults().fill_style.clone();
@@ -408,9 +408,9 @@ impl PropertiesPanel {
             |_| {},
             |ui| {
                 ui.push_id("default fill style", |ui| {
-                    let customise = egui::Id::unique("map panel customise fill");
+                    let customize = egui::Id::unique("map panel customize fill");
                     let target = FillTarget::MapDefault;
-                    self.fill_style(ui, editor, target, style, (customise, None));
+                    self.fill_style(ui, editor, target, style, (customize, None));
                 });
             },
         );
@@ -445,7 +445,7 @@ impl PropertiesPanel {
                 reset: None,
                 defaults: None,
             };
-            let customise = egui::Id::unique(("map panel customise shore", title));
+            let customize = egui::Id::unique(("map panel customize shore", title));
             // The Lake default is also the Rivers', but Lakes draw its glow.
             ui.push_id(title, |ui| {
                 self.shore_fields(
@@ -454,7 +454,7 @@ impl PropertiesPanel {
                     kind,
                     true,
                     &group,
-                    (customise, Some((title, Heading::Ruled))),
+                    (customize, Some((title, Heading::Ruled))),
                 );
             });
         }

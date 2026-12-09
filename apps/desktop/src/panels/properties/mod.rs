@@ -371,7 +371,7 @@ impl PropertiesPanel {
         };
         prop_widgets::plain_section(ui, "Fill", |ui| {
             if target.landmass {
-                let customise = object_style::object_fill_customise();
+                let customize = object_style::object_fill_customize();
                 let style = target.fill_style;
                 let color = (id, fill, target.fill_provenance);
                 self.fill_style(
@@ -379,7 +379,7 @@ impl PropertiesPanel {
                     editor,
                     FillTarget::Landmass(id),
                     style,
-                    (customise, Some(color)),
+                    (customize, Some(color)),
                 );
             } else {
                 self.fill(ui, editor, id, fill, target.fill_provenance);

@@ -542,9 +542,9 @@ impl PropertiesPanel {
         };
         let mut body = |ui: &mut egui::Ui| {
             ui.push_id(("shore", &shored), |ui| {
-                let customise = object_shore_customise();
+                let customize = object_shore_customize();
                 let title = (frame == Frame::Tab).then_some(("Shore style", Heading::Plain));
-                self.shore_fields(ui, editor, shore_kind, glow, &group, (customise, title));
+                self.shore_fields(ui, editor, shore_kind, glow, &group, (customize, title));
             });
         };
         match frame {
@@ -557,7 +557,7 @@ impl PropertiesPanel {
 
     /// The preset row, then the "Customize <preset>" row and, while it is open, the groups
     /// (docs/design/presets.md). The pencil marks the preset the styles came from while any of
-    /// them differs from it; the Customise row's reset puts every member back to it, and each
+    /// them differs from it; the Customize row's reset puts every member back to it, and each
     /// group's reset only that group. On the Map panel (issues 927 and 940) and the Shore tab
     /// of a Landmass or Lake the rows sit in a section under `title`, headed as its `Heading`
     /// says; a multi-selection has a
@@ -598,7 +598,7 @@ impl PropertiesPanel {
         let mut clicked = None;
         let mut body = |ui: &mut egui::Ui| {
             clicked = shore_presets::preset_row(ui, kind, &sample, &marked);
-            let row = prop_widgets::customise_row(ui, id, name.unwrap_or("shore"), modified);
+            let row = prop_widgets::customize_row(ui, id, name.unwrap_or("shore"), modified);
             if row.reset {
                 clicked = Some(PresetClick::Reset);
             }
@@ -845,8 +845,8 @@ fn on_value(
 
 /// Where the Landmass and Lake panels remember whether their Shore "Customize <preset>" row
 /// is open: one place for every Landmass and Lake, for the session.
-pub(super) fn object_shore_customise() -> egui::Id {
-    egui::Id::unique("object shore customise")
+pub(super) fn object_shore_customize() -> egui::Id {
+    egui::Id::unique("object shore customize")
 }
 
 /// The preset `style` came from, if it is one still offered for `kind`: the preset last
