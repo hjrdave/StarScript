@@ -56,6 +56,15 @@ const NOISE_OCTAVES: [(f64, f64); 3] = [(0.9, 1.0), (0.45, 0.5), (0.22, 0.25)];
 /// falloff still falls all the way out.
 const NOISE_WARP: f64 = 0.9;
 
+/// The scatter mask's wavelength, in brush radii: about the size of the islets one drag pass
+/// leaves (issue #975).
+const SCATTER_WAVELENGTH: f64 = 0.2;
+
+/// The scatter mask's mean, spread and floor: each dab after a stroke's first is scaled by
+/// `mean + spread × noise`, never under the floor, so a pass leaves islets where the mask is
+/// high and gaps where it is low. The floor keeps later passes growing into the gaps.
+const SCATTER: (f64, f64, f64) = (0.2, 1.4, 0.1);
+
 /// How far the Coastlines the field measures from may be simplified, in grid cells. The
 /// contour's level shift allows for it.
 const FIELD_SIMPLIFY: f64 = 0.25;
@@ -121,6 +130,8 @@ pub struct Sculpt {
     bands: HashMap<(Id, i64), Vec<usize>>,
     /// Where each dab went.
     dabs: Vec<Point>,
+    /// The seed of the scatter a drag's dabs are scaled by, set by the stroke's first dab.
+    scatter_seed: u32,
     /// The last point of the path.
     last: Option<Point>,
     /// How far the path has gone since the last dab.
@@ -173,6 +184,7 @@ impl Sculpt {
             edges: HashMap::new(),
             bands: HashMap::new(),
             dabs: Vec::new(),
+            scatter_seed: brush.seed,
             last: None,
             since_dab: 0.0,
         }
@@ -315,18 +327,19 @@ impl Sculpt {
             ((centre[1] - radius) / h).floor() as i64,
             ((centre[1] + radius) / h).ceil() as i64,
         );
-        // One sample more on each side, so the samples around the edge of what the stroke
-        // touched are always ones it left alone.
-        for ty in tile_of(j0 - 1)..=tile_of(j1 + 1) {
-            for tx in tile_of(i0 - 1)..=tile_of(i1 + 1) {
-                if !self.tiles.contains_key(&(tx, ty)) {
-                    let field = self.sample_tile(map, tx, ty);
-                    let touched = vec![false; field.len()];
-                    self.tiles.insert((tx, ty), Tile { field, touched });
-                }
-            }
+        self.sample_tiles(map, (i0, i1), (j0, j1));
+        // A click is one round dab; the dabs a drag lays after it scatter, and reach as far
+        // for Lower as for Raise, so a Lower drag mirrors a Raise one.
+        let scatters = !self.dabs.is_empty();
+        if !scatters {
+            self.scatter_seed = self.scatter_seed_at(seed, (i0, i1), (j0, j1));
         }
-        let size = self.shift + self.reach;
+        let scatter_seed = self.scatter_seed;
+        let size = if scatters && lower {
+            self.shift + self.reach / LOWER_REACH
+        } else {
+            self.shift + self.reach
+        };
         let size = if lower { -size } else { size };
         let irregularity = irregularity.clamp(0.0, 1.0);
         for j in j0..=j1 {
@@ -345,6 +358,11 @@ impl Sculpt {
                 } else {
                     falloff(t2)
                 };
+                let falloff = if scatters {
+                    falloff * scatter(scatter_seed, p, radius)
+                } else {
+                    falloff
+                };
                 if let Some(tile) = self.tiles.get_mut(&(tile_of(i), tile_of(j))) {
                     let k = index_in(i, j);
                     tile.field[k] += size * falloff;
@@ -353,6 +371,37 @@ impl Sculpt {
             }
         }
         self.dabs.push(centre);
+    }
+
+    /// Samples every tile the samples from `i0` to `i1` and `j0` to `j1` fall in that isn't yet,
+    /// with one sample more on each side, so the samples around the edge of what the stroke
+    /// touched are always ones it left alone.
+    fn sample_tiles(&mut self, map: &Map, (i0, i1): (i64, i64), (j0, j1): (i64, i64)) {
+        for ty in tile_of(j0 - 1)..=tile_of(j1 + 1) {
+            for tx in tile_of(i0 - 1)..=tile_of(i1 + 1) {
+                if !self.tiles.contains_key(&(tx, ty)) {
+                    let field = self.sample_tile(map, tx, ty);
+                    let touched = vec![false; field.len()];
+                    self.tiles.insert((tx, ty), Tile { field, touched });
+                }
+            }
+        }
+    }
+
+    /// The seed of this stroke's scatter: `seed` mixed with the field the stroke starts on,
+    /// from samples `i0` to `i1` and `j0` to `j1`. The same stroke on the same Map scatters the
+    /// same way, and a pass over land an earlier pass left scatters anew, so passes fill in
+    /// one another's gaps.
+    fn scatter_seed_at(&self, seed: u32, (i0, i1): (i64, i64), (j0, j1): (i64, i64)) -> u32 {
+        let mut hash = u64::from(seed);
+        for j in j0..=j1 {
+            for i in i0..=i1 {
+                if let Some(tile) = self.tiles.get(&(tile_of(i), tile_of(j))) {
+                    hash = mix(hash ^ tile.field[index_in(i, j)].to_bits());
+                }
+            }
+        }
+        (hash >> 32) as u32
     }
 
     /// The signed distance to the scope's Coastlines at every sample of tile `(tx, ty)`, capped
@@ -587,6 +636,16 @@ fn noise(seed: u32, p: Point, radius: f64) -> f64 {
     sum / total
 }
 
+/// The scatter mask at `p`: fine noise, fixed in Canvas space for a `seed` and brush `radius`,
+/// that a drag's dabs are scaled by, from the floor of [`SCATTER`] up.
+fn scatter(seed: u32, p: Point, radius: f64) -> f64 {
+    let (mean, spread, floor) = SCATTER;
+    let scale = SCATTER_WAVELENGTH * radius;
+    let fine = value_noise(seed, 8, p[0] / scale, p[1] / scale);
+    let finer = value_noise(seed, 9, 2.0 * p[0] / scale, 2.0 * p[1] / scale);
+    (mean + spread * (fine + 0.4 * finer) / 1.4).max(floor)
+}
+
 /// Smoothly interpolated random values on the whole-number lattice, from -1 to 1.
 fn value_noise(seed: u32, octave: u64, u: f64, v: f64) -> f64 {
     let (fu, fv) = (u.floor(), v.floor());
@@ -601,14 +660,18 @@ fn value_noise(seed: u32, octave: u64, u: f64, v: f64) -> f64 {
 
 /// A random value from -1 to 1 for one lattice point (splitmix64 of its coordinates).
 fn lattice(seed: u32, octave: u64, i: i64, j: i64) -> f64 {
-    let mut z = u64::from(seed)
+    let z = u64::from(seed)
         ^ octave.wrapping_mul(0xD6E8_FEB8_6659_FD93)
         ^ (i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
         ^ (j as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
+    (mix(z) >> 11) as f64 / (1_u64 << 53) as f64 * 2.0 - 1.0
+}
+
+/// splitmix64's finaliser: every bit of `z` stirred into every bit of the result.
+fn mix(mut z: u64) -> u64 {
     z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^= z >> 31;
-    (z >> 11) as f64 / (1_u64 << 53) as f64 * 2.0 - 1.0
+    z ^ (z >> 31)
 }
 
 /// The closed rings around every cell value above zero, in grid coordinates (sample `(u, v)`

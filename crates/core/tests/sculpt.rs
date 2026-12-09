@@ -6,7 +6,7 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use starscript_core::land::{SculptBrush, sculpt_command};
+use starscript_core::land::{SculptBrush, sculpt_command, signed_area, stroke_region};
 use starscript_core::{
     Canvas, Command, DistanceUnit, History, Id, Map, MultiPolygon, Node, Point, Polygon, Roughness,
     RoughnessCache, Scale, Selection,
@@ -174,6 +174,75 @@ fn click_heights(world: &mut World, brush: SculptBrush, at: Point, clicks: usize
     heights
 }
 
+fn area(outline: &MultiPolygon) -> f64 {
+    outline
+        .0
+        .iter()
+        .flat_map(Polygon::rings)
+        .map(signed_area)
+        .sum::<f64>()
+        .abs()
+}
+
+/// Which samples, `step` apart over `bounds`, lie on any Landmass: row by row, with the
+/// number of samples in a row.
+fn land_grid(world: &World, min: Point, max: Point, step: f64) -> (Vec<bool>, usize) {
+    let outlines: Vec<MultiPolygon> = world.land.iter().map(|&id| world.outline(id)).collect();
+    let columns = ((max[0] - min[0]) / step) as usize + 1;
+    let rows = ((max[1] - min[1]) / step) as usize + 1;
+    let grid = (0..rows * columns)
+        .map(|k| {
+            let p = [
+                min[0] + (k % columns) as f64 * step,
+                min[1] + (k / columns) as f64 * step,
+            ];
+            outlines.iter().any(|o| o.contains(p))
+        })
+        .collect();
+    (grid, columns)
+}
+
+/// The pieces of `true` samples in `grid`, side by side counting as one, of at least `least`
+/// samples.
+fn pieces(grid: &[bool], columns: usize, least: usize) -> usize {
+    let mut seen = vec![false; grid.len()];
+    let mut count = 0;
+    for begin in 0..grid.len() {
+        if !grid[begin] || seen[begin] {
+            continue;
+        }
+        let (mut stack, mut size) = (vec![begin], 0);
+        seen[begin] = true;
+        while let Some(k) = stack.pop() {
+            size += 1;
+            let (column, row) = (k % columns, k / columns);
+            let mut near = Vec::new();
+            if column > 0 {
+                near.push(k - 1);
+            }
+            if column + 1 < columns {
+                near.push(k + 1);
+            }
+            if row > 0 {
+                near.push(k - columns);
+            }
+            if k + columns < grid.len() {
+                near.push(k + columns);
+            }
+            for n in near {
+                if grid[n] && !seen[n] {
+                    seen[n] = true;
+                    stack.push(n);
+                }
+            }
+        }
+        if size >= least {
+            count += 1;
+        }
+    }
+    count
+}
+
 #[test]
 fn a_raise_click_on_open_water_makes_a_small_islet_around_it() {
     let mut world = World::new(Vec::new());
@@ -243,6 +312,68 @@ fn passes_stop_growing_at_about_the_brush_footprint() {
 }
 
 #[test]
+fn one_raise_pass_over_open_water_scatters_islets() {
+    let mut world = World::new(Vec::new());
+    let (a, b) = ([400.0, 500.0], [600.0, 500.0]);
+    match world.plan(brush(false, 0.0), &[a, b]) {
+        Some(Command::CreateLandmass { geometry, .. }) => {
+            assert!(geometry.0.len() > 2, "{} islets", geometry.0.len());
+            // Far less than the brush covers along the path.
+            let footprint = 2.0 * RADIUS * 200.0;
+            assert!(area(&geometry) < 0.3 * footprint, "{}", area(&geometry));
+        }
+        other => panic!("a drag makes a Landmass: {other:?}"),
+    }
+}
+
+#[test]
+fn raise_passes_in_separate_strokes_fill_in_the_scatter() {
+    let mut world = World::new(Vec::new());
+    let (a, b) = ([400.0, 500.0], [600.0, 500.0]);
+    // (land samples, pieces) after each pass.
+    let mut after = Vec::new();
+    for pass in 0..8 {
+        let path = if pass % 2 == 0 { [a, b] } else { [b, a] };
+        world.stroke(brush(false, 0.0), &path);
+        let (grid, columns) = land_grid(&world, [340.0, 440.0], [660.0, 560.0], 2.0);
+        let land = grid.iter().filter(|&&on| on).count();
+        after.push((land, pieces(&grid, columns, 3)));
+    }
+    let (one, four, eight) = (after[0], after[3], after[7]);
+    assert!(one.0 < four.0 && four.0 < eight.0, "{after:?}");
+    assert!(eight.1 < one.1, "{after:?}");
+    // Eight passes make one strip, about half the brush wide on average.
+    assert_eq!(eight.1, 1, "{after:?}");
+    let width = eight.0 as f64 * 4.0 / 200.0;
+    assert!(
+        (0.4 * RADIUS * 2.0..0.7 * RADIUS * 2.0).contains(&width),
+        "{width}"
+    );
+}
+
+#[test]
+fn one_lower_pass_over_land_leaves_pits_not_an_erased_channel() {
+    let mut world = World::new(vec![MultiPolygon(vec![rect(
+        [100.0, 100.0],
+        [900.0, 900.0],
+    )])]);
+    let id = world.land[0];
+    let before = area(&world.outline(id));
+    let path = [[400.0, 500.0], [600.0, 500.0]];
+    assert!(world.stroke(brush(true, 0.0), &path));
+    let after = world.outline(id);
+    let cut = before - area(&after);
+    assert!(cut > 0.0);
+    let erase = area(&stroke_region(&path, RADIUS));
+    assert!(cut < 0.3 * erase, "{cut} {erase}");
+    // Land is left between the pits, along the path itself.
+    let kept = (0..=100)
+        .filter(|&k| after.contains([400.0 + 2.0 * f64::from(k), 500.0]))
+        .count();
+    assert!(kept > 20, "{kept}");
+}
+
+#[test]
 fn one_pass_across_a_narrow_channel_bridges_it_with_a_neck_narrower_than_the_brush() {
     // One Landmass in two parts, with a channel 20 wide between them.
     let land = MultiPolygon(vec![
@@ -281,12 +412,22 @@ fn raise_across_a_coast_moves_it_outward_only_inside_the_brush() {
         )
         .unwrap();
     let rough_before = world.cache.outline(&world.map, id).unwrap();
-    let stroke = [[450.0, 500.0], [560.0, 500.0]];
+    // Scrubbed enough that the scatter fills in.
+    let stroke = scrub([450.0, 500.0], [560.0, 500.0], 6);
     assert!(world.stroke(brush(false, 0.0), &stroke));
     let after = world.outline(id);
-    assert_eq!(after.0.len(), 1);
-    assert_eq!(holes(&after), 0);
-    assert!(after.contains([508.0, 500.0]), "pushed out at the stroke");
+    // The coast itself is pushed out, joined to the old land; a drag may scatter specks
+    // beside it too, but only inside the brush (the vertex check below).
+    let coast = after
+        .0
+        .iter()
+        .find(|part| MultiPolygon(vec![(*part).clone()]).contains([300.0, 500.0]))
+        .cloned()
+        .unwrap();
+    assert!(
+        MultiPolygon(vec![coast]).contains([508.0, 500.0]),
+        "pushed out at the stroke"
+    );
     assert!(
         !after.contains([502.0, 500.0 + 1.5 * RADIUS]),
         "left alone past the brush"
@@ -318,7 +459,7 @@ fn raise_across_a_coast_moves_it_outward_only_inside_the_brush() {
 }
 
 #[test]
-fn one_pass_of_lower_across_a_landmass_narrower_than_the_brush_splits_it_in_two() {
+fn a_few_passes_of_lower_across_a_landmass_narrower_than_the_brush_split_it_in_two() {
     // A strip 60 tall, under the brush's 80: its middle is 30 from the coast.
     let mut world = World::new(vec![MultiPolygon(vec![rect(
         [100.0, 400.0],
@@ -326,11 +467,21 @@ fn one_pass_of_lower_across_a_landmass_narrower_than_the_brush_splits_it_in_two(
     )])]);
     let id = world.land[0];
     let (a, b) = ([500.0, 330.0], [500.0, 530.0]);
-    assert!(world.stroke(brush(true, 0.0), &scrub(a, b, 1)));
+    assert!(world.stroke(brush(true, 0.0), &scrub(a, b, 4)));
     let after = world.outline(id);
-    assert_eq!(after.0.len(), 2, "{after:?}");
     assert!(!after.contains([500.0, 430.0]));
-    assert!(after.contains([200.0, 430.0]) && after.contains([800.0, 430.0]));
+    // The two ends are separate parts now; specks of land may be left in the cut.
+    let part_at = |p: Point| {
+        after
+            .0
+            .iter()
+            .position(|part| MultiPolygon(vec![part.clone()]).contains(p))
+    };
+    let (west, east) = (part_at([200.0, 430.0]), part_at([800.0, 430.0]));
+    assert!(
+        west.is_some() && east.is_some() && west != east,
+        "{after:?}"
+    );
 }
 
 #[test]
