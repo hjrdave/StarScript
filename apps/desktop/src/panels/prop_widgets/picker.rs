@@ -80,7 +80,7 @@ pub(super) fn picker(
 }
 
 /// The color in the field's hue state: what was last dragged, unless the color has since been
-/// set another way, so the hue of a grey survives.
+/// set another way, so the hue of a gray survives.
 fn current_hsva(ui: &egui::Ui, id: Id, base: Color) -> Hsva {
     let stored: Option<Hsva> = ui.data(|d| d.get_temp(id.with("hsv")));
     stored
@@ -141,7 +141,7 @@ pub(super) fn paint_chip(
     );
 }
 
-/// A grey chequerboard to show translucency against.
+/// A gray chequerboard to show translucency against.
 fn checker(painter: &egui::Painter, rect: Rect) {
     let painter = painter.with_clip_rect(rect);
     let cell = 6.0;

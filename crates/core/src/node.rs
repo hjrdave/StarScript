@@ -493,7 +493,7 @@ pub struct Lake {
 }
 
 impl Lake {
-    /// The fill color a new Lake gets (issue 947): a flat pale grey-teal, a little see-through
+    /// The fill color a new Lake gets (issue 947): a flat pale gray-teal, a little see-through
     /// so the paper's grain shows faintly through it.
     pub const DEFAULT_FILL: Color = Color::rgba(0xab, 0xc4, 0xbf, 0xf0);
 

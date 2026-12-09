@@ -284,7 +284,7 @@ impl ShoreStyle {
 
     /// The Map-wide Landmass default from issue 860 until issue 916, in the classic Wonderdraft
     /// style: a thin dark outline, a wide soft warm shade that darkens the land toward the coast
-    /// and a wide soft dark blue-grey glow fading out over the water. No ripples, water lines or
+    /// and a wide soft dark blue-gray glow fading out over the water. No ripples, water lines or
     /// wave marks. A file saved without a Landmass default reads with it, so it looks as it did.
     pub fn landmass_gradient() -> Self {
         let waves = Self::landmass_waves();
@@ -345,7 +345,7 @@ impl ShoreStyle {
     }
 
     /// The Map-wide default for Lakes in new Maps (issue 947), after Wonderdraft's flat lakes
-    /// over the pale [`Lake::DEFAULT_FILL`](crate::Lake::DEFAULT_FILL): a thin grey-green
+    /// over the pale [`Lake::DEFAULT_FILL`](crate::Lake::DEFAULT_FILL): a thin gray-green
     /// outline, a narrow dark shade just inside it that softens the edge, and a soft brown
     /// shadow on the land around the Lake. No ripples.
     pub fn lake_default() -> Self {

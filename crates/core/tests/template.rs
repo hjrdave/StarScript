@@ -426,7 +426,7 @@ fn the_parchment_template_is_the_inked_shore_on_textured_parchment() {
 }
 
 #[test]
-fn the_still_waters_template_is_cloudy_grey_paper_with_wave_marks() {
+fn the_still_waters_template_is_cloudy_gray_paper_with_wave_marks() {
     use starscript_core::BackgroundStyle;
     let (templates, problems) = MapTemplate::load_all();
     assert!(problems.is_empty(), "{problems:?}");
@@ -434,7 +434,7 @@ fn the_still_waters_template_is_cloudy_grey_paper_with_wave_marks() {
     assert_eq!(template.name(), "Still Waters");
     let background = template.background();
     assert_eq!(background.problem(), None);
-    // A cool grey sea: blue at least as strong as red, unlike parchment.
+    // A cool gray sea: blue at least as strong as red, unlike parchment.
     assert_eq!(background.water, Color::rgb(0xc5, 0xc7, 0xc4));
     let texture = &background.texture;
     assert_eq!(texture.style, BackgroundStyle::Clouds);

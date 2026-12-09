@@ -240,7 +240,7 @@ fn rail_tile_rect(slot: egui::Rect) -> egui::Rect {
     )
 }
 
-/// A rail slot: the tile (gold when active, grey on hover) with the icon on it, and the caption
+/// A rail slot: the tile (gold when active, gray on hover) with the icon on it, and the caption
 /// below the tile.
 fn paint_rail_slot(ui: &egui::Ui, slot: egui::Rect, icon: Icon, caption: &str, state: RailState) {
     let palette = theme::palette(ui.ctx());

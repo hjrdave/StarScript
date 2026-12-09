@@ -585,7 +585,7 @@ pub fn placeholder() -> Sprite {
                 || y < PLACEHOLDER_BORDER
                 || x >= width - PLACEHOLDER_BORDER
                 || y >= height - PLACEHOLDER_BORDER;
-            // Premultiplied: a translucent grey fill inside an opaque dark border.
+            // Premultiplied: a translucent gray fill inside an opaque dark border.
             let pixel = if edge {
                 [90, 90, 90, 255]
             } else {

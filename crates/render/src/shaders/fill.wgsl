@@ -139,7 +139,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     var color = in.color;
 
     if (layer >= 0) {
-        // Mid-grey leaves the fill as it is, lighter and darker parts of the image lighten and
+        // Mid-gray leaves the fill as it is, lighter and darker parts of the image lighten and
         // darken it, and a colored image tints it. The image is not a replacement for the
         // color: `amount` only says how far the fill moves towards the image's effect. The
         // gradient is explicit because this branch is not uniform across a quad, and it makes
