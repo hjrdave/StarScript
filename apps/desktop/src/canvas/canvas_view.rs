@@ -143,10 +143,11 @@ pub(crate) fn step_export(
     ))
 }
 
-/// The selection's box for the handles: only under the Select tool and outside node editing.
-/// The selection itself survives other tools; it just isn't painted.
+/// The selection's box for the handles: only under the Select tool (or the Land Brush's Select
+/// mode) and outside node editing. The selection itself survives other tools; it just isn't
+/// painted.
 fn handles_bounds(editor: &mut Editor) -> Option<Bounds> {
-    if editor.active_tool != tools::ToolId::Select || editor.node_edit().is_some() {
+    if !editor.selects() || editor.node_edit().is_some() {
         return None;
     }
     Bounds::of_selection(editor)

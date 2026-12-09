@@ -49,6 +49,7 @@ pub(crate) fn tool_header(editor: &Editor, alt: bool) -> ToolHeader {
     let erasing = alt != editor.erase_default;
     let chip = match tool {
         ToolId::LandBrush => Some(match (editor.draw_mode, erasing) {
+            (DrawMode::Select, _) => ("Select", false),
             (DrawMode::Brush, false) => ("Paint", false),
             (DrawMode::Lasso, false) => ("Paint Lasso", false),
             (DrawMode::Brush, true) => ("Erase", true),
@@ -168,7 +169,9 @@ pub(crate) fn tool_sections(ui: &mut egui::Ui, editor: &mut Editor, alt: bool) {
                     size(ui, editor, erase);
                     sculpt(ui, editor, erase);
                 });
-            } else if !(land && editor.land_mode() == LandMode::PaintLasso) {
+            } else if !(land
+                && matches!(editor.land_mode(), LandMode::PaintLasso | LandMode::Select))
+            {
                 prop_widgets::section(ui, header("brush", "Brush"), |ui| {
                     size(ui, editor, erase);
                     if land {
@@ -213,11 +216,14 @@ fn size(ui: &mut egui::Ui, editor: &mut Editor, erase: bool) {
     prop_widgets::slider(ui, editor.brush_size_mut(tool, erase), &spec);
 }
 
-/// The Land Brush's mode as five evenly spaced icon buttons (Paint, Paint Lasso, Erase, Raise,
-/// Lower), or the Lake Brush's as two (Paint, Erase), with the hint for getting the other mode.
+/// The Land Brush's mode as six evenly spaced icon buttons (Select, a divider, then Paint,
+/// Paint Lasso, Erase, Raise, Lower), or the Lake Brush's as two (Paint, Erase), with a hint:
+/// what Select does, or how to get the other mode.
 fn mode_control(ui: &mut egui::Ui, editor: &mut Editor, land: bool) {
     ui.add_space(theme::SPACING[2]);
-    let hint = if land && editor.sculpting() {
+    let hint = if land && editor.land_mode() == LandMode::Select {
+        "Drag the box to move this Landmass, or a handle to resize it.".to_string()
+    } else if land && editor.sculpting() {
         format!(
             "Hold {} to switch between Raise and Lower.",
             tools::ERASE_MODIFIER
@@ -228,7 +234,8 @@ fn mode_control(ui: &mut egui::Ui, editor: &mut Editor, land: bool) {
     ui.horizontal(|ui| {
         ui.add_space(theme::SPACING[3]);
         if land {
-            const MODES: [LandMode; 5] = [
+            const MODES: [LandMode; 6] = [
+                LandMode::Select,
                 LandMode::Paint,
                 LandMode::PaintLasso,
                 LandMode::Erase,
@@ -236,6 +243,7 @@ fn mode_control(ui: &mut egui::Ui, editor: &mut Editor, land: bool) {
                 LandMode::Lower,
             ];
             let options = [
+                (Icon::Select, "Select", false),
                 (Icon::Paint, "Paint", false),
                 (Icon::Lasso, "Paint Lasso", false),
                 (Icon::Eraser, "Erase", true),
@@ -246,7 +254,8 @@ fn mode_control(ui: &mut egui::Ui, editor: &mut Editor, land: bool) {
                 .iter()
                 .position(|&mode| mode == editor.land_mode())
                 .unwrap_or(0);
-            if let Some(index) = prop_widgets::mode_buttons(ui, &options, selected) {
+            // A divider sets Select apart from the modes that paint.
+            if let Some(index) = prop_widgets::mode_buttons_split(ui, &options, selected, Some(1)) {
                 editor.set_land_mode(MODES[index]);
             }
         } else {
