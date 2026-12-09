@@ -37,9 +37,16 @@ const LOWER_REACH: f64 = 1.3;
 /// land, for Lower), in brush radii, at any Strength. It sets how deep the field goes: open sea
 /// and land further than that from a coast count as that far, which is just less than one dab
 /// reaches at its centre. Each later click samples the coast the last one left, so it moves
-/// that coast by up to its whole reach (ADR 0024, issue #975). Big enough to outlast
-/// [`MIN_CELLS`].
+/// that coast by up to its whole reach (ADR 0024, issue #975). Zoomed far out, where the grid
+/// is coarse, the speck is never under [`SPECK_CELLS`] grid cells, so it outlasts [`MIN_CELLS`].
 const SPECK_RADIUS: f64 = 0.12;
+
+/// The least radius of a click's speck, in grid cells: big enough that its area clears
+/// [`MIN_CELLS`] at any zoom.
+const SPECK_CELLS: f64 = 1.5;
+
+/// The most radius of a click's speck, in brush radii, however coarse the grid is.
+const SPECK_MAX: f64 = 0.5;
 
 /// The field's grid spacing, in brush radii (but never under a screen pixel).
 const GRID_SPACING: f64 = 1.0 / 16.0;
@@ -116,7 +123,7 @@ pub struct Sculpt {
     /// How far one dab moves a coast at its centre, in Canvas units.
     reach: f64,
     /// The field's cap, in Canvas units: just under a dab's peak, so a click on open water
-    /// makes a speck of [`SPECK_RADIUS`].
+    /// makes a speck of [`SPECK_RADIUS`] (or of [`SPECK_CELLS`] grid cells, zoomed far out).
     depth: f64,
     /// The Landmasses whose Coastlines make the field.
     scope: Vec<Id>,
@@ -171,7 +178,10 @@ impl Sculpt {
         let shift = tolerance * 0.5 + spacing * (0.25 + FIELD_SIMPLIFY);
         // The dab's peak, less the shift, is where the field must start for the dab to just
         // clear the level at the speck's edge.
-        let depth = ((shift + reach) * falloff(SPECK_RADIUS * SPECK_RADIUS) - shift).max(0.0);
+        let speck = SPECK_RADIUS
+            .max(SPECK_CELLS * spacing / radius)
+            .min(SPECK_MAX);
+        let depth = ((shift + reach) * falloff(speck * speck) - shift).max(0.0);
         Self {
             brush: SculptBrush { radius, ..brush },
             spacing,
@@ -332,7 +342,7 @@ impl Sculpt {
         // for Lower as for Raise, so a Lower drag mirrors a Raise one.
         let scatters = !self.dabs.is_empty();
         if !scatters {
-            self.scatter_seed = self.scatter_seed_at(seed, (i0, i1), (j0, j1));
+            self.scatter_seed = self.scatter_seed_at(seed, centre, (i0, i1), (j0, j1));
         }
         let scatter_seed = self.scatter_seed;
         let size = if scatters && lower {
@@ -388,16 +398,36 @@ impl Sculpt {
         }
     }
 
-    /// The seed of this stroke's scatter: `seed` mixed with the field the stroke starts on,
-    /// from samples `i0` to `i1` and `j0` to `j1`. The same stroke on the same Map scatters the
-    /// same way, and a pass over land an earlier pass left scatters anew, so passes fill in
-    /// one another's gaps.
-    fn scatter_seed_at(&self, seed: u32, (i0, i1): (i64, i64), (j0, j1): (i64, i64)) -> u32 {
-        let mut hash = u64::from(seed);
+    /// The seed of this stroke's scatter: `seed` mixed with where the stroke starts (its first
+    /// dab's `centre`, to the nearest sample), the field it starts on (samples `i0` to `i1` and
+    /// `j0` to `j1`) and the Coastlines near it that the field measures from. The same stroke on
+    /// the same Map scatters the same way, and a pass that starts somewhere else, or after an
+    /// earlier pass changed the coast near it, scatters anew, so passes fill in one another's
+    /// gaps even where they start on open water or deep land, where the field is flat.
+    fn scatter_seed_at(
+        &self,
+        seed: u32,
+        centre: Point,
+        (i0, i1): (i64, i64),
+        (j0, j1): (i64, i64),
+    ) -> u32 {
+        let h = self.spacing;
+        let mut hash = mix(u64::from(seed));
+        for c in centre {
+            hash = mix(hash ^ ((c / h).round() as i64 as u64));
+        }
         for j in j0..=j1 {
             for i in i0..=i1 {
                 if let Some(tile) = self.tiles.get(&(tile_of(i), tile_of(j))) {
                     hash = mix(hash ^ tile.field[index_in(i, j)].to_bits());
+                }
+            }
+        }
+        // In scope order, not the map's, so the hash is the same every time.
+        for id in &self.scope {
+            for &(a, b) in self.edges.get(id).into_iter().flatten() {
+                for c in [a[0], a[1], b[0], b[1]] {
+                    hash = mix(hash ^ c.to_bits());
                 }
             }
         }

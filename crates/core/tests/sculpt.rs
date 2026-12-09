@@ -351,6 +351,87 @@ fn raise_passes_in_separate_strokes_fill_in_the_scatter() {
     );
 }
 
+/// Two passes over the overlap of `[400, 500]`→`[600, 500]` and `[300, 500]`→`[600, 500]`,
+/// each alone and one after the other, each starting where the field is flat (open water, or
+/// deep land for Lower): the samples in the overlap they change, as (first alone, second
+/// alone, both, changed by the second alone but not the first).
+fn passes_from_flat_starts(outlines: &[MultiPolygon], lower: bool) -> (usize, usize, usize, usize) {
+    let paths = [
+        [[400.0, 500.0], [600.0, 500.0]],
+        [[300.0, 500.0], [600.0, 500.0]],
+    ];
+    let changed = |strokes: &[usize]| {
+        let mut world = World::new(outlines.to_vec());
+        for &k in strokes {
+            assert!(world.stroke(brush(lower, 0.0), &paths[k]));
+        }
+        let (grid, _) = land_grid(&world, [460.0, 440.0], [640.0, 560.0], 2.0);
+        grid.into_iter()
+            .map(|on| on != lower)
+            .collect::<Vec<bool>>()
+    };
+    let (first, second, both) = (changed(&[0]), changed(&[1]), changed(&[0, 1]));
+    let count = |grid: &[bool]| grid.iter().filter(|&&on| on).count();
+    let new = first
+        .iter()
+        .zip(&second)
+        .filter(|&(&a, &b)| b && !a)
+        .count();
+    (count(&first), count(&second), count(&both), new)
+}
+
+#[test]
+fn raise_passes_starting_in_different_places_on_open_water_scatter_differently() {
+    let (first, second, both, new) = passes_from_flat_starts(&[], false);
+    assert!(first > 0 && second > 0, "{first} {second}");
+    // The second pass lays islets where the first left gaps, not in the same places.
+    assert!(new * 4 > second, "{new} of {second}");
+    assert!(
+        both as f64 > 1.2 * first.max(second) as f64,
+        "{first} {second} {both}"
+    );
+}
+
+#[test]
+fn lower_passes_starting_in_different_places_deep_in_land_scatter_differently() {
+    let land = [MultiPolygon(vec![rect([100.0, 100.0], [900.0, 900.0])])];
+    let (first, second, both, new) = passes_from_flat_starts(&land, true);
+    assert!(first > 0 && second > 0, "{first} {second}");
+    assert!(new * 4 > second, "{new} of {second}");
+    assert!(
+        both as f64 > 1.2 * first.max(second) as f64,
+        "{first} {second} {both}"
+    );
+}
+
+#[test]
+fn a_raise_click_zoomed_far_out_still_makes_an_islet() {
+    let world = World::new(Vec::new());
+    let mut cache = RoughnessCache::new();
+    let brush = SculptBrush {
+        radius: 64.0,
+        ..brush(false, 0.0)
+    };
+    // Eight Canvas units to a pixel: the grid is an eighth of the radius, not a sixteenth.
+    match sculpt_command(
+        &world.map,
+        &mut cache,
+        &[],
+        Some(world.group),
+        brush,
+        8.0,
+        &[[500.0, 500.0]],
+        Id::new(),
+    ) {
+        Some(Command::CreateLandmass { geometry, .. }) => {
+            assert_eq!(geometry.0.len(), 1);
+            assert!(geometry.contains([500.0, 500.0]));
+            assert!(geometry.bounds().unwrap().width() < 64.0, "{geometry:?}");
+        }
+        other => panic!("a click makes a Landmass at any zoom: {other:?}"),
+    }
+}
+
 #[test]
 fn one_lower_pass_over_land_leaves_pits_not_an_erased_channel() {
     let mut world = World::new(vec![MultiPolygon(vec![rect(
@@ -374,7 +455,7 @@ fn one_lower_pass_over_land_leaves_pits_not_an_erased_channel() {
 }
 
 #[test]
-fn one_pass_across_a_narrow_channel_bridges_it_with_a_neck_narrower_than_the_brush() {
+fn a_few_passes_across_a_narrow_channel_bridge_it_with_a_neck_narrower_than_the_brush() {
     // One Landmass in two parts, with a channel 20 wide between them.
     let land = MultiPolygon(vec![
         rect([100.0, 100.0], [400.0, 900.0]),
@@ -382,10 +463,24 @@ fn one_pass_across_a_narrow_channel_bridges_it_with_a_neck_narrower_than_the_bru
     ]);
     let mut world = World::new(vec![land]);
     let id = world.land[0];
-    let stroke = [[330.0, 500.0], [490.0, 500.0]];
-    assert!(world.stroke(brush(false, 0.0), &stroke));
+    // Each pass scatters, so it takes a few to be sure of a bridge.
+    let (a, b) = ([330.0, 500.0], [490.0, 500.0]);
+    for pass in 0..4 {
+        let stroke = if pass % 2 == 0 { [a, b] } else { [b, a] };
+        assert!(world.stroke(brush(false, 0.0), &stroke));
+    }
     let after = world.outline(id);
-    assert_eq!(after.0.len(), 1, "the parts are joined");
+    let part_at = |p: Point| {
+        after
+            .0
+            .iter()
+            .position(|part| MultiPolygon(vec![part.clone()]).contains(p))
+    };
+    let west = part_at([200.0, 500.0]);
+    assert!(
+        west.is_some() && west == part_at([800.0, 500.0]),
+        "the parts are joined"
+    );
     // The neck, down the middle of the channel.
     let neck = (0..=160)
         .map(|k| [410.0, 420.0 + f64::from(k)])
@@ -459,15 +554,23 @@ fn raise_across_a_coast_moves_it_outward_only_inside_the_brush() {
 }
 
 #[test]
-fn a_few_passes_of_lower_across_a_landmass_narrower_than_the_brush_split_it_in_two() {
+fn a_few_strokes_of_lower_across_a_landmass_narrower_than_the_brush_split_it_in_two() {
     // A strip 60 tall, under the brush's 80: its middle is 30 from the coast.
     let mut world = World::new(vec![MultiPolygon(vec![rect(
         [100.0, 400.0],
         [900.0, 460.0],
     )])]);
     let id = world.land[0];
+    // Each stroke scatters its pits, so it takes a few to be sure of a cut.
     let (a, b) = ([500.0, 330.0], [500.0, 530.0]);
-    assert!(world.stroke(brush(true, 0.0), &scrub(a, b, 4)));
+    for stroke in 0..3 {
+        let path = if stroke % 2 == 0 {
+            scrub(a, b, 4)
+        } else {
+            scrub(b, a, 4)
+        };
+        assert!(world.stroke(brush(true, 0.0), &path));
+    }
     let after = world.outline(id);
     assert!(!after.contains([500.0, 430.0]));
     // The two ends are separate parts now; specks of land may be left in the cut.

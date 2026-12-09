@@ -101,7 +101,7 @@ How fine the Lake Brush's variation goes, from 1 to 3: higher values add smaller
 _Avoid_: Octaves, complexity
 
 **Raise**:
-A Land Brush mode that builds land up a little at a time with a soft brush, most at the brush's centre and nothing at its edge. A click on water makes a speck of land, and each click on the same spot grows it less than the last, until it stops well inside the brush. A drag scatters islets, and further passes fill in the gaps between them; a pass across a narrow strait bridges it (ADR 0024). Alt switches it to Lower.
+A Land Brush mode that builds land up a little at a time with a soft brush, most at the brush's centre and nothing at its edge. A click on water makes a speck of land, and each click on the same spot grows it less than the last, until it stops well inside the brush. A drag scatters islets, and further passes fill in the gaps between them; a few passes across a narrow strait bridge it (ADR 0024). Alt switches it to Lower.
 _Avoid_: Grow, extrude, height brush
 
 **Lower**:
