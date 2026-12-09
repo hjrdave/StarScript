@@ -396,6 +396,20 @@ fn frame_input(
         editor.leave_node_edit();
     }
     state.drop_held_for_other_tool(editor);
+    if editor.draw_mode == DrawMode::Select {
+        if editor.active_tool == ToolId::LandBrush {
+            // Only the Landmass being painted has a box, whatever else was picked.
+            editor.scope_land_selection();
+        } else {
+            // The Land Brush comes back in the stroke mode, not Select.
+            editor.use_stroke_mode();
+        }
+    }
+    // A move or resize ends when its tool or mode no longer selects (B mid-drag).
+    if state.drag.is_some() && !editor.selects() {
+        state.drag = None;
+        state.cancel_held(editor);
+    }
     if editor.active_tool != ToolId::Canvas {
         state.board_labels.clear();
         editor.select_board(None);
@@ -408,6 +422,9 @@ fn frame_input(
             node_edit::node_edit_tool(editor, view, state, frame)
         }
         ToolId::Select => select::select_tool(editor, view, state, frame),
+        ToolId::LandBrush if editor.draw_mode == DrawMode::Select => {
+            select::landmass_select_tool(editor, view, state, frame)
+        }
         ToolId::LandBrush if editor.draw_mode == DrawMode::Lasso => {
             lasso::lasso_tool(editor, view, state, frame);
             frame.hovered.then_some(egui::CursorIcon::Crosshair)

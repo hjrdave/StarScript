@@ -75,11 +75,15 @@ pub enum DrawMode {
     Lasso,
     /// Builds land up or wears it down a little with each pass (Raise and Lower, ADR 0024).
     Sculpt,
+    /// Doesn't draw: moves and resizes the Landmass being painted, as the Select tool would.
+    Select,
 }
 
 /// What the Land Brush does, as the Properties mode control names it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum LandMode {
+    /// Moves and resizes the Landmass the brush paints into, and nothing else.
+    Select,
     /// Paints a stroke that adds land.
     Paint,
     /// Draws a closed shape that fills with land.
@@ -129,7 +133,7 @@ pub struct Editor {
     pub river_meander: f64,
     node_edit: Option<NodeEdit>,
     /// Whether the Canvas is what's selected, rather than groups or Objects.
-    /// The board selected with the Art board tool: the Canvas or an Art board.
+    /// The board selected with the Artboard tool: the Canvas or an Artboard.
     selected_board: Option<Id>,
     /// Set by a tool while it holds something Escape should drop (a lasso half drawn).
     pub tool_busy: bool,
@@ -204,7 +208,7 @@ fn group_of(library: &starscript_core::asset::PackLibrary, asset: &AssetRef) -> 
         .collect()
 }
 
-/// Node-edit mode: one Landmass or Lake whose stored vertices show as nodes, or one River whose
+/// Node-edit mode: one Lake whose stored vertices show as nodes, or one River whose
 /// path's points do, and the nodes selected among them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NodeEdit {
@@ -264,6 +268,27 @@ impl Editor {
         self.draw_mode == DrawMode::Sculpt
     }
 
+    /// Whether the active tool is the Land Brush in its Select mode.
+    pub fn land_selecting(&self) -> bool {
+        self.active_tool == ToolId::LandBrush && self.draw_mode == DrawMode::Select
+    }
+
+    /// Whether the active tool moves the Selection with a box and handles: the Select tool, or
+    /// the Land Brush in Select mode.
+    pub fn selects(&self) -> bool {
+        self.active_tool == ToolId::Select || self.land_selecting()
+    }
+
+    /// Narrows the Selection to the Landmass the Land Brush paints into, or to nothing when
+    /// there is none. Called while the Land Brush is in Select mode, so only that Landmass has
+    /// a box. Does nothing when the Selection is already that.
+    pub(crate) fn scope_land_selection(&mut self) {
+        let scoped: Vec<Id> = self.land_brush_target().into_iter().collect();
+        if self.selection != scoped {
+            self.select(scoped);
+        }
+    }
+
     /// The brush diameter `tool` uses in the mode that paints (`erase` false) or erases. The
     /// Stamp tools have one size for both.
     pub fn brush_size_of(&self, tool: ToolId, erase: bool) -> f64 {
@@ -309,9 +334,10 @@ impl Editor {
         (self.brush_size, self.stamp_scale, self.scatter) = self.default_stamp_settings();
     }
 
-    /// The Land Brush's mode: the draw mode and the erase default as one of five.
+    /// The Land Brush's mode: the draw mode and the erase default as one of six.
     pub fn land_mode(&self) -> LandMode {
         match (self.draw_mode, self.erase_default) {
+            (DrawMode::Select, _) => LandMode::Select,
             (DrawMode::Lasso, _) => LandMode::PaintLasso,
             (DrawMode::Sculpt, true) => LandMode::Lower,
             (DrawMode::Sculpt, false) => LandMode::Raise,
@@ -322,9 +348,16 @@ impl Editor {
 
     /// Sets the Land Brush's mode. Paint Lasso paints; holding the erase modifier erases with
     /// it. Paint and Erase are remembered for [`Editor::use_stroke_mode`]. In Raise, holding
-    /// the erase modifier lowers, and in Lower it raises.
+    /// the erase modifier lowers, and in Lower it raises. Select narrows the Selection to the
+    /// Landmass the brush paints into ([`Editor::land_brush_target`]), so its box shows at
+    /// once; leaving Select keeps that Landmass selected, so the next stroke still adds to it.
     pub fn set_land_mode(&mut self, mode: LandMode) {
         match mode {
+            LandMode::Select => {
+                self.draw_mode = DrawMode::Select;
+                self.erase_default = false;
+                self.scope_land_selection();
+            }
             LandMode::Paint | LandMode::Erase => {
                 self.draw_mode = DrawMode::Brush;
                 self.erase_default = mode == LandMode::Erase;
@@ -341,9 +374,10 @@ impl Editor {
         }
     }
 
-    /// The Land Brush back in the stroke mode it was last used in (`B` after the lasso).
+    /// The Land Brush back in the stroke mode it was last used in (`B` after the lasso or
+    /// Select).
     pub fn use_stroke_mode(&mut self) {
-        if self.draw_mode == DrawMode::Lasso {
+        if matches!(self.draw_mode, DrawMode::Lasso | DrawMode::Select) {
             self.draw_mode = DrawMode::Brush;
             self.erase_default = self.stroke_erase;
         }
@@ -541,7 +575,7 @@ impl Editor {
         std::mem::take(&mut self.picked_land_brush)
     }
 
-    /// The board selected with the Art board tool: the Canvas or an Art board. A board that
+    /// The board selected with the Artboard tool: the Canvas or an Artboard. A board that
     /// no longer exists (deleted, or undone away) is not selected.
     pub fn selected_board(&self) -> Option<Id> {
         self.selected_board
@@ -556,7 +590,7 @@ impl Editor {
         self.selected_board = id.filter(|&id| self.map.board(id).is_some());
     }
 
-    /// Whether the Canvas itself is selected (by the Art board tool).
+    /// Whether the Canvas itself is selected (by the Artboard tool).
     pub fn canvas_selected(&self) -> bool {
         self.selected_board() == Some(self.map.primary_board())
     }

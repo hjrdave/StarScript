@@ -47,7 +47,7 @@ impl SidebarSection {
         match self {
             Self::Layers => "Layers",
             Self::Map => "Map",
-            Self::Boards => "Art boards",
+            Self::Boards => "Artboards",
             Self::History => "History",
         }
     }
@@ -57,7 +57,7 @@ impl SidebarSection {
         match self {
             Self::Layers => "Layers (⌘⌥1)",
             Self::Map => "Map (⌘⌥6)",
-            Self::Boards => "Art boards (⌘⌥3)",
+            Self::Boards => "Artboards (⌘⌥3)",
             Self::History => "History (⌘⌥5)",
         }
     }

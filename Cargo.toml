@@ -33,7 +33,7 @@ png = "0.18"
 # Frame-stage spans, behind the profiling feature of starscript-render and the app.
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 # Native Open and Save dialogs (NSOpenPanel on macOS, the system dialogs elsewhere).
-rfd = "0.17"
+rfd = "0.18"
 pollster = "1.0"
 proptest = "1.12"
 rstar = "0.14"

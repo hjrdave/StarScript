@@ -145,7 +145,7 @@ impl From<&starscript_core::Background> for Backdrop {
     }
 }
 
-/// A board of the scene besides the Canvas: an Art board's rectangle and background.
+/// A board of the scene besides the Canvas: an Artboard's rectangle and background.
 #[derive(Clone, PartialEq, Debug)]
 pub struct BoardArea {
     /// Size in Canvas units.
@@ -332,7 +332,7 @@ pub struct CanvasScene {
     /// The Canvas's top-left corner in workspace coordinates.
     pub canvas_origin: [f64; 2],
     pub backdrop: Backdrop,
-    /// The Art boards, in the Map's order without the Canvas: [`Placement::Board`] counts
+    /// The Artboards, in the Map's order without the Canvas: [`Placement::Board`] counts
     /// them. Empty for export, which draws the Canvas only.
     pub art_boards: Vec<BoardArea>,
     /// The area around the boards. Editor-only; export never shows it.
@@ -358,7 +358,7 @@ impl CanvasScene {
         }
     }
 
-    /// A scene of every board of `map`: the Canvas and its Art boards, each with its own
+    /// A scene of every board of `map`: the Canvas and its Artboards, each with its own
     /// background. Export uses [`CanvasScene::new`], which has the Canvas only.
     pub fn for_map(map: &starscript_core::Map) -> Self {
         let mut scene = Self::new(map.canvas());
@@ -784,7 +784,7 @@ impl CanvasRenderer {
     }
 
     fn set_backdrop(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, scene: BackdropKey) {
-        // The Canvas first, then the Art boards. Where boards overlap, the later one's water
+        // The Canvas first, then the Artboards. Where boards overlap, the later one's water
         // and ocean show.
         let boards: Vec<BoardArea> = std::iter::once(BoardArea {
             size: scene.canvas_size,
@@ -876,7 +876,7 @@ impl CanvasRenderer {
 /// Keeps Objects that belong to a board inside it by scissoring their draws to the board's
 /// rectangle in target pixels. Objects off the boards draw across the whole target.
 struct Scissor {
-    /// The Canvas, then the Art boards: each rectangle as `[x, y, width, height]` clamped to
+    /// The Canvas, then the Artboards: each rectangle as `[x, y, width, height]` clamped to
     /// the target; `None` when none of it is in view.
     boards: Vec<Option<[u32; 4]>>,
     size: [u32; 2],

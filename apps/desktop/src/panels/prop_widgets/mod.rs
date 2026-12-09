@@ -905,10 +905,24 @@ pub fn mode_buttons(
     options: &[(Icon, &str, bool)],
     selected: usize,
 ) -> Option<usize> {
+    mode_buttons_split(ui, options, selected, None)
+}
+
+/// [`mode_buttons`] with a thin vertical divider before the option at `divider`, setting the
+/// options before it apart (the Land Brush's Select from its painting modes).
+pub fn mode_buttons_split(
+    ui: &mut egui::Ui,
+    options: &[(Icon, &str, bool)],
+    selected: usize,
+    divider: Option<usize>,
+) -> Option<usize> {
     let mut clicked = None;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         for (index, &(icon, name, danger)) in options.iter().enumerate() {
+            if divider == Some(index) {
+                mode_divider(ui);
+            }
             let on = selected == index;
             let kind = egui::Role::RadioButton;
             if mode_button(ui, icon, name, on, danger, kind) && !on {
@@ -917,6 +931,24 @@ pub fn mode_buttons(
         }
     });
     clicked
+}
+
+/// The 1 point rule between groups of mode buttons, a little shorter than a button. It sits
+/// in a gap only 1 point wider than the usual, so the Land Brush's six modes still fit the panel.
+fn mode_divider(ui: &mut egui::Ui) {
+    let palette = theme::palette(ui.ctx());
+    let gap = ui.spacing().item_spacing.x;
+    ui.add_space(-gap / 2.0);
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(1.0, 32.0), Sense::hover());
+    ui.add_space(-gap / 2.0);
+    let x = rect.center().x.round();
+    ui.painter().line_segment(
+        [
+            egui::pos2(x, rect.top() + 4.0),
+            egui::pos2(x, rect.bottom() - 4.0),
+        ],
+        egui::Stroke::new(1.0, palette.border_subtle),
+    );
 }
 
 /// [`mode_buttons`] for settings that are on or off independently (Italic, All caps): each of

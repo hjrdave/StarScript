@@ -3,7 +3,7 @@
 //! What moves is a unit: a selected Object, or the Objects inside a selected Group, together
 //! with everything Linked to them, so a Link set never comes apart. Its box is the one the
 //! selection handles draw. Several units line up on the box around them all; a single unit lines
-//! up on its board, the Canvas or its Art board. A unit with a locked Object, or one pinned to
+//! up on its board, the Canvas or its Artboard. A unit with a locked Object, or one pinned to
 //! the Canvas, stays put.
 
 use super::*;
@@ -177,7 +177,7 @@ impl Editor {
         objects
     }
 
-    /// The box of the board a lone unit lines up on: its Art board, or else the Canvas.
+    /// The box of the board a lone unit lines up on: its Artboard, or else the Canvas.
     fn board_bounds(&self, unit: &Unit) -> Bounds {
         let membership = unit.objects.iter().find_map(|&id| match self.map.node(id) {
             Some(Node::Object(object)) => Some(object.membership),

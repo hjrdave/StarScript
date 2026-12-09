@@ -233,7 +233,7 @@ impl DesktopApp {
     }
 }
 
-/// The sidebar's panel: the section the rail's open icon names (Layers, Map, Art boards, or
+/// The sidebar's panel: the section the rail's open icon names (Layers, Map, Artboards, or
 /// History). It has no controls of its own for closing: the rail's icon does that.
 pub(super) fn layers_panel(ui: &mut egui::Ui, shell: &mut shell::Shell, tab: &mut MapTab) {
     sidebar_section(ui, shell, tab);
@@ -247,8 +247,8 @@ fn sidebar_section(ui: &mut egui::Ui, shell: &mut shell::Shell, tab: &mut MapTab
             tab.properties.map_panel(ui, &mut tab.editor);
         }
         shell::SidebarSection::Boards => {
-            shell::icon_header(ui, icons::Icon::ExportRegion, "Art boards", |ui| {
-                if icons::icon_button(ui, icons::Icon::Add, "New Art Board").clicked()
+            shell::icon_header(ui, icons::Icon::ExportRegion, "Artboards", |ui| {
+                if icons::icon_button(ui, icons::Icon::Add, "New Artboard").clicked()
                     && let Some(board) = tab.editor.new_art_board()
                 {
                     tab.board_list.jump_to(board);

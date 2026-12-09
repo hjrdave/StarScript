@@ -327,12 +327,12 @@ pub enum Command {
         /// The new height, in Canvas units.
         height: u32,
     },
-    /// Creates an Art board with the given id, at `origin`, `width` by `height`, with the
+    /// Creates an Artboard with the given id, at `origin`, `width` by `height`, with the
     /// default background. `index` counts from the first board; omitted, it goes last.
     CreateBoard {
         /// The id the new board gets.
         id: Id,
-        /// Its name; `None` shows as "Art board N".
+        /// Its name; `None` shows as "Artboard N".
         #[serde(default, skip_serializing_if = "Option::is_none")]
         name: Option<String>,
         /// Where its top-left corner sits, in workspace units.
@@ -345,7 +345,7 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         index: Option<usize>,
     },
-    /// Moves and resizes a board (the Canvas or an Art board). No Object changes position or
+    /// Moves and resizes a board (the Canvas or an Artboard). No Object changes position or
     /// membership, even when it ends up entirely outside the board.
     ResizeBoard {
         /// The board to change.
@@ -365,7 +365,7 @@ pub enum Command {
         /// The new name.
         name: Option<String>,
     },
-    /// Replaces the background of a board (the Canvas or an Art board): the water colour and
+    /// Replaces the background of a board (the Canvas or an Artboard): the water colour and
     /// the texture over it. For the Canvas this is [`Command::SetBackground`].
     SetBoardBackground {
         /// The board to change.
@@ -373,7 +373,7 @@ pub enum Command {
         /// The new background.
         background: Background,
     },
-    /// Deletes an Art board. Its Objects are kept and go off-board. The Canvas is refused.
+    /// Deletes an Artboard. Its Objects are kept and go off-board. The Canvas is refused.
     DeleteBoard {
         /// The board to delete.
         id: Id,
@@ -385,7 +385,7 @@ pub enum Command {
         /// The new place among the boards.
         index: usize,
     },
-    /// Makes a board the Canvas. The old Canvas becomes an Art board, and every Object stays on
+    /// Makes a board the Canvas. The old Canvas becomes an Artboard, and every Object stays on
     /// the board it was on.
     SetPrimaryBoard {
         /// The new primary board.
@@ -648,7 +648,7 @@ impl Command {
             Command::Subtract { .. } => "Subtract",
             Command::SplitApart { .. } => "Split Apart",
             Command::ResizeCanvas { .. } => "Resize Canvas",
-            Command::CreateBoard { .. } => "Add Art Board",
+            Command::CreateBoard { .. } => "Add Artboard",
             Command::ResizeBoard { .. } => "Resize Board",
             Command::RenameBoard { .. } => "Rename Board",
             Command::SetBoardBackground { .. } => "Change Board Background",

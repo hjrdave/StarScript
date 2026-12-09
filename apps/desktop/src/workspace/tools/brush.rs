@@ -272,7 +272,8 @@ pub(super) fn paint_brush(
     if !matches!(editor.active_tool, ToolId::LandBrush | ToolId::WaterBrush) {
         return;
     }
-    if super::lassoing(editor) {
+    // The lasso draws its own outline, and Select mode has the selection's box instead.
+    if super::lassoing(editor) || editor.land_selecting() {
         return;
     }
     let palette = crate::theme::palette(painter.ctx());

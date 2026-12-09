@@ -44,7 +44,7 @@ pub enum Command {
     ZoomOut,
     ZoomFit,
     ZoomSelection,
-    /// Frames the selected board (the Canvas or an Art board).
+    /// Frames the selected board (the Canvas or an Artboard).
     ZoomBoard,
     /// Frames every board.
     ZoomAll,
@@ -53,7 +53,7 @@ pub enum Command {
     ToggleProperties,
     /// Shows the Map section in the left sidebar.
     ShowMap,
-    /// Shows the Art boards section in the left sidebar.
+    /// Shows the Artboards section in the left sidebar.
     ShowBoards,
     /// Shows the Assets section in the left sidebar.
     ShowAssets,
@@ -64,7 +64,7 @@ pub enum Command {
     /// ⌘`n` for `n` in 2 to 9.
     Tab(u8),
     LabelStyles,
-    /// Adds an Art board the size of the Canvas, beside the other boards.
+    /// Adds an Artboard the size of the Canvas, beside the other boards.
     NewArtBoard,
     EmbedAssets,
     UpdateFromPacks,
@@ -279,9 +279,9 @@ pub struct State {
     pub redo_label: Option<String>,
     pub can_redo: bool,
     pub has_selection: bool,
-    /// A board is selected with the Art board tool.
+    /// A board is selected with the Artboard tool.
     pub board_selected: bool,
-    /// The Map has Art boards besides the Canvas.
+    /// The Map has Artboards besides the Canvas.
     pub multiple_boards: bool,
     /// Copy or Cut has taken something Paste can put back.
     pub can_paste: bool,
@@ -478,7 +478,7 @@ pub fn menus(state: &State) -> Vec<Menu> {
     use Entry::Separator;
     let map = state.has_map;
     let file = file_entries(state);
-    // Delete and Duplicate act on the Selection, or on the board the Art board tool selected.
+    // Delete and Duplicate act on the Selection, or on the board the Artboard tool selected.
     let acts = map && (state.has_selection || state.board_selected);
     let mut edit = vec![
         item(
@@ -523,14 +523,14 @@ pub fn menus(state: &State) -> Vec<Menu> {
             "Zoom to Selection",
             map && state.has_selection,
         ),
-        item(ZoomBoard, "Zoom to Art Board", map && state.board_selected),
+        item(ZoomBoard, "Zoom to Artboard", map && state.board_selected),
         item(ZoomAll, "Zoom to All Boards", map && state.multiple_boards),
         item(ActualSize, "Actual Size", map),
         Separator,
         item(ToggleLayers, "Toggle Layers", map),
         item(ToggleProperties, "Toggle Properties", map),
         item(ShowMap, "Map", map),
-        item(ShowBoards, "Art Boards", map && state.multiple_boards),
+        item(ShowBoards, "Artboards", map && state.multiple_boards),
         item(ShowAssets, "Assets", map),
         item(ShowHistory, "History", map),
         item(HidePanels, "Hide Panels", map),
@@ -565,7 +565,7 @@ pub fn menus(state: &State) -> Vec<Menu> {
             entries: vec![
                 item(LabelStyles, "Label Styles…", map),
                 Separator,
-                item(NewArtBoard, "New Art Board", map),
+                item(NewArtBoard, "New Artboard", map),
                 Separator,
                 item(EmbedAssets, "Embed Assets", map),
                 item(UpdateFromPacks, "Update from Packs", map),
@@ -796,7 +796,7 @@ mod tests {
             titles,
             [
                 "Label Styles…",
-                "New Art Board",
+                "New Artboard",
                 "Embed Assets",
                 "Update from Packs"
             ]

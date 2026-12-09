@@ -1,4 +1,4 @@
-//! The list in the Art boards section of the left sidebar: the Canvas and the Art boards in the
+//! The list in the Artboards section of the left sidebar: the Canvas and the Artboards in the
 //! order they draw, with a menu of actions on each row. The settings of the selected row are
 //! under it (`PropertiesPanel::boards_panel`). Every edit is a Command, so one Undo step.
 
@@ -27,7 +27,7 @@ enum RowAction {
 
 #[derive(Default)]
 pub(crate) struct BoardList {
-    /// The Art board whose name is being typed, and the text so far.
+    /// The Artboard whose name is being typed, and the text so far.
     renaming: Option<(Id, String)>,
     /// A board was clicked or made: the window frames it.
     jump: Option<Id>,
@@ -51,7 +51,7 @@ impl BoardList {
         std::mem::take(&mut self.requests)
     }
 
-    /// The rows: the Canvas, then the Art boards. The selected row has the gold fill and the
+    /// The rows: the Canvas, then the Artboards. The selected row has the gold fill and the
     /// size shows at the right while the panel is wide enough. With no board selected the
     /// Canvas counts as the selected row.
     pub(crate) fn show(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
@@ -137,7 +137,7 @@ impl BoardList {
     }
 }
 
-/// One row: the Art board icon, the name and, when `show_size`, the size at the right. Named
+/// One row: the Artboard icon, the name and, when `show_size`, the size at the right. Named
 /// after the board for assistive tools.
 fn board_row(
     ui: &mut egui::Ui,

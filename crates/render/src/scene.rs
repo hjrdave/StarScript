@@ -1465,7 +1465,7 @@ fn mark_object(map: &Map, id: Id, placement: Placement, groups: &mut [VectorGrou
     }
 }
 
-/// Where the Object `id` is drawn: the board that clips it, or none. Art boards are counted
+/// Where the Object `id` is drawn: the board that clips it, or none. Artboards are counted
 /// in the Map's order without the Canvas, as [`CanvasScene::for_map`](crate::CanvasScene::for_map) lists them.
 fn placement_of(map: &Map, id: Id) -> Placement {
     match map.node(id) {
