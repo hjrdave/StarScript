@@ -260,10 +260,9 @@ pub struct MapDefaults {
     /// [`ShoreStyle::landmass_gradient`], the default it was drawn with.
     #[serde(default = "ShoreStyle::landmass_gradient")]
     pub shore: ShoreStyle,
-    /// The Shore style of every Lake without its own. New Maps start with
-    /// [`ShoreStyle::lake_default`]; a file saved without one reads with
-    /// [`ShoreStyle::lake_deep`], the default it was drawn with.
-    #[serde(default = "ShoreStyle::lake_deep")]
+    /// The Shore style of every Lake without its own: [`ShoreStyle::lake_default`] in new Maps
+    /// and in files saved without one.
+    #[serde(default = "ShoreStyle::lake_default")]
     pub lake_shore: ShoreStyle,
     /// The Label styles Labels refer to. Files saved before they existed get the default one.
     #[serde(default)]

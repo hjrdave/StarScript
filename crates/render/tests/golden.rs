@@ -544,7 +544,7 @@ fn rivers() -> Map {
         &mut map,
         Command::SetDefaultShore {
             kind: ShoreKind::Lake,
-            shore: ShoreStyle::lake_deep(),
+            shore: deep_lake(),
         },
     );
     // Each path runs on into the water, and is cut at the shore as the River tool does; one
@@ -735,7 +735,7 @@ fn redraw_after_a_gesture_is_fully_rendered() {
     for (kind, shore) in [
         (ShoreKind::Landmass, ShoreStyle::landmass_gradient()),
         // The Lake look this scene was drawn with, before the flat Lake look (issue 947).
-        (ShoreKind::Lake, ShoreStyle::lake_deep()),
+        (ShoreKind::Lake, deep_lake()),
     ] {
         map.execute(&Command::SetDefaultShore { kind, shore })
             .expect("a valid Shore style");
@@ -795,6 +795,25 @@ fn rough_coastlines() {
     assert_ne!(image.pixels, smooth.pixels, "Roughness changes the coast");
     if let Gpu::Software(_) = gpu {
         assert_matches_golden("rough_coastlines", &image);
+    }
+}
+
+/// The Deep Lake look, dropped as a preset in issue 970: an outline and a wide, pale
+/// shallow-water shading, so over `Lake::DEEP_FILL` a Lake is light at its shore.
+fn deep_lake() -> ShoreStyle {
+    ShoreStyle {
+        outline: ShoreOutline {
+            width: 1.0,
+            color: Color::rgb(0x3a, 0x6a, 0x8a),
+        },
+        shading: ShoreShading {
+            width: 24.0,
+            color: Color::rgba(0xa8, 0xd8, 0xea, 0xb0),
+            falloff: 0.0,
+            bands: 0,
+        },
+        glow: ShoreGlow::default(),
+        ..ShoreStyle::lake_default()
     }
 }
 

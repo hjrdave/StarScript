@@ -83,6 +83,7 @@ fn land_painted_into_a_new_map_follows_the_default_land_color() {
 
 #[test]
 fn templates_with_the_deep_lake_shore_keep_its_deep_lake_fill() {
+    // The deep Lake shore is no longer a preset (issue 970), so it reads as a custom look.
     let (templates, problems) = MapTemplate::load_all();
     assert!(problems.is_empty(), "{problems:?}");
     for id in ["flat-color", "still-waters"] {
@@ -91,7 +92,7 @@ fn templates_with_the_deep_lake_shore_keep_its_deep_lake_fill() {
         assert_eq!(map.defaults().lake_fill, Lake::DEEP_FILL, "{id}");
         assert_eq!(
             map.defaults().lake_shore.preset_name(ShoreKind::Lake),
-            Some("Deep"),
+            None,
             "{id}"
         );
     }

@@ -78,9 +78,9 @@ fn an_edit_after_a_pick_offers_the_preset_back() {
 fn the_name_is_left_out_of_the_json_until_a_preset_is_picked() {
     let json = serde_json::to_value(ShoreStyle::landmass_waves()).unwrap();
     assert!(json.get("preset").is_none());
-    let picked = ShoreStyle::picked(ShoreKind::Lake, "Default").unwrap();
+    let picked = ShoreStyle::picked(ShoreKind::Lake, "Classic").unwrap();
     let json = serde_json::to_value(&picked).unwrap();
-    assert_eq!(json["preset"], "Default");
+    assert_eq!(json["preset"], "Classic");
 
     // A style written before the field existed reads with none.
     let mut old = json;
@@ -122,7 +122,7 @@ fn the_last_preset_survives_save_and_open_on_a_landmass_and_the_defaults() {
         shore: Some(own.clone()),
     })
     .unwrap();
-    let lake = ShoreStyle::picked(ShoreKind::Lake, "Default").unwrap();
+    let lake = ShoreStyle::picked(ShoreKind::Lake, "Classic").unwrap();
     map.execute(&Command::SetDefaultShore {
         kind: ShoreKind::Lake,
         shore: lake.clone(),

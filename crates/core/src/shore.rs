@@ -344,16 +344,20 @@ impl ShoreStyle {
         }
     }
 
-    /// The Map-wide default for Lakes in new Maps (issue 947), after Wonderdraft's flat lakes
-    /// over the pale [`Lake::DEFAULT_FILL`](crate::Lake::DEFAULT_FILL): a thin gray-green
-    /// outline, a narrow dark shade just inside it that softens the edge, and a soft brown
-    /// shadow on the land around the Lake. No ripples.
+    /// The Map-wide default for Lakes, and the "Classic" Lake preset (issue 947), after
+    /// Wonderdraft's flat lakes over the pale [`Lake::DEFAULT_FILL`](crate::Lake::DEFAULT_FILL):
+    /// a thin gray-green outline, a narrow dark shade just inside it that softens the edge, and
+    /// a soft brown shadow on the land around the Lake. No ripples.
     pub fn lake_default() -> Self {
         Self {
             outline: ShoreOutline {
                 // One decimal, as the panel shows it, so editing it loses nothing.
                 width: 1.1,
                 color: Color::rgb(0x68, 0x7a, 0x74),
+            },
+            ripples: ShoreRipples {
+                count: 0,
+                ..Self::landmass_waves().ripples
             },
             shading: ShoreShading {
                 width: 2.5,
@@ -366,50 +370,10 @@ impl ShoreStyle {
                 color: Color::rgba(0x96, 0x70, 0x46, 0x6b),
                 falloff: 0.8,
             },
-            ..Self::lake_deep()
-        }
-    }
-
-    /// The "Deep" preset, the Lake default from issue 753 until issue 947: an outline and a
-    /// wide, pale shallow-water shading that fades inward, so over the deeper
-    /// [`Lake::DEEP_FILL`](crate::Lake::DEEP_FILL) a Lake is light at its shore and darker
-    /// toward its middle. No ripples. A file saved without a Lake default reads with it, so it
-    /// looks as it did.
-    pub fn lake_deep() -> Self {
-        Self {
-            outline: ShoreOutline {
-                width: 1.0,
-                color: Color::rgb(0x3a, 0x6a, 0x8a),
-            },
-            ripples: ShoreRipples {
-                count: 0,
-                ..Self::landmass_waves().ripples
-            },
-            shading: ShoreShading {
-                width: 24.0,
-                color: Color::rgba(0xa8, 0xd8, 0xea, 0xb0),
-                falloff: 0.0,
-                bands: 0,
-            },
-            glow: ShoreGlow::default(),
             lines: ShoreLines::default(),
             waves: ShoreWaves::default(),
             preset: None,
             extra: Extra::new(),
-        }
-    }
-
-    /// The Lake default before issue 753: an outline and a thin dark shading at the shore.
-    /// Maps saved with it keep it as their Lake default, and it still reads as a preset.
-    pub fn lake_classic() -> Self {
-        Self {
-            shading: ShoreShading {
-                width: 8.0,
-                color: Color::rgba(0x2a, 0x5a, 0x7a, 0x60),
-                falloff: 0.0,
-                bands: 0,
-            },
-            ..Self::lake_deep()
         }
     }
 
@@ -492,11 +456,7 @@ impl ShoreStyle {
     pub fn presets(kind: ShoreKind) -> Vec<(&'static str, Self)> {
         match kind {
             ShoreKind::Landmass => vec![(WAVES, Self::landmass_waves()), (INKED, Self::inked())],
-            ShoreKind::Lake => vec![
-                ("Default", Self::lake_default()),
-                ("Deep", Self::lake_deep()),
-                ("Classic", Self::lake_classic()),
-            ],
+            ShoreKind::Lake => vec![(LAKE_CLASSIC, Self::lake_default())],
         }
     }
 
@@ -516,15 +476,10 @@ impl ShoreStyle {
     }
 
     /// The name of the preset last picked for this style, under the name `kind` gives it
-    /// now: a Landmass style saved with "Classic" gives "Waves", and a Lake style saved with
-    /// "Default" that looks like Deep gives "Deep", since that was the Lake default until issue
-    /// 947. It may name a preset that is no longer offered.
+    /// now: a Landmass style saved with "Classic" gives "Waves". It may name a preset that is
+    /// no longer offered.
     pub fn last_preset(&self, kind: ShoreKind) -> Option<&str> {
-        let name = current_name(kind, self.preset.as_deref()?);
-        if kind == ShoreKind::Lake && name == "Default" && self.same_look(&Self::lake_deep()) {
-            return Some("Deep");
-        }
-        Some(name)
+        Some(current_name(kind, self.preset.as_deref()?))
     }
 
     /// The preset for `kind` called `name`, or once called it, with `preset` set to its name:
@@ -615,6 +570,9 @@ const WAVES: &str = "Waves";
 
 /// The Landmass preset with dark hatching, the default for new Maps.
 const INKED: &str = "Inked";
+
+/// The only Lake preset, [`ShoreStyle::lake_default`] (issue 970).
+const LAKE_CLASSIC: &str = "Classic";
 
 /// The name the preset for `kind` once called `name` has now: the Landmass "Classic" became
 /// "Waves" in issue 916. Any other name is its own.

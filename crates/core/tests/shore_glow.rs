@@ -46,12 +46,7 @@ fn shore_json(style: &ShoreStyle) -> serde_json::Value {
 
 #[test]
 fn the_existing_styles_have_neither_glow_nor_lines() {
-    for style in [
-        ShoreStyle::landmass_waves(),
-        ShoreStyle::lake_deep(),
-        ShoreStyle::lake_classic(),
-        ShoreStyle::plain(),
-    ] {
+    for style in [ShoreStyle::landmass_waves(), ShoreStyle::plain()] {
         assert_eq!(style.glow.width, 0.0);
         assert_eq!(style.lines.length, 0.0);
     }
@@ -258,7 +253,7 @@ fn a_landmass_style_saved_as_classic_reads_as_waves() {
     assert_eq!(saved.preset_name(kind), None);
     assert_eq!(saved.changed_from_preset(kind), Some(picked));
     // A Lake's "Classic" keeps its name.
-    let mut lake = ShoreStyle::lake_classic();
+    let mut lake = ShoreStyle::lake_default();
     lake.preset = Some("Classic".into());
     assert_eq!(lake.last_preset(ShoreKind::Lake), Some("Classic"));
     assert_eq!(lake.preset_name(ShoreKind::Lake), Some("Classic"));

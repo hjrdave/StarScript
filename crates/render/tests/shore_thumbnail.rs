@@ -138,7 +138,7 @@ fn a_lake_thumbnail_is_land_around_water() {
     };
     let capabilities = GpuCapabilities::query(&gpu.adapter, &gpu.device);
     let mut thumbnailer = ShoreThumbnailer::new(&gpu.device, capabilities);
-    let image = render(&mut thumbnailer, &gpu, ShoreKind::Lake, "Default");
+    let image = render(&mut thumbnailer, &gpu, ShoreKind::Lake, "Classic");
     let at = |x: u32, y: u32| {
         let i = ((y * image.width + x) * 4) as usize;
         [image.pixels[i], image.pixels[i + 1], image.pixels[i + 2]]
