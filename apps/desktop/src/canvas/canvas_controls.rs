@@ -18,12 +18,17 @@ pub(crate) enum BannerAction {
     Done,
 }
 
-/// Where the zoom control's bottom-right corner sits: on the tool dock's bottom line.
+/// Where the zoom control's bottom-right corner sits.
 fn zoom_control_anchor(canvas: egui::Rect) -> egui::Pos2 {
     egui::pos2(
         canvas.right() - EDGE_GAP,
-        canvas.bottom() - theme::metrics::TOOL_DOCK_BOTTOM_OFFSET,
+        canvas.bottom() - theme::metrics::ZOOM_BAR_BOTTOM_OFFSET,
     )
+}
+
+/// The Y of the zoom control's horizontal centre line, which the tool dock is centred on.
+pub(crate) fn zoom_control_centre_y(canvas: egui::Rect) -> f32 {
+    zoom_control_anchor(canvas).y - theme::metrics::ZOOM_BAR_HEIGHT / 2.0
 }
 
 /// Width of the `−` and `+` sections, in points.
@@ -237,9 +242,21 @@ mod tests {
     }
 
     #[test]
-    fn zoom_control_bottom_matches_tool_dock_bottom() {
+    fn zoom_control_stays_on_its_bottom_line() {
         let canvas = egui::Rect::from_min_size(egui::pos2(10.0, 20.0), egui::vec2(800.0, 600.0));
-        let dock_bottom = canvas.bottom() - theme::metrics::TOOL_DOCK_BOTTOM_OFFSET;
-        assert_eq!(zoom_control_anchor(canvas).y, dock_bottom);
+        assert_eq!(zoom_control_anchor(canvas).y, 620.0 - 24.0);
+    }
+
+    #[test]
+    fn zoom_control_centre_matches_tool_dock_centre() {
+        let canvas = egui::Rect::from_min_size(egui::pos2(10.0, 20.0), egui::vec2(800.0, 600.0));
+        let zoom_bottom = zoom_control_anchor(canvas).y;
+        let zoom_centre = zoom_bottom - theme::metrics::ZOOM_BAR_HEIGHT / 2.0;
+        let dock_centre = crate::tool_dock::anchor(canvas).y;
+        assert_eq!(dock_centre, zoom_centre);
+        // The taller dock hangs below the zoom control by half the height difference.
+        let dock_bottom = dock_centre + theme::metrics::TOOL_DOCK_HEIGHT / 2.0;
+        let drop = (theme::metrics::TOOL_DOCK_HEIGHT - theme::metrics::ZOOM_BAR_HEIGHT) / 2.0;
+        assert_eq!(dock_bottom, zoom_bottom + drop);
     }
 }
