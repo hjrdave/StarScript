@@ -7,7 +7,7 @@ Everything here reflects the **final** decisions; earlier iterations were remove
 
 | Path | What it is |
 |---|---|
-| `HANDOFF.md` | This brief — layout, behaviour, shortcuts, build order. **Source of truth when it disagrees with a mockup.** |
+| `HANDOFF.md` | This brief — layout, behavior, shortcuts, build order. **Source of truth when it disagrees with a mockup.** |
 | `tokens.json` | Color (dark + light), type, spacing, radii, elevation tokens. |
 | `theme.rs` | Starter egui theme built from the tokens (adjust field names to your egui version). |
 | `mockups/*.html` | Static reference screens (1440×900 window). Read them for exact colors, sizes and copy; they are design mockups, not code to port. They need the design tool's runtime to render, so treat them as annotated source. |
@@ -104,7 +104,7 @@ Undo, zoom and export live in the macOS menu bar (use the `muda` crate or equiva
 - **View**: Zoom In ⌘+, Zoom Out ⌘−, Zoom to Fit ⇧1, Zoom to Selection ⇧2, Actual Size ⇧0, Toggle Layers ⌘⌥1, Toggle Properties ⌘⌥2, Hide Panels ⇥, Home ⌘1, Tab 2–9 ⌘2–⌘9.
 - **Map**, **Layer**, **Object**, **Window**, **Help** (Credits, Check for Updates).
 
-## Behaviour rules
+## Behavior rules
 - One gesture = one undo step; the Edit menu shows the Command name. Esc cancels the gesture in progress.
 - Inherited vs overridden is never color-only: inherited = italic + link glyph; overridden = gold dot + gold label + reset arrow.
 - Locked-by-parent is shown with a dashed padlock and cannot be toggled on the child.

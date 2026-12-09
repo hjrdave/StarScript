@@ -117,7 +117,7 @@ Every row is `[80 label column][8 gap][control that fills the rest]`, `metrics::
   dice button (`Icon::ReRoll`, 16 pt, radius 6) at the start of the right column. The dice is an icon
   button, not a field.
 
-## Behaviour that changes
+## Behavior that changes
 
 - The "Template" row is gone. Today it names the template the Map was made from, and the cards
   highlight only when the look equals the current background. Once a field is edited, no card is

@@ -25,7 +25,7 @@ app already does. Do not build a feature just because a mockup shows it.** If a 
 a control for something that doesn't exist, leave the control out. The one exception is
 multiple tabs and the Home tab, which the author asked for.
 
-Small affordances that only expose behaviour the app already has are fine, for example a
+Small affordances that only expose behavior the app already has are fine, for example a
 Paint / Erase toggle for the Land Brush (erase exists behind the modifier key), or zoom
 presets in the zoom control (the view already zooms).
 

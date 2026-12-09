@@ -1425,8 +1425,8 @@ fn the_land_brush_mode_is_three_icon_buttons_that_set_the_mode() {
     fixture.editor.active_tool = ToolId::LandBrush;
     let mut harness = harness(fixture);
     assert!(harness.query_by_label("Size").is_some());
-    // The old Draw and Behaviour sections are gone.
-    for label in ["Draw", "Behaviour", "Draw mode", "Mode"] {
+    // The old Draw and Behavior sections are gone.
+    for label in ["Draw", "Behavior", "Draw mode", "Mode"] {
         assert!(harness.query_by_label(label).is_none(), "{label}");
     }
 
