@@ -184,7 +184,7 @@ struct ScopeKey {
     /// The Landmasses whose land it shows.
     targets: Vec<Id>,
     /// A Lake's scope, which leaves out the Landmasses' Coastlines instead of the water over
-    /// them (see [`lake_scope`]).
+    /// them (see [`MapScene::lake_scope`]).
     lake: bool,
 }
 
@@ -200,21 +200,6 @@ impl ScopeKey {
             (_, false) => targets,
         };
         Some(Self { targets, lake })
-    }
-
-    /// The scope, starting at group `start`.
-    fn scope(
-        &self,
-        map: &Map,
-        roughness: &mut RoughnessCache,
-        order: &[Id],
-        start: usize,
-    ) -> ClipScope {
-        if self.lake {
-            lake_scope(map, roughness, &self.targets, start)
-        } else {
-            clip_scope(map, roughness, &self.targets, order, start)
-        }
     }
 }
 
@@ -476,7 +461,7 @@ impl MapScene {
             if key != open {
                 open = key;
                 if let Some(open) = &open {
-                    clips.push(open.scope(map, roughness, &order, groups.len()));
+                    clips.push(self.scope(open, map, roughness, &order, groups.len()));
                     scopes.push(ScopeInfo {
                         key: open.clone(),
                         ords: emitted..emitted,
@@ -614,6 +599,8 @@ impl MapScene {
                 _ => return None,
             }
         }
+        // Masks drawn moved while a gesture was live are drawn anew with the rest.
+        let settling = !self.live && !self.offset_ids.is_empty();
         if !self.live {
             for id in std::mem::take(&mut self.offset_ids) {
                 if !dirty.contains(&id) && self.objects.contains_key(&id) {
@@ -630,16 +617,9 @@ impl MapScene {
         if landed {
             self.pick_up_landed(map, roughness, &mut dirty)?;
         }
-        // Clip scopes hold copies of the outlines of Landmasses and water, and their
-        // Coastlines, so a change to any of those builds them again.
-        if clipped
-            && dirty.iter().any(|&id| {
-                matches!(map.node(id), Some(Node::Object(o))
-                    if matches!(o.kind, ObjectKind::Landmass(_)) || o.kind.is_water())
-            })
-        {
-            return None;
-        }
+        // Clip scopes are masked by the outlines of Landmasses and water, and their
+        // Coastlines, so a change to any of those masks them again.
+        let remask = clipped && (settling || dirty.iter().any(|&id| masks_scopes(map, id)));
         let stamps = if stamp_ids.is_empty() {
             None
         } else {
@@ -650,6 +630,11 @@ impl MapScene {
             previous.clone()
         } else {
             self.splice(previous, stamps, replacements)?
+        };
+        let content = if remask {
+            self.rescoped(map, roughness, content)?
+        } else {
+            content
         };
         if changes.inserted.is_empty() {
             return Some(content);
@@ -1498,94 +1483,149 @@ fn placement_in(map: &Map, membership: Membership) -> Placement {
     }
 }
 
-/// A scope starting at group `start`, clipped to the roughened outlines of the Landmasses
-/// `targets` minus every Lake that draws after the first of them.
-fn clip_scope(
-    map: &Map,
-    roughness: &mut RoughnessCache,
-    targets: &[Id],
-    order: &[Id],
-    start: usize,
-) -> ClipScope {
-    let fills = |outline: &MultiPolygon| -> Vec<VectorGroup> {
-        outline
-            .0
-            .iter()
-            .map(|polygon| {
-                VectorGroup::fill(
-                    polygon_path(polygon),
-                    Color::rgb(0, 0, 0),
-                    FillRule::EvenOdd,
-                )
-            })
-            .collect()
-    };
-    let land: Vec<VectorGroup> = targets
-        .iter()
-        .filter_map(|&target| outline(roughness, map, target))
-        .flat_map(|outline| fills(&outline))
-        .collect();
-    // Water that draws above the lowest of the Landmasses cuts into the scope.
-    let after = targets
-        .iter()
-        .filter_map(|&target| order.iter().position(|&id| id == target))
-        .min()
-        .map_or(0, |at| at + 1);
-    let mut holes = Vec::new();
-    for &id in &order[after..] {
-        if let Some(Node::Object(object)) = map.node(id)
-            && object.kind.is_water()
-            && let Some(outline) = outline(roughness, map, id)
-        {
-            holes.extend(fills(&outline));
+impl MapScene {
+    /// The scope `key` names, starting at group `start`.
+    fn scope(
+        &mut self,
+        key: &ScopeKey,
+        map: &Map,
+        roughness: &mut RoughnessCache,
+        order: &[Id],
+        start: usize,
+    ) -> ClipScope {
+        if key.lake {
+            self.lake_scope(map, roughness, &key.targets, start)
+        } else {
+            self.clip_scope(map, roughness, &key.targets, order, start)
         }
     }
-    ClipScope {
-        groups: start..start,
-        land,
-        holes,
+
+    /// A scope starting at group `start`, clipped to the roughened outlines of the Landmasses
+    /// `targets` minus every Lake that draws after the first of them.
+    fn clip_scope(
+        &mut self,
+        map: &Map,
+        roughness: &mut RoughnessCache,
+        targets: &[Id],
+        order: &[Id],
+        start: usize,
+    ) -> ClipScope {
+        let mut land = Vec::new();
+        for &target in targets {
+            self.mask_groups(map, roughness, target, None, &mut land);
+        }
+        // Water that draws above the lowest of the Landmasses cuts into the scope.
+        let after = targets
+            .iter()
+            .filter_map(|&target| order.iter().position(|&id| id == target))
+            .min()
+            .map_or(0, |at| at + 1);
+        let mut holes = Vec::new();
+        for &id in &order[after..] {
+            if let Some(Node::Object(object)) = map.node(id)
+                && object.kind.is_water()
+            {
+                self.mask_groups(map, roughness, id, None, &mut holes);
+            }
+        }
+        ClipScope {
+            groups: start..start,
+            land,
+            holes,
+        }
+    }
+
+    /// A scope starting at group `start` for Lakes, clipped to the roughened outlines of the
+    /// Landmasses `targets` less each one's Coastline stroke, so a Lake shows only on land and
+    /// the Coastline draws unbroken across it (#948). With no `targets` it shows nothing.
+    fn lake_scope(
+        &mut self,
+        map: &Map,
+        roughness: &mut RoughnessCache,
+        targets: &[Id],
+        start: usize,
+    ) -> ClipScope {
+        let mut land = Vec::new();
+        let mut holes = Vec::new();
+        for &target in targets {
+            let coast = map
+                .shore(target)
+                .map(|shore| shore.outline.width)
+                .filter(|&width| width > 0.0);
+            if let Some(coast) = self.mask_groups(map, roughness, target, coast, &mut land) {
+                holes.push(coast);
+            }
+        }
+        ClipScope {
+            groups: start..start,
+            land,
+            holes,
+        }
+    }
+
+    /// Adds to `fills` the fills of `id`'s roughened outline as a clip mask draws them, and
+    /// with a `coast` width gives its Coastline's stroke. Both are drawn from its outline
+    /// paths, so they share them with what `id` draws, move with it while a gesture is live,
+    /// and are cached as `id`'s by the masks' tessellation cache.
+    fn mask_groups(
+        &mut self,
+        map: &Map,
+        roughness: &mut RoughnessCache,
+        id: Id,
+        coast: Option<f64>,
+        fills: &mut Vec<VectorGroup>,
+    ) -> Option<VectorGroup> {
+        let outline = outline(roughness, map, id)?;
+        let object = ObjectRef {
+            id,
+            version: map.version(id)?,
+        };
+        let black = Color::rgb(0, 0, 0);
+        let (paths, offset) = self.outline_paths_for(id, &outline);
+        fills.extend(paths.fills.iter().map(|path| {
+            VectorGroup::fill(path.clone(), black, FillRule::EvenOdd)
+                .of_object(object)
+                .with_offset(offset)
+        }));
+        let width = coast?;
+        Some(
+            strokes(paths.coast(), black, width as f32, 1.0)
+                .of_object(object)
+                .with_offset(offset),
+        )
+    }
+
+    /// `content` with every clip scope's masks built again from the outlines as they are now,
+    /// each scope holding the groups it held. `None` if the scopes are not the content's.
+    fn rescoped(
+        &mut self,
+        map: &Map,
+        roughness: &mut RoughnessCache,
+        content: Content,
+    ) -> Option<Content> {
+        if self.scopes.len() != content.clips().len() {
+            return None;
+        }
+        let keys: Vec<ScopeKey> = self.scopes.iter().map(|scope| scope.key.clone()).collect();
+        // Only a Landmass's own scope needs the draw order, for the water over it.
+        let order = if keys.iter().all(|key| key.lake) {
+            Vec::new()
+        } else {
+            map.draw_order()
+        };
+        let masks = keys
+            .iter()
+            .zip(content.clips())
+            .map(|(key, clip)| self.scope(key, map, roughness, &order, clip.groups.start))
+            .collect();
+        Some(content.remasked(masks))
     }
 }
 
-/// A scope starting at group `start` for Lakes, clipped to the roughened outlines of the
-/// Landmasses `targets` less each one's Coastline stroke, so a Lake shows only on land and the
-/// Coastline draws unbroken across it (#948). With no `targets` it shows nothing.
-fn lake_scope(
-    map: &Map,
-    roughness: &mut RoughnessCache,
-    targets: &[Id],
-    start: usize,
-) -> ClipScope {
-    let mut land = Vec::new();
-    let mut holes = Vec::new();
-    for &target in targets {
-        let Some(outline) = outline(roughness, map, target) else {
-            continue;
-        };
-        land.extend(outline.0.iter().map(|polygon| {
-            VectorGroup::fill(
-                polygon_path(polygon),
-                Color::rgb(0, 0, 0),
-                FillRule::EvenOdd,
-            )
-        }));
-        if let Some(shore) = map.shore(target)
-            && shore.outline.width > 0.0
-        {
-            let paths = coast_paths(&outline).into_iter().map(Arc::new).collect();
-            holes.push(strokes(
-                paths,
-                Color::rgb(0, 0, 0),
-                shore.outline.width as f32,
-                1.0,
-            ));
-        }
-    }
-    ClipScope {
-        groups: start..start,
-        land,
-        holes,
-    }
+/// Whether `id` is a Landmass or water, whose outline can mask a clip scope.
+fn masks_scopes(map: &Map, id: Id) -> bool {
+    matches!(map.node(id), Some(Node::Object(o))
+        if matches!(o.kind, ObjectKind::Landmass(_)) || o.kind.is_water())
 }
 
 /// The opacity `id` draws with: its own, times that of every Group above it.
@@ -3189,7 +3229,7 @@ mod tests {
     }
 
     #[test]
-    fn editing_a_clipped_map_rebuilds() {
+    fn editing_a_clipped_map_patches_its_scopes() {
         let (mut map, lands) = map_with_land();
         let layers: Vec<Id> = map.children(None).to_vec();
         map.execute(&Command::SetClip {
@@ -3200,15 +3240,17 @@ mod tests {
         let mut scene = MapScene::new(Fonts::bundled());
         let mut roughness = RoughnessCache::new();
         scene.content(&map, &mut roughness);
+        let build = scene.build;
         map.execute(&Command::Translate {
             ids: vec![lands[0]],
             offset: [10.0, 10.0],
         })
         .unwrap();
-        let rebuilt = scene.content(&map, &mut roughness);
+        let patched = scene.content(&map, &mut roughness);
+        assert_eq!(scene.build, build, "patched, not built again");
         let fresh = MapScene::new(Fonts::bundled()).content(&map, &mut RoughnessCache::new());
-        assert_eq!(rebuilt.clips().len(), fresh.clips().len());
-        assert_same_content(&rebuilt, &fresh);
+        assert_same_content(&patched, &fresh);
+        assert_same_clips(&patched, &fresh);
     }
 
     #[test]
@@ -4075,5 +4117,115 @@ mod tests {
         assert!(second.iter().all(|g| g.offset == [15.0, 10.0]));
         scene.set_live(false);
         assert_matches_fresh(&mut scene, &map, &mut roughness);
+    }
+    /// The paths of every shape of `groups`, in order.
+    fn paths_of(groups: &[VectorGroup]) -> Vec<Arc<Path>> {
+        groups
+            .iter()
+            .flat_map(|g| g.shapes.iter().map(|shape| shape.path.clone()))
+            .collect()
+    }
+
+    /// Whether every path of `masks` is one of the paths `id` draws in `content`.
+    fn masks_share_paths(content: &Content, id: Id, masks: &[VectorGroup]) -> bool {
+        let own = paths_of(&groups_of(content, id));
+        paths_of(masks)
+            .iter()
+            .all(|path| own.iter().any(|drawn| Arc::ptr_eq(drawn, path)))
+    }
+
+    /// A Lake's scope is masked with the very paths of the Landmass's fill and Coastline, and
+    /// names the Landmass, so the masks' tessellation is cached with it.
+    #[test]
+    fn a_scopes_masks_share_the_outline_paths_of_their_landmass() {
+        let (map, land, _, _) = map_with_a_lake_on_the_coast();
+        let content = MapScene::new(Fonts::bundled()).content(&map, &mut RoughnessCache::new());
+        let [clip] = content.clips() else {
+            panic!("{:?}", content.clips().len())
+        };
+        assert!(masks_share_paths(&content, land, &clip.land));
+        assert!(masks_share_paths(&content, land, &clip.holes));
+        let version = map.version(land);
+        assert!(
+            clip.land
+                .iter()
+                .chain(&clip.holes)
+                .all(|g| g.object.map(|o| (o.id, Some(o.version))) == Some((land, version)))
+        );
+    }
+
+    /// While a gesture is live, moving the land under a Lake patches the content: the Lake's
+    /// scope is masked by the Landmass's last paths, moved, and once it ends, anew.
+    #[test]
+    fn a_live_move_of_the_land_under_a_lake_moves_its_masks() {
+        let (mut map, land, lake, _) = map_with_a_lake_on_the_coast();
+        let mut scene = MapScene::new(Fonts::bundled());
+        let mut roughness = RoughnessCache::new();
+        let before = scene.content(&map, &mut roughness);
+        let build = scene.build;
+        scene.set_live(true);
+        translate(&mut map, land, [30.0, 20.0]);
+        scene.content(&map, &mut roughness);
+        translate(&mut map, land, [5.0, -4.0]);
+        let after = scene.content(&map, &mut roughness);
+        assert_eq!(scene.build, build, "patched, not built again");
+        assert!(std::ptr::eq(after.stamps(), before.stamps()), "Stamps kept");
+        assert!(same_paths(
+            &groups_of(&before, lake),
+            &groups_of(&after, lake)
+        ));
+        let (was, now) = (&before.clips()[0], &after.clips()[0]);
+        assert_eq!(was.groups, now.groups);
+        assert!(!now.land.is_empty() && !now.holes.is_empty());
+        assert!(same_paths(&was.land, &now.land));
+        assert!(same_paths(&was.holes, &now.holes));
+        assert!(
+            now.land
+                .iter()
+                .chain(&now.holes)
+                .all(|g| g.offset == [35.0, 16.0])
+        );
+        scene.set_live(false);
+        let settled = assert_matches_fresh(&mut scene, &map, &mut roughness);
+        let fresh = MapScene::new(Fonts::bundled()).content(&map, &mut RoughnessCache::new());
+        assert_same_clips(&settled, &fresh);
+        assert!(scene.offset_ids.is_empty());
+    }
+
+    /// Without a live gesture, an edit to the land under a Lake, or to the Lake, patches the
+    /// content and masks the scope anew, as a fresh build would.
+    #[test]
+    fn editing_land_or_water_on_a_clipped_map_patches_it() {
+        let edits: [fn(&mut Map, Id, Id); 3] = [
+            |map, land, _| {
+                map.execute(&Command::MoveNodes {
+                    id: land,
+                    nodes: vec![starscript_core::NodeRef {
+                        part: 0,
+                        ring: 0,
+                        index: 0,
+                    }],
+                    offset: [-10.0, -5.0],
+                })
+                .unwrap();
+            },
+            |map, land, _| translate(map, land, [12.0, 3.0]),
+            |map, _, lake| translate(map, lake, [-20.0, 6.0]),
+        ];
+        for edit in edits {
+            let (mut map, land, lake, _) = map_with_a_lake_on_the_coast();
+            let mut scene = MapScene::new(Fonts::bundled());
+            let mut roughness = RoughnessCache::new();
+            scene.content(&map, &mut roughness);
+            let build = scene.build;
+            edit(&mut map, land, lake);
+            let patched = assert_matches_fresh(&mut scene, &map, &mut roughness);
+            assert_eq!(scene.build, build, "patched, not built again");
+            let fresh = MapScene::new(Fonts::bundled()).content(&map, &mut RoughnessCache::new());
+            assert_same_clips(&patched, &fresh);
+            let clip = &patched.clips()[0];
+            assert!(masks_share_paths(&patched, land, &clip.land));
+            assert!(masks_share_paths(&patched, land, &clip.holes));
+        }
     }
 }

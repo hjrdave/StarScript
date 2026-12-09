@@ -142,8 +142,9 @@ pub struct VectorGroup {
     pub shapes: Vec<VectorShape>,
     /// A Shore effect (ripples or inner shading), which a frame drawn mid-gesture skips.
     pub effect: bool,
-    /// The Object the group draws, whose tessellation is cached as a whole. Groups of no
-    /// Object (Clip masks, the backdrop) are tessellated afresh every time.
+    /// The Object the group draws, whose tessellation is cached as a whole. A Clip mask's
+    /// groups name the Landmass or Lake whose outline they fill. Groups of no Object (the
+    /// backdrop) are tessellated afresh every time.
     pub object: Option<ObjectRef>,
     /// Which board's edge clips the group, or none: an Object off the boards shows in full
     /// around them, and is left out of export.

@@ -264,6 +264,24 @@ impl Content {
         self
     }
 
+    /// The content with each clip scope's `land` and `holes` taken from `masks`, one per
+    /// scope, each still holding the groups it held.
+    pub(crate) fn remasked(mut self, masks: Vec<ClipScope>) -> Self {
+        debug_assert_eq!(masks.len(), self.clips.len());
+        let clips: Vec<ClipScope> = self
+            .clips
+            .iter()
+            .zip(masks)
+            .map(|(clip, mask)| ClipScope {
+                groups: clip.groups.clone(),
+                land: mask.land,
+                holes: mask.holes,
+            })
+            .collect();
+        self.clips = clips.into();
+        self
+    }
+
     pub fn clips(&self) -> &[ClipScope] {
         &self.clips
     }
@@ -617,8 +635,14 @@ impl CanvasRenderer {
                 mask_groups.extend_from_slice(&clip.holes);
                 mask_cuts.push(mask_groups.len());
             }
+            // The masks keep their meshes on the GPU too, cached per Landmass and Lake in a
+            // cache of their own that never builds in the background, so no mask is ever left
+            // out (that would show clipped content unclipped) and a moved one writes only its
+            // own meshes.
             if !same_groups {
-                self.masks.set_runs(device, queue, &mask_groups, &mask_cuts);
+                debug_assert!(!self.masks.cache().is_building());
+                self.masks
+                    .update_runs(device, queue, &mask_groups, &mask_cuts, None);
             }
             self.content_cuts = cuts;
             self.drawn_content = Some(scene.content.clone());
