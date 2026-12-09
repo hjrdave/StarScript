@@ -204,7 +204,7 @@ fn group_of(library: &starscript_core::asset::PackLibrary, asset: &AssetRef) -> 
         .collect()
 }
 
-/// Node-edit mode: one Landmass or Lake whose stored vertices show as nodes, or one River whose
+/// Node-edit mode: one Lake whose stored vertices show as nodes, or one River whose
 /// path's points do, and the nodes selected among them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NodeEdit {

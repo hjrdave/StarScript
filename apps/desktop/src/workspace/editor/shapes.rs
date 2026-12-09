@@ -42,14 +42,23 @@ impl Editor {
         }
     }
 
-    /// Enters node-edit mode on a Landmass or Lake, selecting it.
-    pub fn enter_node_edit(&mut self, id: Id) {
+    /// Enters node-edit mode on a Lake or River, selecting it, and says whether it did. A
+    /// Landmass is refused: its painted Coastline has hundreds of nodes, and it is shaped with
+    /// the Land Brush instead.
+    pub fn enter_node_edit(&mut self, id: Id) -> bool {
+        if matches!(
+            self.map.node(id),
+            Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_))
+        ) {
+            return false;
+        }
         self.node_edit = None;
         self.select(vec![id]);
         self.node_edit = Some(NodeEdit {
             id,
             nodes: Vec::new(),
         });
+        true
     }
 
     pub fn leave_node_edit(&mut self) {

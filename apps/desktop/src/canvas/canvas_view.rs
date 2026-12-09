@@ -1109,7 +1109,7 @@ mod tests {
         assert!(handles_bounds(&mut editor).is_some());
     }
 
-    /// A Canvas view and an Editor holding one square Landmass in node-edit mode with its
+    /// A Canvas view and an Editor holding one square Lake in node-edit mode with its
     /// first node selected.
     fn harness() -> Harness<'static, (CanvasView, Editor)> {
         let mut editor = Editor::new(Map::new(Canvas::new(
@@ -1120,7 +1120,7 @@ mod tests {
         let group = editor.new_empty_group().unwrap();
         let id = Id::new();
         editor
-            .run(Command::CreateLandmass {
+            .run(Command::CreateLake {
                 id,
                 parent: Some(group),
                 index: None,
@@ -1131,7 +1131,7 @@ mod tests {
                 fill: None,
             })
             .unwrap();
-        editor.enter_node_edit(id);
+        assert!(editor.enter_node_edit(id));
         editor.select_nodes(vec![NodeRef {
             part: 0,
             ring: 0,
