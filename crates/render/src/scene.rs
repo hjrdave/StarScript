@@ -309,7 +309,7 @@ impl MapScene {
     /// outline has only moved since it was drawn, and nothing else about it changed, draws its
     /// last groups moved instead of building its paths, rings and water lines again. The next
     /// [`MapScene::content`] after it ends draws them anew where they are, as a build that was
-    /// never live would. Off by default; export never sets it.
+    /// never live would. Off by default; [`MapScene::complete_content`] ignores it.
     pub fn set_live(&mut self, live: bool) {
         self.live = live;
     }
@@ -331,11 +331,14 @@ impl MapScene {
     }
 
     /// Like [`MapScene::content`], but always rebuilt, from roughened outlines only and with
-    /// every ring computed for the outline it is drawn around, as export needs.
+    /// every ring computed for the outline it is drawn around, as export needs. Never live: an
+    /// Object a live gesture moved is drawn anew where it is.
     pub fn complete_content(&mut self, map: &Map, roughness: &mut RoughnessCache) -> Content {
         self.built = None;
         self.complete = true;
+        let live = std::mem::replace(&mut self.live, false);
         let content = self.content(map, roughness);
+        self.live = live;
         self.complete = false;
         content
     }
@@ -1327,7 +1330,9 @@ impl MapScene {
         let offset = to_offset(drawn.outline.translation_to(outline)?);
         drawn.build = self.build;
         self.rings.keep(id);
-        self.offset_ids.insert(id);
+        if offset != [0.0, 0.0] {
+            self.offset_ids.insert(id);
+        }
         Some(
             drawn
                 .groups
@@ -4032,6 +4037,48 @@ mod tests {
         // Nothing left to settle: the content stands.
         let again = scene.content(&map, &mut roughness);
         assert!(same_paths(settled.groups(), again.groups()));
+    }
+
+    /// Export is never live: during a live move it draws the moved Landmass anew where it is,
+    /// as a scene that was never live draws it.
+    #[test]
+    fn complete_content_during_a_live_move_is_not_live() {
+        let (mut map, lands) = map_with_inked_land();
+        let mut scene = MapScene::new(Fonts::bundled());
+        let mut roughness = RoughnessCache::new();
+        scene.content(&map, &mut roughness);
+        scene.set_live(true);
+        translate(&mut map, lands[1], [30.0, 20.0]);
+        let live = scene.content(&map, &mut roughness);
+        assert!(
+            groups_of(&live, lands[1])
+                .iter()
+                .all(|g| g.offset == [30.0, 20.0])
+        );
+        let exported = scene.complete_content(&map, &mut roughness);
+        let fresh =
+            MapScene::new(Fonts::bundled()).complete_content(&map, &mut RoughnessCache::new());
+        assert_same_content(&exported, &fresh);
+        assert!(exported.groups().iter().all(|g| g.offset == [0.0, 0.0]));
+        assert!(scene.live, "the gesture is still live after export");
+    }
+
+    /// A live full build that reuses an unmoved Landmass's groups does not mark it moved.
+    #[test]
+    fn a_live_build_does_not_mark_unmoved_objects_moved() {
+        let (map, lands) = map_with_inked_land();
+        let mut scene = MapScene::new(Fonts::bundled());
+        let mut roughness = RoughnessCache::new();
+        scene.content(&map, &mut roughness);
+        scene.set_live(true);
+        scene.invalidate();
+        let live = scene.content(&map, &mut roughness);
+        assert!(
+            groups_of(&live, lands[1])
+                .iter()
+                .all(|g| g.offset == [0.0, 0.0])
+        );
+        assert!(scene.offset_ids.is_empty());
     }
 
     /// A live gesture that does more than move a Landmass, or changes how it draws, draws it
