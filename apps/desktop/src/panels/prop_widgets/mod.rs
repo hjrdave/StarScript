@@ -1,5 +1,5 @@
 //! The building blocks of the Properties panel (#168): section headers, numeric scrub fields,
-//! sliders, colour swatches, segmented controls and the inherited / overridden states.
+//! sliders, color swatches, segmented controls and the inherited / overridden states.
 //!
 //! The widgets never touch the Editor. Each returns an [`Edit`] saying whether a drag or typed
 //! entry began, changed the value, or finished, and [`LiveEdit`] turns that into one gesture,
@@ -215,7 +215,7 @@ pub(crate) fn run_or_draft(editor: &mut Editor, command: Command) {
 // ---------------------------------------------------------------------------------------------
 // Inherited and overridden
 
-/// Where a property's value comes from. Never shown by colour alone.
+/// Where a property's value comes from. Never shown by color alone.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Provenance {
     /// Set here, with nothing to inherit.
@@ -237,7 +237,7 @@ const LABEL_COLUMN: f32 = 80.0;
 /// short with an ellipsis, and the whole of it shows when the pointer rests on it.
 fn paint_label(ui: &egui::Ui, rect: egui::Rect, label: &str, provenance: Provenance) {
     let palette = theme::palette(ui.ctx());
-    let colour = match (ui.is_enabled(), provenance) {
+    let color = match (ui.is_enabled(), provenance) {
         (false, _) => palette.text_tertiary,
         (_, Provenance::Overridden) => palette.gold_text,
         _ => palette.text_secondary,
@@ -251,13 +251,13 @@ fn paint_label(ui: &egui::Ui, rect: egui::Rect, label: &str, provenance: Provena
     let mut job = egui::text::LayoutJob::simple_singleline(
         label.to_owned(),
         egui::FontId::proportional(theme::BODY),
-        colour,
+        color,
     );
     job.wrap = egui::text::TextWrapping::truncate_at_width((rect.right() - left).max(0.0));
     let galley = ui.painter().layout_job(job);
     let top_left = egui::pos2(left, rect.center().y - galley.size().y / 2.0);
     let elided = galley.elided;
-    ui.painter().galley(top_left, galley, colour);
+    ui.painter().galley(top_left, galley, color);
     if elided {
         let id = ui.scope_id().with((
             "label tip",
@@ -312,7 +312,7 @@ fn paint_value(
     align: egui::Align2,
 ) {
     let palette = theme::palette(ui.ctx());
-    let colour = match (ui.is_enabled(), provenance) {
+    let color = match (ui.is_enabled(), provenance) {
         (false, _) => palette.text_tertiary,
         (_, Provenance::Inherited) => palette.text_secondary,
         _ => palette.text_primary,
@@ -323,7 +323,7 @@ fn paint_value(
         egui::pos2(rect.left() + 6.0, rect.center().y)
     };
     let font = egui::FontId::new(theme::MONO, theme::mono_family());
-    let text_rect = ui.painter().text(pos, align, text, font, colour);
+    let text_rect = ui.painter().text(pos, align, text, font, color);
     if provenance == Provenance::Inherited {
         // The bundled fonts have no italic face, so inherited values get a dotted underline
         // as well as the link glyph.
@@ -333,7 +333,7 @@ fn paint_value(
             ui.painter().hline(
                 x..=(x + 1.5).min(text_rect.right()),
                 y,
-                Stroke::new(1.0, colour),
+                Stroke::new(1.0, color),
             );
             x += 3.0;
         }
@@ -441,7 +441,7 @@ pub fn tab_bar(ui: &mut egui::Ui, tabs: &[&str], selected: &mut usize) -> bool {
         response.widget_info(|| {
             egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), on, name)
         });
-        let colour = if on {
+        let color = if on {
             palette.text_primary
         } else if response.hovered() {
             palette.text_secondary
@@ -464,7 +464,7 @@ pub fn tab_bar(ui: &mut egui::Ui, tabs: &[&str], selected: &mut usize) -> bool {
             egui::Align2::CENTER_CENTER,
             name,
             egui::FontId::proportional(theme::HEADING),
-            colour,
+            color,
         );
         if response.clicked() && !on {
             *selected = index;
@@ -898,7 +898,7 @@ pub fn icon_group(
 
 /// A mode control of icon-only buttons side by side, evenly spaced (Paint, Paint Lasso, Erase).
 /// `options` are the icon, the name (tooltip and accessible label) and whether the option is the
-/// erasing one, which is drawn in the danger colour when selected. The selected button has the gold fill and
+/// erasing one, which is drawn in the danger color when selected. The selected button has the gold fill and
 /// ring of the tool dock's active button. Returns the index clicked, if any.
 pub fn mode_buttons(
     ui: &mut egui::Ui,
@@ -1286,7 +1286,7 @@ fn outlined_icon(
             outline.left_bottom(),
             outline.left_top(),
         ];
-        // The solid outline is covered in the fill colour, so the dashes show as gaps.
+        // The solid outline is covered in the fill color, so the dashes show as gaps.
         ui.painter()
             .add(egui::Shape::line(corners.to_vec(), Stroke::new(1.5, fill)));
         ui.painter().extend(egui::Shape::dashed_line(
@@ -1362,7 +1362,7 @@ pub fn chip_toggle(ui: &mut egui::Ui, label: &str, on: &mut bool) -> bool {
 /// Every widget in every state, to compare with `Components.html`. The gallery test renders it.
 pub struct Gallery {
     values: [f64; 4],
-    colour: Option<Color>,
+    color: Option<Color>,
     segment: usize,
     check: bool,
 }
@@ -1371,7 +1371,7 @@ impl Default for Gallery {
     fn default() -> Self {
         Gallery {
             values: [2716.0, 50.0, 12.0, 30.0],
-            colour: Some(Color::rgb(200, 160, 60)),
+            color: Some(Color::rgb(200, 160, 60)),
             segment: 0,
             check: false,
         }
@@ -1427,7 +1427,7 @@ impl Gallery {
             let mut opacity = values[1];
             let spec = ScrubSpec::new("Opacity").unit("%").range(0.0, 100.0);
             slider(ui, &mut opacity, &spec);
-            swatch(ui, "Fill", &mut self.colour, true, Provenance::Plain);
+            swatch(ui, "Fill", &mut self.color, true, Provenance::Plain);
             segmented(ui, &["Paint", "Erase"], &mut self.segment);
             checkbox_row(ui, "Snap to grid", &mut self.check);
             let (x, scale) = values.split_at_mut(1);

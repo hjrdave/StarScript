@@ -57,7 +57,7 @@ fn luminance_spread(image: &RgbaImage) -> f64 {
 
 #[test]
 fn the_sample_is_the_background_on_a_canvas_of_its_sample_size() {
-    for name in ["Parchment", "Flat Colour", "Still Waters"] {
+    for name in ["Parchment", "Flat Color", "Still Waters"] {
         let background = template(name);
         let map = background_sample_map(&background).unwrap();
         let canvas = map.canvas();
@@ -77,7 +77,7 @@ fn a_background_out_of_range_is_an_error_not_a_panic() {
 }
 
 #[test]
-fn parchment_shows_its_texture_and_flat_colour_does_not() {
+fn parchment_shows_its_texture_and_flat_color_does_not() {
     let Some(gpu) = gpu() else {
         eprintln!("skipping render test: no adapter");
         return;
@@ -90,7 +90,7 @@ fn parchment_shows_its_texture_and_flat_colour_does_not() {
             .unwrap()
     };
     let parchment = render(&template("Parchment"));
-    let flat = render(&template("Flat Colour"));
+    let flat = render(&template("Flat Color"));
     for image in [&parchment, &flat] {
         assert_eq!([image.width, image.height], BACKGROUND_THUMBNAIL_PIXELS);
     }
@@ -98,7 +98,7 @@ fn parchment_shows_its_texture_and_flat_colour_does_not() {
     assert!(textured > 4.0, "Parchment's luminance varies by {textured}");
     assert!(
         textured > 4.0 * plain,
-        "Parchment {textured}, Flat Colour {plain}"
+        "Parchment {textured}, Flat Color {plain}"
     );
     // The same background draws the same again.
     assert_eq!(render(&template("Parchment")), parchment);

@@ -384,7 +384,7 @@ fn sculpt_ring(painter: &egui::Painter, pos: egui::Pos2, radius: f32, lower: boo
     }
 }
 
-/// The brush cursor: a white ring over a dark one, so it shows on any map colour.
+/// The brush cursor: a white ring over a dark one, so it shows on any map color.
 pub(super) fn brush_ring(painter: &egui::Painter, pos: egui::Pos2, radius: f32) {
     painter.circle_stroke(
         pos,

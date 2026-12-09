@@ -52,7 +52,7 @@ fn the_test_pack_loads() {
     assert_eq!(mountain.source_url, None);
     assert!(
         !mountain.tint_from_fill,
-        "art keeps its colours unless the manifest says"
+        "art keeps its colors unless the manifest says"
     );
     assert!(pack.path(&mountain.file).is_file());
 
@@ -376,7 +376,7 @@ anchr = [0, 0]
 }
 
 #[test]
-fn an_asset_can_take_its_colour_from_the_fill() {
+fn an_asset_can_take_its_color_from_the_fill() {
     let text = format!(
         r#"{VALID_PACK}
 [[asset]]

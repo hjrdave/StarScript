@@ -308,8 +308,8 @@ pub(crate) enum SelectionMode {
 }
 
 impl SelectionMode {
-    /// The box and handle colour for this mode.
-    pub(crate) fn colour(self, palette: &crate::theme::Palette) -> egui::Color32 {
+    /// The box and handle color for this mode.
+    pub(crate) fn color(self, palette: &crate::theme::Palette) -> egui::Color32 {
         match self {
             Self::Neither => palette.select,
             Self::Pinned => palette.pinned,
@@ -803,12 +803,12 @@ mod tests {
     }
 
     #[test]
-    fn each_mode_has_its_own_colour_in_both_themes() {
+    fn each_mode_has_its_own_color_in_both_themes() {
         use crate::theme::Palette;
         for p in [&Palette::DARK, &Palette::LIGHT] {
-            assert_eq!(SelectionMode::Neither.colour(p), p.select);
-            assert_eq!(SelectionMode::Pinned.colour(p), p.pinned);
-            assert_eq!(SelectionMode::Locked.colour(p), p.locked);
+            assert_eq!(SelectionMode::Neither.color(p), p.select);
+            assert_eq!(SelectionMode::Pinned.color(p), p.pinned);
+            assert_eq!(SelectionMode::Locked.color(p), p.locked);
             assert_ne!(p.pinned, p.locked);
             assert_ne!(p.pinned, p.select);
         }

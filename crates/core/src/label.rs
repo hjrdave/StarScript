@@ -12,7 +12,7 @@ use crate::node::{Align, FontFace, Halo};
 /// Text placed on the Map, sized in Canvas units so it is part of the picture (ADR 0006).
 /// It has no geometry blob: its fields are plain JSON in the Map file.
 ///
-/// Typography and colour come from the Label style it names; each `Option` field overrides
+/// Typography and color come from the Label style it names; each `Option` field overrides
 /// that style, and `None` follows it. Resolve a Label with [`Label::resolve`].
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
@@ -41,7 +41,7 @@ pub struct Label {
     pub arch: Option<f64>,
     /// Shows the text in capitals without changing what is stored.
     pub all_caps: Option<bool>,
-    /// Overrides the style's fill colour; `None` follows the style.
+    /// Overrides the style's fill color; `None` follows the style.
     pub fill: Option<Color>,
     /// From 0 (transparent) to 1 (opaque), for fill and halo alike.
     pub opacity: Option<f32>,
@@ -236,7 +236,7 @@ pub struct ResolvedLabel {
     pub arch: f64,
     /// Whether the text shows in capitals.
     pub all_caps: bool,
-    /// The text colour.
+    /// The text color.
     pub fill: Color,
     /// From 0 (transparent) to 1 (opaque), for fill and halo alike.
     pub opacity: f32,
@@ -262,7 +262,7 @@ impl ResolvedLabel {
     }
 }
 
-/// A named set of typography and colour settings stored in the Map (ADR 0006).
+/// A named set of typography and color settings stored in the Map (ADR 0006).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
 pub struct LabelStyle {
@@ -283,7 +283,7 @@ pub struct LabelStyle {
     pub arch: f64,
     /// Shows the text in capitals without changing what is stored.
     pub all_caps: bool,
-    /// The text colour.
+    /// The text color.
     pub fill: Color,
     /// From 0 (transparent) to 1 (opaque), for fill and halo alike.
     pub opacity: f32,

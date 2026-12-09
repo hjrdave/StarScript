@@ -172,9 +172,9 @@ fn instance(draw: &StampDraw, uploaded: &Uploaded, page_size: u32) -> (Instance,
     (instance, bounds)
 }
 
-/// The colour the Stamp's art is multiplied by, linear and premultiplied: its tint, and for an
-/// Asset that takes its colour from the fill, the fill's colour too, so white art turns the
-/// fill colour and black lines stay black.
+/// The color the Stamp's art is multiplied by, linear and premultiplied: its tint, and for an
+/// Asset that takes its color from the fill, the fill's color too, so white art turns the
+/// fill color and black lines stay black.
 fn tint(draw: &StampDraw, tint_from_fill: bool) -> [f32; 4] {
     let mut tint = draw
         .tint
@@ -1030,11 +1030,11 @@ mod tests {
     }
 
     #[test]
-    fn art_that_takes_its_colour_from_the_fill_is_multiplied_by_it() {
+    fn art_that_takes_its_color_from_the_fill_is_multiplied_by_it() {
         use starscript_core::Color;
-        // Plain art keeps its colours.
+        // Plain art keeps its colors.
         assert_eq!(super::tint(&stamp_draw(None), false), [1.0; 4]);
-        // White art turns the fill's colour, which a half-transparent fill doesn't fade.
+        // White art turns the fill's color, which a half-transparent fill doesn't fade.
         let mut draw = stamp_draw(None);
         assert_eq!(super::tint(&draw, true), [1.0, 0.0, 0.0, 1.0]);
         draw.fill.a = 128;

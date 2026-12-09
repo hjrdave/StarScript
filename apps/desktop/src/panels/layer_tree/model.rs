@@ -225,7 +225,7 @@ impl RowState {
         }
     }
 
-    /// Hidden names go italic, so the state is never colour alone.
+    /// Hidden names go italic, so the state is never color alone.
     pub(crate) fn italic(self) -> bool {
         self.hidden
     }

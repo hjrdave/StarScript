@@ -156,7 +156,7 @@ fn save(path: &std::path::Path, image: &RgbaImage) -> image::ImageResult<()> {
     )
 }
 
-/// A `width` x `height` image of one colour, for the comparison tests.
+/// A `width` x `height` image of one color, for the comparison tests.
 fn solid(width: u32, height: u32, rgba: [u8; 4]) -> RgbaImage {
     RgbaImage {
         width,
@@ -223,7 +223,7 @@ fn ocean_backdrop() {
     let inside = pixel(&image, 176, 132);
     assert!(
         inside[2] > inside[0],
-        "the Canvas is water-coloured: {inside:?}"
+        "the Canvas is water-colored: {inside:?}"
     );
     if let Gpu::Software(_) = gpu {
         assert_matches_golden("ocean_backdrop", &image);
@@ -231,7 +231,7 @@ fn ocean_backdrop() {
 }
 
 #[test]
-fn flat_background_is_one_colour_and_follows_the_map() {
+fn flat_background_is_one_color_and_follows_the_map() {
     let Some(gpu) = gpu() else { return };
     let (Gpu::Software(headless) | Gpu::Hardware(headless)) = &gpu;
     let mut canvas = Canvas::new(800, 600, Scale::new(1.0, DistanceUnit::Miles));
@@ -249,7 +249,7 @@ fn flat_background_is_one_colour_and_follows_the_map() {
     }
 }
 
-/// A vignette tints the corners towards its colour and leaves the middle alone, grain
+/// A vignette tints the corners towards its color and leaves the middle alone, grain
 /// speckles a flat background and stains darken some of it. Neither changes the default background (format 1.28).
 #[test]
 fn paper_grain_and_vignette() {
@@ -325,7 +325,7 @@ fn another_seed_draws_another_sheet() {
     );
 }
 
-/// The paper style draws the paper colour in the middle and burns towards the edge colour in
+/// The paper style draws the paper color in the middle and burns towards the edge color in
 /// the corners, more than at the middle of an edge (format 1.29).
 #[test]
 fn paper_style_burns_the_corners() {
@@ -1007,7 +1007,7 @@ fn wide_shore_gradients_have_no_steps() {
 
 /// Two islands a few ripple-widths apart, in one Group, with ripples but no outline or shading.
 /// Ripples draw beneath every fill of the Group, so neither island's ripples may cover the
-/// other island: every pixel inside either island is the land colour.
+/// other island: every pixel inside either island is the land color.
 #[test]
 fn ripples_of_nearby_islands_never_cover_land() {
     let Some(gpu) = gpu() else { return };

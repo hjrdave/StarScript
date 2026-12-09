@@ -38,9 +38,9 @@ pub struct Backdrop {
     pub texture_strength: f32,
     /// Stretches the texture's noise; 1 is the default size.
     pub texture_scale: f32,
-    /// The colour the texture lightens towards.
+    /// The color the texture lightens towards.
     pub texture_light: Color,
-    /// The colour the texture darkens towards.
+    /// The color the texture darkens towards.
     pub texture_dark: Color,
     /// How strongly a fine paper speckle shows, from 0 to 1.
     pub grain: f32,
@@ -48,7 +48,7 @@ pub struct Backdrop {
     pub grain_size: f32,
     /// How strongly the edges are tinted towards `vignette_color`, from 0 to 1.
     pub vignette: f32,
-    /// The colour the edges are tinted towards.
+    /// The color the edges are tinted towards.
     pub vignette_color: Color,
     /// How far in the tint reaches, as a share of the board's width and height.
     pub vignette_width: f32,
@@ -60,7 +60,7 @@ pub struct Backdrop {
     pub seed: u32,
     /// In the clouds style, how much each finer octave of the clouds keeps.
     pub cloud_detail: f32,
-    /// In the clouds style, how far the clouds push away from the water colour.
+    /// In the clouds style, how far the clouds push away from the water color.
     pub cloud_coverage: f32,
     /// In the clouds style, how much heavier the vignette is in the corners.
     pub vignette_corners: f32,
@@ -74,7 +74,7 @@ pub struct Backdrop {
 /// version keeps unread, so a backdrop stays `Copy`.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Waves {
-    /// The colour of the marks.
+    /// The color of the marks.
     pub color: Color,
     /// How strongly the marks show, from 0 to 1.
     pub opacity: f32,
@@ -372,7 +372,7 @@ impl CanvasScene {
     }
 
     /// Sets what shows around the Canvas for an export: the water, or the editor's off-Canvas
-    /// colour under translucent water, so every pixel is opaque and the Canvas draws as it
+    /// color under translucent water, so every pixel is opaque and the Canvas draws as it
     /// does in the editor.
     pub fn for_export(mut self) -> Self {
         if self.backdrop.water.a == u8::MAX {
@@ -430,7 +430,7 @@ pub struct CanvasRenderer {
 
 struct Target {
     size: [u32; 2],
-    /// Multisampled colour, absent when MSAA is unsupported.
+    /// Multisampled color, absent when MSAA is unsupported.
     msaa: Option<wgpu::TextureView>,
     resolved: wgpu::Texture,
     resolved_view: wgpu::TextureView,
@@ -974,10 +974,10 @@ pub(crate) enum StencilUse {
     /// Draws only where the stencil equals the reference and marks what it draws, so
     /// overlapping triangles in one draw paint each sample once.
     PaintOnce,
-    /// Draws no colour and puts the reference back where `PaintOnce` marked, ready for the
+    /// Draws no color and puts the reference back where `PaintOnce` marked, ready for the
     /// next `PaintOnce` draw.
     Reset,
-    /// Draws no colour and sets the stencil to the reference everywhere it covers: the Clip's
+    /// Draws no color and sets the stencil to the reference everywhere it covers: the Clip's
     /// inside with [`CLIP_INSIDE`], or its removal with 0.
     Mask,
 }
@@ -1031,7 +1031,7 @@ impl StencilUse {
     }
 }
 
-/// A pipeline drawing premultiplied colour into the Canvas target.
+/// A pipeline drawing premultiplied color into the Canvas target.
 pub(crate) fn canvas_pipeline(
     device: &wgpu::Device,
     label: &str,
@@ -1078,7 +1078,7 @@ pub(crate) fn canvas_pipeline(
 /// The ocean uniform that draws `board`'s background texture and wave marks.
 fn ocean_uniform(board: &BoardArea) -> OceanUniform {
     let backdrop = &board.backdrop;
-    // The marks' opacity goes into their colour's alpha, which the shader reads as strength.
+    // The marks' opacity goes into their color's alpha, which the shader reads as strength.
     let (wave_color, wave_grid, wave_shape, wave_more) = match &backdrop.waves {
         Some(waves) => {
             let mut color = waves.color.to_linear_premultiplied();

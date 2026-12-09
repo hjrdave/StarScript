@@ -101,7 +101,7 @@ li b{color:#F8FAFC;font-weight:600}
       <ul>
         <li><b>Source:</b> one SVG per icon on the 16 pt grid, plus a hinted <span class="mono">@1x</span> SVG when the 1.5 pt stroke would blur at 1×.</li>
         <li><b>Build step:</b> rasterise with <span class="mono">resvg</span> into one texture atlas per scale (16 px and 32 px cells), white glyphs on transparent, packed with a <span class="mono">build.rs</span>.</li>
-        <li><b>Runtime:</b> choose the atlas from <span class="mono">ctx.pixels_per_point()</span> (≥ 1.5 → 2×), draw with <span class="mono">Image::tint(color)</span> so state colour stays a token. Snap icon rects to whole physical pixels.</li>
+        <li><b>Runtime:</b> choose the atlas from <span class="mono">ctx.pixels_per_point()</span> (≥ 1.5 → 2×), draw with <span class="mono">Image::tint(color)</span> so state color stays a token. Snap icon rects to whole physical pixels.</li>
         <li><b>Other scales</b> (Windows 125%/150%): use the 2× atlas downsampled with linear filtering; never upscale 1×.</li>
         <li><b>Map content</b> (Stamps, Labels) is rendered from vectors at canvas zoom, so it is never limited to these atlases.</li>
       </ul>

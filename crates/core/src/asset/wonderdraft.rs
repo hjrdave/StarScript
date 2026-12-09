@@ -12,9 +12,9 @@
 //! ```
 //!
 //! `.wonderdraft_symbols` is a small JSON file: the set's `name`, its `radius`, `offset_x` and
-//! `offset_y`, and a `draw_mode`, where `sample_color` means Wonderdraft colours the art from
+//! `offset_y`, and a `draw_mode`, where `sample_color` means Wonderdraft colors the art from
 //! the map: its Assets are imported with `tint_from_fill`, so a Stamp multiplies the art by
-//! its fill colour. A pack has no licence or credit file. The `radius` (how far apart Wonderdraft
+//! its fill color. A pack has no licence or credit file. The `radius` (how far apart Wonderdraft
 //! scatters the set) has no Asset equivalent and is not read.
 //!
 //! [`plan_import`] reads such a folder and works out the `pack.toml` and the files to copy;

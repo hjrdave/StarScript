@@ -8,9 +8,9 @@ Everything here reflects the **final** decisions; earlier iterations were remove
 | Path | What it is |
 |---|---|
 | `HANDOFF.md` | This brief — layout, behaviour, shortcuts, build order. **Source of truth when it disagrees with a mockup.** |
-| `tokens.json` | Colour (dark + light), type, spacing, radii, elevation tokens. |
+| `tokens.json` | Color (dark + light), type, spacing, radii, elevation tokens. |
 | `theme.rs` | Starter egui theme built from the tokens (adjust field names to your egui version). |
-| `mockups/*.html` | Static reference screens (1440×900 window). Read them for exact colours, sizes and copy; they are design mockups, not code to port. They need the design tool's runtime to render, so treat them as annotated source. |
+| `mockups/*.html` | Static reference screens (1440×900 window). Read them for exact colors, sizes and copy; they are design mockups, not code to port. They need the design tool's runtime to render, so treat them as annotated source. |
 | `screens/*.png` | **Look at these.** A rendered PNG of every mockup, same name (`mockups/Main.html` → `screens/Main.png`). Added to the repo after the handoff, by `docs/design/render/render-mockups.js`. |
 
 Mockup index:
@@ -18,7 +18,7 @@ Mockup index:
 | File | Screen |
 |---|---|
 | `Foundations.html` | Tokens, type scale, spacing, radii, elevation, icon set (32 icons as SVG paths), component states |
-| `Components.html` | Tool buttons, tool dock, title-bar tabs, layer row states, numeric field, slider, colour picker, asset thumbnails, section headers, dialog, toasts, Stamp inspector, multi-selection inspector |
+| `Components.html` | Tool buttons, tool dock, title-bar tabs, layer row states, numeric field, slider, color picker, asset thumbnails, section headers, dialog, toasts, Stamp inspector, multi-selection inspector |
 | `Main.html` | Editor — Land Brush active, zoom dropdown open |
 | `Scatter.html` | Editor — Scatter Brush with the Asset picker in Properties |
 | `Label.html` | Editor — in-canvas Label editing, font picker open, Layers collapsed to rail |
@@ -32,7 +32,7 @@ Mockup index:
 Map, Canvas, Object, Layer, Group (nested Layer), Landmass, Coastline, Lake, Asset, Asset pack, Stamp, Label, Label style, Roughness, Shore style.
 Never: project, element, symbol, folder (except real filesystem folders on the Home tab).
 
-## Accent colour
+## Accent color
 
 The accent is the logo purple: `accent.gold` `#A687BE`, `accent.goldText` `#CDB6E6`, `accent.goldSubtle` `#2D2638`, `accent.goldRing` `#6D57A5` (dark), `#6B4C9A` / `#5E4290` / `#E6DCF2` (light). The tokens and `Palette` fields keep their `gold` names, so "gold" below means the accent.
 
@@ -106,7 +106,7 @@ Undo, zoom and export live in the macOS menu bar (use the `muda` crate or equiva
 
 ## Behaviour rules
 - One gesture = one undo step; the Edit menu shows the Command name. Esc cancels the gesture in progress.
-- Inherited vs overridden is never colour-only: inherited = italic + link glyph; overridden = gold dot + gold label + reset arrow.
+- Inherited vs overridden is never color-only: inherited = italic + link glyph; overridden = gold dot + gold label + reset arrow.
 - Locked-by-parent is shown with a dashed padlock and cannot be toggled on the child.
 - Clip-to-Landmass hides Stamps over water; it never deletes them.
 - Assets needing attribution are flagged in the picker and collected into a credits sidecar on export.
@@ -129,14 +129,14 @@ Bottom banner (first launch only): opt-in automatic update checks (Not now / Che
 Min window 1024 × 640. ≥1360 full; 1180–1359 Layers narrows to 200; 1024–1179 Layers becomes the 40 px rail (overlay on click); at minimum both panels are rails and Properties opens as a floating inspector. Canvas keeps its zoom centre when panels change. Status bar drops frame time, then real-world coords, below 1180.
 
 ## Icons
-16 pt grid, 1.5 pt stroke, round caps/joins, drawn in the current text colour. SVG paths are in `Foundations.html` (`icons` array) and inline in every mockup. Pipeline: rasterise with `resvg` at build time into 1× (16 px) and 2× (32 px) atlases; pick by `pixels_per_point()`; tint at draw time. Hand-hint 1× variants where 1.5 pt blurs.
+16 pt grid, 1.5 pt stroke, round caps/joins, drawn in the current text color. SVG paths are in `Foundations.html` (`icons` array) and inline in every mockup. Pipeline: rasterise with `resvg` at build time into 1× (16 px) and 2× (32 px) atlases; pick by `pixels_per_point()`; tint at draw time. Hand-hint 1× variants where 1.5 pt blurs.
 
 ## Fonts
 - UI: system (SF Pro on macOS). Fallback Inter/Noto Sans on other platforms.
 - Bundled map Label fonts (SIL OFL): Cinzel, IM Fell Double Pica, Almendra, Uncial Antiqua, MedievalSharp. Cinzel also for the brand wordmark only.
 
 ## Accessibility
-Text ≥ 11 px; contrast ≥ 4.5:1 (ratios in `Foundations.html`); every state has a non-colour cue; all icon-only buttons need accessible labels (see `aria-label`s in mockups for wording).
+Text ≥ 11 px; contrast ≥ 4.5:1 (ratios in `Foundations.html`); every state has a non-color cue; all icon-only buttons need accessible labels (see `aria-label`s in mockups for wording).
 
 ## Suggested build order
 1. Theme + tokens (`theme.rs`), fonts, icon atlas.

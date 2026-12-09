@@ -410,7 +410,7 @@ impl DesktopApp {
         let Some(tab) = self.tab_mut() else {
             return;
         };
-        // An open popup (the colour picker) closes on Escape itself, so leave the key for it.
+        // An open popup (the color picker) closes on Escape itself, so leave the key for it.
         let popup_open = egui::Popup::is_any_open(ctx);
         ctx.input_mut(|input| edit_shortcuts(&mut tab.editor, input, &off, popup_open));
     }

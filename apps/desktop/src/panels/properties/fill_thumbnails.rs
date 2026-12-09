@@ -1,7 +1,7 @@
 //! The Fill finish row (issues 740, 915): one button per finish (Flat, Aged), each a
-//! thumbnail of it on a sample patch of land in the Landmass's fill colour. Thumbnails are
+//! thumbnail of it on a sample patch of land in the Landmass's fill color. Thumbnails are
 //! rendered by `starscript_render` on first use and kept as textures, one for each style and fill
-//! colour. Without a GPU (UI tests) the buttons show the names alone.
+//! color. Without a GPU (UI tests) the buttons show the names alone.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -48,12 +48,12 @@ pub(crate) fn install(ctx: &egui::Context, render_state: &RenderState, sprites: 
     ctx.data_mut(|d| d.insert_temp(store_id(), shared));
 }
 
-/// What a thumbnail depends on: the style and the fill colour.
+/// What a thumbnail depends on: the style and the fill color.
 fn key(style: &FillStyle, land: Color) -> String {
     format!("{style:?}/{land:?}")
 }
 
-/// The thumbnail of `style` on land of colour `land`, rendered now if it is the first time.
+/// The thumbnail of `style` on land of color `land`, rendered now if it is the first time.
 /// `None` without a GPU or when it could not be rendered.
 fn thumbnail(ctx: &egui::Context, style: &FillStyle, land: Color) -> Option<egui::TextureHandle> {
     let shared: Shared = ctx.data(|d| d.get_temp(store_id()))?;
@@ -109,7 +109,7 @@ pub(super) fn finish_of(style: &FillStyle) -> usize {
     usize::from(style.mottle.is_some())
 }
 
-/// What finish `index` of [`FINISHES`] looks like at its defaults: Flat is the plain colour,
+/// What finish `index` of [`FINISHES`] looks like at its defaults: Flat is the plain color,
 /// Aged its cloudy mottle and grain.
 pub(super) fn finish_sample(index: usize) -> FillStyle {
     if index == 1 {
@@ -135,7 +135,7 @@ fn caption(ui: &mut egui::Ui, text: &str) {
     );
 }
 
-/// The "Finish" caption, then a thumbnail button for each of [`FINISHES`] on land of colour
+/// The "Finish" caption, then a thumbnail button for each of [`FINISHES`] on land of color
 /// `land`, with `current` ringed, and with the pencil when `modified`. Returns the finish
 /// clicked.
 pub(super) fn finish_row(

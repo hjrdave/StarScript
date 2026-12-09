@@ -35,7 +35,7 @@ impl FillTarget {
         }
     }
 
-    /// The fill colour the thumbnails are drawn in: the Landmass's own (or the "new Landmass"
+    /// The fill color the thumbnails are drawn in: the Landmass's own (or the "new Landmass"
     /// settings'), or the Map default.
     fn land(self, editor: &Editor) -> Color {
         let default = editor.map().defaults().land_fill;
@@ -101,7 +101,7 @@ impl PropertiesPanel {
 
     /// How a Landmass's fill is drawn: a row of Flat and Aged thumbnails, then the
     /// "Customize <finish>" row and, while it is open (as the row remembered under `customise`
-    /// says), the fill's Color when `colour` gives one (the Landmass, its fill and where that
+    /// says), the fill's Color when `color` gives one (the Landmass, its fill and where that
     /// comes from), then the mottle's settings when it is Aged. Picking a finish replaces the style with
     /// that finish at its defaults, clearing any texture from before issue 915, and clicking
     /// the finish already chosen opens or closes the settings. Once they no longer match the
@@ -115,7 +115,7 @@ impl PropertiesPanel {
         editor: &mut Editor,
         target: FillTarget,
         style: FillStyle,
-        (customise, colour): (egui::Id, Option<(Id, Color, Provenance)>),
+        (customise, color): (egui::Id, Option<(Id, Color, Provenance)>),
     ) {
         if let FillTarget::Landmass(id) = target {
             let own = match draft(editor, id) {
@@ -165,17 +165,17 @@ impl PropertiesPanel {
         if !row.open {
             return;
         }
-        if let Some((id, fill, provenance)) = colour {
+        if let Some((id, fill, provenance)) = color {
             self.fill(ui, editor, id, fill, provenance);
         }
         match style.mottle {
             Some(mottle) => self.mottle_fields(ui, editor, target, style, mottle),
-            None if colour.is_none() => super::caption(ui, "A flat fill has no settings."),
+            None if color.is_none() => super::caption(ui, "A flat fill has no settings."),
             None => {}
         }
     }
 
-    /// Colour, scale, contrast, seed and cloudiness of the mottle of `style`.
+    /// Color, scale, contrast, seed and cloudiness of the mottle of `style`.
     fn mottle_fields(
         &mut self,
         ui: &mut egui::Ui,
@@ -190,11 +190,11 @@ impl PropertiesPanel {
                 ..style.clone()
             })
         };
-        // The patch colour; its popover changes it live, as the fill's does.
-        let mut colour = Some(mottle.color);
+        // The patch color; its popover changes it live, as the fill's does.
+        let mut color = Some(mottle.color);
         let response =
-            prop_widgets::swatch(ui, "Mottle color", &mut colour, false, Provenance::Plain);
-        let color = colour.unwrap_or(mottle.color);
+            prop_widgets::swatch(ui, "Mottle color", &mut color, false, Provenance::Plain);
+        let color = color.unwrap_or(mottle.color);
         self.live.apply(editor, response.edit, "Change Mottle", || {
             with(Mottle { color, ..mottle })
         });

@@ -15,7 +15,7 @@ pub(super) struct Lasso {
     erase: bool,
 }
 
-/// The dark line under an in-progress stroke's gold dashes, so they show on any map colour.
+/// The dark line under an in-progress stroke's gold dashes, so they show on any map color.
 const HALO: egui::Stroke = egui::Stroke {
     width: 3.0,
     color: egui::Color32::from_black_alpha(110),

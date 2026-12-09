@@ -193,7 +193,7 @@ pub struct EmbeddedAsset {
     pub width: f64,
     /// The Variant group the Asset belongs to, if any.
     pub variant_group: Option<String>,
-    /// Multiplies the art by the Stamp's fill colour. Files embedded before it existed read
+    /// Multiplies the art by the Stamp's fill color. Files embedded before it existed read
     /// `false`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub tint_from_fill: bool,

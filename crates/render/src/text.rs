@@ -196,7 +196,7 @@ fn style(font: &FontFace) -> Style {
 /// A Label's text shaped into glyph outlines, in the Label's own frame: x runs along the
 /// text and y down, with the origin at the Label's position, before rotation.
 ///
-/// Shaping depends only on the text and typography, so moving, rotating or recolouring a
+/// Shaping depends only on the text and typography, so moving, rotating or recoloring a
 /// Label reuses its layout ([`LayoutKey`]).
 #[derive(Clone, Debug)]
 pub struct LabelLayout {

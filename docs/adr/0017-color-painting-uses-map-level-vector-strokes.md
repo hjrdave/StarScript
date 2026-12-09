@@ -1,12 +1,12 @@
-# Colour painting uses Map-level vector strokes
+# Color painting uses Map-level vector strokes
 
-Status: superseded by ADR 0026, which removes paint. Issue #616 asks for a brush that paints colour over a Map, with an eraser. This record covers the model, Commands and file format, which issue #630 builds in `crates/core`. Drawing and the tool follow in two later parts of #616.
+Status: superseded by ADR 0026, which removes paint. Issue #616 asks for a brush that paints color over a Map, with an eraser. This record covers the model, Commands and file format, which issue #630 builds in `crates/core`. Drawing and the tool follow in two later parts of #616.
 
 ## Decision
 
-- **Vector strokes.** Paint is stored as a list of **paint strokes**, not pixels. Each is a path of points in Canvas units, a colour, a size (brush diameter in Canvas units), a softness (0 to 1) and an opacity (0 to 1). This keeps the Map resolution independent and editable, as ADR 0001 intends, and keeps the file small (ADR 0005).
+- **Vector strokes.** Paint is stored as a list of **paint strokes**, not pixels. Each is a path of points in Canvas units, a color, a size (brush diameter in Canvas units), a softness (0 to 1) and an opacity (0 to 1). This keeps the Map resolution independent and editable, as ADR 0001 intends, and keeps the file small (ADR 0005).
 - **Map-level, in drawing order.** Strokes belong to the Map, not to a Landmass, Layer or Object, and draw first to last. They are not part of the node tree, so Lock, Link and Selection do not apply to them. Strokes are clipped to land when drawn, so a Landmass that moves leaves its paint behind. Paint follows the Landmass's Roughness when drawn. Both belong to the drawing part, not to `core`.
-- **Eraser.** An eraser is a stroke with `erase: true`. It removes paint under it that was drawn before it, and its colour is ignored. Because it is in the same ordered list, paint added after an eraser is not affected, and undo needs nothing special. The list can grow with erasing; deleting strokes is how a user shrinks it.
+- **Eraser.** An eraser is a stroke with `erase: true`. It removes paint under it that was drawn before it, and its color is ignored. Because it is in the same ordered list, paint added after an eraser is not affected, and undo needs nothing special. The list can grow with erasing; deleting strokes is how a user shrinks it.
 - **Commands and Ops (ADR 0004).**
   - `AddPaintStroke` adds one stroke, paint or eraser. One press-drag-release is one stroke, so one Undo step, named "Paint" or, for an eraser, "Erase Paint".
   - `DeletePaintStrokes { ids }` and `ClearPaint` remove strokes. Their Ops restore each stroke at its old index on undo.
@@ -15,7 +15,7 @@ Status: superseded by ADR 0026, which removes paint. Issue #616 asks for a brush
 - **Validation.** A stored stroke has 1 to `MAX_STROKE_POINTS` (5 000) finite points, a size above 0 and at most `MAX_STROKE_SIZE` (2 000), and a softness and opacity from 0 to 1. A Map has at most `MAX_PAINT_STROKES` (20 000) strokes. Commands refuse a stroke that breaks these, and opening a file whose strokes do is an error (a damaged file), not a silent repair.
 - **File format.** Strokes are stored in the `strokes` meta key as JSON (ADR 0005), left out when there are none. A file with paint is format 1.19, an optional addition, so older files open with no paint and an older app keeps the key it does not read. `MapView` has the same optional list.
 - **Export (ADR 0007).** Paint is part of the picture, so export draws it, in the same pass as the Map, in tiles. Nothing for export is built in `core`.
-- **Not in this version.** No palette and no recent colours, and a stroke cannot be edited after it is added, only deleted.
+- **Not in this version.** No palette and no recent colors, and a stroke cannot be edited after it is added, only deleted.
 
 ## Drawing (`crates/render`, issue #631)
 

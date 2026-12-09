@@ -4,7 +4,7 @@ Status: accepted (supersedes ADR 0017; amends ADR 0020). Issue #945.
 
 ## Context
 
-ADR 0017 added colour painting: a Paint tool that laid paint strokes over the Map, clipped to land, with an eraser. The strokes were Map-level vector paths with their own Commands, Ops, drawing pass and `strokes` meta key, and the tool kept a colour, size, softness and opacity per mode in the brush settings (ADR 0020). The owner has no use for it, and it costs code in every crate: a second clipped drawing pass in the Canvas renderer, validation when a Map is built, and a tool with its own settings.
+ADR 0017 added color painting: a Paint tool that laid paint strokes over the Map, clipped to land, with an eraser. The strokes were Map-level vector paths with their own Commands, Ops, drawing pass and `strokes` meta key, and the tool kept a color, size, softness and opacity per mode in the brush settings (ADR 0020). The owner has no use for it, and it costs code in every crate: a second clipped drawing pass in the Canvas renderer, validation when a Map is built, and a tool with its own settings.
 
 The Land Brush's and the Lake Brush's Paint mode, which paint land and water, are a different feature and stay.
 

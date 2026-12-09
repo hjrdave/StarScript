@@ -1,6 +1,6 @@
 //! The app theme, built from `docs/design/ui-handoff/tokens.json`.
 //!
-//! [`Palette`] holds every colour token for dark and light. Custom widgets read colours from
+//! [`Palette`] holds every color token for dark and light. Custom widgets read colors from
 //! the palette ([`palette`] picks the one for the current theme), not from `Visuals`.
 //! [`install`] applies the palette to egui's `Style` and `Visuals` so stock widgets match.
 //! Dark is the default; a light system theme is followed. There is no in-app switch.
@@ -14,7 +14,7 @@ use eframe::egui::{
     TextStyle, Theme, ThemePreference, Visuals,
 };
 
-/// Every colour token of one theme.
+/// Every color token of one theme.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Palette {
     pub bg_window: Color32,
@@ -136,7 +136,7 @@ impl Palette {
 /// - `tab_hover`: halfway between `bg_chrome` and `bg_panel`.
 /// - `tab_divider`: `border_subtle`.
 /// - `gold_ring`: `gold` (kept at 4.5:1 or better on the light panels).
-/// - `pinned`, `locked`: selection box colours, darkened from the dark values for a light ground.
+/// - `pinned`, `locked`: selection box colors, darkened from the dark values for a light ground.
 /// - `hover_fill`: a step darker than `bg_raised`; `hover_stroke`: a step darker than
 ///   `border_strong`.
 pub const LIGHT_DERIVED: &[&str] = &[
@@ -580,7 +580,7 @@ mod tests {
         super::hex(n)
     }
 
-    /// `(token name in tokens.json, palette colour)`.
+    /// `(token name in tokens.json, palette color)`.
     fn fields(p: &Palette) -> Vec<(&'static str, Color32)> {
         vec![
             ("bg.window", p.bg_window),
@@ -616,10 +616,10 @@ mod tests {
         for (mode, p) in [("dark", &Palette::DARK), ("light", &Palette::LIGHT)] {
             let tokens = json["color"][mode].as_object().unwrap();
             let mut checked = 0;
-            for (name, colour) in fields(p) {
+            for (name, color) in fields(p) {
                 // The light tokens the design leaves out are derived, see LIGHT_DERIVED.
                 if let Some(value) = tokens.get(name) {
-                    assert_eq!(colour, parse(value.as_str().unwrap()), "{mode} {name}");
+                    assert_eq!(color, parse(value.as_str().unwrap()), "{mode} {name}");
                     checked += 1;
                 }
             }

@@ -1,5 +1,5 @@
-//! Fill style: how a Landmass's fill colour is dressed (ADR 0015). It can have grain (fine
-//! speckle), a mottle (large soft patches of a second colour), both, or neither (a flat
+//! Fill style: how a Landmass's fill color is dressed (ADR 0015). It can have grain (fine
+//! speckle), a mottle (large soft patches of a second color), both, or neither (a flat
 //! fill). Neither is stored as pixels: the renderer works them out from the Canvas position,
 //! so they look the same at any zoom and in export.
 
@@ -30,7 +30,7 @@ pub const MIN_TEXTURE_SCALE: f64 = 8.0;
 /// The largest texture scale, in Canvas units.
 pub const MAX_TEXTURE_SCALE: f64 = 5000.0;
 
-/// Fine speckle laid over a fill colour.
+/// Fine speckle laid over a fill color.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct Grain {
     /// How much each speck lightens or darkens the fill, from 0 (none) to 1 (the full range).
@@ -64,14 +64,14 @@ impl Grain {
     }
 }
 
-/// Large soft patches of a second colour that the fill colour blends into and out of.
+/// Large soft patches of a second color that the fill color blends into and out of.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct Mottle {
-    /// The colour of the patches. Its alpha is ignored: the fill's own alpha applies.
+    /// The color of the patches. Its alpha is ignored: the fill's own alpha applies.
     pub color: Color,
     /// How wide a patch is, in Canvas units.
     pub scale: f64,
-    /// How far the patches go towards their colour, from 0 (not at all) to 1 (all the way).
+    /// How far the patches go towards their color, from 0 (not at all) to 1 (all the way).
     pub contrast: f64,
     /// Picks which patches there are. The same seed gives the same patches.
     pub seed: u32,
@@ -111,12 +111,12 @@ impl Mottle {
     }
 }
 
-/// A seamless tiling image (a texture Asset in a pack) blended over the fill colour.
+/// A seamless tiling image (a texture Asset in a pack) blended over the fill color.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct FillTexture {
     /// The texture Asset, written `pack-id/texture-id`.
     pub asset: AssetRef,
-    /// How strongly the image shows over the fill colour, from 0 (not at all) to 1 (fully).
+    /// How strongly the image shows over the fill color, from 0 (not at all) to 1 (fully).
     pub amount: f64,
     /// How wide one tile of the image is, in Canvas units.
     pub scale: f64,
@@ -153,22 +153,22 @@ impl FillTexture {
     }
 }
 
-/// How a Landmass's fill colour is drawn. With no grain, mottle or texture it is flat.
+/// How a Landmass's fill color is drawn. With no grain, mottle or texture it is flat.
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize, JsonSchema)]
 pub struct FillStyle {
     /// Fine speckle over the fill, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grain: Option<Grain>,
-    /// Large soft patches of a second colour, if any.
+    /// Large soft patches of a second color, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mottle: Option<Mottle>,
-    /// A tiling texture image blended over the fill colour, if any.
+    /// A tiling texture image blended over the fill color, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub texture: Option<FillTexture>,
 }
 
 impl FillStyle {
-    /// The plain colour, with nothing over it.
+    /// The plain color, with nothing over it.
     pub const FLAT: FillStyle = FillStyle {
         grain: None,
         mottle: None,
@@ -196,7 +196,7 @@ impl FillStyle {
     /// The Fill style new Maps give their Landmasses (issues 860, 915, 921): the Aged finish.
     pub const LANDMASS_DEFAULT: FillStyle = FillStyle::AGED;
 
-    /// Whether this is the plain colour. Flat is the default, so it is left out of the file.
+    /// Whether this is the plain color. Flat is the default, so it is left out of the file.
     pub fn is_flat(&self) -> bool {
         self.grain.is_none() && self.mottle.is_none() && self.texture.is_none()
     }

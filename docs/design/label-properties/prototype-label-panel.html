@@ -117,7 +117,7 @@ const num=(k,name,unit='',step)=>{const o=S.over[k];
  const box=`<div class="field num ${A()?'':''}">${A()?`<span class="pre ${o?'o':''}">${name}</span>`:''}<input aria-label="${name}" data-k="${k}" value="${S[k]}" inputmode="decimal">${unit?`<span class="u">${unit}</span>`:''}</div>`;
  return A()?box:`<div class="above"><label>${name}${o?' •':''}</label>${box}</div>`;};
 const pick=(k,opts)=>`<div class="sel"><select aria-label="${k}" data-k="${k}">${opts.map(o=>`<option ${o===S[k]?'selected':''}>${o}</option>`).join('')}</select></div>`;
-const colour=k=>`<div class="cs"><div class="chip"><i style="background:${S[k]}"></i><input type="color" data-k="${k}" value="${S[k]}" aria-label="${k} colour"></div><span class="hex">${S[k]}</span></div>`;
+const color=k=>`<div class="cs"><div class="chip"><i style="background:${S[k]}"></i><input type="color" data-k="${k}" value="${S[k]}" aria-label="${k} color"></div><span class="hex">${S[k]}</span></div>`;
 const line=(label,ctl)=>A()?`<div class="row"><label>${label}</label>${ctl}</div>`:`<div class="above"><label>${label}</label>${ctl}</div>`;
 const pair=(a,b)=>`<div class="pair">${a}${b}</div>`;
 const sec=(title,body,reset)=>`<h2><span>${title}</span>${reset?`<button class="ib" data-reset title="Reset to the Label style" aria-label="Reset to the Label style">${I.reset}</button>`:''}</h2><div class="sec">${body}</div>`;
@@ -136,8 +136,8 @@ function typography(){
   +pair(num('arch','Arch','%'),fmtBox())
   +line('Align',alignSeg()),reset);
 }
-const fill=()=>sec('Fill',line('Fill',colour('fill')));
-const halo=()=>sec('Halo',A()?pair(num('hsize','Size','u'),`<div class="cs">${colour('hcol').replace('class="cs"','class="cs"')}</div>`):pair(num('hsize','Size','u'),`<div class="above"><label>Colour</label>${colour('hcol')}</div>`));
+const fill=()=>sec('Fill',line('Fill',color('fill')));
+const halo=()=>sec('Halo',A()?pair(num('hsize','Size','u'),`<div class="cs">${color('hcol').replace('class="cs"','class="cs"')}</div>`):pair(num('hsize','Size','u'),`<div class="above"><label>Color</label>${color('hcol')}</div>`));
 function render(){
  const p=$('panel'),y=p.scrollTop;p.className='panel '+variant;
  let h=`<div class="head">${I.label}Label</div>`;

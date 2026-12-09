@@ -408,7 +408,7 @@ impl CanvasView {
         } else {
             paint_placeholder(&painter, rect, &scene, &view, ppp);
         }
-        let select = tools::selection_mode(editor).colour(crate::theme::palette(ui.ctx()));
+        let select = tools::selection_mode(editor).color(crate::theme::palette(ui.ctx()));
         if let Some(bounds) = handles_bounds(editor) {
             let knobs = tools::selection_knobs(editor);
             handles::paint(&painter, &bounds, &view, rect.min, ppp, knobs, select);
@@ -420,7 +420,7 @@ impl CanvasView {
             };
             handles::paint(&painter, &bounds, &view, rect.min, ppp, plain, select);
         }
-        // The Artboard tool names the boards itself, in the colour of the selection.
+        // The Artboard tool names the boards itself, in the color of the selection.
         if editor.active_tool != tools::ToolId::Canvas {
             paint_board_labels(
                 &painter,

@@ -11,7 +11,7 @@ copy it into the per-user packs folder.
 
 ## Adding the icons
 
-The art is not committed yet. Use the recoloured, transparent-background variant that
+The art is not committed yet. Use the recolored, transparent-background variant that
 `colorize-svgs.sh` in the [game-icons/icons](https://github.com/game-icons/icons) repo
 produces, put the SVGs in `art/`, and add an `[[asset]]` for each to `pack.toml` with that
 icon's `author` (its folder name in the repo), a `source_url` and `modified`. Then generate

@@ -1,5 +1,5 @@
 //! The Label section of the properties panel: Text, Typography (the Style and Font cards and
-//! the type settings), Colour and Appearance. Every number and colour field carries its name
+//! the type settings), Color and Appearance. Every number and color field carries its name
 //! inside its box.
 
 use eframe::egui;
@@ -160,7 +160,7 @@ struct CardResponse {
 /// `gold_text` with the pencil after it. Painted, so the card under it keeps the name.
 fn card_caption(ui: &mut egui::Ui, name: &str, overridden: bool) {
     let palette = theme::palette(ui.ctx());
-    let colour = if overridden {
+    let color = if overridden {
         palette.gold_text
     } else {
         palette.text_secondary
@@ -174,7 +174,7 @@ fn card_caption(ui: &mut egui::Ui, name: &str, overridden: bool) {
         egui::Align2::LEFT_CENTER,
         name,
         egui::FontId::proportional(theme::CAPTION),
-        colour,
+        color,
     );
     if overridden {
         let pencil = egui::Rect::from_min_size(
@@ -261,28 +261,28 @@ fn paint_card_body(
     }
     let left = thumb.right() + theme::SPACING[3];
     let width = (inner.right() - trailing - left).max(0.0);
-    let line = |text: &str, size: f32, colour: egui::Color32| {
+    let line = |text: &str, size: f32, color: egui::Color32| {
         let mut job = egui::text::LayoutJob::simple_singleline(
             text.to_owned(),
             egui::FontId::proportional(size),
-            colour,
+            color,
         );
         job.wrap = egui::text::TextWrapping::truncate_at_width(width);
         ui.painter().layout_job(job)
     };
     let name = line(text.name, theme::BODY, palette.text_primary);
-    let subtitle_colour = if text.gold {
+    let subtitle_color = if text.gold {
         palette.gold_text
     } else {
         palette.text_tertiary
     };
-    let subtitle = line(text.subtitle, theme::CAPTION, subtitle_colour);
+    let subtitle = line(text.subtitle, theme::CAPTION, subtitle_color);
     let top = inner.center().y - (name.size().y + subtitle.size().y) / 2.0;
     let below = top + name.size().y;
     ui.painter()
         .galley(egui::pos2(left, top), name, palette.text_primary);
     ui.painter()
-        .galley(egui::pos2(left, below), subtitle, subtitle_colour);
+        .galley(egui::pos2(left, below), subtitle, subtitle_color);
 }
 
 /// The picker that opens under `card`, as wide as it, while `toggle` opens or closes it: the
@@ -411,7 +411,7 @@ impl PropertiesPanel {
         if restyled.is_none() && !reset && !update_style {
             section(
                 ui,
-                "Colour",
+                "Color",
                 |_| {},
                 |ui| {
                     self.label_fill(ui, editor, &ctx, &mut next);
@@ -847,7 +847,7 @@ impl PropertiesPanel {
         }
     }
 
-    /// The Label's fill colour, full width, named inside its box.
+    /// The Label's fill color, full width, named inside its box.
     fn label_fill(
         &mut self,
         ui: &mut egui::Ui,
@@ -855,17 +855,17 @@ impl PropertiesPanel {
         ctx: &LabelEdit<'_>,
         next: &mut ResolvedLabel,
     ) {
-        let mut colour = Some(next.fill);
+        let mut color = Some(next.fill);
         let fill = provenance(ctx.label.fill.is_some());
-        let response = prop_widgets::swatch_named(ui, "Fill", "Fill", &mut colour, false, fill);
+        let response = prop_widgets::swatch_named(ui, "Fill", "Fill", &mut color, false, fill);
         if response.edit.changed {
-            next.fill = colour.unwrap_or(next.fill);
+            next.fill = color.unwrap_or(next.fill);
         }
         self.label_apply(editor, ctx, response.edit, &*next, |l| l.fill = None);
     }
 
     /// The Halo checkbox, on while the halo has a width, and while it is on the halo's size
-    /// and colour. Turning it on gives the style's width, or 2 u if the style has none;
+    /// and color. Turning it on gives the style's width, or 2 u if the style has none;
     /// turning it off sets the width to 0. Each toggle is one Undo step.
     fn label_halo(
         &mut self,
@@ -904,8 +904,8 @@ impl PropertiesPanel {
             return;
         }
         let halo = provenance(ctx.label.halo.is_some());
-        let mut colour = Some(next.halo.color);
-        let (size_edit, colour_edit) = halves(
+        let mut color = Some(next.halo.color);
+        let (size_edit, color_edit) = halves(
             ui,
             |ui| {
                 prop_widgets::scrub_field(
@@ -920,15 +920,15 @@ impl PropertiesPanel {
                         .provenance(halo),
                 )
             },
-            |ui| prop_widgets::swatch_field(ui, "Halo colour", &mut colour, false, halo).edit,
+            |ui| prop_widgets::swatch_field(ui, "Halo color", &mut color, false, halo).edit,
         );
         self.label_apply_as("Change Label Halo", editor, ctx, size_edit, &*next, |l| {
             l.halo = None
         });
-        if colour_edit.changed {
-            next.halo.color = colour.unwrap_or(next.halo.color);
+        if color_edit.changed {
+            next.halo.color = color.unwrap_or(next.halo.color);
         }
-        self.label_apply(editor, ctx, colour_edit, &*next, |l| l.halo = None);
+        self.label_apply(editor, ctx, color_edit, &*next, |l| l.halo = None);
     }
 
     /// Opacity and rotation.

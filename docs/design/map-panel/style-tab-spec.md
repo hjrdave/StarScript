@@ -5,9 +5,9 @@ Status: proposed. Issue #565, item 4. Reference: `prototype-style-tab.html`, **v
 
 ## Why earlier builds did not look like the prototype
 
-The first prototype was drawn in its own CSS sizes and colours, not the app's. Fields were 32 tall
+The first prototype was drawn in its own CSS sizes and colors, not the app's. Fields were 32 tall
 (the app's are 22), body text was 14 (the app's is 12), the label column was 112 wide (the app's is
-80), the gutter was 16 (the app's is 8), and the colours were close but not the palette. Building
+80), the gutter was 16 (the app's is 8), and the colors were close but not the palette. Building
 those numbers in egui gives a different-looking panel, and building the app's numbers gives a
 denser one than the first prototype showed. The prototype has been redrawn with the app's tokens, so
 **what it shows now is what egui should produce**. Where this spec and the prototype disagree, fix
@@ -18,7 +18,7 @@ Units: 1 egui point = 1 CSS px at 100% in the prototype. Every number below is a
 ## Tokens, in one place
 
 All values are existing constants in `apps/desktop/src/chrome/theme.rs`. Use the constant, never
-the number, and never a literal colour.
+the number, and never a literal color.
 
 | Use | Token | Value |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ left or right margin.
 3. **Section "Background".** `divider_section`, unchanged: 6 above, heading 13 strong, a 1 px
    `border_subtle` line, 6 below.
    - **Caption "Template"**, then the template cards.
-   - **Caption "Water"**, then one row: label **Colour**, a swatch.
+   - **Caption "Water"**, then one row: label **Color**, a swatch.
    - **Caption "Texture"**, then **Strength | Scale** inline on one row, then **Light** and **Dark** as
      two separate rows (one swatch each).
 4. **Section "Roughness".** The same `divider_section`, with 14 above it (the 6 the section adds
@@ -78,9 +78,9 @@ further right than the rows around it. That is the ragged left edge in the scree
 
 - Make the label column a fixed width: `LABEL_COLUMN = 80.0`. `label_width` returns it.
 - A label that does not fit is cut with an ellipsis and its full text shows as a tooltip.
-- Rename the visible labels so none is cut: **Colour**, **Light**, **Dark**; the numeric fields carry
+- Rename the visible labels so none is cut: **Color**, **Light**, **Dark**; the numeric fields carry
   **Strength**, **Scale**, **Amount**, **Scale** and **Seed** as in-box prefixes. The group caption supplies the context ("Water", "Texture").
-- The accessible names stay "Water colour", "Texture strength", "Texture scale", "Texture light" and
+- The accessible names stay "Water color", "Texture strength", "Texture scale", "Texture light" and
   "Texture dark", so assistive tools and the existing tests still find them. Add a `display`
   label to `swatch` and `ScrubSpec` (`.shown_as("Strength")`) rather than changing the name.
 - This fixes every panel that uses `field_row`, `swatch` and `scrub_field`, not only the Map panel.
@@ -109,7 +109,7 @@ Every row is `[80 label column][8 gap][control that fills the rest]`, `metrics::
   two-column grid: Amount | Scale, then Seed | dice, and has no label column.
 - **Number fields** (`scrub_field`): fill the width to the right of the label column, so every
   right edge lines up with the panel's content edge. The `u` unit sits inside the box at the right.
-- **Colour swatch**: a 44 × 22 chip (1 px `border_subtle`, radius 3) followed by the hex in
+- **Color swatch**: a 44 × 22 chip (1 px `border_subtle`, radius 3) followed by the hex in
   caption 11, `text_secondary`. No box around the hex; this is the existing `swatch` widget.
 - **Light and Dark**: two separate rows, each a label and one swatch. They are not paired, so a
   narrow panel never has to hide a hex value.
@@ -167,38 +167,38 @@ What is wrong now:
 
 - The heading says "Landmass shore" or "Lake shore" and the only way to switch is two bare icons at
   its right, which do not say which is which.
-- Labels run long ("Line width", "Line colour", "Shade width", "Shade colour"), so the label column
-  widens on those rows and the colour chips start further right than the number fields.
+- Labels run long ("Line width", "Line color", "Shade width", "Shade color"), so the label column
+  widens on those rows and the color chips start further right than the number fields.
 - The group captions ("Outline", "Ripples", "Inner shade") have no space above them, so the groups
   run together.
-- Ripples is five rows (Count, Spacing, Line width, Line colour, Fade) and the tab is one long list.
-- A colour with transparency (Line colour) shows a checkerboard chip with no sign of its opacity.
+- Ripples is five rows (Count, Spacing, Line width, Line color, Fade) and the tab is one long list.
+- A color with transparency (Line color) shows a checkerboard chip with no sign of its opacity.
 
 Changes in both variants:
 
 - No "Shore" heading row (the tab says it). The Landmass | Lake mode buttons sit directly under the
   tab bar; see "Chosen: C" below. The two kinds keep their own values.
 - Group captions use `group_caption` (8 above, 4 below, caption 11, `text_tertiary`).
-- Labels shrink to what the caption already says: **Width**, **Colour**, **Count**, **Spacing**,
-  **Fade**. Accessible names stay "Outline width", "Outline colour", "Ripple count", "Ripple spacing",
-  "Ripple line width", "Ripple line colour", "Ripple fade", "Shade width", "Shade colour", through the
+- Labels shrink to what the caption already says: **Width**, **Color**, **Count**, **Spacing**,
+  **Fade**. Accessible names stay "Outline width", "Outline color", "Ripple count", "Ripple spacing",
+  "Ripple line width", "Ripple line color", "Ripple fade", "Shade width", "Shade color", through the
   `shown_as` display label above.
-- Swatches are the existing 44 × 22 chip with the hex beside it. When the colour is translucent, show
+- Swatches are the existing 44 × 22 chip with the hex beside it. When the color is translucent, show
   its opacity after the hex in the same text ("#FFFFFF 60%").
 
 Variant A (rows, like the Style tab): the rows above in one label column, 11 rows. Consistent with
 the Style tab; longest.
 
 Variant B (paired fields): `prop_widgets::pair` with `named_above`, the field's name above it in
-caption 11. Outline: Width, Colour. Ripples: Count, Spacing; Width, Fade; Colour. Inner shade:
-Width, Colour. 6 rows; fits without scrolling. A colour that does not fit beside its partner at a
+caption 11. Outline: Width, Color. Ripples: Count, Spacing; Width, Fade; Color. Inner shade:
+Width, Color. 6 rows; fits without scrolling. A color that does not fit beside its partner at a
 narrow width drops to its own row.
 
 Variant C (inline pairs, the Style tab's rule): every number is a field with its name inside the
-box, two to a row, and a lone number takes half a row; every colour is a label row with the 80 pt
-column. Outline: Width (half), Colour. Ripples: Count | Spacing, Width | Fade, Colour. Inner shade:
-Width (half), Colour. That is 7 rows against A's 11, and it follows the Style tab exactly (Strength |
-Scale, Amount | Scale, Seed at half width, colours as label rows), so a narrow panel never has to
+box, two to a row, and a lone number takes half a row; every color is a label row with the 80 pt
+column. Outline: Width (half), Color. Ripples: Count | Spacing, Width | Fade, Color. Inner shade:
+Width (half), Color. That is 7 rows against A's 11, and it follows the Style tab exactly (Strength |
+Scale, Amount | Scale, Seed at half width, colors as label rows), so a narrow panel never has to
 hide a hex. It uses the same `.prefix(...)` addition to `ScrubSpec` as the Style tab.
 
 **Chosen: C**, with the Landmass | Lake switch drawn as **mode buttons**, as the tool panels do

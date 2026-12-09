@@ -17,7 +17,7 @@ Facts any option has to keep:
 - **lyon's joins depend on the width.** It folds inner joins and subdivides round joins according to the width. #701 tested moving a mesh's vertices to a new width. Narrowing matches a fresh tessellation (20 → 10: worst vertex outside the stroke 1.06, the same as fresh). Widening does not: 2 → 4 puts inner-join vertices 4.04 units outside, against 0.07 for a fresh tessellation.
 - **Merged draws** (ADR 0019): neighbouring groups in a page share one draw. A per-draw value would split those draws. On Maps with many Labels and Rivers, that is the draw count ADR 0019 chose D to avoid.
 - **Export** (ADR 0007) draws the same content as the editor, tile by tile, so whatever gives the width has to be ready there too.
-- **The vertex is 36 bytes** (`Vertex` in `vector/chunk.rs`): position, colour, and three 4-byte attributes (`look`, `tint`, `texture`) that only fills use. A stroke vertex leaves those 12 bytes at zero.
+- **The vertex is 36 bytes** (`Vertex` in `vector/chunk.rs`): position, color, and three 4-byte attributes (`look`, `tint`, `texture`) that only fills use. A stroke vertex leaves those 12 bytes at zero.
 
 ## Options
 

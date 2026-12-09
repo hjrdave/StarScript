@@ -163,7 +163,7 @@ impl PropertiesPanel {
     }
 
     /// The Fills tab's Background section: the template looks as cards, then the
-    /// "Customize <template>" row and, while it is open, the Water colour, the Texture, the
+    /// "Customize <template>" row and, while it is open, the Water color, the Texture, the
     /// Paper (grain and stains), the Vignette and the Wave marks, each group under a quiet
     /// caption. Picking a card or editing a field changes the background. The card of the
     /// template the background came from has the gold ring, and once a field was edited the
@@ -279,7 +279,7 @@ impl PropertiesPanel {
             edit.finished |= next_edit.finished;
         };
         caption(ui, BackgroundSection::Water);
-        merge(colour_row(ui, "Water colour", "Colour", &mut next.water));
+        merge(color_row(ui, "Water color", "Color", &mut next.water));
         caption(ui, BackgroundSection::Texture);
         merge(style_row(ui, &mut next.texture.style));
         let mut strength = f64::from(next.texture.strength);
@@ -313,13 +313,13 @@ impl PropertiesPanel {
         merge(scale_edit);
         next.texture.strength = strength as f32;
         next.texture.scale = scale as f32;
-        merge(colour_row(
+        merge(color_row(
             ui,
             "Texture light",
             "Light",
             &mut next.texture.light,
         ));
-        merge(colour_row(
+        merge(color_row(
             ui,
             "Texture dark",
             "Dark",
@@ -530,7 +530,7 @@ fn template_look(
 }
 
 /// A swatch card for a template's look, where there is no thumbnail of it (no GPU): its water
-/// colour with its name on it, ringed when `same`, with the pencil when `modified`. Named
+/// color with its name on it, ringed when `same`, with the pencil when `modified`. Named
 /// "<name> look" for assistive tools.
 fn look_card(
     ui: &mut egui::Ui,
@@ -581,13 +581,13 @@ fn look_card(
     response.on_hover_text(label)
 }
 
-/// A colour row under a group caption. The caption says "Water" or "Texture", so the row only
+/// A color row under a group caption. The caption says "Water" or "Texture", so the row only
 /// shows what it is (`shown`); the accessible name (`label`) keeps the whole of it.
-fn colour_row(ui: &mut egui::Ui, label: &str, shown: &str, colour: &mut Color) -> Edit {
-    let mut value = Some(*colour);
+fn color_row(ui: &mut egui::Ui, label: &str, shown: &str, color: &mut Color) -> Edit {
+    let mut value = Some(*color);
     let edit =
         prop_widgets::swatch_shown_as(ui, label, shown, &mut value, false, Provenance::Plain).edit;
-    *colour = value.unwrap_or(*colour);
+    *color = value.unwrap_or(*color);
     edit
 }
 
@@ -694,8 +694,8 @@ fn paper_fields(
     } else {
         Edit::default()
     };
-    let colour = colour_row(ui, "Vignette colour", "Colour", &mut texture.vignette_color);
-    [grain, size, stains, seed, strength, reach, shape, colour]
+    let color = color_row(ui, "Vignette color", "Color", &mut texture.vignette_color);
+    [grain, size, stains, seed, strength, reach, shape, color]
         .into_iter()
         .fold(Edit::default(), merge_edits)
 }
@@ -738,7 +738,7 @@ fn size_field(ui: &mut egui::Ui, value: &mut f32, spec: ScrubSpec<'_>, min: f64,
     edit
 }
 
-/// The background's Wave marks: a checkbox that adds or removes them, then their colour,
+/// The background's Wave marks: a checkbox that adds or removes them, then their color,
 /// opacity, spacing, size, shape and scatter.
 fn wave_fields(
     ui: &mut egui::Ui,
@@ -754,7 +754,7 @@ fn wave_fields(
     let Some(marks) = waves.as_mut() else {
         return Edit::default();
     };
-    let colour = colour_row(ui, "Wave colour", "Colour", &mut marks.color);
+    let color = color_row(ui, "Wave color", "Color", &mut marks.color);
     let opacity = percent_field(
         ui,
         &mut marks.opacity,
@@ -848,7 +848,7 @@ fn wave_fields(
         ScrubSpec::new("Wave pairs").prefix("Pairs"),
     );
     [
-        colour,
+        color,
         opacity,
         across_edit,
         rows_edit,

@@ -89,14 +89,14 @@ fn island() -> MultiPolygon {
     }])
 }
 
-fn colour(c: Color) -> egui::Color32 {
+fn color(c: Color) -> egui::Color32 {
     egui::Color32::from_rgb(c.r, c.g, c.b)
 }
 
 /// Draws the sample island roughened by `roughness` on `water`, in `land`, into `rect`.
 fn paint_island(ui: &egui::Ui, rect: egui::Rect, roughness: &Roughness, water: Color, land: Color) {
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, crate::theme::RADIUS_FIELD, colour(water));
+    painter.rect_filled(rect, crate::theme::RADIUS_FIELD, color(water));
     let scale = (rect.width() as f64 / SAMPLE[0]).min(rect.height() as f64 / SAMPLE[1]);
     let offset = rect.center().to_vec2()
         - egui::vec2((SAMPLE[0] * scale) as f32, (SAMPLE[1] * scale) as f32) / 2.0;
@@ -110,7 +110,7 @@ fn paint_island(ui: &egui::Ui, rect: egui::Rect, roughness: &Roughness, water: C
         .map(|[x, y]| egui::pos2((x * scale) as f32, (y * scale) as f32) + offset)
         .collect();
     // The island is star-shaped from its middle, so a fan from there fills it.
-    let fill = colour(land);
+    let fill = color(land);
     let centre = rect.center();
     let mut mesh = egui::Mesh::default();
     mesh.colored_vertex(centre, fill);

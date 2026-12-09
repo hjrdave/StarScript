@@ -19,7 +19,7 @@ use std::process::ExitCode;
 /// Pixels on a side. The renderer keeps textures at this size (see `fill_texture.rs`).
 const SIZE: u32 = 256;
 
-/// A texture's name (its file is `<name>.png`) and the colour of each pixel, as a function of
+/// A texture's name (its file is `<name>.png`) and the color of each pixel, as a function of
 /// its place in the image from 0 to 1 on each side.
 type Texture = (&'static str, fn(f64, f64) -> [f64; 3]);
 
@@ -139,11 +139,11 @@ fn stone(u: f64, v: f64) -> [f64; 3] {
 }
 
 /// The texture as `SIZE` by `SIZE` RGB bytes.
-fn render(colour: fn(f64, f64) -> [f64; 3]) -> Vec<u8> {
+fn render(color: fn(f64, f64) -> [f64; 3]) -> Vec<u8> {
     let mut pixels = Vec::with_capacity((SIZE * SIZE * 3) as usize);
     for y in 0..SIZE {
         for x in 0..SIZE {
-            let rgb = colour(
+            let rgb = color(
                 f64::from(x) / f64::from(SIZE),
                 f64::from(y) / f64::from(SIZE),
             );
@@ -174,11 +174,11 @@ fn main() -> ExitCode {
 
 fn write_all(out: &Path) -> Result<(), String> {
     std::fs::create_dir_all(out).map_err(|err| format!("{}: {err}", out.display()))?;
-    for (name, colour) in TEXTURES {
+    for (name, color) in TEXTURES {
         let path = out.join(format!("{name}.png"));
         image::save_buffer(
             &path,
-            &render(colour),
+            &render(color),
             SIZE,
             SIZE,
             image::ExtendedColorType::Rgb8,
@@ -204,8 +204,8 @@ mod tests {
 
     #[test]
     fn every_texture_tiles_and_is_near_neutral() {
-        for (name, colour) in TEXTURES {
-            let pixels = render(colour);
+        for (name, color) in TEXTURES {
+            let pixels = render(color);
             // The step across the wrap is no bigger than the steps inside the image.
             let inside = (0..SIZE - 1)
                 .flat_map(|j| {
@@ -237,8 +237,8 @@ mod tests {
 
     #[test]
     fn the_output_does_not_change_between_runs() {
-        for (_, colour) in TEXTURES {
-            assert_eq!(render(colour), render(colour));
+        for (_, color) in TEXTURES {
+            assert_eq!(render(color), render(color));
         }
     }
 }

@@ -19,7 +19,7 @@ pub const SHORE_THUMBNAIL_SIZE: [u32; 2] = [112, 72];
 /// Pixels per Canvas unit in a thumbnail.
 pub const SHORE_THUMBNAIL_SCALE: u32 = 2;
 
-/// The colours of the Map a thumbnail stands for. Thumbnails differ only by these, the kind
+/// The colors of the Map a thumbnail stands for. Thumbnails differ only by these, the kind
 /// and the style, so they can be made once for each.
 #[derive(Clone, PartialEq, Debug)]
 pub struct ShoreSample {
@@ -30,7 +30,7 @@ pub struct ShoreSample {
 }
 
 impl ShoreSample {
-    /// The colours of `map`: its default land fill and its Canvas background.
+    /// The colors of `map`: its default land fill and its Canvas background.
     pub fn of(map: &Map) -> Self {
         Self {
             land: map.defaults().land_fill,

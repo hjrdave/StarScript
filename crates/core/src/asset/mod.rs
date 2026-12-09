@@ -35,7 +35,7 @@
 //! ```
 //!
 //! A pack can also hold **textures**: seamless tiling PNG images that a Landmass's Fill style
-//! blends over its colour (ADR 0015). Each is a `[[texture]]` table:
+//! blends over its color (ADR 0015). Each is a `[[texture]]` table:
 //!
 //! ```toml
 //! [[texture]]
@@ -165,7 +165,7 @@ pub struct Asset {
     pub silhouette: Option<PathBuf>,
     /// The Variant group the Asset belongs to, if any.
     pub variant_group: Option<String>,
-    /// Multiplies the art by the Stamp's fill colour, so white art takes the land colour and
+    /// Multiplies the art by the Stamp's fill color, so white art takes the land color and
     /// black lines stay black, as Wonderdraft's `sample_color` symbols draw.
     pub tint_from_fill: bool,
     /// Who made the Asset.

@@ -21,11 +21,11 @@ struct Ocean {
     // x: stain strength; y: 0 for mottled, 1 for the paper style, 2 for clouds; the rest is
     // padding.
     stains: vec4<f32>,
-    // The water (in the paper style, the paper) colour, linear.
+    // The water (in the paper style, the paper) color, linear.
     water: vec4<f32>,
     // The clouds style: x cloud detail, y cloud coverage, z vignette corners, w vignette mottle.
     clouds: vec4<f32>,
-    // The wave marks' colour, linear and premultiplied, with their opacity in its alpha.
+    // The wave marks' color, linear and premultiplied, with their opacity in its alpha.
     wave_color: vec4<f32>,
     // x, y: spacing along a row and between rows; z: length; w: height. Canvas units.
     wave_grid: vec4<f32>,
@@ -188,7 +188,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     return color;
 }
 
-// The paper style. Every part moves one number along a colour ramp, from `light` through the
+// The paper style. Every part moves one number along a color ramp, from `light` through the
 // paper (`water`) and the burnt edge (`vignette_color`) to `dark`, as on aged paper, where
 // the corners, specks and tide lines all turn the same warm brown. The parts are:
 // - an oval vignette, 0 in the middle, 1 at the middle of each edge and about 1.41 in the
@@ -199,7 +199,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
 //   averages to its tone instead of turning to static;
 // - a few large water stains: where a slow, warped noise field rises above a level, a tide
 //   line hugs the edge and fades inward, and some stretches of edge are faded out.
-// Ramp colours mix in sRGB, as an image editor would.
+// Ramp colors mix in sRGB, as an image editor would.
 
 fn gradient(cell: vec2<i32>) -> vec2<f32> {
     let a = hash(cell + vec2(23757, 314187)) * 6.2831853;
@@ -302,7 +302,7 @@ fn paper_style(canvas: vec2<f32>, pixel: f32) -> vec4<f32> {
 // The clouds style, ported from the look tuned by hand against a Wonderdraft sea. Every part
 // mixes in sRGB, as an image editor would:
 // - clouds: fractal value noise whose finer octaves keep `cloud detail` of the one before,
-//   pushed away from the water colour by `cloud coverage` and softened by tanh, so washes of
+//   pushed away from the water color by `cloud coverage` and softened by tanh, so washes of
 //   `light` and `dark` fill the whole sheet;
 // - faint stain lines towards `dark`, from ridged slow noise;
 // - a burn towards `vignette_color` along each edge: full at the rim and eased to nothing
@@ -426,7 +426,7 @@ fn wave_mark(p: vec2<f32>, centre: vec2<f32>, row: i32, column: i32, salt: i32, 
     return cover * strength;
 }
 
-// How strongly the wave marks cover `canvas`, from 0 to 1, before their colour's alpha.
+// How strongly the wave marks cover `canvas`, from 0 to 1, before their color's alpha.
 fn wave_cover(canvas: vec2<f32>, pixel: f32) -> f32 {
     let p = canvas - ocean.origin;
     let spacing = ocean.wave_grid.xy;
@@ -467,9 +467,9 @@ fn wave_cover(canvas: vec2<f32>, pixel: f32) -> f32 {
     return cover;
 }
 
-// Lays the wave marks over an opaque colour by multiplying, in sRGB, as an image editor's
-// Multiply layer does: a mark darkens the paper by its colour wherever it lies, so it reads
-// as ink on the pale middle and on the burnt edge alike, where a plain colour laid over
+// Lays the wave marks over an opaque color by multiplying, in sRGB, as an image editor's
+// Multiply layer does: a mark darkens the paper by its color wherever it lies, so it reads
+// as ink on the pale middle and on the burnt edge alike, where a plain color laid over
 // would match the edge and vanish.
 fn with_waves_srgb(base: vec4<f32>, canvas: vec2<f32>, pixel: f32) -> vec4<f32> {
     if (ocean.wave_more.y < 0.5) {

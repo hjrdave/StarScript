@@ -1682,7 +1682,7 @@ fn strokes(paths: Vec<Arc<Path>>, color: Color, width: f32, opacity: f32) -> Vec
     }
 }
 
-/// A colour with its alpha scaled by `factor`.
+/// A color with its alpha scaled by `factor`.
 fn faded(mut color: Color, factor: f64) -> Color {
     color.a = (f64::from(color.a) * factor.clamp(0.0, 1.0)).round() as u8;
     color
@@ -1859,7 +1859,7 @@ fn wave_groups(
     );
 }
 
-/// Slices a hand-drawn water line is filled in. One fill has one colour, so the ink fades in
+/// Slices a hand-drawn water line is filled in. One fill has one color, so the ink fades in
 /// this many steps; at 12 they read as one continuous fade even at 200%.
 const HAND_SLICES: usize = 12;
 
@@ -1929,7 +1929,7 @@ fn hand_drawn_groups(
     }
 }
 
-/// How many strengths the ink of hugging water lines is drawn in. One fill has one colour,
+/// How many strengths the ink of hugging water lines is drawn in. One fill has one color,
 /// so a line's ink steps between them; at 16 the steps don't show.
 const INK_LEVELS: usize = 16;
 
@@ -2062,7 +2062,7 @@ fn shading_groups(
 }
 
 /// The land of `land` (fill paths) outside `ring`, filled with `color`: a group whose first
-/// shape, clear, covers the ring, so each sample of it takes no colour, and whose next shapes
+/// shape, clear, covers the ring, so each sample of it takes no color, and whose next shapes
 /// fill the land.
 fn beyond(ring: &MultiPolygon, land: Vec<Arc<Path>>, color: Color) -> VectorGroup {
     let mut group = VectorGroup::fill(

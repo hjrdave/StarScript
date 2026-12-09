@@ -68,8 +68,8 @@ own. Without either, the pack doesn't load ("is missing, and `[pack]` has no def
 ## Art
 
 - **Style:** ink line art in one consistent style. Dark outlines with little or no fill, on a
-  **transparent background**. The app draws a fill shape in the land colour under each Stamp, so
-  overlapping Stamps hide the ones behind them. A white or coloured background breaks this.
+  **transparent background**. The app draws a fill shape in the land color under each Stamp, so
+  overlapping Stamps hide the ones behind them. A white or colored background breaks this.
 - **Closed outlines:** the outer outline of every drawing must be closed, with no gaps. The
   fill shape is made by filling from the outside edge, and a gap lets the fill leak in.
 - **One object per image,** cropped tight. No shadows, text, labels, frames or ground patches.
@@ -82,7 +82,7 @@ own. Without either, the pack doesn't load ("is missing, and `[pack]` has no def
 - **Textures:** PNG only, and seamless: the left edge must match the right and the top must match
   the bottom. Make them square, ideally 256 × 256: the app resamples every texture to 256 px square
   and drops transparency, so a larger image adds nothing and a non-square one is stretched. Keep
-  them subtle, because they are blended over a fill colour.
+  them subtle, because they are blended over a fill color.
 
 ## Anchor
 

@@ -20,7 +20,7 @@ The preset the values came from is ringed in gold. It is the preset last picked,
 - **Reset icons.** `Icon::Reset` in a 20 × 20 pt hit area, `text_secondary`, and `text_primary` on a `hover_fill` square when hovered. The Customise row's is named "Reset <preset>", with the tooltip "Reset all of <preset>". A section's is named "Reset <section>", with the tooltip "Reset <section> to <preset>". A click resets with no confirmation, as one Undo step, through a `Command`.
 - **When each shows.** Each mark shows only while what it marks or resets differs from the preset. When nothing differs, the pencil and every reset icon are gone.
 
-Take every colour from `theme::palette`, so the light theme works.
+Take every color from `theme::palette`, so the light theme works.
 
 ## What a section is
 

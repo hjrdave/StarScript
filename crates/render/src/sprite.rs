@@ -32,7 +32,7 @@ pub struct Sprite {
     /// Opaque inside the art's outline, transparent outside.
     pub silhouette: Raster,
     pub shape: SpriteShape,
-    /// Whether a Stamp multiplies the art by its fill colour (the Asset's `tint_from_fill`).
+    /// Whether a Stamp multiplies the art by its fill color (the Asset's `tint_from_fill`).
     pub tint_from_fill: bool,
 }
 

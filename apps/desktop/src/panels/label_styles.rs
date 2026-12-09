@@ -207,7 +207,7 @@ impl Preview {
             let alpha = (f32::from(c.a) * self.look.opacity.clamp(0.0, 1.0)).round() as u8;
             Color32::from_rgba_unmultiplied(c.r, c.g, c.b, alpha)
         };
-        for (buffers, colour) in [
+        for (buffers, color) in [
             (&self.halo, faded(self.look.halo.color)),
             (&self.fill, faded(self.look.fill)),
         ] {
@@ -222,7 +222,7 @@ impl Preview {
                 .map(|[x, y]| egui::epaint::Vertex {
                     pos: origin + Vec2::new(x * scale, y * scale),
                     uv: egui::epaint::WHITE_UV,
-                    color: colour,
+                    color: color,
                 })
                 .collect();
             painter.add(egui::Shape::mesh(mesh));
@@ -526,7 +526,7 @@ impl LabelStylesPanel {
             .decimals(1);
         merge(slider(ui, &mut next.halo.width, &spec));
         let mut halo = Some(next.halo.color);
-        merge(swatch(ui, "Halo colour", &mut halo, false, Provenance::Plain).edit);
+        merge(swatch(ui, "Halo color", &mut halo, false, Provenance::Plain).edit);
         next.halo.color = halo.unwrap_or(next.halo.color);
 
         let changed = next != *current;
