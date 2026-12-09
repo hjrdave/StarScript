@@ -93,7 +93,7 @@ Generated fractal detail added to a Coastline from an amount, a scale and a seed
 _Avoid_: Noise, jitter, fractalisation
 
 **Irregularity**:
-How far the Land Brush pushes a stroke's outline out and in, at the scale of the brush, so strokes paint lobed, natural shapes instead of round ones. Unlike Roughness it is stored in the outline, as points that can be edited; Roughness then adds its finer detail on top. Zero paints round strokes. Raise and Lower have an Irregularity of their own, which varies how much each dab moves the land, so it makes bays, headlands and specks. The Lake Brush has one too: how much the brush varies a Lake's edge, giving arms, necks and small droplets of water beside it, with each click a different Lake. Zero paints round Lakes (ADR 0025).
+How far the Land Brush pushes a stroke's outline out and in, at the scale of the brush, so strokes paint lobed, natural shapes instead of round ones. Unlike Roughness it is stored in the outline, as points that can be edited; Roughness then adds its finer detail on top. Zero paints round strokes. Raise and Lower have an Irregularity of their own, which pushes the edge of the land each click or pass makes out and in, so it makes bays and headlands; a drag scatters at any Irregularity. The Lake Brush has one too: how much the brush varies a Lake's edge, giving arms, necks and small droplets of water beside it, with each click a different Lake. Zero paints round Lakes (ADR 0025).
 _Avoid_: Wobble
 
 **Detail**:
@@ -101,11 +101,11 @@ How fine the Lake Brush's variation goes, from 1 to 3: higher values add smaller
 _Avoid_: Octaves, complexity
 
 **Raise**:
-A Land Brush mode that builds land up a little with each pass of a soft brush, most at the brush's centre and nothing at its edge: a few passes over water grow an island, and a pass across a narrow strait bridges it (ADR 0024). Alt switches it to Lower.
+A Land Brush mode that builds land up a little at a time with a soft brush, most at the brush's centre and nothing at its edge. A click on water makes a speck of land, and each click on the same spot grows it less than the last, until it stops well inside the brush. A drag scatters islets, and further passes fill in the gaps between them; a pass across a narrow strait bridges it (ADR 0024). Alt switches it to Lower.
 _Avoid_: Grow, extrude, height brush
 
 **Lower**:
-A Land Brush mode that wears land down a little with each pass of a soft brush: a few passes cut a channel, which can split a Landmass and leave islets behind (ADR 0024). Alt switches it to Raise.
+A Land Brush mode that wears land down a little at a time with a soft brush. Clicks wear a spot away a little less each time, stopping inside the brush. A drag scatters pits of water through the land, and further passes join them up: a few passes cut a channel, which can split a Landmass and leave islets behind (ADR 0024). Alt switches it to Raise.
 _Avoid_: Dig, sink, carve
 
 **Fill style**:
