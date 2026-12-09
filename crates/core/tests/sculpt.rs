@@ -6,7 +6,7 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use starscript_core::land::{Sculpt, SculptBrush, sculpt_command};
+use starscript_core::land::{SculptBrush, sculpt_command};
 use starscript_core::{
     Canvas, Command, DistanceUnit, History, Id, Map, MultiPolygon, Node, Point, Polygon, Roughness,
     RoughnessCache, Scale, Selection,
@@ -160,24 +160,67 @@ fn points(outline: &MultiPolygon) -> usize {
         .sum()
 }
 
+/// The height of Landmass `id` after each of `clicks` Raise clicks at `at`, each its own stroke.
+fn click_heights(world: &mut World, brush: SculptBrush, at: Point, clicks: usize) -> Vec<f64> {
+    let mut heights = Vec::new();
+    for _ in 0..clicks {
+        world.stroke(brush, &[at]);
+        let id = *world
+            .land
+            .first()
+            .expect("the first click makes a Landmass");
+        heights.push(world.outline(id).bounds().unwrap().height());
+    }
+    heights
+}
+
 #[test]
-fn one_dab_on_open_water_makes_no_land_and_one_pass_makes_a_landmass() {
+fn a_raise_click_on_open_water_makes_a_small_islet_around_it() {
     let mut world = World::new(Vec::new());
-    let smooth = brush(false, 0.0);
-    assert!(world.plan(smooth, &[[500.0, 500.0]]).is_none(), "a click");
-    let (a, b) = ([400.0, 500.0], [600.0, 500.0]);
-    let height = |world: &mut World, passes| match world.plan(smooth, &scrub(a, b, passes)) {
+    match world.plan(brush(false, 0.0), &[[500.0, 500.0]]) {
         Some(Command::CreateLandmass { geometry, .. }) => {
             assert_eq!(geometry.0.len(), 1);
             assert!(geometry.contains([500.0, 500.0]));
-            geometry.bounds().unwrap().height()
+            let bounds = geometry.bounds().unwrap();
+            // A speck, far smaller than the brush.
+            assert!(bounds.height() < 0.5 * RADIUS, "{bounds:?}");
+            assert!(bounds.width() < 0.5 * RADIUS, "{bounds:?}");
         }
-        other => panic!("{passes} passes make a Landmass: {other:?}"),
+        other => panic!("a click makes a Landmass: {other:?}"),
+    }
+}
+
+#[test]
+fn repeated_raise_clicks_grow_quickly_then_stop_inside_the_footprint() {
+    let mut world = World::new(Vec::new());
+    let heights = click_heights(&mut world, brush(false, 0.0), [500.0, 500.0], 30);
+    assert_eq!(world.land.len(), 1, "every click adds to the first islet");
+    for k in 1..6 {
+        assert!(heights[k] > heights[k - 1], "{heights:?}");
+    }
+    // Growth slows down...
+    assert!(
+        heights[5] - heights[4] < heights[1] - heights[0],
+        "{heights:?}"
+    );
+    // ...and stops at about two-thirds of the brush, inside its footprint.
+    let last = heights[29];
+    assert!((0.9 * RADIUS..1.6 * RADIUS).contains(&last), "{heights:?}");
+    assert!(last - heights[24] < 0.05 * RADIUS, "{heights:?}");
+}
+
+#[test]
+fn a_raise_click_at_a_higher_strength_makes_a_bigger_islet() {
+    let first = |strength: f64| {
+        let mut world = World::new(Vec::new());
+        let brush = SculptBrush {
+            strength,
+            ..brush(false, 0.0)
+        };
+        click_heights(&mut world, brush, [500.0, 500.0], 2)[1]
     };
-    let (one, two) = (height(&mut world, 1), height(&mut world, 2));
-    // Clearly more than a sliver, most at the centre line, and passes add up.
-    assert!(one > 0.25 * RADIUS, "{one}");
-    assert!(one < two && two < 2.0 * RADIUS, "{one} {two}");
+    let (low, default, high) = (first(0.2), first(0.4), first(1.0));
+    assert!(low < default && default < high, "{low} {default} {high}");
 }
 
 #[test]
@@ -291,40 +334,88 @@ fn one_pass_of_lower_across_a_landmass_narrower_than_the_brush_splits_it_in_two(
 }
 
 #[test]
-fn lower_deep_inside_land_cuts_a_lake_in_one_pass_but_not_a_click() {
+fn a_lower_click_deep_inside_land_cuts_a_small_lake_and_repeats_widen_it() {
     let mut world = World::new(vec![MultiPolygon(vec![rect(
         [100.0, 100.0],
         [900.0, 900.0],
     )])]);
     let id = world.land[0];
-    assert!(world.plan(brush(true, 0.0), &[[500.0, 500.0]]).is_none());
-    let (a, b) = ([400.0, 500.0], [600.0, 500.0]);
-    assert!(world.stroke(brush(true, 0.0), &scrub(a, b, 1)));
-    let after = world.outline(id);
-    assert_eq!(holes(&after), 1);
-    assert!(!after.contains([500.0, 500.0]));
+    let lake = |world: &World| {
+        let outline = world.outline(id);
+        assert_eq!(holes(&outline), 1, "{outline:?}");
+        assert!(!outline.contains([500.0, 500.0]));
+        let hole = Polygon {
+            exterior: outline.0[0].holes[0].clone(),
+            holes: Vec::new(),
+        };
+        MultiPolygon(vec![hole]).bounds().unwrap().height()
+    };
+    assert!(world.stroke(brush(true, 0.0), &[[500.0, 500.0]]));
+    let first = lake(&world);
+    assert!(first < 0.5 * RADIUS, "{first}");
+    assert!(world.stroke(brush(true, 0.0), &[[500.0, 500.0]]));
+    assert!(world.stroke(brush(true, 0.0), &[[500.0, 500.0]]));
+    let third = lake(&world);
+    assert!(third > first && third < 2.0 * RADIUS, "{first} {third}");
 }
 
 #[test]
-fn irregularity_zero_is_one_smooth_shape_and_more_gives_more_parts_and_specks() {
-    let pieces = |irregularity: f64| {
-        let mut world = World::new(Vec::new());
-        // One pass, just past where land appears: there the noise decides the most.
-        let stroke = scrub([300.0, 500.0], [700.0, 520.0], 1);
-        let mut sculpt = Sculpt::new(
-            &world.map,
-            &[],
-            Some(world.group),
-            brush(false, irregularity),
-            1.0,
-        );
-        sculpt.extend(&world.map, &stroke);
-        let region = sculpt.region(&world.map, &mut world.cache, &[]);
-        world.stroke(brush(false, irregularity), &stroke);
-        region.0.len() + holes(&region)
+fn a_lower_click_on_a_coast_bites_in_and_repeats_bite_further() {
+    let mut world = World::new(vec![MultiPolygon(vec![rect(
+        [100.0, 100.0],
+        [500.0, 900.0],
+    )])]);
+    let id = world.land[0];
+    // How far in from the old coast the water reaches, along the click's row.
+    let bite = |world: &World| {
+        let outline = world.outline(id);
+        let inland = (0..=160)
+            .map(|k| 500.0 - f64::from(k) * 0.5)
+            .take_while(|&x| !outline.contains([x, 500.0]))
+            .count();
+        f64::from(inland as u32) * 0.5
     };
-    assert_eq!(pieces(0.0), 1);
-    assert!(pieces(1.0) > pieces(0.0), "{}", pieces(1.0));
+    let mut bites = Vec::new();
+    for _ in 0..3 {
+        assert!(world.stroke(brush(true, 0.0), &[[500.0, 500.0]]));
+        bites.push(bite(&world));
+    }
+    assert!(bites[0] > 0.0, "{bites:?}");
+    assert!(bites[0] < bites[1] && bites[1] < bites[2], "{bites:?}");
+    assert!(bites[2] < RADIUS, "{bites:?}");
+    // Left alone past the brush.
+    assert!(world.outline(id).contains([495.0, 500.0 + 1.5 * RADIUS]));
+}
+
+#[test]
+fn irregularity_zero_grows_one_round_islet_and_more_a_ragged_one() {
+    let at = [500.0, 500.0];
+    // How far the islet's coast strays from a circle around the clicks: the farthest point of
+    // its outline from them less the nearest.
+    let spread = |irregularity: f64| {
+        let mut world = World::new(Vec::new());
+        click_heights(&mut world, brush(false, irregularity), at, 12);
+        let outline = world.outline(world.land[0]);
+        assert_eq!(outline.0.len(), 1, "one islet");
+        assert_eq!(holes(&outline), 0);
+        let distances: Vec<f64> = outline.0[0]
+            .exterior
+            .iter()
+            .map(|p| ((p[0] - at[0]).powi(2) + (p[1] - at[1]).powi(2)).sqrt())
+            .collect();
+        let (near, far) = distances
+            .iter()
+            .fold((f64::MAX, 0.0_f64), |(near, far), &d| {
+                (near.min(d), far.max(d))
+            });
+        far - near
+    };
+    let (smooth, ragged) = (spread(0.0), spread(1.0));
+    assert!(smooth < 0.05 * RADIUS, "{smooth}");
+    assert!(
+        ragged > 0.1 * RADIUS && ragged > 2.0 * smooth,
+        "{smooth} {ragged}"
+    );
 }
 
 #[test]
