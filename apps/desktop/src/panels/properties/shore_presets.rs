@@ -122,7 +122,7 @@ pub(super) struct Marked<'a> {
 pub(super) enum PresetClick {
     /// A preset's thumbnail.
     Picked(&'static str),
-    /// The reset icon of the "Customise <preset>" row.
+    /// The reset icon of the "Customize <preset>" row.
     Reset,
 }
 

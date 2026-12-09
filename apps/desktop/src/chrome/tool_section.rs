@@ -159,24 +159,21 @@ pub(crate) fn tool_sections(ui: &mut egui::Ui, editor: &mut Editor, alt: bool) {
     };
     match editor.active_tool {
         ToolId::LandBrush | ToolId::WaterBrush => {
+            // The mode comes first, under the header. The brush's own settings follow it in the
+            // same section, with no heading or rule (docs/design/standards.md).
             let land = editor.active_tool == ToolId::LandBrush;
-            // The mode comes first, under the header.
             mode_control(ui, editor, land);
             let erase = alt != editor.erase_default;
             if land && editor.sculpting() {
-                prop_widgets::section(ui, header("brush", "Brush"), |ui| {
-                    size(ui, editor, erase);
-                    sculpt(ui, editor, erase);
-                });
+                size(ui, editor, erase);
+                sculpt(ui, editor, erase);
             } else if !(land && editor.land_mode() == LandMode::PaintLasso) {
-                prop_widgets::section(ui, header("brush", "Brush"), |ui| {
-                    size(ui, editor, erase);
-                    if land {
-                        irregularity(ui, editor, erase);
-                    } else if !erase {
-                        lake_shape(ui, editor);
-                    }
-                });
+                size(ui, editor, erase);
+                if land {
+                    irregularity(ui, editor, erase);
+                } else if !erase {
+                    lake_shape(ui, editor);
+                }
             }
         }
         ToolId::River => {
