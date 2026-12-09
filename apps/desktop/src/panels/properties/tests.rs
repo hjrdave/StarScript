@@ -97,14 +97,14 @@ fn boards_harness(fixture: Fixture) -> Harness<'static, Fixture> {
     harness
 }
 
-/// The Properties panel, with the Landmass and Lake panels' Customise rows open, as most tests
+/// The Properties panel, with the Landmass and Lake panels' Customize rows open, as most tests
 /// look at the fields behind them.
 fn harness(fixture: Fixture) -> Harness<'static, Fixture> {
     let harness = closed_harness(fixture);
     for id in [
-        super::object_style::object_fill_customise(),
-        super::shore::object_shore_customise(),
-        super::object_style::object_roughness_customise(),
+        super::object_style::object_fill_customize(),
+        super::shore::object_shore_customize(),
+        super::object_style::object_roughness_customize(),
     ] {
         harness.ctx.data_mut(|d| d.insert_temp(id, true));
     }
@@ -113,7 +113,7 @@ fn harness(fixture: Fixture) -> Harness<'static, Fixture> {
     harness
 }
 
-/// The Properties panel as it opens, with every Customise row closed.
+/// The Properties panel as it opens, with every Customize row closed.
 fn closed_harness(fixture: Fixture) -> Harness<'static, Fixture> {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(320.0, 1500.0))
@@ -242,7 +242,7 @@ fn a_landmass_s_shore_tab_has_the_roughness_presets_and_a_pick_is_its_own() {
     for preset in ["Smooth", "Gentle", "Rugged"] {
         harness.get_by_role_and_label(egui::accesskit::Role::RadioButton, preset);
     }
-    assert!(!customise_open(&harness, "Customize Smooth"));
+    assert!(!customize_open(&harness, "Customize Smooth"));
     assert!(harness.query_by_label("Amount").is_none());
     click(&mut harness, "Customize Smooth");
     harness.get_by_label("Amount");
@@ -559,7 +559,7 @@ fn the_shore_style_has_glow_and_water_lines_and_an_inked_preset() {
     assert_eq!(editor.undo_label(), Some("Change Shore Style"));
     for label in [
         "Glow width",
-        "Glow colour",
+        "Glow color",
         "Glow opacity",
         "Water line length",
         "Water line spacing",
@@ -567,7 +567,7 @@ fn the_shore_style_has_glow_and_water_lines_and_an_inked_preset() {
         "Water line taper",
         "Water line variation",
         "Water line seed",
-        "Water line colour",
+        "Water line color",
         "Water line opacity",
     ] {
         harness.get_by_label(label);
@@ -603,7 +603,7 @@ fn only_the_shore_fields_that_override_the_map_default_show_a_reset_arrow() {
     for label in [
         "Reset Outline width",
         "Reset Ripple count",
-        "Reset Shade colour",
+        "Reset Shade color",
     ] {
         assert!(harness.query_by_label(label).is_none(), "{label}");
     }
@@ -616,8 +616,8 @@ fn only_the_shore_fields_that_override_the_map_default_show_a_reset_arrow() {
     harness.get_by_label("Reset Outline width");
     for label in [
         "Reset Ripple count",
-        "Reset Shade colour",
-        "Reset Outline colour",
+        "Reset Shade color",
+        "Reset Outline color",
     ] {
         assert!(harness.query_by_label(label).is_none(), "{label}");
     }
@@ -652,7 +652,7 @@ fn a_shore_group_turns_on_with_a_width_and_folds_to_one_line_when_off() {
     click(&mut harness, "Outer glow");
     assert!(is_on(&harness, "Outer glow"));
     assert!(shore(&harness).glow.width > 0.0);
-    for label in ["Glow width", "Glow falloff", "Glow colour", "Glow opacity"] {
+    for label in ["Glow width", "Glow falloff", "Glow color", "Glow opacity"] {
         harness.get_by_label(label);
     }
     assert_eq!(
@@ -851,7 +851,7 @@ fn a_river_s_shore_offers_no_outer_glow() {
 fn the_default_lake_shore_offers_only_what_lakes_draw() {
     let mut harness = map_harness(parchment_fixture());
     click(&mut harness, "Shores");
-    open_customise(&mut harness);
+    open_customize(&mut harness);
     // Both shores are open: the groups they share show twice, the Landmass-only ones once. A
     // Lake draws an outer glow, so it is shared too (#947).
     for group in ["Outline", "Ripples", "Inner shade", "Outer glow"] {
@@ -1106,7 +1106,7 @@ fn the_label_panel_fits_at_its_narrowest_width() {
     harness.run();
     // Every override shows its reset arrow here, the widest a row gets.
     harness.get_by_label("Reset Size");
-    harness.get_by_label("Reset Halo colour");
+    harness.get_by_label("Reset Halo color");
     let clipped: Vec<_> = harness
         .root()
         .children_recursive()
@@ -1425,8 +1425,8 @@ fn the_land_brush_mode_is_three_icon_buttons_that_set_the_mode() {
     fixture.editor.active_tool = ToolId::LandBrush;
     let mut harness = harness(fixture);
     assert!(harness.query_by_label("Size").is_some());
-    // The old Draw and Behaviour sections are gone.
-    for label in ["Draw", "Behaviour", "Draw mode", "Mode"] {
+    // The old Draw and Behavior sections are gone.
+    for label in ["Draw", "Behavior", "Draw mode", "Mode"] {
         assert!(harness.query_by_label(label).is_none(), "{label}");
     }
 
@@ -1966,7 +1966,7 @@ fn with_nothing_selected_the_land_brush_s_tabs_edit_the_new_landmass_without_his
 
 /// Opens every closed "Customize <preset>" row on the Map panel, so the fields behind them
 /// show (issues 926, 927).
-fn open_customise(harness: &mut Harness<'static, Fixture>) {
+fn open_customize(harness: &mut Harness<'static, Fixture>) {
     for _ in 0..8 {
         let closed = harness
             .query_all(egui_kittest::kittest::by().predicate(|node| {
@@ -2164,7 +2164,7 @@ fn clicking_a_template_look_applies_its_background() {
         .background
         .texture
         .seed;
-    click(&mut harness, "Flat Colour look");
+    click(&mut harness, "Flat Color look");
     click(&mut harness, "Parchment look");
     let mut parchment = look_of("Parchment");
     parchment.texture.seed = seed;
@@ -2182,11 +2182,11 @@ fn clicking_a_template_look_applies_its_background() {
 fn the_fills_tab_keeps_every_field_findable_by_its_whole_name() {
     let mut harness = map_harness(parchment_fixture());
     click(&mut harness, "Fills");
-    open_customise(&mut harness);
-    // The rows show "Colour", "Light", "Dark" and the numbers carry "Strength" and "Scale" in
+    open_customize(&mut harness);
+    // The rows show "Color", "Light", "Dark" and the numbers carry "Strength" and "Scale" in
     // the box, but assistive tools and tests still find them by the whole name.
     for name in [
-        "Water colour",
+        "Water color",
         "Texture strength",
         "Texture scale",
         "Texture light",
@@ -2196,13 +2196,13 @@ fn the_fills_tab_keeps_every_field_findable_by_its_whole_name() {
         "Stains",
         "Vignette strength",
         "Vignette reach",
-        "Vignette colour",
+        "Vignette color",
     ] {
         assert!(harness.query_by_label(name).is_some(), "{name}");
     }
     // The Roughness fields are on the Shores tab.
     click(&mut harness, "Shores");
-    open_customise(&mut harness);
+    open_customize(&mut harness);
     for name in ["Amount", "Scale", "Seed", "Re-roll"] {
         assert!(harness.query_by_label(name).is_some(), "{name}");
     }
@@ -2224,7 +2224,7 @@ fn paper_and_vignette_fields_edit_the_background_as_percentages() {
     let original = fixture.editor.map().canvas().background.clone();
     let mut harness = map_harness(fixture);
     click(&mut harness, "Fills");
-    open_customise(&mut harness);
+    open_customize(&mut harness);
 
     for (shown, typed) in [("11%", "25"), ("22%", "70"), ("33%", "60"), ("44%", "30")] {
         type_into(&mut harness, shown, typed);
@@ -2261,7 +2261,7 @@ fn the_paper_switch_sets_the_background_style() {
     );
     let mut harness = map_harness(fixture);
     click(&mut harness, "Fills");
-    open_customise(&mut harness);
+    open_customize(&mut harness);
     click(&mut harness, "Paper");
     let background = &harness.state().editor.map().canvas().background;
     assert_eq!(
@@ -2284,7 +2284,7 @@ fn the_still_waters_card_brings_clouds_and_wave_marks_that_the_panel_edits() {
     let mut harness = map_harness(parchment_fixture());
     click(&mut harness, "Fills");
     click(&mut harness, "Still Waters look");
-    open_customise(&mut harness);
+    open_customize(&mut harness);
     let background = harness.state().editor.map().canvas().background.clone();
     assert_eq!(
         background.texture.style,
@@ -2296,7 +2296,7 @@ fn the_still_waters_card_brings_clouds_and_wave_marks_that_the_panel_edits() {
         "Cloud coverage",
         "Vignette corners",
         "Vignette mottle",
-        "Wave colour",
+        "Wave color",
         "Wave opacity",
         "Wave spacing",
         "Wave row spacing",
@@ -2313,7 +2313,7 @@ fn the_still_waters_card_brings_clouds_and_wave_marks_that_the_panel_edits() {
 
     click(&mut harness, "Wave marks");
     assert_eq!(harness.state().editor.map().canvas().background.waves, None);
-    assert!(harness.query_by_label("Wave colour").is_none());
+    assert!(harness.query_by_label("Wave color").is_none());
     harness.state_mut().editor.undo();
     assert_eq!(harness.state().editor.map().canvas().background, background);
 }
@@ -2328,8 +2328,8 @@ fn the_fills_tab_swatches_start_at_one_x_at_every_width() {
             f.panel.map_panel(ui, &mut f.editor);
         });
         harness.run();
-        open_customise(&mut harness);
-        let lefts: Vec<f32> = ["Water colour", "Texture light", "Texture dark"]
+        open_customize(&mut harness);
+        let lefts: Vec<f32> = ["Water color", "Texture light", "Texture dark"]
             .into_iter()
             .map(|name| harness.get_by_label(name).rect().left())
             .collect();
@@ -2372,11 +2372,11 @@ fn taking_another_templates_look_is_one_undo_step_and_keeps_the_template() {
     let original = fixture.editor.map().canvas().background.clone();
     let mut harness = map_harness(fixture);
     click(&mut harness, "Fills");
-    click(&mut harness, "Flat Colour look");
+    click(&mut harness, "Flat Color look");
     let state = harness.state();
     assert_eq!(
         state.editor.map().canvas().background,
-        look_of("Flat Colour")
+        look_of("Flat Color")
     );
     assert_eq!(
         state.editor.map().canvas().template.as_deref(),
@@ -2397,7 +2397,7 @@ fn changing_one_background_field_leaves_the_rest_and_is_one_undo_step() {
     let original = fixture.editor.map().canvas().background.clone();
     let mut harness = map_harness(fixture);
     click(&mut harness, "Fills");
-    open_customise(&mut harness);
+    open_customize(&mut harness);
     type_into(&mut harness, "1.2", "2.5");
     let state = harness.state();
     let background = &state.editor.map().canvas().background;
@@ -2428,9 +2428,9 @@ fn changing_one_background_field_leaves_the_rest_and_is_one_undo_step() {
 fn a_changed_background_and_the_template_name_survive_save_and_reopen() {
     let mut harness = map_harness(parchment_fixture());
     click(&mut harness, "Fills");
-    click(&mut harness, "Flat Colour look");
-    open_customise(&mut harness);
-    let shown = format!("{:.1}", look_of("Flat Colour").texture.scale);
+    click(&mut harness, "Flat Color look");
+    open_customize(&mut harness);
+    let shown = format!("{:.1}", look_of("Flat Color").texture.scale);
     type_into(&mut harness, &shown, "2.5");
     let map = &harness.state().editor.map();
 
@@ -2439,7 +2439,7 @@ fn a_changed_background_and_the_template_name_survive_save_and_reopen() {
     starscript_core::file::MapFile::create(&path, map, None).unwrap();
     let (_, reopened) = starscript_core::file::MapFile::open(&path).unwrap();
     assert_eq!(reopened.canvas().background, map.canvas().background);
-    assert_ne!(reopened.canvas().background, look_of("Flat Colour"));
+    assert_ne!(reopened.canvas().background, look_of("Flat Color"));
     assert_eq!(reopened.canvas().template.as_deref(), Some("Parchment"));
 }
 
@@ -2492,13 +2492,13 @@ fn a_selected_stamp_shows_the_header_transform_and_appearance_only() {
         assert!(harness.query_by_label(label).is_some(), "{label}");
     }
     assert_no_board_row(&harness);
-    // The old fields are gone: the lock is an icon and the colours hide until chosen.
+    // The old fields are gone: the lock is an icon and the colors hide until chosen.
     for label in [
         "Locked",
         "Position X",
-        "Tint colour",
-        "Fill colour",
-        "Own colour",
+        "Tint color",
+        "Fill color",
+        "Own color",
     ] {
         assert!(harness.query_by_label(label).is_none(), "{label}");
     }
@@ -2515,7 +2515,7 @@ fn a_selected_stamp_shows_the_header_transform_and_appearance_only() {
 }
 
 #[test]
-fn the_colour_control_reveals_the_colour_of_the_option_chosen() {
+fn the_color_control_reveals_the_color_of_the_option_chosen() {
     let (mut fixture, group, _) = fixture();
     let stamp = add_stamp(&mut fixture, group, 10.0);
     fixture.editor.select(vec![stamp]);
@@ -2525,15 +2525,15 @@ fn the_colour_control_reveals_the_colour_of_the_option_chosen() {
     harness.run();
     let placed = stamp_of(&harness, stamp);
     assert!(placed.tint.is_some() && placed.fill.is_none());
-    assert!(harness.query_by_label("Tint colour").is_some());
-    assert!(harness.query_by_label("Fill colour").is_none());
+    assert!(harness.query_by_label("Tint color").is_some());
+    assert!(harness.query_by_label("Fill color").is_none());
 
     harness.get_by_label("Fill").click();
     harness.run();
     let placed = stamp_of(&harness, stamp);
     assert!(placed.tint.is_none() && placed.fill.is_some());
-    assert!(harness.query_by_label("Fill colour").is_some());
-    assert!(harness.query_by_label("Tint colour").is_none());
+    assert!(harness.query_by_label("Fill color").is_some());
+    assert!(harness.query_by_label("Tint color").is_none());
 
     harness.get_by_label("Original").click();
     harness.run();
@@ -2643,19 +2643,19 @@ fn a_labels_halo_is_off_without_a_width_and_overrides_can_be_reset_from_the_head
         "Italic",
         "All caps",
         "Align left",
-        "Align centre",
+        "Align center",
         "Align right",
     ] {
         assert!(harness.query_by_label(label).is_some(), "{label}");
     }
     assert!(harness.query_by_label("Locked").is_none());
-    // The halo has no width, so Halo is off and its size and colour are hidden.
+    // The halo has no width, so Halo is off and its size and color are hidden.
     let halo = harness.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Halo");
     assert_eq!(
         halo.accesskit_node().toggled(),
         Some(egui::accesskit::Toggled::False)
     );
-    assert!(harness.query_by_label("Halo colour").is_none());
+    assert!(harness.query_by_label("Halo color").is_none());
 
     // One field is overridden, so the header offers the reset and says so.
     harness.get_by_label("Reset overrides").click();
@@ -2808,7 +2808,7 @@ fn the_map_panel_has_fills_and_shores_tabs_and_no_canvas_tab() {
     assert!(harness.query_by_label("Outline width").is_none());
 
     click(&mut harness, "Shores");
-    open_customise(&mut harness);
+    open_customize(&mut harness);
     // The Landmass shore and the Lake shore each have one.
     assert_eq!(harness.get_all_by_label("Outline width").count(), 2);
     assert!(harness.query_by_label("Parchment look").is_none());
@@ -2856,7 +2856,7 @@ fn the_boards_settings_cover_the_canvas_and_an_art_board() {
 }
 
 #[test]
-fn the_background_colour_row_is_in_the_boards_panel_and_a_board_has_no_properties_section() {
+fn the_background_color_row_is_in_the_boards_panel_and_a_board_has_no_properties_section() {
     let (mut fixture, _, _) = fixture();
     let board = fixture.editor.new_art_board().unwrap();
     fixture.editor.select_board(Some(board));
@@ -2869,15 +2869,15 @@ fn the_background_colour_row_is_in_the_boards_panel_and_a_board_has_no_propertie
 
 const SHORE_FIELDS: [&str; 10] = [
     "Outline width",
-    "Outline colour",
+    "Outline color",
     "Ripple count",
     "Ripple spacing",
     "Ripple line width",
     "Ripple fade",
-    "Ripple line colour",
+    "Ripple line color",
     "Shade width",
     "Shade falloff",
-    "Shade colour",
+    "Shade color",
 ];
 
 #[test]
@@ -2935,12 +2935,12 @@ fn the_shores_tab_shows_roughness_then_both_shores_with_no_switch() {
     assert!(top("Landmass shore") < top("Lake shore"));
     // No "Preset" caption: the section heading names the row.
     assert!(harness.query_by_label("Preset").is_none());
-    // Each section has its own presets and its own Customise row.
+    // Each section has its own presets and its own Customize row.
     for preset in ["Waves", "Inked", "Default", "Classic"] {
         harness.get_by_role_and_label(egui::accesskit::Role::RadioButton, preset);
     }
     assert!(top("Inked") < top("Lake shore") && top("Lake shore") < top("Classic"));
-    open_customise(&mut harness);
+    open_customize(&mut harness);
     for label in SHORE_FIELDS {
         assert!(harness.get_all_by_label(label).count() >= 1, "{label}");
     }
@@ -2950,7 +2950,7 @@ fn the_shores_tab_shows_roughness_then_both_shores_with_no_switch() {
 fn the_map_panel_s_lake_shore_offers_an_outer_glow_but_no_landmass_only_groups() {
     let mut harness = map_harness(parchment_fixture());
     click(&mut harness, "Shores");
-    open_customise(&mut harness);
+    open_customize(&mut harness);
     // The Landmass shore and the Lake shore each have an Outer glow (#947).
     assert_eq!(harness.get_all_by_label("Outer glow").count(), 2);
     // Only the Landmass shore has Water lines and Wave marks.
@@ -3003,7 +3003,7 @@ fn editing_the_lake_shore_leaves_the_landmass_shore_alone() {
     use starscript_core::ShoreKind;
     let mut harness = map_harness(parchment_fixture());
     click(&mut harness, "Shores");
-    // Only the Lake shore's fields: its Customise row is named for its preset.
+    // Only the Lake shore's fields: its Customize row is named for its preset.
     click(&mut harness, "Customize Default");
     let before = |harness: &Harness<'_, Fixture>, kind| {
         harness
@@ -3034,7 +3034,7 @@ fn editing_the_lake_shore_leaves_the_landmass_shore_alone() {
 }
 
 #[test]
-fn the_shores_tab_lines_up_its_colours_and_pairs_its_numbers_at_every_width() {
+fn the_shores_tab_lines_up_its_colors_and_pairs_its_numbers_at_every_width() {
     for width in [480.0, 320.0, 240.0, 200.0] {
         let (fixture, _, _) = fixture();
         let mut harness = narrow_harness(fixture, width, |ui, f| {
@@ -3042,7 +3042,7 @@ fn the_shores_tab_lines_up_its_colours_and_pairs_its_numbers_at_every_width() {
             ui.ctx().data_mut(|d| d.insert_temp(id, 1_usize));
             f.panel.map_panel(ui, &mut f.editor);
         });
-        open_customise(&mut harness);
+        open_customize(&mut harness);
         // Both shores are open; the Landmass shore's fields come first.
         let first = |name: &str| {
             harness
@@ -3051,13 +3051,13 @@ fn the_shores_tab_lines_up_its_colours_and_pairs_its_numbers_at_every_width() {
                 .expect("a field")
                 .rect()
         };
-        let lefts: Vec<f32> = ["Outline colour", "Ripple line colour", "Shade colour"]
+        let lefts: Vec<f32> = ["Outline color", "Ripple line color", "Shade color"]
             .into_iter()
             .map(|name| first(name).left())
             .collect();
         assert!(
             lefts.windows(2).all(|w| (w[0] - w[1]).abs() < 0.5),
-            "colours at {width}: {lefts:?}"
+            "colors at {width}: {lefts:?}"
         );
         // Count | Spacing and Width | Fade sit side by side, inside the panel.
         for (a, b) in [
@@ -3073,18 +3073,18 @@ fn the_shores_tab_lines_up_its_colours_and_pairs_its_numbers_at_every_width() {
         }
         // The Lake shore section follows the Landmass shore's fields.
         assert!(
-            first("Lake shore").top() > first("Shade colour").top(),
+            first("Lake shore").top() > first("Shade color").top(),
             "at {width}"
         );
     }
 }
 
 #[test]
-fn a_translucent_shore_colour_shows_its_opacity_after_the_hex() {
+fn a_translucent_shore_color_shows_its_opacity_after_the_hex() {
     let mut harness = map_harness(parchment_fixture());
     click(&mut harness, "Shores");
-    open_customise(&mut harness);
-    // The hex and opacity are painted inside the colour field, which reads them as its value.
+    open_customize(&mut harness);
+    // The hex and opacity are painted inside the color field, which reads them as its value.
     let shown: Vec<String> = harness
         .query_all(
             egui_kittest::kittest::by()
@@ -3092,7 +3092,7 @@ fn a_translucent_shore_colour_shows_its_opacity_after_the_hex() {
         )
         .filter_map(|node| node.accesskit_node().value())
         .collect();
-    // An opaque colour is the hex alone; a translucent one adds its percentage.
+    // An opaque color is the hex alone; a translucent one adds its percentage.
     assert!(shown.iter().any(|text| text.contains('%')), "{shown:?}");
     assert!(shown.iter().any(|text| !text.contains('%')), "{shown:?}");
 }
@@ -3227,8 +3227,8 @@ fn the_label_panel_groups_its_fields_into_divider_sections() {
         .expect("a Label is made");
     fixture.editor.select(vec![id]);
     let mut harness = harness(fixture);
-    // Fill and Halo share the Colour section.
-    for section in ["Text", "Typography", "Colour", "Appearance"] {
+    // Fill and Halo share the Color section.
+    for section in ["Text", "Typography", "Color", "Appearance"] {
         assert!(
             harness.query_all_by_label(section).next().is_some(),
             "{section}"
@@ -3520,7 +3520,7 @@ fn re_rolling_the_background_draws_a_new_sheet_in_one_step() {
     let original = fixture.editor.map().canvas().background.clone();
     let mut harness = map_harness(fixture);
     click(&mut harness, "Fills");
-    open_customise(&mut harness);
+    open_customize(&mut harness);
     click(&mut harness, "Re-roll background");
 
     let background = harness.state().editor.map().canvas().background.clone();
@@ -3552,7 +3552,7 @@ fn new_map_harness() -> Harness<'static, Fixture> {
 }
 
 /// Whether the "Customize <preset>" row named `label` is open.
-fn customise_open(harness: &Harness<'static, Fixture>, label: &str) -> bool {
+fn customize_open(harness: &Harness<'static, Fixture>, label: &str) -> bool {
     harness
         .get_by_role_and_label(egui::accesskit::Role::Button, label)
         .accesskit_node()
@@ -3568,7 +3568,7 @@ fn a_new_map_s_fills_tab_shows_the_thumbnails_and_hides_the_controls() {
         harness.get_by_role_and_label(egui::accesskit::Role::RadioButton, preset);
     }
     assert!(preset_picked(&harness, "Aged"));
-    assert!(!customise_open(&harness, "Customize Aged"));
+    assert!(!customize_open(&harness, "Customize Aged"));
     for label in ["Mottle color", "Texture strength", "Customized"] {
         assert!(harness.query_by_label(label).is_none(), "{label}");
     }
@@ -3586,7 +3586,7 @@ fn a_new_map_s_shores_tab_starts_with_roughness_above_the_shores() {
         harness.get_by_role_and_label(egui::accesskit::Role::RadioButton, preset);
     }
     assert!(preset_picked(&harness, "Smooth"));
-    assert!(!customise_open(&harness, "Customize Smooth"));
+    assert!(!customize_open(&harness, "Customize Smooth"));
     assert!(harness.query_by_label("Amount").is_none());
     let top = |label: &str| harness.get_by_label(label).rect().top();
     assert!(top("Roughness") < top("Landmass shore"));
@@ -3594,7 +3594,7 @@ fn a_new_map_s_shores_tab_starts_with_roughness_above_the_shores() {
 }
 
 #[test]
-fn the_customise_row_shows_and_hides_its_section_s_controls_only() {
+fn the_customize_row_shows_and_hides_its_section_s_controls_only() {
     let mut harness = new_map_harness();
     click(&mut harness, "Customize Aged");
     harness.get_by_label("Mottle color");
@@ -3611,7 +3611,7 @@ fn clicking_the_chosen_thumbnail_opens_and_closes_the_controls() {
     let fill = harness.state().editor.map().defaults().fill_style.clone();
     pick_preset(&mut harness, "Aged");
     harness.get_by_label("Mottle color");
-    assert!(customise_open(&harness, "Customize Aged"));
+    assert!(customize_open(&harness, "Customize Aged"));
     // It changed nothing.
     assert_eq!(harness.state().editor.map().defaults().fill_style, fill);
     pick_preset(&mut harness, "Aged");
@@ -3744,7 +3744,7 @@ fn a_new_map_s_shores_tab_has_both_shores_thumbnails_and_hides_the_groups() {
     assert!(preset_picked(&harness, "Inked"));
     assert!(preset_picked(&harness, "Default"));
     for label in ["Customize Inked", "Customize Default"] {
-        assert!(!customise_open(&harness, label), "{label}");
+        assert!(!customize_open(&harness, label), "{label}");
     }
     for label in ["Outline", "Outline width", "Details", "Customized"] {
         assert!(harness.query_by_label(label).is_none(), "{label}");
@@ -3752,7 +3752,7 @@ fn a_new_map_s_shores_tab_has_both_shores_thumbnails_and_hides_the_groups() {
 }
 
 #[test]
-fn the_shore_customise_row_and_the_chosen_thumbnail_show_the_groups() {
+fn the_shore_customize_row_and_the_chosen_thumbnail_show_the_groups() {
     let mut harness = new_map_harness();
     click(&mut harness, "Shores");
     click(&mut harness, "Customize Inked");
@@ -3770,21 +3770,21 @@ fn the_shore_customise_row_and_the_chosen_thumbnail_show_the_groups() {
 }
 
 #[test]
-fn the_landmass_and_lake_customise_rows_open_independently() {
+fn the_landmass_and_lake_customize_rows_open_independently() {
     let mut harness = new_map_harness();
     click(&mut harness, "Shores");
     click(&mut harness, "Customize Inked");
-    assert!(customise_open(&harness, "Customize Inked"));
-    assert!(!customise_open(&harness, "Customize Default"));
+    assert!(customize_open(&harness, "Customize Inked"));
+    assert!(!customize_open(&harness, "Customize Default"));
     assert_eq!(harness.get_all_by_label("Outline").count(), 1);
     click(&mut harness, "Customize Default");
-    assert!(customise_open(&harness, "Customize Inked"));
-    assert!(customise_open(&harness, "Customize Default"));
+    assert!(customize_open(&harness, "Customize Inked"));
+    assert!(customize_open(&harness, "Customize Default"));
     assert_eq!(harness.get_all_by_label("Outline").count(), 2);
     // Closing one leaves the other open.
     click(&mut harness, "Customize Inked");
-    assert!(!customise_open(&harness, "Customize Inked"));
-    assert!(customise_open(&harness, "Customize Default"));
+    assert!(!customize_open(&harness, "Customize Inked"));
+    assert!(customize_open(&harness, "Customize Default"));
     assert_eq!(harness.get_all_by_label("Outline").count(), 1);
 }
 
@@ -3956,7 +3956,7 @@ fn a_background_section_reset_puts_back_only_that_group() {
 }
 
 #[test]
-fn a_landmass_fill_tab_hides_its_settings_behind_customise_with_a_reset() {
+fn a_landmass_fill_tab_hides_its_settings_behind_customize_with_a_reset() {
     let (mut fixture, _, island) = fixture();
     let mut style = starscript_core::FillStyle::AGED;
     if let Some(mottle) = style.mottle.as_mut() {
@@ -3976,7 +3976,7 @@ fn a_landmass_fill_tab_hides_its_settings_behind_customise_with_a_reset() {
     open_tab(&mut harness, "Fill");
     assert!(preset_picked(&harness, "Aged"));
     harness.get_by_label("Customized");
-    assert!(!customise_open(&harness, "Customize Aged"));
+    assert!(!customize_open(&harness, "Customize Aged"));
     assert!(harness.query_by_label("Mottle scale").is_none());
     harness.get_by_label("Use Map default");
     click(&mut harness, "Customize Aged");
@@ -3994,12 +3994,12 @@ fn a_landmass_fill_tab_hides_its_settings_behind_customise_with_a_reset() {
 }
 
 #[test]
-fn a_landmass_shore_tab_starts_with_customise_closed() {
+fn a_landmass_shore_tab_starts_with_customize_closed() {
     let (mut fixture, _, island) = fixture();
     fixture.editor.select(vec![island]);
     let mut harness = closed_harness(fixture);
     harness.get_by_label("Customize Waves");
-    assert!(!customise_open(&harness, "Customize Waves"));
+    assert!(!customize_open(&harness, "Customize Waves"));
     assert!(harness.query_by_label("Outline width").is_none());
     click(&mut harness, "Customize Waves");
     harness.get_by_label("Outline width");
@@ -4219,11 +4219,11 @@ fn the_halo_checkbox_turns_the_halo_on_and_off_as_one_undo_step_each() {
         harness.state().editor.undo_label(),
         Some("Change Label Halo")
     );
-    harness.get_by_label("Halo colour");
+    harness.get_by_label("Halo color");
     checkbox(&harness);
     harness.run();
     assert_eq!(width(&harness), 0.0);
-    assert!(harness.query_by_label("Halo colour").is_none());
+    assert!(harness.query_by_label("Halo color").is_none());
     harness.state_mut().editor.undo();
     harness.run();
     assert_eq!(width(&harness), 2.0);
@@ -4232,7 +4232,7 @@ fn the_halo_checkbox_turns_the_halo_on_and_off_as_one_undo_step_each() {
     assert_eq!(width(&harness), 0.0);
 }
 
-/// The colour the Properties header's icon was painted in last frame: the leftmost textured
+/// The color the Properties header's icon was painted in last frame: the leftmost textured
 /// mesh on the header's row, which the mode chip `chip` sits on.
 fn header_icon_tint(harness: &Harness<'_, Fixture>, chip: &str) -> egui::Color32 {
     let row = harness.get_by_label(chip).rect();
@@ -4257,7 +4257,7 @@ fn header_icon_tint(harness: &Harness<'_, Fixture>, chip: &str) -> egui::Color32
 
 #[test]
 fn the_header_icon_is_not_tinted_by_the_mode() {
-    // Erase is said by the red chip alone; the Land Brush icon keeps its plain colour.
+    // Erase is said by the red chip alone; the Land Brush icon keeps its plain color.
     let (mut fixture, _, _) = fixture();
     fixture.editor.active_tool = ToolId::LandBrush;
     let mut harness = harness(fixture);

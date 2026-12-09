@@ -15,9 +15,9 @@ reviewed on its own. You decide *what* changes and *where*; you do not write the
 1. Read `AGENTS.md`, then the parts of `CONTEXT.md` and `docs/adr/` that the issue touches.
 2. Find the code the change lands in. Use the "Where a change goes" table in `AGENTS.md` and
    rust-analyzer (go-to-definition, find-references) over text search for Rust symbols.
-3. Decide whether **Discovery** is needed: the issue asks to match a behaviour of another app
+3. Decide whether **Discovery** is needed: the issue asks to match a behavior of another app
    (Wonderdraft or similar) and the issue text, screenshots and `docs/research/discovery/`
-   don't pin that behaviour down well enough to build it. If an existing discovery report
+   don't pin that behavior down well enough to build it. If an existing discovery report
    covers it, cite it instead.
 4. Split the work into ordered steps. Each step names its files, says what changes, and says how
    it will be tested. Changes to `crates/core` always come with tests (`AGENTS.md`).

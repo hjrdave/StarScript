@@ -1,5 +1,5 @@
 // Stamps: one instanced quad per Stamp, sampling the Asset's line art and Silhouette from
-// atlas pages. Colours arrive linear and premultiplied.
+// atlas pages. Colors arrive linear and premultiplied.
 
 @group(1) @binding(0) var art_texture: texture_2d<f32>;
 @group(1) @binding(1) var silhouette_texture: texture_2d<f32>;

@@ -169,7 +169,7 @@ impl AssetBrowser {
         .show(ui);
         ui.add_space(theme::SPACING[1]);
         ui.horizontal(|ui| {
-            // The two dropdowns share one height and sit on one centre line.
+            // The two dropdowns share one height and sit on one center line.
             ui.spacing_mut().interact_size.y = FILTER_HEIGHT;
             let width = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
             egui::ComboBox::from_id_salt("asset pack")
@@ -312,7 +312,7 @@ impl AssetBrowser {
         });
     }
 
-    /// Under the grid: the picked Asset's pack · author · licence, and the attribution
+    /// Under the grid: the picked Asset's pack · author · license, and the attribution
     /// notice when its pack needs one.
     fn picked(&self, ui: &mut egui::Ui, editor: &Editor, library: &PackLibrary) {
         let Some(reference) = &editor.selected_asset else {
@@ -341,7 +341,7 @@ impl AssetBrowser {
         ui.label(
             egui::RichText::new(format!(
                 "{} · {} · {}",
-                pack.name, asset.author, asset.licence
+                pack.name, asset.author, asset.license
             ))
             .size(theme::CAPTION)
             .color(palette.text_tertiary),
@@ -583,7 +583,7 @@ mod tests {
 
     fn pack(id: &str, flags: &str) -> Pack {
         let text = format!(
-            "[pack]\nid = \"{id}\"\nname = \"{id}\"\nlicence = \"CC0-1.0\"\ncredits = \"-\"\n{flags}"
+            "[pack]\nid = \"{id}\"\nname = \"{id}\"\nlicense = \"CC0-1.0\"\ncredits = \"-\"\n{flags}"
         );
         parse_manifest(
             std::path::Path::new("p/pack.toml"),
@@ -618,7 +618,7 @@ mod tests {
             tint_from_fill: false,
             author: "A".into(),
             source_url: None,
-            licence: "CC0-1.0".into(),
+            license: "CC0-1.0".into(),
             modified: "2026-10-14".into(),
         }
     }
@@ -630,7 +630,7 @@ mod tests {
         assert!(is_light_art(&white));
         assert!(!is_light_art(&black));
         assert!(!is_light_art(&[]), "no pixels");
-        // Transparent pixels are ignored, whatever colour they carry.
+        // Transparent pixels are ignored, whatever color they carry.
         let mut mixed = [255, 255, 255, 0].repeat(8);
         mixed.extend([0, 0, 0, 255].repeat(2));
         assert!(!is_light_art(&mixed));
@@ -698,7 +698,7 @@ mod tests {
             Some("test-pack/tree".parse().unwrap())
         );
         assert_eq!(harness.state().editor.active_tool, ToolId::Stamp);
-        // The picked Asset's pack · author · licence.
+        // The picked Asset's pack · author · license.
         assert!(
             harness
                 .query_by_label_contains("Test pack · StarScript contributors · CC0-1.0")

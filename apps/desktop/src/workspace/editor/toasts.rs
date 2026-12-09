@@ -15,7 +15,7 @@ impl Editor {
         self.toasts.items().last()
     }
 
-    /// Draws this tab's toasts top-centre over `canvas`, expires them, and runs the action the
+    /// Draws this tab's toasts top-center over `canvas`, expires them, and runs the action the
     /// user clicked. Actions the history has moved past are dropped first.
     pub fn show_toasts(&mut self, ctx: &egui::Context, canvas: egui::Rect) {
         self.drop_stale_toast_actions();

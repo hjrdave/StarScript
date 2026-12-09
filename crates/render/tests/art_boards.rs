@@ -1,5 +1,5 @@
 //! Each board draws its own background and clips its own members, and export covers only the
-//! Canvas. Software adapters render these exactly enough to compare flat colours.
+//! Canvas. Software adapters render these exactly enough to compare flat colors.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,

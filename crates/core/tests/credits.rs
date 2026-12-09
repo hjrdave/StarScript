@@ -14,8 +14,8 @@ use starscript_core::{
 
 fn credit_pack(id: &str, attribution_required: bool, authors: &[(&str, &str)]) -> String {
     let mut text = format!(
-        "[pack]\nid = \"{id}\"\nname = \"Pack {id}\"\nlicence = \"CC-BY-3.0\"\n\
-         licence_url = \"https://creativecommons.org/licenses/by/3.0/\"\n\
+        "[pack]\nid = \"{id}\"\nname = \"Pack {id}\"\nlicense = \"CC-BY-3.0\"\n\
+         license_url = \"https://creativecommons.org/licenses/by/3.0/\"\n\
          credits = \"Credit line for {id}.\"\nattribution_required = {attribution_required}\n\
          modified = \"2026-01-01\"\n"
     );
@@ -96,7 +96,7 @@ fn the_query_returns_the_attributed_assets_a_map_uses() {
     let sword = &used[0];
     assert_eq!(sword.reference.to_string(), "icons/sword");
     assert_eq!(sword.author, "Lorc");
-    assert_eq!(sword.licence, "CC-BY-3.0");
+    assert_eq!(sword.license, "CC-BY-3.0");
     assert_eq!(sword.pack_name, "Pack icons");
     assert_eq!(sword.credits, "Credit line for icons.");
     assert_eq!(
@@ -104,7 +104,7 @@ fn the_query_returns_the_attributed_assets_a_map_uses() {
         Some("https://example.com/sword")
     );
     assert_eq!(
-        sword.licence_url.as_deref(),
+        sword.license_url.as_deref(),
         Some("https://creativecommons.org/licenses/by/3.0/")
     );
 
@@ -186,7 +186,7 @@ fn pack_credits_list_every_distinct_author() {
     let credits = library.credits();
     assert_eq!(credits.len(), 1);
     assert_eq!(credits[0].authors, ["Delapouite", "Lorc"]);
-    assert_eq!(credits[0].licences, ["CC-BY-3.0"]);
+    assert_eq!(credits[0].licenses, ["CC-BY-3.0"]);
     assert_eq!(credits[0].sources.len(), 3);
     assert!(credits[0].attribution_required);
 }
@@ -200,9 +200,9 @@ fn the_game_icons_pack_manifest_is_valid_and_flags_attribution() {
     let pack = parse_manifest(&file, &text, PackSource::User).unwrap();
     assert_eq!(pack.id, "game-icons");
     assert!(pack.attribution_required);
-    assert_eq!(pack.licence, "CC-BY-3.0");
+    assert_eq!(pack.license, "CC-BY-3.0");
     assert_eq!(
-        pack.licence_url.as_deref(),
+        pack.license_url.as_deref(),
         Some("https://creativecommons.org/licenses/by/3.0/")
     );
     assert!(pack.credits.contains("https://game-icons.net"));

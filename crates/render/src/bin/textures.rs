@@ -7,8 +7,8 @@
 //! Writes one PNG per texture (default folder `assets/packs/textures/textures`, so run it from
 //! the repository root). Nothing is downloaded or copied: every pixel comes from the seeded noise
 //! below, so the output is the same on every run and every machine, and the PNGs carry no
-//! licence of anyone else's. The noise wraps around the image, so a texture tiles with no seam.
-//! Each texture is centred on mid-grey, which the fill shader treats as "no change".
+//! license of anyone else's. The noise wraps around the image, so a texture tiles with no seam.
+//! Each texture is centered on mid-gray, which the fill shader treats as "no change".
 //!
 //! To change a texture, edit its function here and rerun the tool; to add one, add it to
 //! `TEXTURES` and to `assets/packs/textures/pack.toml`.
@@ -19,7 +19,7 @@ use std::process::ExitCode;
 /// Pixels on a side. The renderer keeps textures at this size (see `fill_texture.rs`).
 const SIZE: u32 = 256;
 
-/// A texture's name (its file is `<name>.png`) and the colour of each pixel, as a function of
+/// A texture's name (its file is `<name>.png`) and the color of each pixel, as a function of
 /// its place in the image from 0 to 1 on each side.
 type Texture = (&'static str, fn(f64, f64) -> [f64; 3]);
 
@@ -66,14 +66,14 @@ fn fractal(seed: u32, cells: u32, octaves: u32, persistence: f64, u: f64, v: f64
     sum / weight
 }
 
-/// Spreads a noise value from 0 to 1 about mid-grey by `contrast`.
-fn about_grey(value: f64, contrast: f64) -> f64 {
+/// Spreads a noise value from 0 to 1 about mid-gray by `contrast`.
+fn about_gray(value: f64, contrast: f64) -> f64 {
     (0.5 + (value - 0.5) * contrast).clamp(0.0, 1.0)
 }
 
-/// Tints a grey; a tint near 1 on each channel keeps the texture near neutral.
-fn tinted(grey: f64, tint: [f64; 3]) -> [f64; 3] {
-    tint.map(|channel| (grey * channel).clamp(0.0, 1.0))
+/// Tints a gray; a tint near 1 on each channel keeps the texture near neutral.
+fn tinted(gray: f64, tint: [f64; 3]) -> [f64; 3] {
+    tint.map(|channel| (gray * channel).clamp(0.0, 1.0))
 }
 
 /// Soft blotches under fine, long paper fibres.
@@ -81,24 +81,24 @@ fn parchment(u: f64, v: f64) -> [f64; 3] {
     let blotches = fractal(11, 3, 5, 0.55, u, v);
     let fibres = 0.6 * noise(12, 96, 6, u, v) + 0.4 * noise(13, 5, 90, u, v);
     let grain = noise(14, 128, 128, u, v);
-    let grey = about_grey(0.6 * blotches + 0.25 * fibres + 0.15 * grain, 1.5);
-    tinted(grey, [1.08, 1.0, 0.86])
+    let gray = about_gray(0.6 * blotches + 0.25 * fibres + 0.15 * grain, 1.5);
+    tinted(gray, [1.08, 1.0, 0.86])
 }
 
 /// Mown-looking blades: short streaks, taller than wide, over broad patches.
 fn grass(u: f64, v: f64) -> [f64; 3] {
     let patches = fractal(21, 4, 3, 0.5, u, v);
     let blades = 0.5 * noise(22, 120, 24, u, v) + 0.5 * noise(23, 64, 12, u, v);
-    let grey = about_grey(0.45 * patches + 0.55 * blades, 1.25);
-    tinted(grey, [0.8, 1.06, 0.72])
+    let gray = about_gray(0.45 * patches + 0.55 * blades, 1.25);
+    tinted(gray, [0.8, 1.06, 0.72])
 }
 
 /// Fine speckle laid in low ripples.
 fn sand(u: f64, v: f64) -> [f64; 3] {
     let ripples = fractal(31, 3, 3, 0.5, u, v);
     let speckle = 0.5 * noise(32, 256, 256, u, v) + 0.5 * noise(33, 128, 128, u, v);
-    let grey = about_grey(0.4 * ripples + 0.6 * speckle, 1.5);
-    tinted(grey, [1.1, 1.0, 0.8])
+    let gray = about_gray(0.4 * ripples + 0.6 * speckle, 1.5);
+    tinted(gray, [1.1, 1.0, 0.8])
 }
 
 /// Flagstones: lines where the nearest two of a set of points are about as close as each other.
@@ -132,18 +132,18 @@ fn stone(u: f64, v: f64) -> [f64; 3] {
     }
     let crack = ((second - nearest) / 0.12).clamp(0.0, 1.0);
     let pitting = fractal(44, 32, 3, 0.5, u, v);
-    let grey =
-        about_grey(0.5 + (shade - 0.5) * 0.25 + (pitting - 0.5) * 0.4, 1.2) * (0.55 + 0.45 * crack);
-    // The cracks are darker, so the mean sits a little under grey; lift it back.
-    tinted((grey * 1.18).min(1.0), [0.96, 0.98, 1.04])
+    let gray =
+        about_gray(0.5 + (shade - 0.5) * 0.25 + (pitting - 0.5) * 0.4, 1.2) * (0.55 + 0.45 * crack);
+    // The cracks are darker, so the mean sits a little under gray; lift it back.
+    tinted((gray * 1.18).min(1.0), [0.96, 0.98, 1.04])
 }
 
 /// The texture as `SIZE` by `SIZE` RGB bytes.
-fn render(colour: fn(f64, f64) -> [f64; 3]) -> Vec<u8> {
+fn render(color: fn(f64, f64) -> [f64; 3]) -> Vec<u8> {
     let mut pixels = Vec::with_capacity((SIZE * SIZE * 3) as usize);
     for y in 0..SIZE {
         for x in 0..SIZE {
-            let rgb = colour(
+            let rgb = color(
                 f64::from(x) / f64::from(SIZE),
                 f64::from(y) / f64::from(SIZE),
             );
@@ -174,11 +174,11 @@ fn main() -> ExitCode {
 
 fn write_all(out: &Path) -> Result<(), String> {
     std::fs::create_dir_all(out).map_err(|err| format!("{}: {err}", out.display()))?;
-    for (name, colour) in TEXTURES {
+    for (name, color) in TEXTURES {
         let path = out.join(format!("{name}.png"));
         image::save_buffer(
             &path,
-            &render(colour),
+            &render(color),
             SIZE,
             SIZE,
             image::ExtendedColorType::Rgb8,
@@ -204,8 +204,8 @@ mod tests {
 
     #[test]
     fn every_texture_tiles_and_is_near_neutral() {
-        for (name, colour) in TEXTURES {
-            let pixels = render(colour);
+        for (name, color) in TEXTURES {
+            let pixels = render(color);
             // The step across the wrap is no bigger than the steps inside the image.
             let inside = (0..SIZE - 1)
                 .flat_map(|j| {
@@ -230,15 +230,15 @@ mod tests {
             let mean = pixels.iter().map(|&b| f64::from(b)).sum::<f64>() / pixels.len() as f64;
             assert!(
                 (90.0..170.0).contains(&mean),
-                "{name}: mean {mean} is far from mid-grey"
+                "{name}: mean {mean} is far from mid-gray"
             );
         }
     }
 
     #[test]
     fn the_output_does_not_change_between_runs() {
-        for (_, colour) in TEXTURES {
-            assert_eq!(render(colour), render(colour));
+        for (_, color) in TEXTURES {
+            assert_eq!(render(color), render(color));
         }
     }
 }

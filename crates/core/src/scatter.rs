@@ -238,17 +238,17 @@ pub fn scatter_command(
         0.0
     };
 
-    // Each Stamp with how far along the stroke its disc's centre lies, from 0 to 1.
+    // Each Stamp with how far along the stroke its disc's center lies, from 0 to 1.
     let mut placed: Vec<(f64, Stamp)> = Vec::new();
     for _ in 0..attempts {
         // A point of the stroke, then a point of the disc around it.
         let along = rng.unit();
-        let centre = point_along(stroke, &lengths, total, along);
+        let center = point_along(stroke, &lengths, total, along);
         let angle = rng.unit() * std::f64::consts::TAU;
         let reach = radius * rng.unit().sqrt();
         let position = [
-            centre[0] + reach * angle.cos(),
-            centre[1] + reach * angle.sin(),
+            center[0] + reach * angle.cos(),
+            center[1] + reach * angle.sin(),
         ];
         let size = 1.0 + size_jitter * rng.signed();
         let turn = rotation_jitter * rng.signed();

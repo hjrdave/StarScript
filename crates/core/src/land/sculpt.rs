@@ -23,7 +23,7 @@ use super::{difference, normalised, signed_area, to_geo};
 /// a stroke only ever samples the area it has touched.
 const TILE: usize = 32;
 
-/// How far one click at full Strength moves a coast at the brush's centre, in brush radii. A
+/// How far one click at full Strength moves a coast at the brush's center, in brush radii. A
 /// click at Strength s moves it by s times this, less and less towards the radius, so repeated
 /// clicks grow land quickly at first and then slower, stopping inside the footprint where a
 /// dab no longer clears the contour's level shift (issue #975).
@@ -36,7 +36,7 @@ const LOWER_REACH: f64 = 1.3;
 /// The radius of the speck one click makes on open water (or of the pond it makes deep inside
 /// land, for Lower), in brush radii, at any Strength. It sets how deep the field goes: open sea
 /// and land further than that from a coast count as that far, which is just less than one dab
-/// reaches at its centre. Each later click samples the coast the last one left, so it moves
+/// reaches at its center. Each later click samples the coast the last one left, so it moves
 /// that coast by up to its whole reach (ADR 0024, issue #975). Zoomed far out, where the grid
 /// is coarse, the speck is never under [`SPECK_CELLS`] grid cells, so it outlasts [`MIN_CELLS`].
 const SPECK_RADIUS: f64 = 0.12;
@@ -52,14 +52,14 @@ const SPECK_MAX: f64 = 0.5;
 const GRID_SPACING: f64 = 1.0 / 16.0;
 
 /// How far apart dabs are laid along a stroke, in brush radii. Each dab is a click's worth, so
-/// one pass adds about two clicks' worth along its centre line.
+/// one pass adds about two clicks' worth along its center line.
 const DAB_SPACING: f64 = 0.5;
 
 /// The Irregularity noise's octaves: (wavelength in brush radii, amplitude).
 const NOISE_OCTAVES: [(f64, f64); 3] = [(0.9, 1.0), (0.45, 0.5), (0.22, 0.25)];
 
 /// How far the Irregularity noise may push a dab's falloff in or out, at most: a share of the
-/// distance from the centre, scaled by how far it is from the radius. Under one, so the
+/// distance from the center, scaled by how far it is from the radius. Under one, so the
 /// falloff still falls all the way out.
 const NOISE_WARP: f64 = 0.9;
 
@@ -94,7 +94,7 @@ struct Tile {
 pub struct SculptBrush {
     /// The brush radius, in Canvas units.
     pub radius: f64,
-    /// How much one click (one dab) moves the coast at the brush's centre, from 0 to 1: a
+    /// How much one click (one dab) moves the coast at the brush's center, from 0 to 1: a
     /// share of [`CLICK_REACH`] radii.
     pub strength: f64,
     /// How much the noise varies each dab, from 0 (smooth) to 1.
@@ -118,9 +118,9 @@ pub struct Sculpt {
     tolerance: f64,
     /// How far the traced contour's level is shifted, so the coast a stroke leaves alone stays
     /// inside the old one. Each dab adds this on top of its reach, so it moves a coast by its
-    /// reach at its centre.
+    /// reach at its center.
     shift: f64,
-    /// How far one dab moves a coast at its centre, in Canvas units.
+    /// How far one dab moves a coast at its center, in Canvas units.
     reach: f64,
     /// The field's cap, in Canvas units: just under a dab's peak, so a click on open water
     /// makes a speck of [`SPECK_RADIUS`] (or of [`SPECK_CELLS`] grid cells, zoomed far out).
@@ -315,12 +315,12 @@ impl Sculpt {
         )
     }
 
-    /// Adds one dab at `centre`: `(shift + reach) × falloff(t')`, raising the field (or
-    /// lowering it), most at the centre and nothing at the radius. `t` is the distance from the
-    /// centre in radii, and the noise pushes it in or out, `t' = t × (1 + w × (1 − t))` with
+    /// Adds one dab at `center`: `(shift + reach) × falloff(t')`, raising the field (or
+    /// lowering it), most at the center and nothing at the radius. `t` is the distance from the
+    /// center in radii, and the noise pushes it in or out, `t' = t × (1 + w × (1 − t))` with
     /// `w = irregularity × NOISE_WARP × noise`: most halfway out, where a grown coast stops,
-    /// and not at all at the centre, so every click reaches the point clicked, or at the radius.
-    fn dab(&mut self, map: &Map, centre: Point) {
+    /// and not at all at the center, so every click reaches the point clicked, or at the radius.
+    fn dab(&mut self, map: &Map, center: Point) {
         let SculptBrush {
             radius,
             irregularity,
@@ -330,19 +330,19 @@ impl Sculpt {
         } = self.brush;
         let h = self.spacing;
         let (i0, i1) = (
-            ((centre[0] - radius) / h).floor() as i64,
-            ((centre[0] + radius) / h).ceil() as i64,
+            ((center[0] - radius) / h).floor() as i64,
+            ((center[0] + radius) / h).ceil() as i64,
         );
         let (j0, j1) = (
-            ((centre[1] - radius) / h).floor() as i64,
-            ((centre[1] + radius) / h).ceil() as i64,
+            ((center[1] - radius) / h).floor() as i64,
+            ((center[1] + radius) / h).ceil() as i64,
         );
         self.sample_tiles(map, (i0, i1), (j0, j1));
         // A click is one round dab; the dabs a drag lays after it scatter, and reach as far
         // for Lower as for Raise, so a Lower drag mirrors a Raise one.
         let scatters = !self.dabs.is_empty();
         if !scatters {
-            self.scatter_seed = self.scatter_seed_at(seed, centre, (i0, i1), (j0, j1));
+            self.scatter_seed = self.scatter_seed_at(seed, center, (i0, i1), (j0, j1));
         }
         let scatter_seed = self.scatter_seed;
         let size = if scatters && lower {
@@ -356,7 +356,7 @@ impl Sculpt {
             for i in i0..=i1 {
                 let p = [i as f64 * h, j as f64 * h];
                 let t2 =
-                    ((p[0] - centre[0]).powi(2) + (p[1] - centre[1]).powi(2)) / (radius * radius);
+                    ((p[0] - center[0]).powi(2) + (p[1] - center[1]).powi(2)) / (radius * radius);
                 if t2 >= 1.0 {
                     continue;
                 }
@@ -380,7 +380,7 @@ impl Sculpt {
                 }
             }
         }
-        self.dabs.push(centre);
+        self.dabs.push(center);
     }
 
     /// Samples every tile the samples from `i0` to `i1` and `j0` to `j1` fall in that isn't yet,
@@ -399,7 +399,7 @@ impl Sculpt {
     }
 
     /// The seed of this stroke's scatter: `seed` mixed with where the stroke starts (its first
-    /// dab's `centre`, to the nearest sample), the field it starts on (samples `i0` to `i1` and
+    /// dab's `center`, to the nearest sample), the field it starts on (samples `i0` to `i1` and
     /// `j0` to `j1`) and the Coastlines near it that the field measures from. The same stroke on
     /// the same Map scatters the same way, and a pass that starts somewhere else, or after an
     /// earlier pass changed the coast near it, scatters anew, so passes fill in one another's
@@ -407,13 +407,13 @@ impl Sculpt {
     fn scatter_seed_at(
         &self,
         seed: u32,
-        centre: Point,
+        center: Point,
         (i0, i1): (i64, i64),
         (j0, j1): (i64, i64),
     ) -> u32 {
         let h = self.spacing;
         let mut hash = mix(u64::from(seed));
-        for c in centre {
+        for c in center {
             hash = mix(hash ^ ((c / h).round() as i64 as u64));
         }
         for j in j0..=j1 {
@@ -643,7 +643,7 @@ fn segment_distance2(p: Point, a: Point, b: Point) -> f64 {
     ex * ex + ey * ey
 }
 
-/// A dab's falloff at `t2`, the squared distance from its centre in radii: 1 at the centre
+/// A dab's falloff at `t2`, the squared distance from its center in radii: 1 at the center
 /// and 0 at the radius.
 fn falloff(t2: f64) -> f64 {
     (1.0 - t2) * (1.0 - t2)
@@ -707,7 +707,7 @@ fn mix(mut z: u64) -> u64 {
 /// The closed rings around every cell value above zero, in grid coordinates (sample `(u, v)`
 /// at `[u, v]`), with the inside on the left. `grid` is `w` samples wide, row by row, and its
 /// border must be outside, so every ring closes. A saddle cell joins its inside corners when
-/// the cell's centre is inside.
+/// the cell's center is inside.
 fn marching_squares(grid: &[f64], w: usize, rows: usize) -> Vec<Vec<Point>> {
     if w < 2 || rows < 2 {
         return Vec::new();
@@ -737,13 +737,13 @@ fn marching_squares(grid: &[f64], w: usize, rows: usize) -> Vec<Vec<Point>> {
             if count == 0 {
                 continue;
             }
-            let centre_inside = corners.iter().map(|&k| grid[k]).sum::<f64>() > 0.0;
+            let center_inside = corners.iter().map(|&k| grid[k]).sum::<f64>() > 0.0;
             for k in 0..4 {
                 // A crossing from inside to out, walking counter-clockwise, starts a segment.
                 if !(state[k] && !state[(k + 1) % 4]) {
                     continue;
                 }
-                let end = if count == 2 || centre_inside {
+                let end = if count == 2 || center_inside {
                     (1..4)
                         .map(|step| (k + step) % 4)
                         .find(|&e| !state[e] && state[(e + 1) % 4])
@@ -838,8 +838,8 @@ mod tests {
     }
 
     #[test]
-    fn one_click_raises_the_centre_by_the_reach_and_the_shift() {
-        // On open water, which starts `depth` below the coast, a click's centre rises by the
+    fn one_click_raises_the_center_by_the_reach_and_the_shift() {
+        // On open water, which starts `depth` below the coast, a click's center rises by the
         // shift and the reach: just above the shifted level, so it makes a speck whose edge is
         // SPECK_RADIUS radii out.
         let map = Map::new(crate::Canvas::new(

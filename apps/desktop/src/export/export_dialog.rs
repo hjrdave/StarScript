@@ -174,7 +174,7 @@ impl ExportDialog {
             self.directory = folder.to_string_lossy().into_owned();
         }
         let mut action = None;
-        let mut cancelled = false;
+        let mut canceled = false;
         let shown = dialog::show(ctx, "export_png", "Export PNG", 460.0, |ui| {
             self.region_ui(ui, canvas, &mut action);
             ui.separator();
@@ -230,12 +230,12 @@ impl ExportDialog {
             ui.separator();
             let message = size_message(&self.draft, canvas);
             let p = theme::palette(ui.ctx());
-            let colour = match &message {
+            let color = match &message {
                 SizeMessage::Size(_) => p.text_primary,
                 SizeMessage::Warning(_) => p.warn,
                 SizeMessage::Error(_) => p.danger,
             };
-            ui.colored_label(colour, message.text());
+            ui.colored_label(color, message.text());
             if let Some(memory) = memory_estimate(&self.draft, canvas) {
                 ui.label(
                     egui::RichText::new(format!("About {memory} of memory"))
@@ -251,11 +251,11 @@ impl ExportDialog {
                     action = Some(DialogAction::Save(self.draft.clone()));
                 }
                 if ui.button("Cancel").clicked() {
-                    cancelled = true;
+                    canceled = true;
                 }
             });
         });
-        if action.is_some() || cancelled || shown.cancelled {
+        if action.is_some() || canceled || shown.canceled {
             self.open = false;
         }
         action

@@ -412,7 +412,7 @@ impl NewMapDialog {
             return None;
         }
         let mut created = None;
-        let mut cancelled = false;
+        let mut canceled = false;
         let width = CARD_WIDTH * CARDS_PER_ROW as f32 + CARD_GAP * (CARDS_PER_ROW - 1) as f32;
         let shown = dialog::show(ctx, "new_map", "New Map", width, |ui| {
             if !self.templates.is_empty() {
@@ -488,7 +488,7 @@ impl NewMapDialog {
                     created = self.canvas();
                 }
                 if ui.button("Cancel").clicked() {
-                    cancelled = true;
+                    canceled = true;
                 }
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     ui.checkbox(&mut self.remember, "Use these settings next time");
@@ -499,11 +499,11 @@ impl NewMapDialog {
         if created.is_none() && self.delete_prompt.is_none() && dialog::enter_confirms(ctx) {
             created = self.canvas();
         }
-        if cancelled || shown.cancelled {
+        if canceled || shown.canceled {
             // The checkbox only takes effect on Create.
             self.remember = self.remembered.is_some();
         }
-        if created.is_some() || cancelled || shown.cancelled {
+        if created.is_some() || canceled || shown.canceled {
             self.open = false;
         }
         let canvas = created?;
@@ -613,7 +613,7 @@ impl NewMapDialog {
                 });
             },
         );
-        if shown.cancelled {
+        if shown.canceled {
             cancel = true;
         }
         if delete {
@@ -687,7 +687,7 @@ impl NewMapDialog {
     }
 }
 
-/// The largest rectangle with the given width ÷ height ratio centred in `outer`.
+/// The largest rectangle with the given width ÷ height ratio centered in `outer`.
 fn fit(outer: egui::Rect, aspect: f32) -> egui::Rect {
     let mut size = egui::vec2(outer.width(), outer.width() / aspect);
     if size.y > outer.height() {
@@ -731,7 +731,7 @@ fn template_card(ui: &mut egui::Ui, template: &MapTemplate, selected: bool) -> e
     response
 }
 
-fn colour(c: starscript_core::Color) -> egui::Color32 {
+fn color(c: starscript_core::Color) -> egui::Color32 {
     egui::Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a)
 }
 
@@ -740,7 +740,7 @@ fn colour(c: starscript_core::Color) -> egui::Color32 {
 fn paint_template(painter: &egui::Painter, rect: egui::Rect, template: &MapTemplate) {
     let painter = painter.with_clip_rect(rect);
     let background = template.background();
-    painter.rect_filled(rect, 0.0, colour(background.water));
+    painter.rect_filled(rect, 0.0, color(background.water));
     // Soft blotches stand in for the noise; a fixed pattern, so the preview doesn't flicker.
     let texture = &background.texture;
     let strength = texture.strength.clamp(0.0, 1.0);
@@ -762,27 +762,27 @@ fn paint_template(painter: &egui::Painter, rect: egui::Rect, template: &MapTempl
     }
     let defaults = template.defaults();
     let shore = &defaults.shore;
-    let centre = rect.center();
+    let center = rect.center();
     let radius = egui::vec2(rect.width() * 0.3, rect.height() * 0.32);
     let blob = |grow: f32| -> Vec<egui::Pos2> {
         (0..48)
             .map(|k| {
                 let a = k as f32 / 48.0 * std::f32::consts::TAU;
                 let wobble = 1.0 + 0.08 * (3.0 * a).sin() + 0.05 * (5.0 * a + 1.0).sin();
-                centre + egui::vec2(a.cos() * radius.x, a.sin() * radius.y) * wobble * grow
+                center + egui::vec2(a.cos() * radius.x, a.sin() * radius.y) * wobble * grow
             })
             .collect()
     };
     painter.add(egui::Shape::convex_polygon(
         blob(1.18),
-        colour(shore.shading.color),
+        color(shore.shading.color),
         egui::Stroke::NONE,
     ));
     let width = (shore.outline.width as f32).clamp(0.5, 2.0);
     painter.add(egui::Shape::convex_polygon(
         blob(1.0),
-        colour(defaults.land_fill),
-        egui::Stroke::new(width, colour(shore.outline.color)),
+        color(defaults.land_fill),
+        egui::Stroke::new(width, color(shore.outline.color)),
     ));
 }
 
@@ -871,14 +871,14 @@ mod tests {
         )
     }
 
-    /// Create with the box on, after choosing a size, a scale and the Flat Colour template.
+    /// Create with the box on, after choosing a size, a scale and the Flat Color template.
     fn remembered_storage() -> MemoryStorage {
         let mut dialog = NewMapDialog::with_user_dir(None);
         (dialog.width, dialog.height) = (2000, 1500);
         (dialog.distance, dialog.unit) = (3.0, DistanceUnit::Kilometres);
-        assert!(dialog.select("flat-colour"));
+        assert!(dialog.select("flat-color"));
         dialog.remember = true;
-        assert_eq!(dialog.create().unwrap().id(), "flat-colour");
+        assert_eq!(dialog.create().unwrap().id(), "flat-color");
         let mut storage = MemoryStorage::default();
         dialog.store(&mut storage);
         storage
@@ -903,7 +903,7 @@ mod tests {
                 1500,
                 3.0,
                 DistanceUnit::Kilometres,
-                Some("flat-colour")
+                Some("flat-color")
             )
         );
         assert!(dialog.remember);
@@ -914,7 +914,7 @@ mod tests {
         let mut storage = remembered_storage();
         let mut dialog = loaded(&storage);
         dialog.remember = false;
-        assert_eq!(dialog.create().unwrap().id(), "flat-colour");
+        assert_eq!(dialog.create().unwrap().id(), "flat-color");
         let defaults = settings(&NewMapDialog::with_user_dir(None))
             .4
             .map(str::to_owned);
@@ -932,7 +932,7 @@ mod tests {
     fn a_remembered_template_that_is_gone_selects_the_first() {
         let mut storage = remembered_storage();
         let json = storage.get_string(STORAGE_KEY).unwrap();
-        storage.set_string(STORAGE_KEY, json.replace("flat-colour", "gone"));
+        storage.set_string(STORAGE_KEY, json.replace("flat-color", "gone"));
         let dialog = loaded(&storage);
         assert_eq!(dialog.selected, 0);
         assert_eq!((dialog.width, dialog.height), (2000, 1500));

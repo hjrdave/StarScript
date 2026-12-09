@@ -1,6 +1,6 @@
 //! Lakes from the Lake Brush (#947): a soft round brush plus seeded noise, cut at zero.
 //!
-//! Each point near a stroke gets a value: one on the centreline, falling to zero a brush radius
+//! Each point near a stroke gets a value: one on the centerline, falling to zero a brush radius
 //! away, plus fractal noise that `seed` picks. Water is where the value is above zero. Noise
 //! peaks past the rim become droplets, extra parts of the same Lake; noise valleys carve the
 //! necks and arms. The zero contour is traced on a grid (marching squares) and stored as an
@@ -38,11 +38,11 @@ const NOISE_SCALE: f64 = 0.5;
 /// How far the noise may move the value at full Irregularity.
 const NOISE_AMPLITUDE: f64 = 1.7;
 
-/// The share of the noise kept on the centreline. It grows to all of it toward the rim, so the
+/// The share of the noise kept on the centerline. It grows to all of it toward the rim, so the
 /// noise shapes the shore but never holes the middle of a stroke.
-const CENTRE_NOISE: f64 = 0.3;
+const CENTER_NOISE: f64 = 0.3;
 
-/// How far from the centreline water can reach, in brush radii. Past it the value is below
+/// How far from the centerline water can reach, in brush radii. Past it the value is below
 /// zero whatever the noise.
 const REACH: f64 = 2.0;
 
@@ -52,19 +52,19 @@ const CELLS_PER_RADIUS: f64 = 32.0;
 /// The most grid nodes one stroke samples, so a long drag stays quick.
 const MAX_GRID_NODES: usize = 250_000;
 
-/// The most node visits, summed over the centreline's segments, that one stroke's nearness
+/// The most node visits, summed over the centerline's segments, that one stroke's nearness
 /// takes. Each segment visits every node within reach of it, so a stroke scribbling over a
 /// small area would otherwise cost its length times the area's nodes, at every preview.
 const MAX_VISITS: f64 = 3_000_000.0;
 
 /// The fewest grid cells per brush radius that [`MAX_VISITS`] coarsens the grid to; past it
-/// the centreline is thinned instead.
+/// the centerline is thinned instead.
 const MIN_CELLS_PER_RADIUS: f64 = 8.0;
 
 /// Parts smaller than this share of the brush's disc are dropped: specks, not droplets.
 const MIN_PART_SHARE: f64 = 0.004;
 
-/// The closest centreline points are kept, in brush radii (or the tolerance, if larger).
+/// The closest centerline points are kept, in brush radii (or the tolerance, if larger).
 const SPACING: f64 = 0.25;
 
 /// The value given to grid nodes out of reach of the stroke.
@@ -95,31 +95,31 @@ pub fn lake_region(
         return MultiPolygon::default();
     }
     let tolerance = tolerance.max(0.0);
-    let (centreline, grid) = sampling(points, press, radius, tolerance);
-    let values = field(&grid, &centreline, radius, shape);
+    let (centerline, grid) = sampling(points, press, radius, tolerance);
+    let values = field(&grid, &centerline, radius, shape);
     outline(contours(&grid, &values), radius, tolerance)
 }
 
-/// The centreline of `points` and the grid to sample its field on, within [`MAX_VISITS`]: a
+/// The centerline of `points` and the grid to sample its field on, within [`MAX_VISITS`]: a
 /// stroke over that grows the cells, down to [`MIN_CELLS_PER_RADIUS`], and past that also
-/// spaces the centreline wider. A click, and any stroke under it, is sampled as before.
+/// spaces the centerline wider. A click, and any stroke under it, is sampled as before.
 fn sampling(points: &[Point], press: Point, radius: f64, tolerance: f64) -> (Vec<Point>, Grid) {
     let reach = radius * REACH;
     let mut spacing = (radius * SPACING).max(tolerance);
-    let mut centreline = spaced(points, spacing);
+    let mut centerline = spaced(points, spacing);
     let coarsest = radius / MIN_CELLS_PER_RADIUS;
     // Each doubling at least halves the segments of a scribble; a few dozen reach one segment.
     for _ in 0..64 {
-        if centreline.len() <= 2
-            || visits(&centreline_segments(&centreline), reach, coarsest) <= MAX_VISITS
+        if centerline.len() <= 2
+            || visits(&centerline_segments(&centerline), reach, coarsest) <= MAX_VISITS
         {
             break;
         }
         spacing *= 2.0;
-        centreline = spaced(points, spacing);
+        centerline = spaced(points, spacing);
     }
     let mut cell = radius / CELLS_PER_RADIUS;
-    let all = centreline_segments(&centreline);
+    let all = centerline_segments(&centerline);
     let work = visits(&all, reach, cell);
     if work > MAX_VISITS {
         cell *= (work / MAX_VISITS).sqrt();
@@ -132,15 +132,15 @@ fn sampling(points: &[Point], press: Point, radius: f64, tolerance: f64) -> (Vec
             cell *= 1.05;
         }
     }
-    let grid = Grid::around(&centreline, press, radius, cell);
-    (centreline, grid)
+    let grid = Grid::around(&centerline, press, radius, cell);
+    (centerline, grid)
 }
 
-/// The segments of `centreline`. A click has no segment, so its one point stands in for one.
-fn centreline_segments(centreline: &[Point]) -> Vec<(Point, Point)> {
-    match centreline {
+/// The segments of `centerline`. A click has no segment, so its one point stands in for one.
+fn centerline_segments(centerline: &[Point]) -> Vec<(Point, Point)> {
+    match centerline {
         [only] => vec![(*only, *only)],
-        _ => centreline
+        _ => centerline
             .windows(2)
             .map(|pair| (pair[0], pair[1]))
             .collect(),
@@ -191,11 +191,11 @@ struct Grid {
 }
 
 impl Grid {
-    /// The grid over `centreline` grown by [`REACH`] radii, with a spare node on each side
+    /// The grid over `centerline` grown by [`REACH`] radii, with a spare node on each side
     /// that is always outside, so every contour closes. Its cells are at least `min_cell`.
-    fn around(centreline: &[Point], press: Point, radius: f64, min_cell: f64) -> Self {
+    fn around(centerline: &[Point], press: Point, radius: f64, min_cell: f64) -> Self {
         let (mut lo, mut hi) = (press, press);
-        for p in centreline {
+        for p in centerline {
             lo = [lo[0].min(p[0]), lo[1].min(p[1])];
             hi = [hi[0].max(p[0]), hi[1].max(p[1])];
         }
@@ -266,8 +266,8 @@ fn cell_size(width: f64, height: f64, radius: f64) -> f64 {
 }
 
 /// The value at every grid node, row by row.
-fn field(grid: &Grid, centreline: &[Point], radius: f64, shape: LakeShape) -> Vec<f64> {
-    let near = nearness(grid, centreline, radius);
+fn field(grid: &Grid, centerline: &[Point], radius: f64, shape: LakeShape) -> Vec<f64> {
+    let near = nearness(grid, centerline, radius);
     let amplitude = shape.irregularity.min(MAX_LAKE_IRREGULARITY) * NOISE_AMPLITUDE;
     let octaves = shape.detail.clamp(MIN_LAKE_DETAIL, MAX_LAKE_DETAIL) + 1;
     let scale = grid.cell / (NOISE_SCALE * radius);
@@ -282,18 +282,18 @@ fn field(grid: &Grid, centreline: &[Point], radius: f64, shape: LakeShape) -> Ve
             let x = (grid.start[0] + i as f64) * scale;
             let y = (grid.start[1] + j as f64) * scale;
             let noise = fbm(x, y, shape.seed, octaves);
-            values[k] = 1.0 - q + amplitude * noise * (CENTRE_NOISE + q).min(1.0);
+            values[k] = 1.0 - q + amplitude * noise * (CENTER_NOISE + q).min(1.0);
         }
     }
     values
 }
 
-/// Each node's squared distance from the centreline, in squared radii, or infinity past
+/// Each node's squared distance from the centerline, in squared radii, or infinity past
 /// [`REACH`]. Each segment only visits the nodes within reach of it, [`MAX_VISITS`] in all.
-fn nearness(grid: &Grid, centreline: &[Point], radius: f64) -> Vec<f64> {
+fn nearness(grid: &Grid, centerline: &[Point], radius: f64) -> Vec<f64> {
     let mut near = vec![f64::INFINITY; grid.nx * grid.ny];
     let reach = radius * REACH;
-    for (a, b) in centreline_segments(centreline) {
+    for (a, b) in centerline_segments(centerline) {
         let ((i0, i1), (j0, j1)) = grid.within(a, b, reach);
         for j in j0..=j1 {
             for i in i0..=i1 {
@@ -591,7 +591,7 @@ mod tests {
     }
 
     #[test]
-    fn the_centreline_is_water_and_nothing_is_past_twice_the_radius() {
+    fn the_centerline_is_water_and_nothing_is_past_twice_the_radius() {
         let points = drag();
         for seed in 0..32 {
             let lake = lake_region(&points, RADIUS, TOLERANCE, shape(1.0, 2, seed));
@@ -691,8 +691,8 @@ mod tests {
 
     /// How many nodes [`nearness`] visits for `points`, as [`lake_region`] samples them.
     fn visited(points: &[Point]) -> usize {
-        let (centreline, grid) = sampling(points, points[0], RADIUS, TOLERANCE);
-        centreline_segments(&centreline)
+        let (centerline, grid) = sampling(points, points[0], RADIUS, TOLERANCE);
+        centerline_segments(&centerline)
             .into_iter()
             .map(|(a, b)| {
                 let ((i0, i1), (j0, j1)) = grid.within(a, b, RADIUS * REACH);

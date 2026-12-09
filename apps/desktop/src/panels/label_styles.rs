@@ -167,18 +167,18 @@ impl Preview {
         }
     }
 
-    /// Draws the name at `left`, centred on `centre_y`, no wider than `max_width`.
-    pub(crate) fn paint(&self, painter: &egui::Painter, left: f32, centre_y: f32, max_width: f32) {
+    /// Draws the name at `left`, centered on `center_y`, no wider than `max_width`.
+    pub(crate) fn paint(&self, painter: &egui::Painter, left: f32, center_y: f32, max_width: f32) {
         let [min, max] = self.bounds;
         let width = (max[0] - min[0]) as f32;
         let mut scale = PREVIEW_EM / self.look.size.max(0.1) as f32;
         if width * scale > max_width && width > 0.0 {
             scale = max_width / width;
         }
-        self.paint_scaled(painter, egui::pos2(left, centre_y), scale);
+        self.paint_scaled(painter, egui::pos2(left, center_y), scale);
     }
 
-    /// Draws the text centred in `rect` at the preview size, made smaller to fit, halo included.
+    /// Draws the text centered in `rect` at the preview size, made smaller to fit, halo included.
     pub(crate) fn paint_in(&self, painter: &egui::Painter, rect: egui::Rect) {
         let [min, max] = self.bounds;
         let halo = if self.halo.indices.is_empty() {
@@ -194,11 +194,11 @@ impl Preview {
         if width > 0.0 && height > 0.0 {
             scale = scale.min(rect.width() / width).min(rect.height() / height);
         }
-        let centre = egui::vec2(
+        let center = egui::vec2(
             ((min[0] + max[0]) / 2.0) as f32,
             ((min[1] + max[1]) / 2.0) as f32,
         );
-        self.paint_scaled(painter, rect.center() - centre * scale, scale);
+        self.paint_scaled(painter, rect.center() - center * scale, scale);
     }
 
     /// Draws the halo, then the fill, with the Label frame's origin at `origin`.
@@ -207,7 +207,7 @@ impl Preview {
             let alpha = (f32::from(c.a) * self.look.opacity.clamp(0.0, 1.0)).round() as u8;
             Color32::from_rgba_unmultiplied(c.r, c.g, c.b, alpha)
         };
-        for (buffers, colour) in [
+        for (buffers, color) in [
             (&self.halo, faded(self.look.halo.color)),
             (&self.fill, faded(self.look.fill)),
         ] {
@@ -222,7 +222,7 @@ impl Preview {
                 .map(|[x, y]| egui::epaint::Vertex {
                     pos: origin + Vec2::new(x * scale, y * scale),
                     uv: egui::epaint::WHITE_UV,
-                    color: colour,
+                    color,
                 })
                 .collect();
             painter.add(egui::Shape::mesh(mesh));
@@ -526,7 +526,7 @@ impl LabelStylesPanel {
             .decimals(1);
         merge(slider(ui, &mut next.halo.width, &spec));
         let mut halo = Some(next.halo.color);
-        merge(swatch(ui, "Halo colour", &mut halo, false, Provenance::Plain).edit);
+        merge(swatch(ui, "Halo color", &mut halo, false, Provenance::Plain).edit);
         next.halo.color = halo.unwrap_or(next.halo.color);
 
         let changed = next != *current;

@@ -25,9 +25,9 @@ Leave out the `silhouettes/` folder. It is generated afterwards (see the end of 
 [pack]
 id = "my-pack"                 # required
 name = "My Pack"               # required, shown in the app
-licence = "CC0-1.0"            # required, the default licence for every Asset
+license = "CC0-1.0"            # required, the default license for every Asset
 credits = "Art by …"           # required, shown wherever the pack is credited
-licence_url = "https://…"      # optional
+license_url = "https://…"      # optional
 attribution_required = false   # optional; true means exports must credit the pack
 author = "…"                   # needed: every Asset and texture's author (see below)
 source_url = "https://…"       # optional default for every Asset and texture
@@ -50,7 +50,7 @@ file = "textures/parchment.png"  # required, a seamless PNG
 tags = ["paper"]               # optional
 ```
 
-An Asset or texture may also set its own `author`, `source_url`, `licence` and `modified`. When
+An Asset or texture may also set its own `author`, `source_url`, `license` and `modified`. When
 it doesn't, the `[pack]` values apply. Every Asset and texture must end up with an `author` and a
 `modified` date, so set both in `[pack]` (as the built-in pack does) unless every entry sets its
 own. Without either, the pack doesn't load ("is missing, and `[pack]` has no default for it").
@@ -68,8 +68,8 @@ own. Without either, the pack doesn't load ("is missing, and `[pack]` has no def
 ## Art
 
 - **Style:** ink line art in one consistent style. Dark outlines with little or no fill, on a
-  **transparent background**. The app draws a fill shape in the land colour under each Stamp, so
-  overlapping Stamps hide the ones behind them. A white or coloured background breaks this.
+  **transparent background**. The app draws a fill shape in the land color under each Stamp, so
+  overlapping Stamps hide the ones behind them. A white or colored background breaks this.
 - **Closed outlines:** the outer outline of every drawing must be closed, with no gaps. The
   fill shape is made by filling from the outside edge, and a gap lets the fill leak in.
 - **One object per image,** cropped tight. No shadows, text, labels, frames or ground patches.
@@ -82,7 +82,7 @@ own. Without either, the pack doesn't load ("is missing, and `[pack]` has no def
 - **Textures:** PNG only, and seamless: the left edge must match the right and the top must match
   the bottom. Make them square, ideally 256 × 256: the app resamples every texture to 256 px square
   and drops transparency, so a larger image adds nothing and a non-square one is stretched. Keep
-  them subtle, because they are blended over a fill colour.
+  them subtle, because they are blended over a fill color.
 
 ## Anchor
 
@@ -90,7 +90,7 @@ own. Without either, the pack doesn't load ("is missing, and `[pack]` has no def
 width and height. `[0, 0]` is the top-left corner and `[1, 1]` the bottom-right. For most Stamps
 it is the middle of the base, around `[0.5, 0.9]`, which is what the built-in pack uses for
 every Stamp. A flat, round thing seen from above (a well, a
-pond) uses its centre, `[0.5, 0.5]`. The app stacks overlapping Stamps by this point, so it must
+pond) uses its center, `[0.5, 0.5]`. The app stacks overlapping Stamps by this point, so it must
 be accurate. It also rotates and scales around it.
 
 ## Width
@@ -118,9 +118,9 @@ Make 3–5 variants of things that repeat on a map (trees, mountains, hills, hou
 variants of one thing the same `variant_group`, a different `id` each (`tree-oak-1`,
 `tree-oak-2`, …) and the same `name`.
 
-## Licence
+## License
 
-Set `licence` and `credits` to match the terms of the tool that made the art. If the pack is ever
+Set `license` and `credits` to match the terms of the tool that made the art. If the pack is ever
 to ship with the app, it must be CC0 or the owner's own art (ADR 0003).
 
 ## After the pack is made

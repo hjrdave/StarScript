@@ -39,7 +39,7 @@ pub(crate) fn show(ui: &mut egui::Ui, height: f32) -> egui::Response {
     ui.add(egui::Image::new((texture.id(), size)))
 }
 
-/// Paints the logo centred in `rect`, as tall as `rect` is high, without taking layout space.
+/// Paints the logo centered in `rect`, as tall as `rect` is high, without taking layout space.
 pub(crate) fn paint(ui: &egui::Ui, rect: egui::Rect) {
     let texture = texture(ui.ctx(), rect.height());
     let size = texture.size_vec2() / ui.ctx().pixels_per_point();

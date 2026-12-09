@@ -1,7 +1,7 @@
 //! The Background template row (issue 929): one button per template, each a thumbnail of its
 //! Background on a Canvas of its own. Thumbnails are rendered by `starscript_render` on first
 //! use and kept as textures, one for each Background. Without a GPU (UI tests) the buttons are
-//! swatches of the water colour instead.
+//! swatches of the water color instead.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};

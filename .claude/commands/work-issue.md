@@ -45,7 +45,7 @@ access to the app.
 
 - `answered`: give the report path to every later step.
 - `partial` or `blocked`: show the person what's missing and ask whether to go on without it,
-  wait for a recording, or stop. Don't build on guessed behaviour.
+  wait for a recording, or stop. Don't build on guessed behavior.
 
 ## 5. Implement: `implementer`, one call per step, in order
 

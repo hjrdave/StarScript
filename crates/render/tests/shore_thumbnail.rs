@@ -41,7 +41,7 @@ fn shored(map: &Map) -> Vec<ShoreStyle> {
 }
 
 #[test]
-fn the_sample_has_the_style_on_one_object_and_the_map_s_colours() {
+fn the_sample_has_the_style_on_one_object_and_the_map_s_colors() {
     for kind in [ShoreKind::Landmass, ShoreKind::Lake] {
         for (name, style) in ShoreStyle::presets(kind) {
             let map = shore_sample_map(kind, &style, &sample()).unwrap();

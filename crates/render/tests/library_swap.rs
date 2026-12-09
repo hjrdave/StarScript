@@ -57,7 +57,7 @@ fn a_swapped_out_library_makes_its_assets_missing_again() {
 }
 
 #[test]
-fn the_placeholder_is_a_box_centred_on_the_anchor() {
+fn the_placeholder_is_a_box_centered_on_the_anchor() {
     let sprite = placeholder();
     assert_eq!(sprite.shape.anchor, [0.5, 0.5]);
     assert!(sprite.contains([0.5, 0.5]));

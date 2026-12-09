@@ -293,7 +293,7 @@ mod tests {
             let crc = crc32(&png[start..]);
             png.extend_from_slice(&crc.to_be_bytes());
         };
-        // 1x1, 8-bit, colour type 3 (palette).
+        // 1x1, 8-bit, color type 3 (palette).
         chunk(b"IHDR", &[0, 0, 0, 1, 0, 0, 0, 1, 8, 3, 0, 0, 0]);
         chunk(b"PLTE", palette);
         // zlib stream of one row: filter byte 0, palette index 0.

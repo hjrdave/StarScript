@@ -14,7 +14,7 @@ pub(crate) struct Shown<R> {
     )]
     pub inner: R,
     /// Esc (or a click on the scrim) asked to cancel.
-    pub cancelled: bool,
+    pub canceled: bool,
 }
 
 /// Shows a modal dialog `title`, `width` points wide, with `contents` below the title.
@@ -48,7 +48,7 @@ pub(crate) fn show<R>(
             contents(ui)
         });
     Shown {
-        cancelled: modal.should_close(),
+        canceled: modal.should_close(),
         inner: modal.inner,
     }
 }

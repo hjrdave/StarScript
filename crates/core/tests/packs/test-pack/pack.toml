@@ -2,7 +2,7 @@
 [pack]
 id = "test-pack"
 name = "Test pack"
-licence = "CC0-1.0"
+license = "CC0-1.0"
 credits = "Test art drawn for StarScript's test suite."
 author = "StarScript contributors"
 modified = "2026-10-13"
@@ -56,7 +56,7 @@ category = "settlements"
 file = "art/well.png"
 anchor = [0.5, 0.5]
 width = 12.0
-licence = "CC0-1.0"
+license = "CC0-1.0"
 modified = 2026-10-12
 silhouette = "silhouettes/well.png"
 

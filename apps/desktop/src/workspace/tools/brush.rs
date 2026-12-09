@@ -37,7 +37,7 @@ pub(super) struct SculptDrag {
     pub(super) preview: Option<(usize, MultiPolygon)>,
 }
 
-/// The Lake the next Lake Brush click would paint, centred on the Canvas origin, and what it
+/// The Lake the next Lake Brush click would paint, centered on the Canvas origin, and what it
 /// was traced with: the cursor shows it until the brush, its settings or the seed change.
 pub(super) struct LakeCursor {
     radius: f64,
@@ -305,7 +305,7 @@ pub(super) fn paint_brush(
     let shows_lake = editor.active_tool == ToolId::WaterBrush && !erasing && state.stroke.is_none();
     if let Some(pos) = hover {
         if shows_lake {
-            // The Lake centred on the pointer, where a click there would put it.
+            // The Lake centered on the pointer, where a click there would put it.
             let scale = view.zoom / ppp;
             let to_screen =
                 |p: Point| pos + egui::vec2((p[0] * scale) as f32, (p[1] * scale) as f32);
@@ -343,7 +343,7 @@ fn paint_region(
 }
 
 /// The Raise and Lower cursor: a dashed ring for the brush, a faint inner ring where it is
-/// strongest, and `+` (Raise) or `−` (Lower) at the centre.
+/// strongest, and `+` (Raise) or `−` (Lower) at the center.
 fn sculpt_ring(painter: &egui::Painter, pos: egui::Pos2, radius: f32, lower: bool) {
     let dark = egui::Stroke::new(3.0, egui::Color32::from_black_alpha(140));
     let light = egui::Stroke::new(1.25, egui::Color32::WHITE);
@@ -384,7 +384,7 @@ fn sculpt_ring(painter: &egui::Painter, pos: egui::Pos2, radius: f32, lower: boo
     }
 }
 
-/// The brush cursor: a white ring over a dark one, so it shows on any map colour.
+/// The brush cursor: a white ring over a dark one, so it shows on any map color.
 pub(super) fn brush_ring(painter: &egui::Painter, pos: egui::Pos2, radius: f32) {
     painter.circle_stroke(
         pos,

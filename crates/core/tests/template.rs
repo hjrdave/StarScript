@@ -50,7 +50,7 @@ fn the_starter_template_sets_the_map_wide_defaults() {
 }
 
 #[test]
-fn land_painted_into_a_new_map_follows_the_default_land_colour() {
+fn land_painted_into_a_new_map_follows_the_default_land_color() {
     let mut map = MapTemplate::starter().unwrap().new_map(canvas());
     let land = Id::new();
     map.execute(&Command::CreateEmptyGroup {
@@ -85,7 +85,7 @@ fn land_painted_into_a_new_map_follows_the_default_land_colour() {
 fn templates_with_the_deep_lake_shore_keep_its_deep_lake_fill() {
     let (templates, problems) = MapTemplate::load_all();
     assert!(problems.is_empty(), "{problems:?}");
-    for id in ["flat-colour", "still-waters"] {
+    for id in ["flat-color", "still-waters"] {
         let template = templates.iter().find(|t| t.id() == id).unwrap();
         let map = template.new_map(canvas());
         assert_eq!(map.defaults().lake_fill, Lake::DEEP_FILL, "{id}");
@@ -98,7 +98,7 @@ fn templates_with_the_deep_lake_shore_keep_its_deep_lake_fill() {
 }
 
 #[test]
-fn a_template_can_set_the_land_colour() {
+fn a_template_can_set_the_land_color() {
     let text = std::fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/templates/starter.json"),
     )
@@ -123,9 +123,9 @@ fn every_bundled_template_loads_validates_and_round_trips() {
     let (templates, problems) = MapTemplate::load_all();
     assert!(problems.is_empty(), "{problems:?}");
     let ids: Vec<&str> = templates.iter().map(|t| t.id()).collect();
-    assert_eq!(ids, ["starter", "flat-colour", "still-waters"]);
+    assert_eq!(ids, ["starter", "flat-color", "still-waters"]);
     let names: Vec<&str> = templates.iter().map(|t| t.name()).collect();
-    assert_eq!(names, ["Parchment", "Flat Colour", "Still Waters"]);
+    assert_eq!(names, ["Parchment", "Flat Color", "Still Waters"]);
 
     let dir = tempfile::tempdir().unwrap();
     let mut backgrounds = Vec::new();
@@ -148,7 +148,7 @@ fn every_bundled_template_loads_validates_and_round_trips() {
 #[test]
 fn a_map_takes_the_templates_background_and_the_chosen_canvas() {
     let (templates, _) = MapTemplate::load_all();
-    let flat = templates.iter().find(|t| t.id() == "flat-colour").unwrap();
+    let flat = templates.iter().find(|t| t.id() == "flat-color").unwrap();
     let map = flat.new_map(canvas());
     assert_eq!(map.canvas().width, 2000);
     assert_eq!(map.canvas().height, 1000);
@@ -160,7 +160,7 @@ fn a_map_takes_the_templates_background_and_the_chosen_canvas() {
 fn a_map_remembers_its_template_and_a_background_change_keeps_it() {
     let templates = MapTemplate::load_all().0;
     let parchment = &templates[0];
-    let flat = templates.iter().find(|t| t.id() == "flat-colour").unwrap();
+    let flat = templates.iter().find(|t| t.id() == "flat-color").unwrap();
     let mut map = parchment.new_map(canvas());
     assert_eq!(map.canvas().template.as_deref(), Some("Parchment"));
 
@@ -238,7 +238,7 @@ fn bad_templates_are_refused() {
 
 fn pack(extra: &str) -> String {
     format!(
-        "[pack]\nid = \"p\"\nname = \"P\"\nlicence = \"CC0-1.0\"\ncredits = \"Nobody.\"\n{extra}"
+        "[pack]\nid = \"p\"\nname = \"P\"\nlicense = \"CC0-1.0\"\ncredits = \"Nobody.\"\n{extra}"
     )
 }
 
@@ -426,7 +426,7 @@ fn the_parchment_template_is_the_inked_shore_on_textured_parchment() {
 }
 
 #[test]
-fn the_still_waters_template_is_cloudy_grey_paper_with_wave_marks() {
+fn the_still_waters_template_is_cloudy_gray_paper_with_wave_marks() {
     use starscript_core::BackgroundStyle;
     let (templates, problems) = MapTemplate::load_all();
     assert!(problems.is_empty(), "{problems:?}");
@@ -434,7 +434,7 @@ fn the_still_waters_template_is_cloudy_grey_paper_with_wave_marks() {
     assert_eq!(template.name(), "Still Waters");
     let background = template.background();
     assert_eq!(background.problem(), None);
-    // A cool grey sea: blue at least as strong as red, unlike parchment.
+    // A cool gray sea: blue at least as strong as red, unlike parchment.
     assert_eq!(background.water, Color::rgb(0xc5, 0xc7, 0xc4));
     let texture = &background.texture;
     assert_eq!(texture.style, BackgroundStyle::Clouds);

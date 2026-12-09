@@ -48,7 +48,7 @@ pub struct Canvas {
     pub origin: Point,
     /// What one Canvas unit stands for in the real world.
     pub scale: Scale,
-    /// The water colour and texture behind the Objects. Files saved before it existed get
+    /// The water color and texture behind the Objects. Files saved before it existed get
     /// the default.
     #[serde(default, skip_serializing_if = "Background::is_default")]
     pub background: Background,
@@ -241,7 +241,7 @@ pub struct MapDefaults {
     pub land_fill: Color,
     /// The fill of a Lake created without one of its own. New Maps start with
     /// [`Lake::DEFAULT_FILL`]; a file saved without one reads with [`Lake::DEEP_FILL`], the
-    /// colour its Lakes were made with, so a Lake painted in it matches them.
+    /// color its Lakes were made with, so a Lake painted in it matches them.
     #[serde(
         default = "default_old_lake_fill",
         skip_serializing_if = "is_old_lake_fill"
@@ -567,7 +567,7 @@ impl Map {
         self.boards.iter_mut().find(|board| board.id == id)
     }
 
-    /// The membership an Object has when it is dropped with its centre at `point`: the topmost
+    /// The membership an Object has when it is dropped with its center at `point`: the topmost
     /// board that contains the point (a later board in the Map's order draws over an earlier
     /// one), the Canvas if that is the primary board, or none when no board does.
     pub fn membership_at(&self, point: Point) -> Membership {

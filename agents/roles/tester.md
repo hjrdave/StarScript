@@ -16,7 +16,7 @@ plan calls for and run the full pre-done checks from `AGENTS.md`.
 1. For each step, check that its planned test exists. Write any that are missing: unit tests in
    `#[cfg(test)] mod tests` at the bottom of the file, public-API tests in the crate's `tests/`.
    Every `crates/core` change needs tests.
-2. Test behaviour, not implementation details. Cover the edge cases the issue or the
+2. Test behavior, not implementation details. Cover the edge cases the issue or the
    discovery report names.
 3. Run the pre-done checks, in this order, and keep the output of each:
    ```

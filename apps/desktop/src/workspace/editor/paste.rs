@@ -98,7 +98,7 @@ impl Editor {
         true
     }
 
-    /// The branches `roots` as a clipboard, with the middle of their Objects as its centre.
+    /// The branches `roots` as a clipboard, with the middle of their Objects as its center.
     pub(super) fn clipboard_of(&mut self, roots: &[Id]) -> Clipboard {
         let mut objects = Vec::new();
         let mut pending = roots.to_vec();
@@ -117,9 +117,9 @@ impl Editor {
         if let Some(bounds) = Bounds::of_ids(self, &objects) {
             points.extend([bounds.min, bounds.max]);
         }
-        let centre = Bounds::around(&points).map(|bounds| bounds.centre());
+        let center = Bounds::around(&points).map(|bounds| bounds.center());
         let subtrees = roots.iter().filter_map(|&id| self.subtree(id)).collect();
-        Clipboard::new(subtrees, centre)
+        Clipboard::new(subtrees, center)
     }
 
     /// Copies the selection, then removes the originals as one Undo step. Locked Groups and
@@ -187,7 +187,7 @@ impl Editor {
             }
         }
         let offset = clipboard
-            .centre
+            .center
             .map_or([0.0, 0.0], |c| [at[0] - c[0], at[1] - c[1]]);
         // What is pasted belongs to the board it lands on: the one under the paste point.
         let membership = self.map.membership_at(at);

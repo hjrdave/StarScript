@@ -2,7 +2,7 @@
   "steps": [
     {"step": {"command": "create_layer", "id": "00000000-0000-7000-8000-000000000001", "parent": null, "name": "Labels"}},
     {"step": {"command": "create_label", "id": "00000000-0000-7000-8000-000000000002", "parent": "00000000-0000-7000-8000-000000000001", "label": {
-      "text": "The Northern\nReaches", "position": [500, 300], "align": "centre", "rotation": -8.5,
+      "text": "The Northern\nReaches", "position": [500, 300], "align": "center", "rotation": -8.5,
       "font": {"family": "Cinzel", "weight": 700, "italic": false}, "size": 64, "letter_spacing": 0.2,
       "line_height": 1.1, "all_caps": true, "fill": "#2b2118", "opacity": 0.9,
       "halo": {"width": 3, "color": "#f4ecd8c0"}

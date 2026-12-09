@@ -55,12 +55,12 @@ pub(crate) fn tessellated_width(width: f32) -> f32 {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Paint {
     Fill(FillRule),
-    /// A stroke centred on the path, `width` Canvas units across, with round joins and caps.
+    /// A stroke centered on the path, `width` Canvas units across, with round joins and caps.
     Stroke {
         width: f32,
     },
     /// A fill like [`Paint::Fill`] whose strength runs evenly between the path's points: each
-    /// point's one attribute, from 0 to 1, scales the shape's colour there. Inner shade and
+    /// point's one attribute, from 0 to 1, scales the shape's color there. Inner shade and
     /// Outer glow fill the land or water between two rings so, each ring's points at its
     /// strength, which makes one smooth gradient (ADR 0023).
     Shaded(FillRule),
@@ -133,7 +133,7 @@ impl PartialEq for VectorShape {
     }
 }
 
-/// Shapes painted as one, such as a Label's fill and its halo. Every sample takes the colour
+/// Shapes painted as one, such as a Label's fill and its halo. Every sample takes the color
 /// of the first shape in the group that covers it, so the group never blends with itself:
 /// a translucent stroke doesn't darken where it overlaps itself, and a halo listed after the
 /// fill shows only around it.
@@ -279,7 +279,7 @@ mod tests {
         assert!(Arc::ptr_eq(&a.path, &b.path));
         assert_eq!(a, b);
         b.color = Color::rgb(9, 9, 9);
-        assert_ne!(a, b, "the colour still counts when the path is shared");
+        assert_ne!(a, b, "the color still counts when the path is shared");
     }
 
     #[test]

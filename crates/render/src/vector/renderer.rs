@@ -20,9 +20,9 @@ pub(crate) struct LyonRenderer {
     clipped: wgpu::RenderPipeline,
     /// Draws only where the stencil equals the reference, and marks what it draws.
     once: wgpu::RenderPipeline,
-    /// Draws no colour, and clears the marks `once` left.
+    /// Draws no color, and clears the marks `once` left.
     reset: wgpu::RenderPipeline,
-    /// Draws no colour, and sets the stencil to the reference.
+    /// Draws no color, and sets the stencil to the reference.
     mask: wgpu::RenderPipeline,
     mesh: Option<Mesh>,
     /// Drawn instead of `mesh` while `drawing_resident`: meshes kept on the GPU between
@@ -410,7 +410,7 @@ impl LyonRenderer {
     }
 
     /// Sets the stencil to `value` under run `run` of the groups last given to
-    /// [`LyonRenderer::set_runs`], without drawing colour.
+    /// [`LyonRenderer::set_runs`], without drawing color.
     pub(crate) fn draw_mask(&self, pass: &mut wgpu::RenderPass<'_>, run: usize, value: u32) {
         self.draw_masks(pass, run..run + 1, value);
     }

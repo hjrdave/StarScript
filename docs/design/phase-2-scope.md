@@ -9,7 +9,7 @@ mockup.
 
 **To see a screen, open its PNG in [`ui-handoff/screens/`](ui-handoff/screens/)**: every
 mockup is rendered there under the same name (`mockups/Start.html` → `screens/Start.png`).
-Use the HTML in `ui-handoff/mockups/` for exact colours, sizes and copy. It is a design
+Use the HTML in `ui-handoff/mockups/` for exact colors, sizes and copy. It is a design
 reference, not code to port.
 
 The PNGs are rendered by `render/render-mockups.js`. Re-run it if a mockup changes:
@@ -25,7 +25,7 @@ app already does. Do not build a feature just because a mockup shows it.** If a 
 a control for something that doesn't exist, leave the control out. The one exception is
 multiple tabs and the Home tab, which the author asked for.
 
-Small affordances that only expose behaviour the app already has are fine, for example a
+Small affordances that only expose behavior the app already has are fine, for example a
 Paint / Erase toggle for the Land Brush (erase exists behind the modifier key), or zoom
 presets in the zoom control (the view already zooms).
 

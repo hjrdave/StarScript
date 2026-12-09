@@ -99,7 +99,7 @@ impl DesktopApp {
     }
 
     /// Closes the tabs at `indices` in order, each as Close Tab does: a tab with unsaved changes
-    /// asks first, and cancelling that question leaves it and the rest open.
+    /// asks first, and canceling that question leaves it and the rest open.
     fn close_tabs(&mut self, indices: Vec<usize>) {
         for index in indices {
             if let Some(tab) = self.win.tabs.get_mut(index) {

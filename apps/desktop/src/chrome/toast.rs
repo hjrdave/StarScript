@@ -150,7 +150,7 @@ impl Toasts {
     }
 }
 
-/// Draws `toasts` top-centre over `canvas` and returns the action clicked, if any. Removes
+/// Draws `toasts` top-center over `canvas` and returns the action clicked, if any. Removes
 /// expired toasts first, keeps hovered ones, and schedules the repaint that expires the rest.
 pub(crate) fn show(
     ctx: &egui::Context,
@@ -202,7 +202,7 @@ pub(crate) fn show(
                                 egui::Sense::hover(),
                             );
                             icons::paint(ui, rect, icon, icons::GRID, color);
-                            // Errors carry an icon, not just colour; name them for assistive
+                            // Errors carry an icon, not just color; name them for assistive
                             // tech too.
                             let text = if toast.is_error() {
                                 format!("Error: {}", toast.text)

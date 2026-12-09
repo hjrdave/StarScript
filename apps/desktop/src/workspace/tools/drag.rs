@@ -146,7 +146,7 @@ pub(super) fn start_drag(
     });
 }
 
-/// The `SetMembership` Command a move drag ends each frame with: the centre of the dragged
+/// The `SetMembership` Command a move drag ends each frame with: the center of the dragged
 /// selection, moved by the drag to the pointer at `point`, decides which board the dragged
 /// Objects belong to (the topmost one under it), or none when it is over no board. The whole
 /// selection goes to one board, so a group is never split. `None` when nothing changes
@@ -155,10 +155,10 @@ pub(super) fn membership_command(editor: &Editor, drag: &Drag, point: [f64; 2]) 
     if drag.grip.is_some() {
         return None;
     }
-    let centre = drag.bounds.centre();
+    let center = drag.bounds.center();
     let target = editor.map().membership_at([
-        centre[0] + point[0] - drag.start[0],
-        centre[1] + point[1] - drag.start[1],
+        center[0] + point[0] - drag.start[0],
+        center[1] + point[1] - drag.start[1],
     ]);
     let moved: Vec<Id> = match &drag.copies {
         Some((_, new_ids)) => new_ids.clone(),
@@ -235,16 +235,16 @@ pub(super) fn drag_commands(drag: &Drag, point: [f64; 2], snap: bool) -> Option<
                 )
             }
             Some(Grip::Rotate) => {
-                let centre = drag.bounds.centre();
-                let angle = |p: [f64; 2]| (p[1] - centre[1]).atan2(p[0] - centre[0]).to_degrees();
+                let center = drag.bounds.center();
+                let angle = |p: [f64; 2]| (p[1] - center[1]).atan2(p[0] - center[0]).to_degrees();
                 let mut degrees = angle(point) - angle(drag.start);
                 if snap {
                     degrees = (degrees / 15.0).round() * 15.0;
                 }
                 (
                     None,
-                    Box::new(move |label| handles::rotated(label, degrees, centre)),
-                    Box::new(move |stamp| handles::rotated_stamp(stamp, degrees, centre)),
+                    Box::new(move |label| handles::rotated(label, degrees, center)),
+                    Box::new(move |stamp| handles::rotated_stamp(stamp, degrees, center)),
                 )
             }
         };

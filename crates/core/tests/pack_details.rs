@@ -1,4 +1,4 @@
-//! Editing an installed user pack's licence, author and credits (issue 871).
+//! Editing an installed user pack's license, author and credits (issue 871).
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -8,21 +8,21 @@
 use std::path::{Path, PathBuf};
 
 use starscript_core::asset::{
-    EditError, PackDetails, PackLibrary, PackRoots, PackSource, TODO_LICENCE, read_pack,
+    EditError, PackDetails, PackLibrary, PackRoots, PackSource, TODO_LICENSE, read_pack,
 };
 
 /// A Wonderdraft-style manifest: a comment header, the "TODO" placeholders, other `[pack]`
 /// fields and two Assets, one with its own author.
 fn manifest(id: &str) -> String {
     format!(
-        "# Imported from the Wonderdraft pack \"Hills\". Fill in `licence`, `author` and \
+        "# Imported from the Wonderdraft pack \"Hills\". Fill in `license`, `author` and \
          `credits` before using it.\n\n\
          [pack]\n\
          id = \"{id}\"\n\
          name = \"Hills\"\n\
-         licence = \"{TODO_LICENCE}\"\n\
+         license = \"{TODO_LICENSE}\"\n\
          credits = \"TODO: who made Hills, from the Wonderdraft pack.\"\n\
-         author = \"{TODO_LICENCE}\"  # fill this in\n\
+         author = \"{TODO_LICENSE}\"  # fill this in\n\
          modified = \"2026-01-01\"\n\n\
          [[asset]]\n\
          id = \"one\"\n\
@@ -83,9 +83,9 @@ fn setup() -> (Setup, PackLibrary) {
     (Setup { _tmp: tmp, roots }, library)
 }
 
-fn details(licence: &str, author: &str, credits: &str) -> PackDetails {
+fn details(license: &str, author: &str, credits: &str) -> PackDetails {
     PackDetails {
-        licence: licence.into(),
+        license: license.into(),
         author: author.into(),
         credits: credits.into(),
     }
@@ -103,8 +103,8 @@ fn an_import_s_placeholders_need_filling_in() {
     assert_eq!(
         hills.details(),
         details(
-            TODO_LICENCE,
-            TODO_LICENCE,
+            TODO_LICENSE,
+            TODO_LICENSE,
             "TODO: who made Hills, from the Wonderdraft pack."
         )
     );
@@ -126,15 +126,15 @@ fn editing_rewrites_only_the_three_fields_and_the_pack_still_loads() {
     let file = std::fs::read_to_string(s.manifest_of("hills")).unwrap();
     let expected = manifest("hills")
         .replace(
-            &format!("licence = \"{TODO_LICENCE}\""),
-            "licence = \"CC-BY-4.0\"",
+            &format!("license = \"{TODO_LICENSE}\""),
+            "license = \"CC-BY-4.0\"",
         )
         .replace(
             "credits = \"TODO: who made Hills, from the Wonderdraft pack.\"",
             "credits = \"Art by Ada (ada.example).\"",
         )
         .replace(
-            &format!("author = \"{TODO_LICENCE}\"  # fill this in"),
+            &format!("author = \"{TODO_LICENSE}\"  # fill this in"),
             "author = \"Ada\"  # fill this in",
         );
     assert_eq!(file, expected);
@@ -148,12 +148,12 @@ fn editing_rewrites_only_the_three_fields_and_the_pack_still_loads() {
     assert_eq!(reread, edited);
     assert_eq!(library.pack("hills"), Some(&edited));
     assert_eq!(ids(&library), order);
-    assert_eq!(edited.licence, "CC-BY-4.0");
+    assert_eq!(edited.license, "CC-BY-4.0");
     assert_eq!(edited.author.as_deref(), Some("Ada"));
     assert!(!edited.needs_details());
-    // Assets take the new pack author and licence, unless they have their own author.
+    // Assets take the new pack author and license, unless they have their own author.
     assert_eq!(edited.asset("one").unwrap().author, "Ada");
-    assert_eq!(edited.asset("one").unwrap().licence, "CC-BY-4.0");
+    assert_eq!(edited.asset("one").unwrap().license, "CC-BY-4.0");
     assert_eq!(edited.asset("two").unwrap().author, "Someone else");
     // The other user pack is untouched.
     assert!(library.pack("vale").unwrap().needs_details());
@@ -190,7 +190,7 @@ fn an_empty_author_is_left_out_when_every_asset_can_do_without() {
 }
 
 #[test]
-fn an_empty_licence_or_credits_is_refused_and_the_file_is_unchanged() {
+fn an_empty_license_or_credits_is_refused_and_the_file_is_unchanged() {
     let (s, mut library) = setup();
     for bad in [
         details("", "Ada", "Credits"),

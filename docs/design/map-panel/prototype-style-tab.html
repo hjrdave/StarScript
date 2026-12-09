@@ -70,7 +70,7 @@
 
   /* ---- App tokens (apps/desktop/src/chrome/theme.rs). 1 egui point = 1 CSS px here. ----
      Body 12, caption 11, heading 13, title 15; field height 22; label column 80; gutter 8;
-     radius field 4, button 6; item spacing 8 x 6. Colours are the DARK palette. */
+     radius field 4, button 6; item spacing 8 x 6. Colors are the DARK palette. */
   :root{--bg:#14161A;--panel:#1B1E23;--line:#272B32;--text:#A1A1AA;--hi:#F8FAFC;--dim:#93939C;--accent:#A687BE;--sel:#2D2638;--field:#111317;--btn:#262A31;--lw:80px}
   body{font-size:12px}
   .head{height:34px;padding:0 8px;gap:6px;font-size:15px}
@@ -125,7 +125,7 @@ const SVG={
  chev:'<svg class="chev" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4.5 10 8l-3.5 3.5"/></svg>'
 };
 const TEMPLATES=[
- {n:'Ocean',c:'#3D6E8C',s:.30,light:false},{n:'Dark Ink',c:'#1B2030',s:.10,light:false},{n:'Flat Colour',c:'#6B9EC4',s:0,light:false},
+ {n:'Ocean',c:'#3D6E8C',s:.30,light:false},{n:'Dark Ink',c:'#1B2030',s:.10,light:false},{n:'Flat Color',c:'#6B9EC4',s:0,light:false},
  {n:'Parchment',c:'#E8D9B0',s:.40,light:true},{n:'Tropical',c:'#1F9DB5',s:.20,light:false},{n:'Winter',c:'#AAC6DE',s:.15,light:true}];
 const S={template:'Ocean',water:'#3D6E8C',strength:.30,tscale:1.0,tlight:'#FFFFFF',tdark:'#000000',ramount:0,rscale:32,seed:0};
 const VARIANTS={A:'One label column, grouped',B:'Collapsible groups',C:'Preview strip, labels above'};
@@ -147,7 +147,7 @@ const head=()=>`<div class="head"><span class="ico">${SVG.map}</span>Map</div><d
 function viewA(){return head()+`
  <h2>Background</h2>
  <h3>Template</h3>${swatches()}
- <h3>Water</h3><div class="rows">${row('Colour',col('water'))}</div>
+ <h3>Water</h3><div class="rows">${row('Color',col('water'))}</div>
  <h3>Texture</h3><div class="rows">
    <div class="pair">${numP('strength',2,'','Strength')}${numP('tscale',1,'','Scale')}</div>
    ${row('Light',col('tlight'))}${row('Dark',col('tdark'))}</div>
@@ -168,7 +168,7 @@ function viewC(){return head()+`
  <div class="preview" style="background:${S.water}"><span>${S.template} · texture ${(+S.strength).toFixed(2)}</span>
    <div style="position:absolute;inset:0;background:linear-gradient(120deg,${S.tlight} 0,transparent 50%,${S.tdark} 100%);opacity:${Math.min(1,S.strength*1.2)*.35}"></div></div>
  <div class="chips">${TEMPLATES.map(t=>`<div class="tc ${S.template===t.n?'on':''}" role="button" tabindex="0" data-t="${t.n}"><span class="dot" style="background:${t.c}"></span>${t.n}</div>`).join('')}</div>
- <h3>Colours</h3><div class="rows stack"><div class="pair">${row('Water',col('water'))}${row('&nbsp;',`<div></div>`)}</div>
+ <h3>Colors</h3><div class="rows stack"><div class="pair">${row('Water',col('water'))}${row('&nbsp;',`<div></div>`)}</div>
    <div class="pair">${row('Texture light',col('tlight'))}${row('Texture dark',col('tdark'))}</div></div>
  <h3>Texture</h3><div class="rows stack"><div class="pair">${row('Strength',num('strength',2))}${row('Scale',num('tscale',1))}</div></div>
  <h3>Roughness</h3><div class="rows stack"><div class="pair">${row('Amount',num('ramount',1,'u'))}${row('Scale',num('rscale',1,'u'))}</div>${row('Seed',seed())}</div>`;}

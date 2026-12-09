@@ -199,18 +199,18 @@ fn the_gallery_shows_every_widget() {
     }
 }
 
-/// The closed colour field opens a popover with labelled hex and R/G/B inputs and no stock
-/// "U8" button; typing a hex value changes the colour.
+/// The closed color field opens a popover with labelled hex and R/G/B inputs and no stock
+/// "U8" button; typing a hex value changes the color.
 #[test]
-fn the_colour_popover_has_labelled_inputs_and_a_typed_hex_sets_the_colour() {
+fn the_color_popover_has_labelled_inputs_and_a_typed_hex_sets_the_color() {
     use starscript_core::Color;
     use starscript_desktop::prop_widgets::swatch;
 
     let mut harness = Harness::builder()
         .with_size(egui::vec2(320.0, 520.0))
         .build_ui_state(
-            |ui, colour: &mut Option<Color>| {
-                swatch(ui, "Fill", colour, true, Provenance::Plain);
+            |ui, color: &mut Option<Color>| {
+                swatch(ui, "Fill", color, true, Provenance::Plain);
             },
             Some(Color::rgba(200, 160, 60, 128)),
         );
@@ -218,7 +218,7 @@ fn the_colour_popover_has_labelled_inputs_and_a_typed_hex_sets_the_colour() {
     harness.get_by_label("Fill").click();
     harness.run();
     for name in [
-        "Hex colour",
+        "Hex color",
         "Red",
         "Green",
         "Blue",
@@ -226,18 +226,18 @@ fn the_colour_popover_has_labelled_inputs_and_a_typed_hex_sets_the_colour() {
         "Opacity percentage",
         "Before",
         "Now",
-        "Colour field",
+        "Color field",
         "Hue",
         "None",
     ] {
         let _ = harness.get_by_label(name);
     }
     assert!(harness.query_by_label("U8").is_none());
-    harness.get_by_label("Hex colour").click();
+    harness.get_by_label("Hex color").click();
     harness.run();
     harness.key_combination_modifiers(egui::Modifiers::COMMAND, &[egui::Key::A]);
     harness.run();
-    harness.get_by_label("Hex colour").type_text("#112233");
+    harness.get_by_label("Hex color").type_text("#112233");
     harness.run();
     assert_eq!(
         harness.state().map(|c| (c.r, c.g, c.b)),

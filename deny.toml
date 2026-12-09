@@ -1,4 +1,4 @@
-# cargo-deny policy (ADR 0001). Permissive licences plus MPL-2.0; no GPL family,
+# cargo-deny policy (ADR 0001). Permissive licenses plus MPL-2.0; no GPL family,
 # because the app may be sold.
 
 [graph]
@@ -32,7 +32,7 @@ allow = [
 # CC0 and MPL-2.0 are policy even before a dependency uses them.
 unused-allowed-license = "allow"
 
-# egui's built-in UI fonts. Font licences cover the fonts only, not our code.
+# egui's built-in UI fonts. Font licenses cover the fonts only, not our code.
 [[licenses.exceptions]]
 crate = "epaint_default_fonts"
 allow = ["OFL-1.1", "Ubuntu-font-1.0"]

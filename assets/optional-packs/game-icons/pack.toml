@@ -4,8 +4,8 @@
 [pack]
 id = "game-icons"
 name = "game-icons.net"
-licence = "CC-BY-3.0"
-licence_url = "https://creativecommons.org/licenses/by/3.0/"
+license = "CC-BY-3.0"
+license_url = "https://creativecommons.org/licenses/by/3.0/"
 credits = "Icons made by the authors named in the credits. Available on https://game-icons.net"
 attribution_required = true
 source_url = "https://game-icons.net"

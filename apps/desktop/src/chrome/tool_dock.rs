@@ -1,4 +1,4 @@
-//! The floating tool dock at the bottom centre of the Canvas. Editor chrome only; it never
+//! The floating tool dock at the bottom center of the Canvas. Editor chrome only; it never
 //! reaches an export.
 
 use eframe::egui;
@@ -31,16 +31,16 @@ pub(crate) fn button_label(tool: ToolId) -> String {
     format!("{} ({})", tool.label(), tool.shortcut_text())
 }
 
-/// Where the dock's centre sits: centred across `canvas`, on the zoom control's centre line, so
+/// Where the dock's center sits: centered across `canvas`, on the zoom control's center line, so
 /// the two controls line up although the dock is taller (issue 974).
 pub(crate) fn anchor(canvas: egui::Rect) -> egui::Pos2 {
     egui::pos2(
         canvas.center().x,
-        crate::canvas_controls::zoom_control_centre_y(canvas),
+        crate::canvas_controls::zoom_control_center_y(canvas),
     )
 }
 
-/// Draws the dock centred in `canvas`, with `active` shown pressed, and returns the tool the
+/// Draws the dock centered in `canvas`, with `active` shown pressed, and returns the tool the
 /// user clicks.
 pub(crate) fn show(ctx: &egui::Context, canvas: egui::Rect, active: ToolId) -> Option<ToolId> {
     let palette = theme::palette(ctx);

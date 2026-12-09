@@ -241,7 +241,7 @@ mod tests {
         std::fs::write(
             dir.join(PACK_MANIFEST),
             format!(
-                "# kept\n[pack]\nid = \"p\"\nname = \"P\"\nlicence = \"CC0-1.0\"\ncredits = \"A\"\nauthor = \"A\"\n\
+                "# kept\n[pack]\nid = \"p\"\nname = \"P\"\nlicense = \"CC0-1.0\"\ncredits = \"A\"\nauthor = \"A\"\n\
                  modified = \"2026-01-01\"\n\n[[asset]]\nid = \"oak\"\nname = \"Oak\"\n\
                  category = \"trees\"\nfile = \"art/oak.png\"\nanchor = [0.5, 1.0]\n\
                  width = 4.0\n{silhouette}"

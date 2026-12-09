@@ -188,13 +188,13 @@ const LAKE_RADIUS: f64 = 400.0;
 /// Puts a Lake inside the dragged landmass, in `group` after its `landmasses` and before its
 /// Stamps, so the Lake is clipped to every landmass under it.
 fn add_lake(map: &mut Map, group: Id, landmasses: usize) {
-    let centre = work_centre();
+    let center = work_center();
     let ring = (0..256)
         .map(|i| {
             let t = f64::from(i) / 256.0 * TAU;
             [
-                centre[0] + LAKE_RADIUS * t.cos(),
-                centre[1] + LAKE_RADIUS * t.sin(),
+                center[0] + LAKE_RADIUS * t.cos(),
+                center[1] + LAKE_RADIUS * t.sin(),
             ]
         })
         .collect();
@@ -225,22 +225,22 @@ fn stamp_of(map: &Map, id: Id) -> Option<Stamp> {
 }
 
 /// Where landmass `i` of the generated Map sits.
-pub(super) fn centre_of(i: usize) -> Point {
+pub(super) fn center_of(i: usize) -> Point {
     [(i % 5) as f64 * 3_000.0, (i / 5) as f64 * 3_000.0]
 }
 
-/// The edited landmass's centre.
-fn work_centre() -> Point {
-    centre_of(TARGET_LANDMASS.min(LANDMASSES - 1))
+/// The edited landmass's center.
+fn work_center() -> Point {
+    center_of(TARGET_LANDMASS.min(LANDMASSES - 1))
 }
 
 /// One frame of `raise`: Raise along the coast, as the tool does. Each frame extends the
 /// stroke's field where it reaches and previews the whole stroke; the release commits it.
-fn raise(world: &mut World, frame: usize, centre: Point, target: Id) {
+fn raise(world: &mut World, frame: usize, center: Point, target: Id) {
     let at = |t: f64| {
         [
-            centre[0] + 1_000.0 * (t * TAU * 0.5).cos(),
-            centre[1] + 1_000.0 * (t * TAU * 0.5).sin(),
+            center[0] + 1_000.0 * (t * TAU * 0.5).cos(),
+            center[1] + 1_000.0 * (t * TAU * 0.5).sin(),
         ]
     };
     let brush = land::SculptBrush {
@@ -281,12 +281,12 @@ pub(super) fn views(script: Script, canvas: [f64; 2]) -> Vec<View> {
         Script::PanZoom => super::path(canvas),
         Script::Marquee => vec![View::fit(canvas, TARGET, 20.0)],
         _ => {
-            let centre = work_centre();
+            let center = work_center();
             let zoom = f64::from(TARGET[1]) / 2_600.0;
             vec![View {
                 origin: [
-                    centre[0] - f64::from(TARGET[0]) / (2.0 * zoom),
-                    centre[1] - f64::from(TARGET[1]) / (2.0 * zoom),
+                    center[0] - f64::from(TARGET[0]) / (2.0 * zoom),
+                    center[1] - f64::from(TARGET[1]) / (2.0 * zoom),
                 ],
                 zoom,
                 size: TARGET,
@@ -308,7 +308,7 @@ pub(super) fn frames(script: Script) -> usize {
 #[allow(clippy::expect_used, reason = "the layer exists")]
 pub(super) fn edit(script: Script, frame: usize, world: &mut World) {
     let t = frame as f64 / EDIT_FRAMES as f64;
-    let centre = work_centre();
+    let center = work_center();
     let target = world.target();
     match script {
         Script::PanZoom => {}
@@ -319,8 +319,8 @@ pub(super) fn edit(script: Script, frame: usize, world: &mut World) {
             let radius = if erase { 600.0 } else { 1_000.0 };
             let at = |t: f64| {
                 [
-                    centre[0] + radius * (t * TAU * 0.5).cos(),
-                    centre[1] + radius * (t * TAU * 0.5).sin(),
+                    center[0] + radius * (t * TAU * 0.5).cos(),
+                    center[1] + radius * (t * TAU * 0.5).sin(),
                 ]
             };
             // As the brush tool does: each frame previews the whole stroke so far, and only
@@ -351,7 +351,7 @@ pub(super) fn edit(script: Script, frame: usize, world: &mut World) {
                 }
             }
         }
-        Script::Raise => raise(world, frame, centre, target),
+        Script::Raise => raise(world, frame, center, target),
         Script::DragLandmass | Script::DragLandmassLake => {
             run(
                 &mut world.map,
@@ -383,8 +383,8 @@ pub(super) fn edit(script: Script, frame: usize, world: &mut World) {
                 .map(|i| {
                     let t = t + i as f64 * 0.002;
                     [
-                        centre[0] - 900.0 + 1_800.0 * t,
-                        centre[1] + 500.0 * (t * TAU * 2.0).sin(),
+                        center[0] - 900.0 + 1_800.0 * t,
+                        center[1] + 500.0 * (t * TAU * 2.0).sin(),
                     ]
                 })
                 .collect();

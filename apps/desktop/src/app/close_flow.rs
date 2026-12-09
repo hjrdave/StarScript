@@ -145,7 +145,7 @@ mod tests {
     }
 
     #[test]
-    fn quit_request_is_taken_once_or_cancelled() {
+    fn quit_request_is_taken_once_or_canceled() {
         let mut quit = QuitState::new(false);
         quit.request();
         assert!(quit.take_request());

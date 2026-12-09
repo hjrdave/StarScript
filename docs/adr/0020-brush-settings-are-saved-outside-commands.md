@@ -2,7 +2,7 @@
 
 Status: accepted (amends ADR 0011; builds on ADR 0004 and ADR 0005). Amended by ADR 0026, which removes the Paint tool and its settings.
 
-Each mode of the Land Brush, the Lake Brush and the Paint tool keeps its own settings (issue 645): Paint and Erase each have a size, the Land Brush an Irregularity too, and the Paint tool a softness and opacity, with the colour on its Paint mode. Users expect them back when they open the Map again, and each open Map has its own. Like the export settings, they are a preference kept with the Map, not Map content. Nobody expects Undo to rewind a slider, and a slider drag would put one step per frame in History. ADR 0011 allowed only `export_settings` to be written outside a Command; this ADR adds a second field under the same rules.
+Each mode of the Land Brush, the Lake Brush and the Paint tool keeps its own settings (issue 645): Paint and Erase each have a size, the Land Brush an Irregularity too, and the Paint tool a softness and opacity, with the color on its Paint mode. Users expect them back when they open the Map again, and each open Map has its own. Like the export settings, they are a preference kept with the Map, not Map content. Nobody expects Undo to rewind a slider, and a slider drag would put one step per frame in History. ADR 0011 allowed only `export_settings` to be written outside a Command; this ADR adds a second field under the same rules.
 
 ## Decision
 

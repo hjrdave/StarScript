@@ -4,7 +4,7 @@ Status: accepted; superseded in part by ADR 0025 (Lakes now draw a glow). Issue 
 
 ## Decision
 
-- **`ShoreStyle.glow`** is a `ShoreGlow { width, color }`: a tinted glow that fades outward from the coast over the water. A width of 0 draws nothing. The colour's alpha is the strength at the coast.
+- **`ShoreStyle.glow`** is a `ShoreGlow { width, color }`: a tinted glow that fades outward from the coast over the water. A width of 0 draws nothing. The color's alpha is the strength at the coast.
 - **`ShoreStyle.lines`** is a `ShoreLines { spacing, length, width, color }`: rows of short horizontal lines on the water. Each row crosses the land and puts one line out from each side of every stretch of land it crosses. A length of 0 draws nothing.
   - Rows sit `spacing` apart, starting half a gap in from the bottom of the outline, so the lines move with the land.
   - Lines are long where the coast runs up and down and short or none where it runs along, which is the look in the reference.
@@ -41,18 +41,18 @@ Status: accepted; superseded in part by ADR 0025 (Lakes now draw a glow). Issue 
 - **`ShoreStyle.waves`** is a `ShoreWaves { density, size, color, seed }`: small wavy marks scattered over the open water beyond the water lines. `density` is marks per 10,000 square Canvas units of water (0 to 50, 0 draws nothing) and `size` is the length of a mark (1 to 100).
 - **Placement.** `land::wave_marks` in `crates/core` puts one candidate in each cell of a grid fixed to the Canvas, jittered by `seed`, so a mark depends only on the seed and its place, never on the viewport or tile (ADR 0007). A mark is kept only in open water: at least the water line length plus its own size from the coast, and at most six sizes further out. Anything inside an exterior is dropped (a hole counts as land here). At most 4000 marks and about 40000 cells, so the geometry is bounded.
 - **Drawing.** One stroke per Landmass, beneath the ripples and every fill of the Layer, so marks never cover land. It is a Shore effect, so a frame drawn mid-gesture skips it. Lakes and Rivers do not draw wave marks, like the glow and water lines.
-- **Hand drawn preset.** `ShoreStyle::hand_drawn()`: a 3 unit dark outline, no ripples, no shading, no glow, thick tapered uneven water lines, and wave marks off (density 0, with a matching dark colour for when they are turned on). It is listed after Soft glow, for Landmasses only. Soft glow is unchanged.
+- **Hand drawn preset.** `ShoreStyle::hand_drawn()`: a 3 unit dark outline, no ripples, no shading, no glow, thick tapered uneven water lines, and wave marks off (density 0, with a matching dark color for when they are turned on). It is listed after Soft glow, for Landmasses only. Soft glow is unchanged.
 - **File format.** `waves` is left out of the file while it equals the default (density 0), and a file without it reads as the default, so existing Maps look the same. Optional field only, so a **minor** bump (format 1.17). `ShoreStyle::problem` checks the ranges above.
-- **Properties.** A "Wave marks" group has Density, Size, Seed and a colour.
+- **Properties.** A "Wave marks" group has Density, Size, Seed and a color.
 - The golden image `hand_drawn_shore.png` is not committed yet: it needs a software GPU. The test compares to it once the file exists.
 
 ## Addendum: hand-drawn lines fade smoothly (issue #636)
 
 The owner decided that the three-step fade made hand-drawn lines look like thorns up close. Only lines with a taper or variation change; plain lines (Default and Soft glow) keep the three stroked stretches of `LINE_FADE`.
 
-- **Drawing.** A hand-drawn line is filled in 12 slices (`HAND_SLICES` in `crates/render/src/scene.rs`). One fill has one colour, so the ink steps once per slice, by at most about a tenth, which reads as one continuous fade at 200%. Each slice's edges follow the width curve at several points, so the width has no steps at all.
+- **Drawing.** A hand-drawn line is filled in 12 slices (`HAND_SLICES` in `crates/render/src/scene.rs`). One fill has one color, so the ink steps once per slice, by at most about a tenth, which reads as one continuous fade at 200%. Each slice's edges follow the width curve at several points, so the width has no steps at all.
 - **Curves.** The width stays near full off the coast and then thins: `1 - taper × t²` of the line's width, with `t` from 0 at the coast to 1 at the far end. The ink goes from full at the coast to 15% at the tip: `1 - 0.85 × t^1.6`.
-- **Hand drawn preset.** Its water lines are retuned for the smooth strokes: width 6, length 40, spacing 10 (rows stay apart at 1.5 widths), taper 0.9. Colour, variation, outline and wave marks are unchanged. There is no Wonderdraft reference; the owner judges the look from screenshots on the PR.
+- **Hand drawn preset.** Its water lines are retuned for the smooth strokes: width 6, length 40, spacing 10 (rows stay apart at 1.5 widths), taper 0.9. Color, variation, outline and wave marks are unchanged. There is no Wonderdraft reference; the owner judges the look from screenshots on the PR.
 - The golden image `hand_drawn_shore.png` still needs a software GPU and is still not committed.
 
 ## Addendum: Hand drawn looks like pen hatching (issue #861)
@@ -63,7 +63,7 @@ The owner supplied a Wonderdraft reference for the hand-drawn coast: a thin dark
 - **File format.** Left out of the file at 0, and a file without it reads as 0. Optional field only, so a **minor** bump (format 1.25). `ShoreStyle::problem` requires it from 0 to 1.
 - **Drawing.** A length spread above 0 draws the lines as hand drawn (filled slices), like taper and variation.
 - **Properties.** The "Water lines" group has Spread (as a percentage) beside Vary; Seed moves to its own row.
-- **Hand drawn preset.** Outline 1.25 wide, dark brown-black. Water lines: spacing 3, length 40, width 1, dark ink at 88% opacity, taper 0.8, variation 0.4, length spread 0.95, seed 1, so lines run from about 5 units to 40, half of them under about 14. Glow 9 wide, teal at 50%. Inner shade 16 wide, warm tan-brown. No ripples; wave marks stay off with their matching colour and size. Values were picked by rendering against the default water and a sepia water. Old Maps that picked Hand drawn change look, with no migration.
+- **Hand drawn preset.** Outline 1.25 wide, dark brown-black. Water lines: spacing 3, length 40, width 1, dark ink at 88% opacity, taper 0.8, variation 0.4, length spread 0.95, seed 1, so lines run from about 5 units to 40, half of them under about 14. Glow 9 wide, teal at 50%. Inner shade 16 wide, warm tan-brown. No ripples; wave marks stay off with their matching color and size. Values were picked by rendering against the default water and a sepia water. Old Maps that picked Hand drawn change look, with no migration.
 
 ## Amendment: smooth gradients (issue #859)
 
@@ -86,7 +86,7 @@ The owner compared the Inked look with Wonderdraft's default coast. Lines starte
 - **Unevenness.** `variation` jitters each row's height, lightens and thins rows, and leaves out up to 24% of a row in gaps that move along it, not whole rows, so a level coast is never left bare by an unlucky row. `length_spread` lowers the shortest reach to `1 - 0.9 × spread` of `length`. `wobble` raises and lowers a row's reach along its length with slow noise, which breaks long lines into overlapping strokes. Everything depends only on `seed` and Canvas position (ADR 0007). Holes still count as land, as above.
 - **Drawing.** A hugging line is points along its row, each with a width and a strength. Each stretch between two points is a quad, filled with its middle's ink rounded to one of 16 levels (`INK_LEVELS`), one fill per level. `hug` 0 draws the lines as before.
 - **`bands`** on `ShoreShading` (0 to 12): the Inner shade fades in that many flat steps, each at the strength of its coast side, instead of the 6 interpolated stretches. 0 is the smooth fade.
-- **`cloudy`** on `Mottle`: soft clouds of five-octave noise with no threshold, the darker ones towards the mottle colour and the lightest lifted a little towards cream. Packed into the fourth byte of a fill vertex's `tex` (2; a stroke is 1).
+- **`cloudy`** on `Mottle`: soft clouds of five-octave noise with no threshold, the darker ones towards the mottle color and the lightest lifted a little towards cream. Packed into the fourth byte of a fill vertex's `tex` (2; a stroke is 1).
 - **File format.** All four are left out of the file when off and read as off when missing, so existing Maps look the same. Optional fields only, so a **minor** bump (format 1.31). `ShoreStyle::problem` checks the ranges.
 - **Defaults.** The Inked preset and the starter (Parchment) template: outline 1.7 `#4a4232`; shade 28, `#7d6a50` at 57%, falloff 0.45, 6 bands; glow 45, `#9cc6b6` at 82%, falloff 0.4; lines spacing 8.5, length 47, hug 29.5, width 3.2, taper 0.5, variation 0.75, length spread 0.5, wobble 0.75, `#2e2a20` at 74%. `FillStyle::LANDMASS_DEFAULT` and the template's fill are a cloudy mottle, `#dcb98a`, scale 480, contrast 0.38, with no grain (issue 915). The Aged finish later replaced these fill values (ADR 0015 addendum). The template's land is `#f3d9b0`. Maps that picked Inked before keep their saved style and show "Custom, from Inked".
 - **Properties.** Water lines get Hug and Wobble, Inner shade gets Bands, and the mottle fields get a Cloudy checkbox.

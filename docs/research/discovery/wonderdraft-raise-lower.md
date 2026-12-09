@@ -17,7 +17,7 @@ not saved; numbers below are read off zoomed captures and are approximate (±10%
 | Clicks on one spot | Result |
 | --- | --- |
 | 1 | Nothing visible. |
-| 3 | One small irregular islet, ≈ 0.2 × brush diameter, off-centre, not round. |
+| 3 | One small irregular islet, ≈ 0.2 × brush diameter, off-center, not round. |
 | 6 | ≈ 0.35 × diameter, irregular. |
 | 10 | ≈ 0.5 × diameter, ragged lobed outline. |
 | 15 | ≈ 0.6 × diameter. |

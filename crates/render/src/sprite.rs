@@ -32,7 +32,7 @@ pub struct Sprite {
     /// Opaque inside the art's outline, transparent outside.
     pub silhouette: Raster,
     pub shape: SpriteShape,
-    /// Whether a Stamp multiplies the art by its fill colour (the Asset's `tint_from_fill`).
+    /// Whether a Stamp multiplies the art by its fill color (the Asset's `tint_from_fill`).
     pub tint_from_fill: bool,
 }
 
@@ -571,7 +571,7 @@ pub const PLACEHOLDER_SIZE: [f64; 2] = [64.0, 40.0];
 /// The box's border, in pixels.
 const PLACEHOLDER_BORDER: u32 = 2;
 
-/// The plain box a Stamp shows when its Asset is not installed, centred on the Anchor. It
+/// The plain box a Stamp shows when its Asset is not installed, centered on the Anchor. It
 /// carries no name: the app writes that over it.
 pub fn placeholder() -> Sprite {
     let width = (PLACEHOLDER_SIZE[0] * PIXELS_PER_UNIT) as u32;
@@ -585,7 +585,7 @@ pub fn placeholder() -> Sprite {
                 || y < PLACEHOLDER_BORDER
                 || x >= width - PLACEHOLDER_BORDER
                 || y >= height - PLACEHOLDER_BORDER;
-            // Premultiplied: a translucent grey fill inside an opaque dark border.
+            // Premultiplied: a translucent gray fill inside an opaque dark border.
             let pixel = if edge {
                 [90, 90, 90, 255]
             } else {

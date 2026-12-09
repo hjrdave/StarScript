@@ -325,7 +325,7 @@ fn geometry_past_the_buffer_limit_exports_the_same() {
 fn hidden_groups_are_absent_and_locked_groups_present() {
     let Some(headless) = gpu() else { return };
     let mut map = Map::new(canvas());
-    // Flat, so the fills are the colours checked below.
+    // Flat, so the fills are the colors checked below.
     execute(
         &mut map,
         Command::SetDefaultFillStyle {
@@ -482,7 +482,7 @@ fn a_stepped_export_writes_the_same_pixels_as_a_streamed_one() {
 }
 
 #[test]
-fn cancelling_leaves_no_file() {
+fn canceling_leaves_no_file() {
     let Some(headless) = gpu() else { return };
     let map = coastal_map();
     let mut setup = Setup::new(&headless, SpriteStore::synchronous(library()));

@@ -1,4 +1,4 @@
-//! Colour conversions for the GPU. The colour type itself is the Map's ([`Color`]).
+//! Color conversions for the GPU. The color type itself is the Map's ([`Color`]).
 
 pub use starscript_core::Color;
 
@@ -9,7 +9,7 @@ pub(crate) trait ColorExt {
 
     fn to_wgpu(self) -> wgpu::Color;
 
-    /// The same colour with its alpha multiplied by `opacity`, from 0 to 1.
+    /// The same color with its alpha multiplied by `opacity`, from 0 to 1.
     fn faded(self, opacity: f32) -> Color;
 }
 

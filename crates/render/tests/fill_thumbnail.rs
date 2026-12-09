@@ -129,12 +129,12 @@ fn each_finish_renders_its_own_thumbnail() {
     let sprites = SpriteStore::synchronous(library());
     let mut thumbnailer = FillThumbnailer::new(&gpu.device, capabilities, sprites);
     check(&mut thumbnailer, &gpu, &finishes());
-    // Flat is the plain fill colour, edge to edge.
+    // Flat is the plain fill color, edge to edge.
     let flat = render(&mut thumbnailer, &gpu, &FillStyle::FLAT);
     let first = &flat.pixels[..4];
     assert!(
         flat.pixels.chunks(4).all(|p| p == first),
-        "flat is one colour"
+        "flat is one color"
     );
 }
 

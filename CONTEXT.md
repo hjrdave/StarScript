@@ -101,7 +101,7 @@ How fine the Lake Brush's variation goes, from 1 to 3: higher values add smaller
 _Avoid_: Octaves, complexity
 
 **Raise**:
-A Land Brush mode that builds land up a little at a time with a soft brush, most at the brush's centre and nothing at its edge. A click on water makes a speck of land, and each click on the same spot grows it less than the last, until it stops well inside the brush. A drag scatters islets, and further passes fill in the gaps between them; a few passes across a narrow strait bridge it (ADR 0024). Alt switches it to Lower.
+A Land Brush mode that builds land up a little at a time with a soft brush, most at the brush's center and nothing at its edge. A click on water makes a speck of land, and each click on the same spot grows it less than the last, until it stops well inside the brush. A drag scatters islets, and further passes fill in the gaps between them; a few passes across a narrow strait bridge it (ADR 0024). Alt switches it to Lower.
 _Avoid_: Grow, extrude, height brush
 
 **Lower**:
@@ -109,7 +109,7 @@ A Land Brush mode that wears land down a little at a time with a soft brush. Cli
 _Avoid_: Dig, sink, carve
 
 **Fill style**:
-How a Landmass's fill colour is drawn: flat, or with Grain (fine speckle with an amount and a size), Mottle (large soft patches of a second colour, with a scale, a contrast and a seed), or both. It is separate from the colour, so switching it keeps the colour. The Properties panel offers two finishes: Flat, and Aged (a cloudy Mottle with a fine Grain over it, like old paper). The Map has a default (Aged in new Maps) that a Landmass follows until it sets its own. Lakes and Rivers have none.
+How a Landmass's fill color is drawn: flat, or with Grain (fine speckle with an amount and a size), Mottle (large soft patches of a second color, with a scale, a contrast and a seed), or both. It is separate from the color, so switching it keeps the color. The Properties panel offers two finishes: Flat, and Aged (a cloudy Mottle with a fine Grain over it, like old paper). The Map has a default (Aged in new Maps) that a Landmass follows until it sets its own. Lakes and Rivers have none.
 _Avoid_: Texture, pattern, Mottled (the finish's old name)
 
 **Shore style**:
@@ -123,7 +123,7 @@ A reusable piece of map art, such as a mountain or a castle, defined in an Asset
 _Avoid_: Symbol, prop, icon
 
 **Asset pack**:
-A named bundle of Assets with a manifest that records each Asset's metadata, author and licence.
+A named bundle of Assets with a manifest that records each Asset's metadata, author and license.
 _Avoid_: Library, set, collection
 
 **Sprite**:
@@ -131,11 +131,11 @@ An Asset's rasterised art together with its pick shape, which `render` draws and
 _Avoid_: Image, bitmap
 
 **Stamp**:
-An Object that places one Asset on a Map, with its own position, scale, rotation, flip, tint, fill colour and opacity.
+An Object that places one Asset on a Map, with its own position, scale, rotation, flip, tint, fill color and opacity.
 _Avoid_: Instance, symbol, placed asset
 
 **Anchor**:
-The point of an Asset that sits on the ground, such as a mountain's base centre. Stamps are positioned, rotated, scaled and depth-sorted by it.
+The point of an Asset that sits on the ground, such as a mountain's base center. Stamps are positioned, rotated, scaled and depth-sorted by it.
 _Avoid_: Origin, pivot, hotspot
 
 **Variant group**:
@@ -143,7 +143,7 @@ A set of interchangeable Assets, such as six mountain peaks, from which brushes 
 _Avoid_: Variation, family
 
 **Silhouette**:
-The inside area of an Asset, filled with a colour beneath its line art so that overlapping Stamps hide one another.
+The inside area of an Asset, filled with a color beneath its line art so that overlapping Stamps hide one another.
 _Avoid_: Mask, backing
 
 **Depth sort**:
@@ -211,7 +211,7 @@ An Object that places text on a Map, sized in Canvas units so it is part of the 
 _Avoid_: Text, caption, annotation
 
 **Label style**:
-A named set of typography and colour settings stored in a Map, such as "Realm" or "City". Each Label uses one and may override any of its settings.
+A named set of typography and color settings stored in a Map, such as "Realm" or "City". Each Label uses one and may override any of its settings.
 _Avoid_: Text style, font preset, class
 
 ## Accepted wording

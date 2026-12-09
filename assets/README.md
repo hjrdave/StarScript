@@ -28,6 +28,6 @@ Import a Wonderdraft asset pack as an Asset pack, with its Silhouettes, with:
 cargo run -p starscript-render --bin import-wonderdraft -- <wonderdraft-pack> <new-pack-folder>
 ```
 
-Wonderdraft packs carry no licence, so the new `pack.toml` says `TODO` for its licence and
-author. Check the pack's licence before using or sharing it, and never add a converted pack to
-this folder unless its licence allows that.
+Wonderdraft packs carry no license, so the new `pack.toml` says `TODO` for its license and
+author. Check the pack's license before using or sharing it, and never add a converted pack to
+this folder unless its license allows that.

@@ -59,14 +59,14 @@ fn map() -> (Map, Vec<Id>, Id) {
             },
         );
     }
-    let colours = [
+    let colors = [
         Color::rgb(0xc8, 0xb4, 0x7c),
         Color::rgb(0x8c, 0xa8, 0x5c),
         Color::rgb(0xa0, 0x50, 0x40),
         Color::rgb(0x60, 0x60, 0x90),
     ];
     let mut ids = Vec::new();
-    for (i, fill) in colours.into_iter().enumerate() {
+    for (i, fill) in colors.into_iter().enumerate() {
         let id = Id::new();
         let x = 30.0 + 50.0 * i as f64;
         execute(
@@ -182,7 +182,7 @@ fn export(
     }
 }
 
-/// Edits that change one Object, the stacking order, a colour, an outline's size (past the
+/// Edits that change one Object, the stacking order, a color, an outline's size (past the
 /// spare room), and the set of Objects.
 fn edits(ids: &[Id], upper: Id) -> Vec<(&'static str, Command)> {
     vec![
@@ -202,7 +202,7 @@ fn edits(ids: &[Id], upper: Id) -> Vec<(&'static str, Command)> {
             },
         ),
         (
-            "recolour one",
+            "recolor one",
             Command::SetFill {
                 ids: vec![ids[2]],
                 fill: Color::rgb(0x30, 0x90, 0x30),

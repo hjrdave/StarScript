@@ -178,7 +178,7 @@ pub enum Command {
     },
     /// Creates a Landmass with the given id and outline inside Group `parent` (the top level when `None`). `index` counts
     /// from the bottom of the Stacking order; omitted, the Landmass goes on top. Without a
-    /// `fill`, it takes the default land colour.
+    /// `fill`, it takes the default land color.
     CreateLandmass {
         /// The id the new Landmass gets.
         id: Id,
@@ -190,7 +190,7 @@ pub enum Command {
         index: Option<usize>,
         /// The outline of the Landmass.
         geometry: MultiPolygon,
-        /// The fill colour, or `None` for the default land colour.
+        /// The fill color, or `None` for the default land color.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fill: Option<Color>,
     },
@@ -206,7 +206,7 @@ pub enum Command {
         index: Option<usize>,
         /// The outline of the Lake.
         geometry: MultiPolygon,
-        /// The fill colour, or `None` for the default water colour.
+        /// The fill color, or `None` for the default water color.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fill: Option<Color>,
     },
@@ -226,7 +226,7 @@ pub enum Command {
         river: Box<River>,
     },
     /// Replaces every field of a River, as one edit: its points and widths, bending, seed,
-    /// colour or Shore style.
+    /// color or Shore style.
     SetRiver {
         /// The River to replace.
         id: Id,
@@ -365,7 +365,7 @@ pub enum Command {
         /// The new name.
         name: Option<String>,
     },
-    /// Replaces the background of a board (the Canvas or an Artboard): the water colour and
+    /// Replaces the background of a board (the Canvas or an Artboard): the water color and
     /// the texture over it. For the Canvas this is [`Command::SetBackground`].
     SetBoardBackground {
         /// The board to change.
@@ -399,11 +399,11 @@ pub enum Command {
         /// Whether they belong to the Canvas or sit off it.
         membership: Membership,
     },
-    /// Sets the fill colour of Landmasses and Lakes.
+    /// Sets the fill color of Landmasses and Lakes.
     SetFill {
-        /// The Landmasses and Lakes to colour.
+        /// The Landmasses and Lakes to color.
         ids: Vec<Id>,
-        /// The new fill colour.
+        /// The new fill color.
         fill: Color,
     },
     /// Sets the Roughness of Landmasses and Lakes, or with `None` returns them to the Map-wide
@@ -414,7 +414,7 @@ pub enum Command {
         /// Their Roughness, or `None` to follow the Map-wide default.
         roughness: Option<Roughness>,
     },
-    /// Replaces the Canvas's background: the water colour and the texture over it. The
+    /// Replaces the Canvas's background: the water color and the texture over it. The
     /// template the Map was made from is left as it is.
     SetBackground {
         /// The new background.
@@ -425,7 +425,7 @@ pub enum Command {
         /// The new Map-wide Roughness.
         roughness: Roughness,
     },
-    /// Sets how the fill colour of Landmasses is drawn, or with `None` returns them to the
+    /// Sets how the fill color of Landmasses is drawn, or with `None` returns them to the
     /// Map-wide default.
     SetFillStyle {
         /// The Landmasses to change.
@@ -467,7 +467,7 @@ pub enum Command {
         /// The Label to place.
         label: Box<Label>,
     },
-    /// Replaces every field of a Label, as one edit: text, placement, typography or colour.
+    /// Replaces every field of a Label, as one edit: text, placement, typography or color.
     SetLabel {
         /// The Label to replace.
         id: Id,
@@ -519,7 +519,7 @@ pub enum Command {
         /// The Stamp to place.
         stamp: Box<Stamp>,
     },
-    /// Replaces every field of a Stamp, as one edit: its Asset, placement, colours or opacity.
+    /// Replaces every field of a Stamp, as one edit: its Asset, placement, colors or opacity.
     SetStamp {
         /// The Stamp to replace.
         id: Id,

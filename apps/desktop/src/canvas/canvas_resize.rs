@@ -1,5 +1,5 @@
 //! The maths behind the Artboard tool: resizing a board by dragging a handle, with Shift
-//! keeping the aspect ratio and Alt resizing from the centre, moving it, and drawing a new
+//! keeping the aspect ratio and Alt resizing from the center, moving it, and drawing a new
 //! one. Kept in Canvas units and free of any window so it can be tested headlessly.
 
 use starscript_core::Id;
@@ -40,7 +40,7 @@ impl CanvasDrag {
 }
 
 /// The Canvas after dragging `handle` by `delta`. The side opposite the handle stays put, or
-/// with `alt` the centre does. With `shift` the aspect ratio is kept: a corner follows the
+/// with `alt` the center does. With `shift` the aspect ratio is kept: a corner follows the
 /// larger change, and an edge scales the other axis about the middle.
 pub(crate) fn resized(
     origin: [f64; 2],
@@ -81,7 +81,7 @@ pub(crate) fn resized(
     let new = [f64::from(width), f64::from(height)];
     let origin = [0, 1].map(|axis| {
         if alt || sign[axis] == 0.0 {
-            // Centred: about the Canvas's centre.
+            // Centered: about the Canvas's center.
             origin[axis] + (old[axis] - new[axis]) / 2.0
         } else if sign[axis] < 0.0 {
             // The far side stays put.
@@ -178,7 +178,7 @@ mod tests {
     }
 
     #[test]
-    fn alt_resizes_from_the_centre() {
+    fn alt_resizes_from_the_center() {
         let (origin, w, h) = resized(ORIGIN, SIZE, Handle::BottomRight, [50.0, 20.0], false, true);
         assert_eq!((origin, w, h), ([50.0, 30.0], 500, 240));
         let (origin, w, h) = resized(ORIGIN, SIZE, Handle::TopLeft, [-50.0, -20.0], false, true);

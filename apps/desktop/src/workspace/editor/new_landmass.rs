@@ -12,7 +12,7 @@ pub struct NewLandmass {
     /// A fresh id never on the Map: the Properties panel's draft target, so its edits come
     /// back here instead of to the Map. Private, so it is never swapped for an id on the Map.
     id: Id,
-    /// The fill colour.
+    /// The fill color.
     pub fill: Option<Color>,
     /// How the fill is drawn.
     pub fill_style: Option<FillStyle>,

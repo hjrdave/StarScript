@@ -10,7 +10,7 @@ use std::io::Write;
 use std::path::Path;
 
 use starscript_core::asset::{
-    PackSource, TODO_LICENCE, WonderdraftError, plan_import, read_pack, unzip_pack,
+    PackSource, TODO_LICENSE, WonderdraftError, plan_import, read_pack, unzip_pack,
     wonderdraft_pack_id,
 };
 
@@ -30,7 +30,7 @@ fn put(path: &Path, bytes: &[u8]) {
 }
 
 /// `assets/Test Pack 1/sprites/…` as a Wonderdraft zip unpacks: two tree sets and one
-/// mountain set, one colourable and one with an offset, and a `textures` folder.
+/// mountain set, one colorable and one with an offset, and a `textures` folder.
 fn wonderdraft_pack(root: &Path) -> std::path::PathBuf {
     let pack = root.join("assets/Test Pack 1");
     let sprites = pack.join("sprites");
@@ -77,8 +77,8 @@ fn a_pack_becomes_an_asset_pack_that_loads() {
     import.write(&out).unwrap();
     let pack = read_pack(&out, PackSource::User).unwrap();
     assert_eq!(pack.id, "test-pack-1");
-    assert_eq!(pack.licence, TODO_LICENCE);
-    assert_eq!(pack.assets[0].author, TODO_LICENCE);
+    assert_eq!(pack.license, TODO_LICENSE);
+    assert_eq!(pack.assets[0].author, TODO_LICENSE);
     // The day the made-up art was written: today.
     assert!(
         pack.assets[0].modified.starts_with("20"),
@@ -97,7 +97,7 @@ fn a_pack_becomes_an_asset_pack_that_loads() {
     assert_eq!(pack.variant_group("oak-trees").count(), 3);
     let birch = pack.asset("birch1").unwrap();
     assert_eq!(birch.variant_group.as_deref(), Some("birch-trees-autumn"));
-    // `sample_color` sets take the map's colour; `normal` ones keep the art's.
+    // `sample_color` sets take the map's color; `normal` ones keep the art's.
     assert!(oak.tint_from_fill);
     assert!(!birch.tint_from_fill);
     assert!(!pack.asset("mountain1").unwrap().tint_from_fill);
@@ -114,7 +114,7 @@ fn what_is_not_carried_over_is_warned_about() {
     let src = tempfile::tempdir().unwrap();
     wonderdraft_pack(src.path());
     let warnings = plan_import(src.path()).unwrap().warnings.join("\n");
-    assert!(warnings.contains("no licence"), "{warnings}");
+    assert!(warnings.contains("no license"), "{warnings}");
     // `sample_color` is carried over as `tint_from_fill`, so it is not warned about.
     assert!(!warnings.contains("Oak Trees"), "{warnings}");
     assert!(

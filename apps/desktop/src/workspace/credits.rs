@@ -1,5 +1,5 @@
 //! The credits screen: every loaded Asset pack and bundled font, with who made it and under
-//! what licence.
+//! what license.
 
 use eframe::egui;
 
@@ -15,7 +15,7 @@ pub(crate) struct FontCredit {
     /// The copyright line of its OFL notice.
     pub copyright: String,
     /// The full OFL text.
-    pub licence: String,
+    pub license: String,
 }
 
 /// What the credits screen shows, built from the loaded packs and bundled fonts.
@@ -33,13 +33,13 @@ impl CreditsPage {
             .map(|family| FontCredit {
                 family: family.name.into(),
                 copyright: family
-                    .licence
+                    .license
                     .lines()
                     .map(str::trim)
                     .find(|line| line.starts_with("Copyright"))
                     .unwrap_or_default()
                     .into(),
-                licence: family.licence.into(),
+                license: family.license.into(),
             })
             .collect();
         Self {
@@ -103,8 +103,8 @@ impl Credits {
                         ui.strong(&pack.name);
                     });
                     ui.label(&pack.credits);
-                    ui.label(format!("Licence: {}", pack.licence));
-                    if let Some(url) = &pack.licence_url {
+                    ui.label(format!("License: {}", pack.license));
+                    if let Some(url) = &pack.license_url {
                         ui.hyperlink(url);
                     }
                     if !pack.authors.is_empty() {
@@ -131,7 +131,7 @@ impl Credits {
                         .show(ui, |ui| {
                             ui.label(&font.copyright);
                             ui.label("Licensed under the SIL Open Font License, Version 1.1.");
-                            ui.label(egui::RichText::new(&font.licence).small());
+                            ui.label(egui::RichText::new(&font.license).small());
                         });
                 }
             });
@@ -188,7 +188,7 @@ mod tests {
 
     #[test]
     fn the_page_lists_every_loaded_pack_and_bundled_font() {
-        let manifest = "[pack]\nid = \"icons\"\nname = \"Icons\"\nlicence = \"CC-BY-3.0\"\n\
+        let manifest = "[pack]\nid = \"icons\"\nname = \"Icons\"\nlicense = \"CC-BY-3.0\"\n\
                         credits = \"Icons made by Lorc.\"\nattribution_required = true\n";
         let pack =
             parse_manifest(Path::new("icons/pack.toml"), manifest, PackSource::BuiltIn).unwrap();
@@ -209,7 +209,7 @@ mod tests {
                 "{} has no copyright line",
                 font.family
             );
-            assert!(font.licence.contains("SIL Open Font License"));
+            assert!(font.license.contains("SIL Open Font License"));
         }
     }
 
