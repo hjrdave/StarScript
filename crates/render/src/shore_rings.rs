@@ -358,6 +358,25 @@ impl RingStore {
         self.objects.get(&id).map_or(0, |entry| entry.serial)
     }
 
+    /// Whether `id` has every ring `shore` draws, its shading's `rounded`, around the outline
+    /// last prepared, none of them stood in for by an earlier outline's.
+    pub(crate) fn has_all(&self, id: Id, shore: &ShoreStyle, rounded: bool) -> bool {
+        self.objects
+            .get(&id)
+            .is_some_and(|entry| entry.has_all(&ring_keys(shore, rounded)))
+    }
+
+    /// Keeps every ring of `id` through the build in progress, which draws none of them: it
+    /// draws the Object's groups from an earlier build, moved.
+    pub(crate) fn keep(&mut self, id: Id) {
+        if let Some(entry) = self.objects.get_mut(&id) {
+            entry.drawn = true;
+            for kept in &mut entry.rings {
+                kept.used = true;
+            }
+        }
+    }
+
     /// Ends a build: forgets the rings of Objects and distances it did not draw.
     pub(crate) fn end_build(&mut self) {
         self.objects.retain(|_, entry| entry.end_build());
