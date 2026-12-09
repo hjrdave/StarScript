@@ -285,6 +285,9 @@ struct Measured {
     render: Vec<Duration>,
     /// The six stages of each frame, when built with the `profiling` feature.
     stages: Vec<StageTimes>,
+    /// For a drag, the frame after it ends, which draws the moved Objects anew. Not one of the
+    /// measured frames.
+    settle: Option<Duration>,
 }
 
 #[allow(
@@ -314,8 +317,10 @@ fn measure(
     let views = scripts::views(script, canvas_size);
     // Whether the last frame drawn still left background rings to draw.
     let rings_pending = Cell::new(false);
-    let mut draw = |world: &mut World, view: &View| -> (Duration, Duration) {
+    // `live` says whether a gesture is open, as the editor tells the scene.
+    let mut draw = |world: &mut World, view: &View, live: bool| -> (Duration, Duration) {
         let started = Instant::now();
+        scene.set_live(live);
         let content = scene.content(&world.map, &mut world.cache);
         rings_pending.set(scene.rings_pending());
         let canvas = CanvasScene::new(world.map.canvas()).with_content(content);
@@ -334,10 +339,10 @@ fn measure(
     // The first frame uploads the Map's geometry and Stamps and roughens every outline, and the
     // Shore rings computed in the background land over the frames after it (#662 (d)). That is
     // the cost of opening the Map, not what the script measures, so it all happens first.
-    draw(&mut world, &views[0]);
+    draw(&mut world, &views[0], false);
     while rings_pending.get() {
         std::thread::sleep(Duration::from_millis(5));
-        draw(&mut world, &views[0]);
+        draw(&mut world, &views[0], false);
     }
     take_stages();
     let mut measured = Measured {
@@ -346,6 +351,7 @@ fn measure(
         scene: Vec::new(),
         render: Vec::new(),
         stages: Vec::new(),
+        settle: None,
     };
     let frames = scripts::frames(script).min(options.frames.unwrap_or(usize::MAX));
     for frame in 0..frames {
@@ -356,12 +362,18 @@ fn measure(
             scripts::edit(script, frame, &mut world);
         }
         let edit = started.elapsed();
-        let (scene, render) = draw(&mut world, view);
+        let (scene, render) = draw(&mut world, view, script.live());
         measured.total.push(started.elapsed());
         measured.stages.extend(take_stages());
         measured.edit.push(edit);
         measured.scene.push(scene);
         measured.render.push(render);
+    }
+    // The release: the gesture ends and the next frame draws the moved Objects anew.
+    if script.live() && frames > 0 {
+        let (scene, render) = draw(&mut world, &views[views.len() - 1], false);
+        take_stages();
+        measured.settle = Some(scene + render);
     }
     measured
 }
@@ -497,6 +509,13 @@ fn report(script: Script, measured: &Measured) -> String {
             ms(stats.worst)
         );
     }
+    if let Some(settle) = measured.settle {
+        let _ = writeln!(
+            text,
+            "settle: {:.2} ms (the frame after the drag ends, not in the statistics)",
+            ms(settle)
+        );
+    }
     if let Some(share) = coverage(measured) {
         let _ = writeln!(
             text,
@@ -621,6 +640,7 @@ mod tests {
             scene: Vec::new(),
             render: Vec::new(),
             stages: Vec::new(),
+            settle: None,
         };
         for frame in 0..10 {
             let mut stages = StageTimes::default();
@@ -653,6 +673,7 @@ mod tests {
             scene: vec![Duration::from_millis(2)],
             render: vec![Duration::from_millis(2)],
             stages: Vec::new(),
+            settle: None,
         };
         assert_eq!(coverage(&measured), None);
         let text = report(Script::Paint, &measured);
@@ -661,6 +682,51 @@ mod tests {
             "{text}"
         );
         assert!(!text.contains("add up"), "{text}");
+        assert!(!text.contains("settle: "), "{text}");
+    }
+
+    #[test]
+    fn the_report_gives_the_settle_frame_apart_from_the_statistics() {
+        let measured = Measured {
+            total: vec![Duration::from_millis(5)],
+            edit: vec![Duration::from_millis(1)],
+            scene: vec![Duration::from_millis(2)],
+            render: vec![Duration::from_millis(2)],
+            stages: Vec::new(),
+            settle: Some(Duration::from_millis(40)),
+        };
+        let text = report(Script::DragLandmass, &measured);
+        assert!(text.contains("\nsettle: 40.00 ms"), "{text}");
+        assert!(text.contains("worst: 5.00 ms"), "{text}");
+        assert!(text.contains("0 frames over 33 ms"), "{text}");
+    }
+
+    #[test]
+    fn only_drags_are_live() {
+        let live: Vec<Script> = Script::ALL.into_iter().filter(|s| s.live()).collect();
+        assert_eq!(
+            live,
+            [
+                Script::DragLandmass,
+                Script::DragLandmassLake,
+                Script::DragStamps
+            ]
+        );
+    }
+
+    #[test]
+    fn the_lake_script_puts_a_lake_in_the_landmasses_group() {
+        let asset = AssetRef::new("bench", "peak").unwrap();
+        let (map, group) = large_map(0.02, asset);
+        let mut world = World::new(map, group, LANDMASSES, Script::DragLandmassLake);
+        let lake = world.map.children(Some(group))[LANDMASSES];
+        assert!(matches!(
+            world.map.node(lake),
+            Some(starscript_core::Node::Object(o))
+                if matches!(o.kind, starscript_core::ObjectKind::Lake(_))
+        ));
+        let content = MapScene::new(Fonts::bundled()).content(&world.map, &mut world.cache);
+        assert_eq!(content.clips().len(), 1, "the Lake is clipped to the land");
     }
 
     #[test]

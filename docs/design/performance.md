@@ -53,6 +53,7 @@ Map-wide Roughness (amount 60, scale 200) and frame one landmass at about 4x zoo
 | `paint` | A land brush stroke along a rough landmass's coast: each frame previews the whole stroke so far, as the brush tool does, and the last frame commits it. |
 | `erase` | An erase brush stroke inside a rough landmass: each frame previews what the whole stroke so far would cut, and the last frame commits it. |
 | `drag-landmass` | A drag step of one rough landmass (`Translate`). |
+| `drag-landmass-lake` | The same drag, with a Lake inside the landmass, clipped to all 20 landmasses (#948). |
 | `drag-stamps` | A drag step of 2000 Stamps (`SetStamp` each). |
 | `scatter` | A scatter stroke of the Stamp tool at density 40. |
 | `slider-amount` | A new roughness Amount, ramping from 25% to 175% of the base value. |
@@ -60,6 +61,11 @@ Map-wide Roughness (amount 60, scale 200) and frame one landmass at about 4x zoo
 | `slider-shore` | A new Shore width, ripple spacing and shading width. |
 | `slider-outline` | A new Shore outline width only, as one Shore slider gives (ADR 0021). |
 | `marquee` | A marquee rectangle growing from the middle to the whole Canvas, on the whole-Canvas view. |
+
+The drag scripts (`drag-landmass`, `drag-landmass-lake`, `drag-stamps`) run with a live scene,
+as while the editor holds a gesture open: a moved Landmass or Lake draws its last meshes moved
+(#968). After the last frame the drag ends, and one more frame draws the moved Objects anew. It
+is reported as `settle:` and left out of the statistics.
 
 The editing scripts run 90 frames. A first frame is rendered before measuring, to upload the Map
 and roughen every outline once, and then more frames until the Shore rings computed in the

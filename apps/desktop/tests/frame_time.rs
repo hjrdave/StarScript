@@ -82,6 +82,56 @@ fn runs_an_interaction_script() {
     }
 }
 
+/// A drag script runs live and reports the frame after the drag ends apart.
+#[allow(
+    clippy::unwrap_used,
+    reason = "a test helper; failing to run the binary fails the test"
+)]
+fn runs_a_drag_and_reports_its_settle_frame(script: &str) {
+    let output = Command::new(env!("CARGO_BIN_EXE_starscript"))
+        .args([
+            "--frame-time",
+            "--software-adapter",
+            "--scale",
+            "0.01",
+            "--script",
+            script,
+            "--frames",
+            "3",
+        ])
+        .output()
+        .unwrap();
+    if output.status.code() == Some(2) && !env_flag("STARSCRIPT_REQUIRE_SOFTWARE_GPU") {
+        eprintln!(
+            "skipping: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        );
+        return;
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        stdout,
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        stdout.contains(&format!("script: {script}\nframes: 3\n")),
+        "{stdout}"
+    );
+    assert!(stdout.contains("\nsettle: "), "{stdout}");
+}
+
+#[test]
+fn drags_a_landmass_and_settles() {
+    runs_a_drag_and_reports_its_settle_frame("drag-landmass");
+}
+
+#[test]
+fn drags_a_landmass_with_a_lake_and_settles() {
+    runs_a_drag_and_reports_its_settle_frame("drag-landmass-lake");
+}
+
 /// With the `profiling` feature the report breaks the frame into six stages that add up to it.
 #[cfg(feature = "profiling")]
 #[test]
