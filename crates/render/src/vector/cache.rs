@@ -44,6 +44,8 @@ struct TessellationEntry {
     /// What `meshes` were made from: a Group's opacity changes a group without changing its
     /// Object's version, so the groups themselves are compared too.
     source: Vec<VectorGroup>,
+    /// Where the groups' paths are: a group's offset is never part of its mesh, so a moved
+    /// group finds the same entry and its mesh is moved only when it is drawn.
     meshes: Vec<Arc<GroupMesh>>,
 }
 

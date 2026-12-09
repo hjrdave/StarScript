@@ -1397,6 +1397,7 @@ fn strokes(paths: Vec<Arc<Path>>, color: Color, width: f32, opacity: f32) -> Vec
         effect: false,
         object: None,
         placement: Placement::Canvas,
+        offset: [0.0, 0.0],
     }
 }
 
@@ -1464,6 +1465,7 @@ fn gradient_groups(
                 effect: false,
                 object: None,
                 placement: Placement::Canvas,
+                offset: [0.0, 0.0],
             }
             .with_effect(),
         );
