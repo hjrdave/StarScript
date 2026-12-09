@@ -497,9 +497,8 @@ impl Lake {
     /// so the paper's grain shows faintly through it.
     pub const DEFAULT_FILL: Color = Color::rgba(0xab, 0xc4, 0xbf, 0xf0);
 
-    /// The fill color of new Lakes from issue 753 until issue 947, and of new Rivers: the deep
-    /// water the "Deep" Shore preset lightens toward the shore. A file saved without a fill
-    /// reads with it.
+    /// The fill color of new Lakes from issue 753 until issue 947, and of new Rivers: deep blue
+    /// water. A file saved without a fill reads with it.
     pub const DEEP_FILL: Color = Color::rgb(0x3f, 0x7a, 0xa3);
 
     /// A Lake with outline `geometry` and the default fill, Roughness and Shore style.

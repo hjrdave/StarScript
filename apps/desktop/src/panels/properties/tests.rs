@@ -2899,7 +2899,7 @@ fn the_shores_tab_has_the_preset_row_and_a_pick_sets_the_default_with_its_name()
     assert!(harness.query_by_label("Reset Inked").is_none());
 
     // The Lake shore, under it, has its own presets.
-    assert!(preset_picked(&harness, "Default"));
+    assert!(preset_picked(&harness, "Classic"));
     assert_eq!(
         harness
             .get_all_by_role_and_label(egui::accesskit::Role::RadioButton, "Inked")
@@ -2936,7 +2936,7 @@ fn the_shores_tab_shows_roughness_then_both_shores_with_no_switch() {
     // No "Preset" caption: the section heading names the row.
     assert!(harness.query_by_label("Preset").is_none());
     // Each section has its own presets and its own Customize row.
-    for preset in ["Waves", "Inked", "Default", "Classic"] {
+    for preset in ["Waves", "Inked", "Classic"] {
         harness.get_by_role_and_label(egui::accesskit::Role::RadioButton, preset);
     }
     assert!(top("Inked") < top("Lake shore") && top("Lake shore") < top("Classic"));
@@ -2963,6 +2963,13 @@ fn the_map_panel_s_lake_shore_offers_an_outer_glow_but_no_landmass_only_groups()
 fn each_shore_section_s_presets_change_only_its_own_default() {
     use starscript_core::{ShoreKind, ShoreStyle};
     let mut harness = map_harness(parchment_fixture());
+    // A Lake shore of its own, so picking the one Lake preset changes it.
+    let own = Command::SetDefaultShore {
+        kind: ShoreKind::Lake,
+        shore: ShoreStyle::plain(),
+    };
+    assert!(harness.state_mut().editor.run(own).is_ok());
+    harness.run();
     click(&mut harness, "Shores");
     let shore = |harness: &Harness<'_, Fixture>, kind| {
         harness
@@ -3004,7 +3011,7 @@ fn editing_the_lake_shore_leaves_the_landmass_shore_alone() {
     let mut harness = map_harness(parchment_fixture());
     click(&mut harness, "Shores");
     // Only the Lake shore's fields: its Customize row is named for its preset.
-    click(&mut harness, "Customize Default");
+    click(&mut harness, "Customize Classic");
     let before = |harness: &Harness<'_, Fixture>, kind| {
         harness
             .state()
@@ -3738,12 +3745,21 @@ fn a_roughness_preset_sets_amount_and_scale_and_keeps_the_seed() {
 fn a_new_map_s_shores_tab_has_both_shores_thumbnails_and_hides_the_groups() {
     let mut harness = new_map_harness();
     click(&mut harness, "Shores");
-    for preset in ["Waves", "Inked", "Default", "Classic"] {
+    for preset in ["Waves", "Inked", "Classic"] {
         harness.get_by_role_and_label(egui::accesskit::Role::RadioButton, preset);
     }
+    // The Lake shore has a single preset (issue 970).
+    for gone in ["Default", "Deep"] {
+        assert!(
+            harness
+                .query_by_role_and_label(egui::accesskit::Role::RadioButton, gone)
+                .is_none(),
+            "{gone}"
+        );
+    }
     assert!(preset_picked(&harness, "Inked"));
-    assert!(preset_picked(&harness, "Default"));
-    for label in ["Customize Inked", "Customize Default"] {
+    assert!(preset_picked(&harness, "Classic"));
+    for label in ["Customize Inked", "Customize Classic"] {
         assert!(!customize_open(&harness, label), "{label}");
     }
     for label in ["Outline", "Outline width", "Details", "Customized"] {
@@ -3775,16 +3791,16 @@ fn the_landmass_and_lake_customize_rows_open_independently() {
     click(&mut harness, "Shores");
     click(&mut harness, "Customize Inked");
     assert!(customize_open(&harness, "Customize Inked"));
-    assert!(!customize_open(&harness, "Customize Default"));
+    assert!(!customize_open(&harness, "Customize Classic"));
     assert_eq!(harness.get_all_by_label("Outline").count(), 1);
-    click(&mut harness, "Customize Default");
+    click(&mut harness, "Customize Classic");
     assert!(customize_open(&harness, "Customize Inked"));
-    assert!(customize_open(&harness, "Customize Default"));
+    assert!(customize_open(&harness, "Customize Classic"));
     assert_eq!(harness.get_all_by_label("Outline").count(), 2);
     // Closing one leaves the other open.
     click(&mut harness, "Customize Inked");
     assert!(!customize_open(&harness, "Customize Inked"));
-    assert!(customize_open(&harness, "Customize Default"));
+    assert!(customize_open(&harness, "Customize Classic"));
     assert_eq!(harness.get_all_by_label("Outline").count(), 1);
 }
 
