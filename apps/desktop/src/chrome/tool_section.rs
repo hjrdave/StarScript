@@ -213,7 +213,7 @@ fn size(ui: &mut egui::Ui, editor: &mut Editor, erase: bool) {
     prop_widgets::slider(ui, editor.brush_size_mut(tool, erase), &spec);
 }
 
-/// The Land Brush's mode as six evenly spaced icon buttons (Select, a divider, then Paint,
+/// The Land Brush's mode as six evenly spaced icon buttons (Select, Paint,
 /// Paint Lasso, Erase, Raise, Lower), or the Lake Brush's as two (Paint, Erase), with a hint:
 /// what Select does, or how to get the other mode.
 fn mode_control(ui: &mut egui::Ui, editor: &mut Editor, land: bool) {
@@ -251,8 +251,7 @@ fn mode_control(ui: &mut egui::Ui, editor: &mut Editor, land: bool) {
                 .iter()
                 .position(|&mode| mode == editor.land_mode())
                 .unwrap_or(0);
-            // A divider sets Select apart from the modes that paint.
-            if let Some(index) = prop_widgets::mode_buttons_split(ui, &options, selected, Some(1)) {
+            if let Some(index) = prop_widgets::mode_buttons(ui, &options, selected) {
                 editor.set_land_mode(MODES[index]);
             }
         } else {
@@ -263,12 +262,17 @@ fn mode_control(ui: &mut egui::Ui, editor: &mut Editor, land: bool) {
             }
         }
     });
+    // The hint wraps: in a horizontal row a label would keep to one line and push the
+    // panel wider than its fixed width.
     ui.horizontal(|ui| {
         ui.add_space(theme::SPACING[3]);
-        ui.label(
-            egui::RichText::new(hint)
-                .size(theme::CAPTION)
-                .color(theme::palette(ui.ctx()).text_tertiary),
+        ui.add(
+            egui::Label::new(
+                egui::RichText::new(hint)
+                    .size(theme::CAPTION)
+                    .color(theme::palette(ui.ctx()).text_tertiary),
+            )
+            .wrap(),
         );
     });
     ui.add_space(theme::SPACING[2]);
