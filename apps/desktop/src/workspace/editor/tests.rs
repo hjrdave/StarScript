@@ -95,7 +95,7 @@ fn a_paste_joins_the_board_under_the_paste_point_in_one_undo_step() {
     assert!(editor.copy_selection());
     assert_eq!(member(&editor, a), Membership::Canvas);
 
-    // The Art board starts 256 units right of the 100 wide Canvas.
+    // The Artboard starts 256 units right of the 100 wide Canvas.
     let on_board = editor.paste([400.0, 50.0]).unwrap();
     assert_eq!(member(&editor, on_board[0]), Membership::Board(board));
     assert_eq!(editor.undo_label(), Some("Paste"));
@@ -660,6 +660,33 @@ fn editor_with_square() -> (Editor, Id) {
     (editor, id)
 }
 
+/// [`editor_with_square`] with a Lake instead: Landmasses have no node-edit mode.
+fn editor_with_square_lake() -> (Editor, Id) {
+    let mut editor = editor();
+    let group = editor.new_empty_group().unwrap();
+    let id = Id::new();
+    editor
+        .run(Command::CreateLake {
+            id,
+            parent: Some(group),
+            index: None,
+            geometry: square(0.0, 10.0),
+            fill: None,
+        })
+        .unwrap();
+    (editor, id)
+}
+
+#[test]
+fn a_landmass_has_no_node_edit_mode() {
+    let (mut editor, id) = editor_with_square();
+    editor.select(Vec::new());
+    assert!(!editor.enter_node_edit(id));
+    assert!(editor.node_edit().is_none());
+    // Refused outright: the Selection is untouched.
+    assert!(editor.selection().is_empty());
+}
+
 fn node(index: usize) -> NodeRef {
     NodeRef {
         part: 0,
@@ -670,8 +697,8 @@ fn node(index: usize) -> NodeRef {
 
 #[test]
 fn node_edit_mode_follows_the_selection_and_edits_undo_cleanly() {
-    let (mut editor, id) = editor_with_square();
-    editor.enter_node_edit(id);
+    let (mut editor, id) = editor_with_square_lake();
+    assert!(editor.enter_node_edit(id));
     assert_eq!(editor.selection(), &[id]);
 
     // A drag is one gesture and one Undo step, however many frames it takes.
@@ -743,8 +770,8 @@ fn the_undo_action_goes_once_the_history_moves_on() {
 
 #[test]
 fn deleting_nodes_offers_an_undo() {
-    let (mut editor, id) = editor_with_square();
-    editor.enter_node_edit(id);
+    let (mut editor, id) = editor_with_square_lake();
+    assert!(editor.enter_node_edit(id));
     editor.select_nodes(vec![node(0)]);
     editor.delete_selected_nodes();
     let toast = editor.notice().expect("a toast");
@@ -754,8 +781,8 @@ fn deleting_nodes_offers_an_undo() {
 
 #[test]
 fn deleting_nodes_that_would_leave_fewer_than_three_is_refused() {
-    let (mut editor, id) = editor_with_square();
-    editor.enter_node_edit(id);
+    let (mut editor, id) = editor_with_square_lake();
+    assert!(editor.enter_node_edit(id));
     editor.select_nodes(vec![node(0), node(1)]);
     editor.delete_selected_nodes();
     assert_eq!(editor.edited_shape(), vec![4]);
@@ -1736,6 +1763,58 @@ fn the_land_brush_adds_to_the_last_selected_landmass() {
     assert_eq!(editor.land_brush_target(), Some(island));
     editor.select(vec![lake]);
     assert_eq!(editor.land_brush_target(), None);
+}
+
+#[test]
+fn the_land_brush_s_select_mode_selects_only_the_landmass_it_paints_into() {
+    let mut editor = editor();
+    let [island, other, lake] = [Id::new(), Id::new(), Id::new()];
+    for (id, x) in [(island, 0.0), (other, 100.0)] {
+        assert!(
+            editor
+                .run(Command::CreateLandmass {
+                    id,
+                    parent: None,
+                    index: None,
+                    geometry: square(x, 50.0),
+                    fill: None,
+                })
+                .is_ok()
+        );
+    }
+    assert!(
+        editor
+            .run(Command::CreateLake {
+                id: lake,
+                parent: None,
+                index: None,
+                geometry: square(10.0, 5.0),
+                fill: None,
+            })
+            .is_ok()
+    );
+    editor.active_tool = ToolId::LandBrush;
+    editor.select(vec![other, island, lake]);
+    let steps = editor.history_steps();
+    editor.set_land_mode(LandMode::Select);
+    assert_eq!(editor.land_mode(), LandMode::Select);
+    assert!(editor.selects());
+    // Only the Landmass a stroke would add to, and no Undo step for the mode.
+    assert_eq!(editor.selection(), [island]);
+    assert_eq!(editor.history_steps(), steps);
+
+    // Paint hides the box; the Landmass stays the one painted into.
+    editor.set_land_mode(LandMode::Paint);
+    assert!(!editor.selects());
+    assert_eq!(editor.land_brush_target(), Some(island));
+
+    // With no Landmass to paint into there is nothing to select.
+    editor.select(vec![lake]);
+    editor.set_land_mode(LandMode::Select);
+    assert!(editor.selection().is_empty());
+    // B goes back to the stroke mode.
+    editor.use_stroke_mode();
+    assert_eq!(editor.land_mode(), LandMode::Paint);
 }
 
 /// A Group holding `n` Stamps, bottom first.

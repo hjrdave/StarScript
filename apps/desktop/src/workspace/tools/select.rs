@@ -26,24 +26,8 @@ pub(super) fn select_tool(
     let shift = input.shift;
     let bounds = Bounds::of_selection(editor);
     let knobs = selection_knobs(editor);
-    let grip_at = |pos: egui::Pos2| {
-        let bounds = bounds?;
-        handles::hit(
-            &bounds,
-            view,
-            input.rect_min,
-            input.pixels_per_point,
-            pos,
-            knobs,
-        )
-    };
-    let mut cursor = None;
-    if state.drag.is_none()
-        && let Some(pos) = input.hover_pos
-        && let Some(grip) = grip_at(pos)
-    {
-        cursor = Some(grip.cursor());
-    }
+    let grip_at = |pos: egui::Pos2| grip_under(bounds, knobs, view, input, pos);
+    let mut cursor = grip_cursor(state, input, &grip_at);
     if input.drag_started
         && !editor.gesture_open()
         && let Some(pos) = input.press_origin
@@ -83,6 +67,91 @@ pub(super) fn select_tool(
     {
         cursor = Some(egui::CursorIcon::Copy);
     }
+    follow_drag(editor, view, state, input);
+    if let Some(pos) = input.pointer_pos {
+        let point = input.canvas_point(view, pos);
+        if input.double_clicked {
+            if let Some(id) = editor.pick(point) {
+                if state.editing.as_ref().is_some_and(|e| e.id == id) {
+                    // Already typing in it: the editor places the caret.
+                } else if editor.label(id).is_some() {
+                    editor.select(vec![id]);
+                    state.edit_text(editor, id);
+                } else if !editor.enter_node_edit(id) {
+                    // A Landmass has no node-edit mode: the double-click is a click.
+                    click_select(editor, Some(id), shift);
+                }
+            }
+        } else if input.clicked {
+            let hit = editor.pick(point);
+            click_select(editor, hit, shift);
+        }
+    }
+    cursor
+}
+
+/// The Land Brush's Select mode: the Select tool's move and handles on the Landmass the brush
+/// paints into, which is the whole Selection ([`Editor::scope_land_selection`]). A drag inside
+/// its box or on a handle moves or resizes it as one Undo step, through the same Commands as
+/// the Select tool; a click or drag anywhere else does nothing, so no other Object is picked.
+pub(super) fn landmass_select_tool(
+    editor: &mut Editor,
+    view: &View,
+    state: &mut ToolState,
+    input: &CanvasFrame,
+) -> Option<egui::CursorIcon> {
+    let bounds = Bounds::of_selection(editor);
+    let knobs = selection_knobs(editor);
+    let grip_at = |pos: egui::Pos2| grip_under(bounds, knobs, view, input, pos);
+    let cursor = grip_cursor(state, input, &grip_at);
+    if input.drag_started
+        && !editor.gesture_open()
+        && let Some(pos) = input.press_origin
+    {
+        let point = input.canvas_point(view, pos);
+        let grip = grip_at(pos);
+        if grip.is_some() || bounds.is_some_and(|b| b.contains(point)) {
+            start_drag(editor, state, bounds, grip, point, false);
+        }
+    }
+    follow_drag(editor, view, state, input);
+    cursor
+}
+
+/// The handle of the selection's box under `pos`, if any.
+fn grip_under(
+    bounds: Option<Bounds>,
+    knobs: handles::Knobs,
+    view: &View,
+    input: &CanvasFrame,
+    pos: egui::Pos2,
+) -> Option<handles::Grip> {
+    handles::hit(
+        &bounds?,
+        view,
+        input.rect_min,
+        input.pixels_per_point,
+        pos,
+        knobs,
+    )
+}
+
+/// The cursor of the handle under the pointer, while nothing is being dragged.
+fn grip_cursor(
+    state: &ToolState,
+    input: &CanvasFrame,
+    grip_at: &impl Fn(egui::Pos2) -> Option<handles::Grip>,
+) -> Option<egui::CursorIcon> {
+    if state.drag.is_some() {
+        return None;
+    }
+    grip_at(input.hover_pos?).map(|grip| grip.cursor())
+}
+
+/// Carries a move, resize, rotate or arch drag on with the pointer, in the held gesture, and
+/// commits it as one Undo step on release. Shift keeps proportions or snaps, as the drag kind
+/// says.
+fn follow_drag(editor: &mut Editor, view: &View, state: &mut ToolState, input: &CanvasFrame) {
     // Escape or undo ended the gesture under the drag.
     if state.drag.is_some() && !state.holds_open(editor) {
         state.drag = None;
@@ -90,7 +159,7 @@ pub(super) fn select_tool(
     if let Some(drag) = &state.drag
         && input.dragging
         && let Some(pos) = input.pointer_pos
-        && let Some(commands) = drag_commands(drag, input.canvas_point(view, pos), shift)
+        && let Some(commands) = drag_commands(drag, input.canvas_point(view, pos), input.shift)
     {
         let mut commands = commands.into_iter();
         if let Some(first) = commands.next() {
@@ -106,25 +175,6 @@ pub(super) fn select_tool(
     if input.drag_stopped && state.drag.take().is_some() {
         state.end_held(editor);
     }
-    if let Some(pos) = input.pointer_pos {
-        let point = input.canvas_point(view, pos);
-        if input.double_clicked {
-            if let Some(id) = editor.pick(point) {
-                if state.editing.as_ref().is_some_and(|e| e.id == id) {
-                    // Already typing in it: the editor places the caret.
-                } else if editor.label(id).is_some() {
-                    editor.select(vec![id]);
-                    state.edit_text(editor, id);
-                } else {
-                    editor.enter_node_edit(id);
-                }
-            }
-        } else if input.clicked {
-            let hit = editor.pick(point);
-            click_select(editor, hit, shift);
-        }
-    }
-    cursor
 }
 
 /// Grows the box-select started with the Select tool while the pointer drags, and selects the
@@ -367,6 +417,85 @@ mod tests {
         }
     }
 
+    /// [`with_land`] in the Land Brush's Select mode, with its island being painted into.
+    fn land_selecting() -> (Editor, View, ToolState) {
+        let (mut editor, view, mut state) = with_land();
+        select_tool(&mut editor, &view, &mut state, &click(150.0, 125.0));
+        unlock_selection(&mut editor);
+        editor.active_tool = ToolId::LandBrush;
+        editor.set_land_mode(crate::editor::LandMode::Select);
+        (editor, view, state)
+    }
+
+    #[test]
+    fn the_land_brush_s_select_mode_moves_its_landmass_in_one_undo_step() {
+        use super::super::frame_input;
+        let (mut editor, mut view, mut state) = land_selecting();
+        let island = editor.selection().to_vec();
+        assert_eq!(island.len(), 1);
+        let before = editor.history_steps().1;
+        let start = Bounds::of_selection(&mut editor).map(|b| b.min);
+        for frame in [
+            press(150.0, 125.0),
+            drag_to(170.0, 145.0),
+            drag_to(190.0, 165.0),
+        ] {
+            frame_input(&mut editor, &mut view, &mut state, &frame);
+        }
+        assert!(editor.gesture_open());
+        frame_input(&mut editor, &mut view, &mut state, &release(190.0, 165.0));
+        assert_ne!(Bounds::of_selection(&mut editor).map(|b| b.min), start);
+        assert_eq!(editor.history_steps().1, before + 1);
+        assert_eq!(editor.undo_label(), Some("Move"));
+        // Still the Land Brush, in Select mode, on the same Landmass.
+        assert!(editor.land_selecting());
+        assert_eq!(editor.selection(), island);
+    }
+
+    #[test]
+    fn the_land_brush_s_select_mode_picks_nothing_else() {
+        use super::super::frame_input;
+        let (mut editor, mut view, mut state) = land_selecting();
+        let island = editor.selection().to_vec();
+        let steps = editor.history_steps();
+        // A click or a drag off the box neither selects nor box-selects nor paints.
+        frame_input(&mut editor, &mut view, &mut state, &click(400.0, 400.0));
+        for frame in [
+            press(400.0, 400.0),
+            drag_to(450.0, 450.0),
+            release(450.0, 450.0),
+        ] {
+            frame_input(&mut editor, &mut view, &mut state, &frame);
+        }
+        assert!(state.select_box.is_none());
+        assert_eq!(editor.selection(), island);
+        assert_eq!(editor.history_steps(), steps);
+        // Whatever else gets selected, only the Landmass being painted keeps a box.
+        editor.select(Vec::new());
+        frame_input(&mut editor, &mut view, &mut state, &input());
+        assert!(editor.selection().is_empty());
+    }
+
+    #[test]
+    fn leaving_the_land_brush_in_select_mode_brings_it_back_in_paint() {
+        use super::super::frame_input;
+        let (mut editor, mut view, mut state) = land_selecting();
+        // B mid-drag ends the move without an Undo step.
+        let steps = editor.history_steps();
+        frame_input(&mut editor, &mut view, &mut state, &press(150.0, 125.0));
+        frame_input(&mut editor, &mut view, &mut state, &drag_to(170.0, 145.0));
+        editor.use_stroke_mode();
+        frame_input(&mut editor, &mut view, &mut state, &input());
+        assert!(state.drag.is_none() && !editor.gesture_open());
+        assert_eq!(editor.history_steps(), steps);
+
+        editor.set_land_mode(crate::editor::LandMode::Select);
+        editor.active_tool = ToolId::Pan;
+        frame_input(&mut editor, &mut view, &mut state, &input());
+        editor.active_tool = ToolId::LandBrush;
+        assert_eq!(editor.land_mode(), crate::editor::LandMode::Paint);
+    }
+
     #[test]
     fn dragging_a_move_locked_object_leaves_it_in_place() {
         let (mut editor, view, mut state) = with_land();
@@ -419,14 +548,70 @@ mod tests {
     }
 
     #[test]
-    fn double_click_on_a_shape_enters_node_edit() {
+    fn double_click_on_a_landmass_selects_it_without_node_edit() {
         let (mut editor, view, mut state) = with_land();
         let double = CanvasFrame {
             double_clicked: true,
             ..click(150.0, 125.0)
         };
         select_tool(&mut editor, &view, &mut state, &double);
-        assert!(editor.node_edit().is_some());
+        assert!(editor.node_edit().is_none());
+        // As a click would: the Landmass is selected, and the Land Brush picks it up.
+        assert_eq!(editor.selection().len(), 1);
+        assert_eq!(
+            editor.land_brush_target(),
+            editor.selection().first().copied()
+        );
+        assert_eq!(editor.active_tool, ToolId::LandBrush);
+    }
+
+    #[test]
+    fn double_click_on_a_lake_or_river_enters_node_edit() {
+        let mut editor = land_editor();
+        let group = editor.map().children(None).first().copied();
+        let (lake, river) = (Id::new(), Id::new());
+        let square = starscript_core::MultiPolygon(vec![starscript_core::Polygon {
+            exterior: vec![
+                [300.0, 300.0],
+                [400.0, 300.0],
+                [400.0, 400.0],
+                [300.0, 400.0],
+            ],
+            holes: Vec::new(),
+        }]);
+        let path = starscript_core::River::new(vec![
+            starscript_core::RiverPoint::new([50.0, 450.0], 8.0),
+            starscript_core::RiverPoint::new([250.0, 450.0], 8.0),
+        ])
+        .with_meander(0.0);
+        for command in [
+            Command::CreateLake {
+                id: lake,
+                parent: group,
+                index: None,
+                geometry: square,
+                fill: None,
+            },
+            Command::CreateRiver {
+                id: river,
+                parent: group,
+                index: None,
+                river: Box::new(path),
+            },
+        ] {
+            assert!(editor.run(command).is_ok());
+        }
+        let (view, mut state) = (view(), ToolState::default());
+        editor.active_tool = ToolId::Select;
+        for ((x, y), id) in [((350.0, 350.0), lake), ((150.0, 450.0), river)] {
+            editor.leave_node_edit();
+            let double = CanvasFrame {
+                double_clicked: true,
+                ..click(x, y)
+            };
+            select_tool(&mut editor, &view, &mut state, &double);
+            assert_eq!(editor.node_edit().map(|edit| edit.id), Some(id));
+        }
     }
 
     #[test]

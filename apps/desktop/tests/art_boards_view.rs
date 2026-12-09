@@ -1,4 +1,4 @@
-//! A Map with Art boards opens and draws in the editor: the boards are named on the Canvas
+//! A Map with Artboards opens and draws in the editor: the boards are named on the Canvas
 //! view, and undoing the board leaves the view as it was.
 
 use eframe::egui;
@@ -35,7 +35,7 @@ fn a_map_with_art_boards_draws_and_each_edit_is_one_undo_step() {
             index: None,
         })
         .unwrap();
-    assert_eq!(editor.undo_label(), Some("Add Art Board"));
+    assert_eq!(editor.undo_label(), Some("Add Artboard"));
     harness.run();
     assert_eq!(harness.state().editor().map().boards().len(), 2);
 

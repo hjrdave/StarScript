@@ -34,9 +34,9 @@ _Avoid_: Project, file
 The main, primary drawing area of a Map, with a fixed size and a real-world scale chosen when the Map is created. The tool and the Properties section that resize it are called Canvas too.
 _Avoid_: Board, page
 
-**Art board**:
-A secondary area of a Map, separate from the Canvas, that the user draws on and places Assets in. A Map has one Canvas and may have several Art boards, each with its own name, size, position and background. The editor draws every board and clips each Object at the edge of its own board; Export draws the Canvas only. The Art board tool (key A) selects, moves, resizes and draws them, and New Art Board is in the Map menu. The Art boards section of the left sidebar is the one panel for the Canvas and every Art board: the list of boards, then the settings of the selected row (name, size, scale, anchor, position, background and actions). It is always available.
-_Avoid_: Board, page, frame
+**Artboard**:
+A secondary area of a Map, separate from the Canvas, that the user draws on and places Assets in. A Map has one Canvas and may have several Artboards, each with its own name, size, position and background. The editor draws every board and clips each Object at the edge of its own board; Export draws the Canvas only. The Artboard tool (key A) selects, moves, resizes and draws them, and New Artboard is in the Map menu. The Artboards section of the left sidebar is the one panel for the Canvas and every Artboard: the list of boards, then the settings of the selected row (name, size, scale, anchor, position, background and actions). It is always available.
+_Avoid_: Art board, Board, page, frame
 
 **Off-Canvas**:
 The space outside the Canvas edge. Objects placed there draw in full instead of being clipped at the Canvas edge, and Export leaves them out.

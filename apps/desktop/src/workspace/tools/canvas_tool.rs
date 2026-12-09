@@ -1,5 +1,5 @@
-//! The Art board tool: select a board (the Canvas or an Art board) by its edge or label, then
-//! resize it from its handles, move it by its label, or draw a new Art board on empty
+//! The Artboard tool: select a board (the Canvas or an Artboard) by its edge or label, then
+//! resize it from its handles, move it by its label, or draw a new Artboard on empty
 //! pasteboard.
 
 use eframe::egui;
@@ -105,10 +105,10 @@ impl Hits<'_> {
     }
 }
 
-/// The Art board tool. Click a board's edge or label to select it (not its inside, so Objects
+/// The Artboard tool. Click a board's edge or label to select it (not its inside, so Objects
 /// on it are not selected by accident), then drag a handle to resize it (Shift keeps the
 /// aspect ratio, Alt resizes from the centre) or its label to move it. Dragging on empty
-/// pasteboard draws a new Art board. Each of these is one Undo step and none touches an
+/// pasteboard draws a new Artboard. Each of these is one Undo step and none touches an
 /// Object.
 pub(super) fn canvas_tool(
     editor: &mut Editor,
@@ -189,7 +189,7 @@ fn begin_drag(
         let label = if id == primary {
             "Resize Canvas"
         } else {
-            "Resize Art board"
+            "Resize Artboard"
         };
         if state.begin_held(editor, ToolId::Canvas, label) {
             state.canvas_drag = Some(CanvasDrag {
@@ -206,7 +206,7 @@ fn begin_drag(
         let label = if id == primary {
             "Move Canvas"
         } else {
-            "Move Art board"
+            "Move Artboard"
         };
         if state.begin_held(editor, ToolId::Canvas, label) {
             state.board_move = Some(BoardMove {
@@ -218,7 +218,7 @@ fn begin_drag(
         }
     } else if hits.board_at(pos).is_none()
         && !hits.inside_a_board(pos)
-        && state.begin_held(editor, ToolId::Canvas, "Add Art board")
+        && state.begin_held(editor, ToolId::Canvas, "Add Artboard")
     {
         state.board_create = Some(BoardCreate {
             board: Id::new(),
@@ -455,7 +455,7 @@ mod tests {
         assert!(state.canvas_drag.is_none());
     }
 
-    /// The Canvas (500 wide at the origin) and an Art board 200 wide at x = 600.
+    /// The Canvas (500 wide at the origin) and an Artboard 200 wide at x = 600.
     fn with_art_board() -> (Editor, View, ToolState, Id) {
         let (mut editor, view, state) = (editor(), view(), ToolState::default());
         let board = Id::new();
@@ -480,7 +480,7 @@ mod tests {
             pointer_pos: Some(at(x, y)),
             ..input()
         };
-        // Inside the Art board: not selected.
+        // Inside the Artboard: not selected.
         canvas_tool(&mut editor, &view, &mut state, &click(700.0, 170.0));
         assert_eq!(editor.selected_board(), None);
         canvas_tool(&mut editor, &view, &mut state, &click(600.0, 170.0));
@@ -506,7 +506,7 @@ mod tests {
         assert_eq!((resized.width, resized.height), (250, 200));
         assert_eq!(resized.origin, [600.0, 100.0]);
         assert_eq!(editor.map().canvas().width, 500, "the Canvas is untouched");
-        assert_eq!(editor.undo_label(), Some("Resize Art board"));
+        assert_eq!(editor.undo_label(), Some("Resize Artboard"));
         assert!(!editor.gesture_open());
     }
 
@@ -525,7 +525,7 @@ mod tests {
         let moved = &editor.map().board(board).unwrap().canvas;
         assert_eq!(moved.origin, [620.0, 130.0]);
         assert_eq!((moved.width, moved.height), (200, 150), "size is kept");
-        assert_eq!(editor.undo_label(), Some("Move Art board"));
+        assert_eq!(editor.undo_label(), Some("Move Artboard"));
     }
 
     #[test]
@@ -544,7 +544,7 @@ mod tests {
         assert_eq!(board.canvas.origin, [600.0, 100.0]);
         assert_eq!((board.canvas.width, board.canvas.height), (200, 120));
         assert_eq!(editor.selected_board(), Some(board.id));
-        assert_eq!(editor.undo_label(), Some("Add Art board"));
+        assert_eq!(editor.undo_label(), Some("Add Artboard"));
         editor.undo();
         assert_eq!(editor.map().boards().len(), 1);
     }
@@ -573,7 +573,7 @@ mod tests {
         canvas_tool(&mut editor, &view, &mut state, &drag_to(800.0, 220.0));
         assert_eq!(
             state.canvas_hud(&editor).as_deref(),
-            Some("Art board 1 · 200 × 120")
+            Some("Artboard 1 · 200 × 120")
         );
     }
 }

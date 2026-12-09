@@ -31,19 +31,24 @@ pub(crate) fn button_label(tool: ToolId) -> String {
     format!("{} ({})", tool.label(), tool.shortcut_text())
 }
 
+/// Where the dock's centre sits: centred across `canvas`, on the zoom control's centre line, so
+/// the two controls line up although the dock is taller (issue 974).
+pub(crate) fn anchor(canvas: egui::Rect) -> egui::Pos2 {
+    egui::pos2(
+        canvas.center().x,
+        crate::canvas_controls::zoom_control_centre_y(canvas),
+    )
+}
+
 /// Draws the dock centred in `canvas`, with `active` shown pressed, and returns the tool the
 /// user clicks.
 pub(crate) fn show(ctx: &egui::Context, canvas: egui::Rect, active: ToolId) -> Option<ToolId> {
     let palette = theme::palette(ctx);
-    let anchor = egui::pos2(
-        canvas.center().x,
-        canvas.bottom() - theme::metrics::TOOL_DOCK_BOTTOM_OFFSET,
-    );
     let mut chosen = None;
     egui::Area::new(egui::Id::unique("tool_dock"))
         .order(egui::Order::Foreground)
-        .pivot(egui::Align2::CENTER_BOTTOM)
-        .fixed_pos(anchor)
+        .pivot(egui::Align2::CENTER_CENTER)
+        .fixed_pos(anchor(canvas))
         .show(ctx, |ui| {
             egui::Frame::NONE
                 .fill(palette.bg_panel)

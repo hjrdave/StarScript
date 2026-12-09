@@ -143,10 +143,11 @@ pub(crate) fn step_export(
     ))
 }
 
-/// The selection's box for the handles: only under the Select tool and outside node editing.
-/// The selection itself survives other tools; it just isn't painted.
+/// The selection's box for the handles: only under the Select tool (or the Land Brush's Select
+/// mode) and outside node editing. The selection itself survives other tools; it just isn't
+/// painted.
 fn handles_bounds(editor: &mut Editor) -> Option<Bounds> {
-    if editor.active_tool != tools::ToolId::Select || editor.node_edit().is_some() {
+    if !editor.selects() || editor.node_edit().is_some() {
         return None;
     }
     Bounds::of_selection(editor)
@@ -419,7 +420,7 @@ impl CanvasView {
             };
             handles::paint(&painter, &bounds, &view, rect.min, ppp, plain, select);
         }
-        // The Art board tool names the boards itself, in the colour of the selection.
+        // The Artboard tool names the boards itself, in the colour of the selection.
         if editor.active_tool != tools::ToolId::Canvas {
             paint_board_labels(
                 &painter,
@@ -1109,7 +1110,7 @@ mod tests {
         assert!(handles_bounds(&mut editor).is_some());
     }
 
-    /// A Canvas view and an Editor holding one square Landmass in node-edit mode with its
+    /// A Canvas view and an Editor holding one square Lake in node-edit mode with its
     /// first node selected.
     fn harness() -> Harness<'static, (CanvasView, Editor)> {
         let mut editor = Editor::new(Map::new(Canvas::new(
@@ -1120,7 +1121,7 @@ mod tests {
         let group = editor.new_empty_group().unwrap();
         let id = Id::new();
         editor
-            .run(Command::CreateLandmass {
+            .run(Command::CreateLake {
                 id,
                 parent: Some(group),
                 index: None,
@@ -1131,7 +1132,7 @@ mod tests {
                 fill: None,
             })
             .unwrap();
-        editor.enter_node_edit(id);
+        assert!(editor.enter_node_edit(id));
         editor.select_nodes(vec![NodeRef {
             part: 0,
             ring: 0,

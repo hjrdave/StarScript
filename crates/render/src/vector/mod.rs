@@ -24,9 +24,9 @@ pub enum Placement {
     /// A member of the Canvas, clipped at its edge.
     #[default]
     Canvas,
-    /// A member of the Art board at this place among the scene's Art boards
+    /// A member of the Artboard at this place among the scene's Artboards
     /// ([`CanvasScene::art_boards`](crate::CanvasScene::art_boards)), clipped at its edge. A
-    /// scene without that Art board (export) leaves the Object out.
+    /// scene without that Artboard (export) leaves the Object out.
     Board(usize),
     /// Off every board: drawn in full around them, and left out of export.
     OffCanvas,

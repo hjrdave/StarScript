@@ -1,4 +1,4 @@
-//! The maths behind the Art board tool: resizing a board by dragging a handle, with Shift
+//! The maths behind the Artboard tool: resizing a board by dragging a handle, with Shift
 //! keeping the aspect ratio and Alt resizing from the centre, moving it, and drawing a new
 //! one. Kept in Canvas units and free of any window so it can be tested headlessly.
 
@@ -194,6 +194,6 @@ mod tests {
     #[test]
     fn the_hud_names_the_canvas_and_its_size() {
         assert_eq!(hud_text("Canvas", 4096, 2560), "Canvas · 4096 × 2560");
-        assert_eq!(hud_text("Art board 2", 10, 20), "Art board 2 · 10 × 20");
+        assert_eq!(hud_text("Artboard 2", 10, 20), "Artboard 2 · 10 × 20");
     }
 }

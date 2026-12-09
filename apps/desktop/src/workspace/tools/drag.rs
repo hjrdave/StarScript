@@ -2,7 +2,7 @@
 
 use starscript_core::{Affine, Command, Id, Label, LabelStyles, Node, Stamp};
 
-use super::{ToolId, ToolState};
+use super::ToolState;
 use crate::editor::Editor;
 use crate::handles::{self, Bounds, Grip};
 
@@ -58,6 +58,9 @@ pub(super) fn start_drag(
         };
         along
     };
+    // The gesture belongs to the tool that started it: the Select tool, or the Land Brush's
+    // Select mode.
+    let tool = editor.active_tool;
     let moving: Vec<Id> = editor.selection().iter().copied().chain(along).collect();
     let outlines: Vec<Id> = moving
         .iter()
@@ -98,7 +101,7 @@ pub(super) fn start_drag(
         if sources.is_empty() {
             return;
         }
-        if !state.begin_held(editor, ToolId::Select, "Duplicate Objects") {
+        if !state.begin_held(editor, tool, "Duplicate Objects") {
             return;
         }
         let (command, new_ids) = editor.duplicate_command(&sources, [0.0, 0.0]);
@@ -115,7 +118,7 @@ pub(super) fn start_drag(
             Some(Grip::Rotate) => "Rotate",
             Some(Grip::Arch) => "Change Label Arch",
         };
-        if !state.begin_held(editor, ToolId::Select, label) {
+        if !state.begin_held(editor, tool, label) {
             return;
         }
     }

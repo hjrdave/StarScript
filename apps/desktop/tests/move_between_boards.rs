@@ -24,8 +24,8 @@ fn square(min: f64, size: f64) -> Vec<[f64; 2]> {
     ]
 }
 
-/// A 1000 square Canvas with a 400 square island on it, and an Art board of the same size
-/// 200 units to its right. Returns the Map, the island and the Art board.
+/// A 1000 square Canvas with a 400 square island on it, and an Artboard of the same size
+/// 200 units to its right. Returns the Map, the island and the Artboard.
 fn map() -> (Map, Id, Id) {
     let mut map = Map::new(Canvas::new(
         1000,

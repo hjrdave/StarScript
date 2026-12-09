@@ -1,4 +1,4 @@
-//! The Art boards panel's settings for the selected row, the Canvas or an Art board: its name,
+//! The Artboards panel's settings for the selected row, the Canvas or an Artboard: its name,
 //! size, place and background, and making it the Canvas, duplicating, deleting or moving it.
 
 use eframe::egui;
@@ -16,7 +16,7 @@ use crate::theme;
 /// What a board's buttons ask the window for, which owns the dialogs.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum BoardRequest {
-    /// Delete the Art board, after asking.
+    /// Delete the Artboard, after asking.
     Delete(Id),
     /// Add a copy of the board.
     Duplicate(Id),
@@ -28,7 +28,7 @@ impl PropertiesPanel {
         std::mem::take(&mut self.board_requests)
     }
 
-    /// The Art boards section: the list of boards, then the settings of the selected row (the
+    /// The Artboards section: the list of boards, then the settings of the selected row (the
     /// Canvas when no board is selected). Every edit is one Undo step and none moves an Object.
     pub(crate) fn boards_panel(
         &mut self,
@@ -147,7 +147,7 @@ impl PropertiesPanel {
         });
     }
 
-    /// The board's name; empty goes back to the default "Art board N". Committed when the
+    /// The board's name; empty goes back to the default "Artboard N". Committed when the
     /// field loses focus. The Canvas's name is shown but can't be edited.
     fn board_name(
         &mut self,
