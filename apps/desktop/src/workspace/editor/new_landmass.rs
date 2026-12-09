@@ -10,8 +10,8 @@ use super::Editor;
 #[derive(Clone, Debug, PartialEq)]
 pub struct NewLandmass {
     /// A fresh id never on the Map: the Properties panel's draft target, so its edits come
-    /// back here instead of to the Map.
-    pub id: Id,
+    /// back here instead of to the Map. Private, so it is never swapped for an id on the Map.
+    id: Id,
     /// The fill colour.
     pub fill: Option<Color>,
     /// How the fill is drawn.
@@ -35,6 +35,11 @@ impl Default for NewLandmass {
 }
 
 impl NewLandmass {
+    /// The draft's id, never on the Map: aim a Command at it to change the draft.
+    pub fn id(&self) -> Id {
+        self.id
+    }
+
     /// Whether `command` is a change this draft takes: SetFill, SetFillStyle, SetRoughness or
     /// SetShore aimed at the draft's id alone.
     fn takes(&self, command: &Command) -> bool {

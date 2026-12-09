@@ -1534,7 +1534,7 @@ mod tests {
         );
         let steps_before = editor.undo_label().map(str::to_owned);
         let revision = editor.map().revision();
-        let draft = editor.new_landmass().id;
+        let draft = editor.new_landmass().id();
         let rough = Roughness::new(7.0, 30.0, 3);
         let set = |id| Command::SetRoughness {
             ids: vec![id],

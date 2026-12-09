@@ -1978,7 +1978,7 @@ fn a_fresh_new_landmass_follows_every_map_default() {
     assert_eq!(draft.fill_style, None);
     assert_eq!(draft.roughness, None);
     assert_eq!(draft.shore, None);
-    assert!(editor.map.node(draft.id).is_none());
+    assert!(editor.map.node(draft.id()).is_none());
 }
 
 #[test]
@@ -1988,7 +1988,7 @@ fn new_landmass_edits_change_the_draft_and_not_the_map() {
     let id = editor.new_empty_group().unwrap();
     let label = editor.undo_label().map(str::to_owned);
     let revision = editor.map.revision();
-    let draft = editor.new_landmass().id;
+    let draft = editor.new_landmass().id();
     let fill = Color::rgb(1, 2, 3);
     let roughness = Roughness::default();
     let shore = ShoreStyle::landmass_waves();

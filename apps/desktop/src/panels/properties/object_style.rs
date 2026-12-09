@@ -53,7 +53,7 @@ impl FillTarget {
 /// Map: what the Land Brush shows while no Landmass is selected.
 pub(super) fn draft(editor: &Editor, id: Id) -> Option<&NewLandmass> {
     let draft = editor.new_landmass();
-    (draft.id == id).then_some(draft)
+    (draft.id() == id).then_some(draft)
 }
 
 /// How a group of settings is framed: as a section of its own, or on a tab of the Landmass
@@ -355,7 +355,8 @@ impl PropertiesPanel {
                 };
                 let row = RoughnessRow {
                     group,
-                    base_id: egui::Id::unique("object roughness base"),
+                    // Each Landmass, Lake and the "new Landmass" draft remembers its own preset.
+                    base_id: egui::Id::unique(("object roughness base", &ids)),
                     customise: object_roughness_customise(),
                     apply: &apply,
                 };

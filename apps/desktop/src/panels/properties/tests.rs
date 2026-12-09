@@ -212,7 +212,7 @@ fn re_rolling_overrides_the_roughness_with_another_seed() {
 }
 
 #[test]
-fn a_landmass_s_shape_tab_has_the_roughness_presets_and_a_pick_is_its_own() {
+fn a_landmass_s_shore_tab_has_the_roughness_presets_and_a_pick_is_its_own() {
     let (mut fixture, _, island) = fixture();
     fixture.editor.select(vec![island]);
     let mut harness = closed_harness(fixture);
@@ -245,6 +245,59 @@ fn a_landmass_s_shape_tab_has_the_roughness_presets_and_a_pick_is_its_own() {
         panic!("an Object")
     };
     assert_eq!(object.kind.roughness(), None);
+}
+
+#[test]
+fn each_landmass_remembers_the_roughness_preset_its_own_values_came_from() {
+    let (mut fixture, group, island) = fixture();
+    let other = Id::new();
+    for command in [
+        Command::CreateLandmass {
+            id: other,
+            parent: Some(group),
+            index: None,
+            geometry: square(50.0, 20.0),
+            fill: None,
+        },
+        // Near Smooth, but no preset matches it.
+        Command::SetRoughness {
+            ids: vec![other],
+            roughness: Some(Roughness::new(1.0, 32.0, 1)),
+        },
+    ] {
+        assert!(fixture.editor.run(command).is_ok());
+    }
+    fixture.editor.select(vec![island]);
+    let mut harness = harness(fixture);
+    open_tab(&mut harness, "Shore");
+    pick_preset(&mut harness, "Rugged");
+    // Then its Amount is tweaked, so no preset matches it either.
+    let tweaked = Command::SetRoughness {
+        ids: vec![island],
+        roughness: Some(Roughness::new(13.0, 18.0, 1)),
+    };
+    assert!(harness.state_mut().editor.run(tweaked).is_ok());
+    harness.run();
+    harness.get_by_label("Customise Rugged");
+
+    harness.state_mut().editor.select(vec![other]);
+    harness.run();
+    // The other Landmass's values came from Smooth, not the preset picked on the first.
+    assert!(preset_picked(&harness, "Smooth"));
+    assert!(!preset_picked(&harness, "Rugged"));
+    harness.get_by_label("Customise Smooth");
+    assert!(harness.query_by_label("Customise Rugged").is_none());
+    click(&mut harness, "Reset Smooth");
+    let Some(Node::Object(object)) = harness.state().editor.map().node(other) else {
+        panic!("an Object")
+    };
+    let own = object.kind.roughness().expect("an override");
+    assert_eq!((own.amount, own.scale), (0.0, 32.0));
+
+    // The first still came from Rugged.
+    harness.state_mut().editor.select(vec![island]);
+    harness.run();
+    harness.get_by_label("Customise Rugged");
 }
 
 fn fill_style_of(editor: &Editor, id: Id) -> starscript_core::FillStyle {
@@ -690,7 +743,7 @@ fn is_on(harness: &Harness<'static, Fixture>, group: &str) -> bool {
 }
 
 #[test]
-fn the_shore_preset_picker_shows_custom_when_no_preset_matches() {
+fn the_shore_preset_picker_rings_no_preset_when_none_matches() {
     let (mut fixture, _, island) = fixture();
     let mut custom = starscript_core::ShoreStyle::landmass_waves();
     custom.outline.width = 7.0;
@@ -1215,7 +1268,7 @@ fn the_land_brush_edits_the_landmass_it_paints_into() {
 }
 
 #[test]
-fn the_land_brush_shape_tab_has_roughness_but_not_the_selection_s_actions() {
+fn the_land_brush_shore_tab_has_roughness_but_not_the_selection_s_actions() {
     let (mut fixture, _, island) = fixture();
     fixture.editor.select(vec![island]);
     fixture.editor.active_tool = ToolId::LandBrush;
@@ -1669,24 +1722,6 @@ fn the_chosen_tab_is_kept_when_another_landmass_or_lake_is_selected() {
 }
 
 #[test]
-fn a_lake_has_the_same_tabs_and_its_shape_tab_has_no_combine() {
-    let (mut fixture, group, _) = fixture();
-    let lake = add_lake(&mut fixture, group);
-    fixture.editor.select(vec![lake]);
-    let mut harness = harness(fixture);
-    assert!(harness.query_by_label("Lock Lake").is_some());
-    harness.get_by_label("Outline width");
-    open_tab(&mut harness, "Shore");
-    for label in ["Roughness", "Amount"] {
-        harness.get_by_label(label);
-    }
-    assert_no_board_row(&harness);
-    for label in ["Combine", "Union", "Subtract", "Split Apart"] {
-        assert!(harness.query_by_label(label).is_none(), "{label}");
-    }
-}
-
-#[test]
 fn a_multi_selection_and_a_river_have_no_tabs() {
     let (mut fixture, group, island) = fixture();
     let lake = add_lake(&mut fixture, group);
@@ -1770,14 +1805,19 @@ fn a_lake_s_shore_tab_has_roughness_and_no_combine() {
     let lake = add_lake(&mut fixture, group);
     fixture.editor.select(vec![lake]);
     let mut harness = harness(fixture);
+    assert!(harness.query_by_label("Lock Lake").is_some());
     for tab in ["Fill", "Shore"] {
         assert!(has_button(&harness, tab), "{tab}");
     }
+    harness.get_by_label("Outline width");
     open_tab(&mut harness, "Shore");
-    harness.get_by_label("Roughness");
-    harness.get_by_label("Shore style");
-    assert!(harness.query_by_label("Combine").is_none());
-    assert!(harness.query_by_label("Union").is_none());
+    for label in ["Roughness", "Amount", "Shore style"] {
+        harness.get_by_label(label);
+    }
+    assert_no_board_row(&harness);
+    for label in ["Combine", "Union", "Subtract", "Split Apart"] {
+        assert!(harness.query_by_label(label).is_none(), "{label}");
+    }
 }
 
 #[test]

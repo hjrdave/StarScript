@@ -347,7 +347,7 @@ impl PropertiesPanel {
     fn land_brush_land(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
         let id = editor
             .land_brush_target()
-            .unwrap_or(editor.new_landmass().id);
+            .unwrap_or(editor.new_landmass().id());
         self.object_tabs(ui, editor, id, true);
     }
 
@@ -414,7 +414,7 @@ impl PropertiesPanel {
             provenance,
         );
         if response.edit.reset {
-            if editor.new_landmass().id == id {
+            if editor.new_landmass().id() == id {
                 editor.new_landmass_mut().fill = None;
             }
             return;
