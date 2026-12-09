@@ -222,7 +222,7 @@ impl Preview {
                 .map(|[x, y]| egui::epaint::Vertex {
                     pos: origin + Vec2::new(x * scale, y * scale),
                     uv: egui::epaint::WHITE_UV,
-                    color: color,
+                    color,
                 })
                 .collect();
             painter.add(egui::Shape::mesh(mesh));

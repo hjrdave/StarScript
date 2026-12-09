@@ -27,15 +27,7 @@ pub fn swatch(
     optional: bool,
     provenance: Provenance,
 ) -> SwatchResponse {
-    swatch_row(
-        ui,
-        label,
-        label,
-        Column::Label,
-        color,
-        optional,
-        provenance,
-    )
+    swatch_row(ui, label, label, Column::Label, color, optional, provenance)
 }
 
 /// [`swatch`] whose label column shows `shown` ("Color") while `label` ("Water color") stays
@@ -48,15 +40,7 @@ pub fn swatch_shown_as(
     optional: bool,
     provenance: Provenance,
 ) -> SwatchResponse {
-    swatch_row(
-        ui,
-        label,
-        shown,
-        Column::Label,
-        color,
-        optional,
-        provenance,
-    )
+    swatch_row(ui, label, shown, Column::Label, color, optional, provenance)
 }
 
 /// [`swatch`] with no label column, for a field whose name sits above it (or in a half-width
@@ -82,15 +66,7 @@ pub fn swatch_named(
     optional: bool,
     provenance: Provenance,
 ) -> SwatchResponse {
-    swatch_row(
-        ui,
-        label,
-        name,
-        Column::Inside,
-        color,
-        optional,
-        provenance,
-    )
+    swatch_row(ui, label, name, Column::Inside, color, optional, provenance)
 }
 
 /// [`swatch_field`] for a color whose opacity has a field of its own beside it: the box shows

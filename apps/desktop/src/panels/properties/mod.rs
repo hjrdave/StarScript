@@ -399,14 +399,8 @@ impl PropertiesPanel {
         provenance: Provenance,
     ) {
         let mut color = Some(fill);
-        let response = prop_widgets::swatch_shown_as(
-            ui,
-            "Fill color",
-            "Color",
-            &mut color,
-            false,
-            provenance,
-        );
+        let response =
+            prop_widgets::swatch_shown_as(ui, "Fill color", "Color", &mut color, false, provenance);
         if response.edit.reset {
             if editor.new_landmass().id() == id {
                 editor.new_landmass_mut().fill = None;

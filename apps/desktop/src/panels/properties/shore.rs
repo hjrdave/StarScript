@@ -116,7 +116,7 @@ fn alpha(value: f64) -> u8 {
 }
 
 /// A color in a Shore style: its accessible name and how it is read and written.
-struct Color {
+struct ColorField {
     label: &'static str,
     get: fn(&ShoreStyle) -> Color,
     set: fn(&mut ShoreStyle, Color),
@@ -127,7 +127,7 @@ struct Color {
 struct Group {
     name: &'static str,
     rows: Vec<(Number, Option<Number>)>,
-    color: Color,
+    color: ColorField,
     opacity: Number,
     /// What the first number becomes when the group is turned on with nothing better to take
     /// it from.
@@ -166,7 +166,7 @@ fn outline() -> Group {
             ),
             None,
         )],
-        color: Color {
+        color: ColorField {
             label: "Outline color",
             get: |s| s.outline.color,
             set: |s, c| s.outline.color = c,
@@ -224,7 +224,7 @@ fn ripples() -> Group {
                 }),
             ),
         ],
-        color: Color {
+        color: ColorField {
             label: "Ripple line color",
             get: |s| s.ripples.color,
             set: |s, c| s.ripples.color = c,
@@ -270,7 +270,7 @@ fn inner_shade() -> Group {
                 None,
             ),
         ],
-        color: Color {
+        color: ColorField {
             label: "Shade color",
             get: |s| s.shading.color,
             set: |s, c| s.shading.color = c,
@@ -304,7 +304,7 @@ fn outer_glow() -> Group {
                 |s, v| s.glow.falloff = v,
             )),
         )],
-        color: Color {
+        color: ColorField {
             label: "Glow color",
             get: |s| s.glow.color,
             set: |s, c| s.glow.color = c,
@@ -398,7 +398,7 @@ fn water_lines() -> Group {
                 None,
             ),
         ],
-        color: Color {
+        color: ColorField {
             label: "Water line color",
             get: |s| s.lines.color,
             set: |s, c| s.lines.color = c,
@@ -451,7 +451,7 @@ fn wave_marks() -> Group {
                 None,
             ),
         ],
-        color: Color {
+        color: ColorField {
             label: "Wave mark color",
             get: |s| s.waves.color,
             set: |s, c| s.waves.color = c,

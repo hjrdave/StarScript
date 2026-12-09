@@ -102,8 +102,7 @@ impl PropertiesPanel {
         canvas: &starscript_core::Canvas,
     ) {
         let mut color = Some(canvas.background.water);
-        let response =
-            prop_widgets::swatch(ui, "Background", &mut color, false, Provenance::Plain);
+        let response = prop_widgets::swatch(ui, "Background", &mut color, false, Provenance::Plain);
         let mut next = canvas.background.clone();
         next.water = color.unwrap_or(next.water);
         let command = background_command(editor, id, next);

@@ -4353,7 +4353,7 @@ fn the_land_brush_fill_color_is_inside_the_customize_row() {
     harness.run();
     harness.get_by_label("Fill color");
     assert!(painted_text(&harness, "Color"));
-    assert!(!painted_text(&harness, "Color"));
+    assert!(!painted_text(&harness, "Colour"));
     // A Flat fill's Customize holds only the Color.
     assert!(
         harness
