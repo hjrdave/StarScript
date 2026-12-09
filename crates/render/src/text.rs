@@ -558,6 +558,7 @@ impl LabelLayout {
             effect: false,
             object: None,
             placement: crate::vector::Placement::Canvas,
+            offset: [0.0, 0.0],
         }
     }
 }

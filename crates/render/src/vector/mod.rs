@@ -142,12 +142,17 @@ pub struct VectorGroup {
     pub shapes: Vec<VectorShape>,
     /// A Shore effect (ripples or inner shading), which a frame drawn mid-gesture skips.
     pub effect: bool,
-    /// The Object the group draws, whose tessellation is cached as a whole. Groups of no
-    /// Object (Clip masks, the backdrop) are tessellated afresh every time.
+    /// The Object the group draws, whose tessellation is cached as a whole. A Clip mask's
+    /// groups name the Landmass or Lake whose outline they fill. Groups of no Object (the
+    /// backdrop) are tessellated afresh every time.
     pub object: Option<ObjectRef>,
     /// Which board's edge clips the group, or none: an Object off the boards shows in full
     /// around them, and is left out of export.
     pub placement: Placement,
+    /// How far the group's meshes are moved, in Canvas units, when they are drawn. Its paths
+    /// stay where they were tessellated, so a moved Object keeps its cached meshes. Zero
+    /// unless the group is drawn away from its paths.
+    pub offset: [f32; 2],
 }
 
 /// An Object at the version its groups were built from.
@@ -169,6 +174,7 @@ impl VectorGroup {
             effect: false,
             object: None,
             placement: Placement::Canvas,
+            offset: [0.0, 0.0],
         }
     }
 
@@ -192,8 +198,15 @@ impl VectorGroup {
         self
     }
 
+    /// Draws the group's meshes moved by `offset`, in Canvas units.
+    pub fn with_offset(mut self, offset: [f32; 2]) -> Self {
+        self.offset = offset;
+        self
+    }
+
     /// Whether the two groups give the same mesh: the same shapes, painted alike, though their
-    /// strokes may be drawn at different widths within one range (ADR 0021).
+    /// strokes may be drawn at different widths within one range (ADR 0021). The offset is
+    /// not part of the mesh: it moves the mesh when it is drawn.
     pub(crate) fn meshes_like(&self, other: &Self) -> bool {
         self.effect == other.effect
             && self.shapes.len() == other.shapes.len()
@@ -305,6 +318,19 @@ mod tests {
         assert!(!group(2.0).meshes_like(&group(2.5)), "another range");
         assert!(!group(3.0).meshes_like(&group(3.0).with_effect()));
         assert_eq!(group(3.0).stroke_widths().collect::<Vec<_>>(), [3.0]);
+    }
+
+    #[test]
+    fn groups_moved_apart_mesh_alike_but_differ() {
+        let group = VectorGroup {
+            shapes: vec![shape(0.0)],
+            ..VectorGroup::default()
+        };
+        let moved = group.clone().with_offset([3.0, -4.0]);
+        assert!(group.meshes_like(&moved));
+        assert!(moved.meshes_like(&group));
+        assert_ne!(group, moved, "the offset still counts as a group");
+        assert_eq!(group.offset, [0.0, 0.0]);
     }
 
     #[test]

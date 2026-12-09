@@ -443,6 +443,45 @@ pub(super) struct GroupMesh {
     pub(super) bounds: [f32; 4],
 }
 
+impl GroupMesh {
+    /// The mesh moved by `offset`: every vertex (a stroke vertex's point on its path) and the
+    /// bounds. Its triangles, widths and normals stay as they are.
+    pub(super) fn translated(&self, offset: [f32; 2]) -> Self {
+        let [dx, dy] = offset;
+        let [min_x, min_y, max_x, max_y] = self.bounds;
+        Self {
+            vertices: self
+                .vertices
+                .iter()
+                .map(|vertex| {
+                    let mut vertex = *vertex;
+                    vertex.position = [vertex.position[0] + dx, vertex.position[1] + dy];
+                    vertex
+                })
+                .collect(),
+            indices: self.indices.clone(),
+            shapes: self.shapes.clone(),
+            widths: self.widths.clone(),
+            once: self.once,
+            effect: self.effect,
+            bounds: if self.vertices.is_empty() {
+                self.bounds
+            } else {
+                [min_x + dx, min_y + dy, max_x + dx, max_y + dy]
+            },
+        }
+    }
+}
+
+/// `mesh` as `group` draws it: moved by the group's offset, or itself when there is none.
+fn placed(group: &VectorGroup, mesh: Arc<GroupMesh>) -> Arc<GroupMesh> {
+    if group.offset == [0.0, 0.0] {
+        mesh
+    } else {
+        Arc::new(mesh.translated(group.offset))
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Tessellators {
     fill: FillTessellator,
@@ -737,7 +776,8 @@ pub(super) fn split(built: Built, max_bytes: u64) -> Vec<Built> {
 
 type ObjectMeshes = std::vec::IntoIter<Arc<GroupMesh>>;
 
-/// The mesh of each group, `None` for the groups of an Object left out of the frame.
+/// The mesh of each group, `None` for the groups of an Object left out of the frame. The cache
+/// keeps each mesh where its paths are; a group with an offset gets a moved copy.
 pub(super) fn resolve(
     groups: &[VectorGroup],
     cache: &TessellationCache,
@@ -782,12 +822,13 @@ pub(super) fn resolve(
         .iter()
         .map(|group| {
             let Some(object) = group.object else {
-                return Some(Arc::new(mesh_group(group, tessellators)));
+                return Some(placed(group, Arc::new(mesh_group(group, tessellators))));
             };
             found
                 .get_mut(&object.id)
                 .and_then(Option::as_mut)
                 .and_then(Iterator::next)
+                .map(|mesh| placed(group, mesh))
         })
         .collect();
     if !building {
@@ -964,6 +1005,7 @@ mod tests {
             effect: false,
             object: Some(object),
             placement: crate::vector::Placement::Canvas,
+            offset: [0.0, 0.0],
         }
     }
 
@@ -1394,6 +1436,7 @@ mod tests {
             effect: true,
             object: None,
             placement: crate::vector::Placement::Canvas,
+            offset: [0.0, 0.0],
         }
     }
 
@@ -1642,6 +1685,75 @@ mod tests {
         );
     }
 
+    fn resolved(groups: &[VectorGroup], cache: &TessellationCache) -> Vec<Arc<GroupMesh>> {
+        resolve(groups, cache, &mut Tessellators::default())
+            .into_iter()
+            .map(|mesh| mesh.expect("resolved"))
+            .collect()
+    }
+
+    #[test]
+    fn a_moved_group_draws_its_cached_mesh_moved() {
+        let id = Id::new();
+        let cache = TessellationCache::new();
+        let before = landmass(id, 1, 0.0, 2.0);
+        let drawn = resolved(&before, &cache);
+        let stored = kept(&cache, &before);
+        let d = [7.5, -3.25];
+        // A moved Object gets a new version, but its paths stay where they were.
+        let after: Vec<VectorGroup> = landmass(id, 2, 0.0, 2.0)
+            .into_iter()
+            .map(|group| group.with_offset(d))
+            .collect();
+        let moved = resolved(&after, &cache);
+        let new = kept(&cache, &after);
+        assert!(
+            stored.iter().zip(&new).all(|(a, b)| Arc::ptr_eq(a, b)),
+            "the cache keeps the meshes where the paths are, so nothing is tessellated"
+        );
+        for (old, moved) in drawn.iter().zip(&moved) {
+            assert_eq!(moved.indices, old.indices);
+            assert_eq!(moved.widths, old.widths);
+            assert_eq!(moved.vertices.len(), old.vertices.len());
+            for (a, b) in old.vertices.iter().zip(&moved.vertices) {
+                assert_eq!(b.position, [a.position[0] + d[0], a.position[1] + d[1]]);
+                assert_eq!(b.is_stroke(), a.is_stroke());
+                assert_eq!(b.width_slot(), a.width_slot());
+                let [ax, ay] = a.drawn_position(&old.widths);
+                let [bx, by] = b.drawn_position(&moved.widths);
+                assert!((bx - ax - d[0]).abs() < 1e-4 && (by - ay - d[1]).abs() < 1e-4);
+            }
+            let [x0, y0, x1, y1] = old.bounds;
+            assert_eq!(moved.bounds, [x0 + d[0], y0 + d[1], x1 + d[0], y1 + d[1]]);
+        }
+        assert!(
+            moved[1].vertices.iter().all(Vertex::is_stroke),
+            "the outline's stroke moved too"
+        );
+    }
+
+    #[test]
+    fn a_group_with_no_offset_draws_the_cached_mesh_itself() {
+        let id = Id::new();
+        let cache = TessellationCache::new();
+        let groups = landmass(id, 1, 0.0, 2.0);
+        resolved(&groups, &cache);
+        let stored = kept(&cache, &groups);
+        let drawn = resolved(&groups, &cache);
+        assert!(stored.iter().zip(&drawn).all(|(a, b)| Arc::ptr_eq(a, b)));
+    }
+
+    #[test]
+    fn a_group_of_no_object_is_moved_by_its_offset() {
+        let cache = TessellationCache::new();
+        let still = fill(0.0, None);
+        let moved = still.clone().with_offset([2.0, 5.0]);
+        let meshes = resolved(&[still, moved], &cache);
+        for (a, b) in meshes[0].vertices.iter().zip(&meshes[1].vertices) {
+            assert_eq!(b.position, [a.position[0] + 2.0, a.position[1] + 5.0]);
+        }
+    }
+
     #[test]
     fn a_background_rebuild_also_keeps_unchanged_meshes() {
         let id = Id::new();
@@ -1709,6 +1821,7 @@ mod tests {
                 effect: false,
                 object: None,
                 placement: crate::vector::Placement::Canvas,
+                offset: [0.0, 0.0],
             };
             let mesh = mesh_group(&group, &mut Tessellators::default());
             assert_eq!(mesh.widths, [width]);

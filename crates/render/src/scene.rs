@@ -9,7 +9,7 @@ use std::sync::Arc;
 use lyon::math::point;
 use lyon::path::Path;
 use starscript_core::{
-    ContentHash, Id, Landmass, Map, Membership, MultiPolygon, Node, ObjectKind, Polygon,
+    ContentHash, FillStyle, Id, Landmass, Map, Membership, MultiPolygon, Node, ObjectKind, Polygon,
     ResolvedLabel, RoughnessCache, ShoreStyle, Stamp, falloff_strength, land,
 };
 
@@ -65,6 +65,65 @@ pub struct MapScene {
     /// The Labels the build in progress has drawn, to forget the layouts of the rest.
     seen: HashSet<Id>,
     /// Counts builds, to tell the entries of `stamps` the last build used from the rest.
+    build: u64,
+    /// Set while a gesture is live: a Landmass or Lake that has only moved since it was drawn
+    /// draws its last groups moved (see [`MapScene::set_live`]).
+    live: bool,
+    /// What each Landmass and Lake last drew in each stretch, so a live gesture that only
+    /// moves it can draw it moved.
+    drawn: HashMap<(Id, Stretch), Drawn>,
+    /// The Objects drawn moved while a gesture was live, to draw anew once it ends.
+    offset_ids: HashSet<Id>,
+}
+
+/// One of the stretches of groups an Object draws (see [`ObjectGroups`]).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Stretch {
+    Ripples,
+    Own,
+}
+
+/// What decides how a Landmass or Lake draws, apart from where its outline is.
+#[derive(PartialEq, Debug)]
+struct Look {
+    lake: bool,
+    fill: Option<Color>,
+    opacity: f32,
+    style: FillStyle,
+    shore: Option<ShoreStyle>,
+    rounded: bool,
+}
+
+impl Look {
+    /// How `id` draws at `opacity`, if it is a Landmass or Lake.
+    fn of(map: &Map, id: Id, opacity: f32) -> Option<Self> {
+        let Some(Node::Object(object)) = map.node(id) else {
+            return None;
+        };
+        let lake = match object.kind {
+            ObjectKind::Landmass(_) => false,
+            ObjectKind::Lake(_) => true,
+            _ => return None,
+        };
+        Some(Self {
+            lake,
+            fill: object.kind.fill(),
+            opacity,
+            style: map.fill_style(id),
+            shore: map.shore(id).cloned(),
+            rounded: rounded(map, id),
+        })
+    }
+}
+
+/// The groups a Landmass or Lake drew in one stretch, as they were emitted, and what they were
+/// drawn from.
+struct Drawn {
+    /// The roughened outline they were drawn around.
+    outline: Arc<MultiPolygon>,
+    look: Look,
+    groups: Vec<VectorGroup>,
+    /// The build that last used them.
     build: u64,
 }
 
@@ -125,7 +184,7 @@ struct ScopeKey {
     /// The Landmasses whose land it shows.
     targets: Vec<Id>,
     /// A Lake's scope, which leaves out the Landmasses' Coastlines instead of the water over
-    /// them (see [`lake_scope`]).
+    /// them (see [`MapScene::lake_scope`]).
     lake: bool,
 }
 
@@ -141,21 +200,6 @@ impl ScopeKey {
             (_, false) => targets,
         };
         Some(Self { targets, lake })
-    }
-
-    /// The scope, starting at group `start`.
-    fn scope(
-        &self,
-        map: &Map,
-        roughness: &mut RoughnessCache,
-        order: &[Id],
-        start: usize,
-    ) -> ClipScope {
-        if self.lake {
-            lake_scope(map, roughness, &self.targets, start)
-        } else {
-            clip_scope(map, roughness, &self.targets, order, start)
-        }
     }
 }
 
@@ -244,6 +288,9 @@ impl MapScene {
             runs: HashMap::new(),
             scopes: Vec::new(),
             build: 0,
+            live: false,
+            drawn: HashMap::new(),
+            offset_ids: HashSet::new(),
         }
     }
 
@@ -253,7 +300,18 @@ impl MapScene {
         self.rings.clear();
         self.stamps.clear();
         self.outline_paths.clear();
+        self.drawn.clear();
+        self.offset_ids.clear();
         self.built = None;
+    }
+
+    /// Says whether a gesture, such as a drag, is live. While it is, a Landmass or Lake whose
+    /// outline has only moved since it was drawn, and nothing else about it changed, draws its
+    /// last groups moved instead of building its paths, rings and water lines again. The next
+    /// [`MapScene::content`] after it ends draws them anew where they are, as a build that was
+    /// never live would. Off by default; [`MapScene::complete_content`] ignores it.
+    pub fn set_live(&mut self, live: bool) {
+        self.live = live;
     }
 
     /// Computes the rings ripples and shading follow on a thread of their own from now on, so a
@@ -273,11 +331,14 @@ impl MapScene {
     }
 
     /// Like [`MapScene::content`], but always rebuilt, from roughened outlines only and with
-    /// every ring computed for the outline it is drawn around, as export needs.
+    /// every ring computed for the outline it is drawn around, as export needs. Never live: an
+    /// Object a live gesture moved is drawn anew where it is.
     pub fn complete_content(&mut self, map: &Map, roughness: &mut RoughnessCache) -> Content {
         self.built = None;
         self.complete = true;
+        let live = std::mem::replace(&mut self.live, false);
         let content = self.content(map, roughness);
+        self.live = live;
         self.complete = false;
         content
     }
@@ -316,7 +377,10 @@ impl MapScene {
         }
         let rings = self.rings.generation();
         let outlines = roughness.generation();
+        // Objects drawn moved while a gesture was live are drawn anew once it ends.
+        let settle = !self.live && !self.offset_ids.is_empty();
         if let Some(built) = &self.built
+            && !settle
             && built.revision == map.revision()
             && built.rings == rings
             && built.outlines == outlines
@@ -365,6 +429,7 @@ impl MapScene {
         let mut lands: Vec<Id> = Vec::new();
         let order = map.draw_order();
         self.build += 1;
+        self.offset_ids.clear();
         // What the Groups above an Object decide, worked out once per Group and not per Object.
         let mut above: HashMap<Option<Id>, (Vec<Id>, f32)> = HashMap::new();
         let mut placements: Vec<(Membership, Placement)> = Vec::new();
@@ -399,7 +464,7 @@ impl MapScene {
             if key != open {
                 open = key;
                 if let Some(open) = &open {
-                    clips.push(open.scope(map, roughness, &order, groups.len()));
+                    clips.push(self.scope(open, map, roughness, &order, groups.len()));
                     scopes.push(ScopeInfo {
                         key: open.clone(),
                         ords: emitted..emitted,
@@ -479,15 +544,7 @@ impl MapScene {
         if let Some((last, at)) = latest {
             ends.insert(last, at);
         }
-        let seen = &self.seen;
-        self.layouts.retain(|id, _| seen.contains(id));
-        if self.stamps.len() > stamps.len() {
-            let build = self.build;
-            self.stamps.retain(|_, cached| cached.build == build);
-        }
-        let build = self.build;
-        self.outline_paths.retain(|_, paths| paths.build == build);
-        self.rings.end_build();
+        self.forget_unused(stamps.len());
         self.slot_ids = slot_ids;
         self.slots = None;
         self.objects = objects;
@@ -502,6 +559,19 @@ impl MapScene {
             content: content.clone(),
         });
         content
+    }
+
+    /// Ends a full build that placed `stamps` Stamps: forgets what it did not draw.
+    fn forget_unused(&mut self, stamps: usize) {
+        let seen = &self.seen;
+        self.layouts.retain(|id, _| seen.contains(id));
+        let build = self.build;
+        if self.stamps.len() > stamps {
+            self.stamps.retain(|_, cached| cached.build == build);
+        }
+        self.outline_paths.retain(|_, paths| paths.build == build);
+        self.drawn.retain(|_, drawn| drawn.build == build);
+        self.rings.end_build();
     }
 
     /// `previous`, built when the Map was at revision `since`, brought up to date by redrawing
@@ -532,6 +602,15 @@ impl MapScene {
                 _ => return None,
             }
         }
+        // Masks drawn moved while a gesture was live are drawn anew with the rest.
+        let settling = !self.live && !self.offset_ids.is_empty();
+        if !self.live {
+            for id in std::mem::take(&mut self.offset_ids) {
+                if !dirty.contains(&id) && self.objects.contains_key(&id) {
+                    dirty.push(id);
+                }
+            }
+        }
         if changes.defaults {
             // Roughness, Shore and Label styles reach every Object that draws groups, and
             // no Stamp.
@@ -541,16 +620,9 @@ impl MapScene {
         if landed {
             self.pick_up_landed(map, roughness, &mut dirty)?;
         }
-        // Clip scopes hold copies of the outlines of Landmasses and water, and their
-        // Coastlines, so a change to any of those builds them again.
-        if clipped
-            && dirty.iter().any(|&id| {
-                matches!(map.node(id), Some(Node::Object(o))
-                    if matches!(o.kind, ObjectKind::Landmass(_)) || o.kind.is_water())
-            })
-        {
-            return None;
-        }
+        // Clip scopes are masked by the outlines of Landmasses and water, and their
+        // Coastlines, so a change to any of those masks them again.
+        let remask = clipped && (settling || dirty.iter().any(|&id| masks_scopes(map, id)));
         let stamps = if stamp_ids.is_empty() {
             None
         } else {
@@ -561,6 +633,11 @@ impl MapScene {
             previous.clone()
         } else {
             self.splice(previous, stamps, replacements)?
+        };
+        let content = if remask {
+            self.rescoped(map, roughness, content)?
+        } else {
+            content
         };
         if changes.inserted.is_empty() {
             return Some(content);
@@ -970,33 +1047,46 @@ impl MapScene {
             return;
         };
         let first = groups.len();
-        self.rings.prepare(
-            sibling,
-            &outline,
-            shore,
-            rounded(map, sibling),
-            self.complete,
-        );
         let opacity = group_opacity(map, sibling);
-        // Only Landmasses have the glow and the water lines, and both lie beneath the ripples.
-        if matches!(map.node(sibling), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_)))
-        {
-            glow_groups(
+        if let Some(moved) = self.moved_draw(map, sibling, Stretch::Ripples, &outline, opacity) {
+            groups.extend(moved);
+        } else {
+            self.rings.prepare(
+                sibling,
+                &outline,
+                shore,
+                rounded(map, sibling),
+                self.complete,
+            );
+            // Only Landmasses have the glow and the water lines, and both lie beneath the
+            // ripples.
+            if matches!(map.node(sibling), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_)))
+            {
+                glow_groups(
+                    &mut |key| self.rings.ring(sibling, key),
+                    shore,
+                    opacity,
+                    true,
+                    groups,
+                );
+                line_groups(&outline, shore, opacity, groups);
+                wave_groups(&outline, shore, opacity, groups);
+            }
+            ripple_groups(
                 &mut |key| self.rings.ring(sibling, key),
                 shore,
                 opacity,
-                true,
                 groups,
             );
-            line_groups(&outline, shore, opacity, groups);
-            wave_groups(&outline, shore, opacity, groups);
+            self.record(
+                map,
+                sibling,
+                Stretch::Ripples,
+                &outline,
+                opacity,
+                &groups[first..],
+            );
         }
-        ripple_groups(
-            &mut |key| self.rings.ring(sibling, key),
-            shore,
-            group_opacity(map, sibling),
-            groups,
-        );
         mark_object(
             map,
             sibling,
@@ -1069,91 +1159,227 @@ impl MapScene {
                 });
             }
             kind => {
-                let (Some(fill), Some(outline)) = (kind.fill(), outline(roughness, map, id)) else {
+                let Some(outline) = outline(roughness, map, id) else {
                     return;
                 };
-                // One path per part, each holding its exterior and holes, filled even-odd so
-                // holes stay open. Parts are separate groups so overlapping parts never
-                // cancel out.
-                let color = fill.faded(opacity);
-                let style = map.fill_style(id);
-                let build = self.build;
-                // A Lake's glow tints the land around it, beneath its fill (#947); a
-                // Landmass's lies beneath its ripples instead, and a River has none.
-                if let (ObjectKind::Lake(_), Some(shore)) = (kind, map.shore(id)) {
-                    self.rings.prepare(id, &outline, shore, true, self.complete);
-                    glow_groups(
-                        &mut |key| self.rings.ring(id, key),
-                        shore,
-                        opacity,
-                        false,
-                        groups,
-                    );
-                }
-                let paths = match self.outline_paths.get_mut(&id) {
-                    Some(paths) if Arc::ptr_eq(&paths.outline, &outline) => {
-                        paths.build = build;
-                        paths
+                if let Some(moved) = self.moved_draw(map, id, Stretch::Own, &outline, opacity) {
+                    groups.extend(moved);
+                    // The moved fills are drawn from its outline paths, which stay.
+                    if let Some(paths) = self.outline_paths.get_mut(&id) {
+                        paths.build = self.build;
                     }
-                    _ => self
-                        .outline_paths
-                        .entry(id)
-                        .insert_entry(OutlinePaths::new(outline.clone(), build))
-                        .into_mut(),
-                };
-                groups.extend(paths.fills.iter().map(|path| {
-                    VectorGroup::fill(path.clone(), color, FillRule::EvenOdd)
-                        .with_style(style.clone())
-                }));
-                let land_fills = paths.fills.clone();
-                if let Some(shore) = map.shore(id) {
-                    // A River's mouth opens into the water it flows into, so its line and
-                    // shading run along the banks only.
-                    let river = match kind {
-                        ObjectKind::River(river) => Some(river),
-                        _ => None,
-                    };
-                    self.rings
-                        .prepare(id, &outline, shore, river.is_none(), self.complete);
-                    let reach = shore.shading.width / f64::from(shading_bands(shore));
-                    let land = if river.is_some() {
-                        Vec::new()
-                    } else {
-                        land_fills
-                    };
-                    shading_groups(
-                        &mut |key| self.rings.ring(id, key),
-                        river.is_some(),
-                        land,
-                        &|ring: &MultiPolygon, distance: f64| match river {
-                            Some(river) => {
-                                lines_path(&river.away_from_mouth(ring, distance.abs() + reach))
-                            }
-                            None => region_path(ring),
-                        },
-                        shore,
-                        opacity,
-                        groups,
-                    );
-                    if shore.outline.width > 0.0 {
-                        let paths = match river {
-                            Some(river) => vec![Arc::new(lines_path(&river.banks()))],
-                            None => self.outline_paths.get_mut(&id).map_or_else(
-                                || coast_paths(&outline).into_iter().map(Arc::new).collect(),
-                                OutlinePaths::coast,
-                            ),
-                        };
-                        groups.push(strokes(
-                            paths,
-                            shore.outline.color,
-                            shore.outline.width as f32,
-                            opacity,
-                        ));
-                    }
+                    return;
                 }
+                let first = groups.len();
+                self.draw_outlined(map, id, kind, &outline, opacity, groups);
+                self.record(map, id, Stretch::Own, &outline, opacity, &groups[first..]);
             }
         }
     }
+
+    /// Adds the fill, shading and outline of the Landmass, Lake or River `id` of `kind`
+    /// around its roughened `outline`.
+    fn draw_outlined(
+        &mut self,
+        map: &Map,
+        id: Id,
+        kind: &ObjectKind,
+        outline: &Arc<MultiPolygon>,
+        opacity: f32,
+        groups: &mut Vec<VectorGroup>,
+    ) {
+        let Some(fill) = kind.fill() else {
+            return;
+        };
+        // One path per part, each holding its exterior and holes, filled even-odd so
+        // holes stay open. Parts are separate groups so overlapping parts never
+        // cancel out.
+        let color = fill.faded(opacity);
+        let style = map.fill_style(id);
+        // A Lake's glow tints the land around it, beneath its fill (#947); a
+        // Landmass's lies beneath its ripples instead, and a River has none.
+        if let (ObjectKind::Lake(_), Some(shore)) = (kind, map.shore(id)) {
+            self.rings.prepare(id, outline, shore, true, self.complete);
+            glow_groups(
+                &mut |key| self.rings.ring(id, key),
+                shore,
+                opacity,
+                false,
+                groups,
+            );
+        }
+        let (paths, offset) = self.outline_paths_for(id, outline);
+        groups.extend(paths.fills.iter().map(|path| {
+            VectorGroup::fill(path.clone(), color, FillRule::EvenOdd)
+                .with_style(style.clone())
+                .with_offset(offset)
+        }));
+        // Shading is drawn around the outline where it is now, so moved paths will not do.
+        let land_fills = if offset == [0.0, 0.0] {
+            paths.fills.clone()
+        } else {
+            outline
+                .0
+                .iter()
+                .map(|polygon| Arc::new(polygon_path(polygon)))
+                .collect()
+        };
+        let Some(shore) = map.shore(id) else {
+            return;
+        };
+        // A River's mouth opens into the water it flows into, so its line and
+        // shading run along the banks only.
+        let river = match kind {
+            ObjectKind::River(river) => Some(river),
+            _ => None,
+        };
+        self.rings
+            .prepare(id, outline, shore, river.is_none(), self.complete);
+        let reach = shore.shading.width / f64::from(shading_bands(shore));
+        let land = if river.is_some() {
+            Vec::new()
+        } else {
+            land_fills
+        };
+        shading_groups(
+            &mut |key| self.rings.ring(id, key),
+            river.is_some(),
+            land,
+            &|ring: &MultiPolygon, distance: f64| match river {
+                Some(river) => lines_path(&river.away_from_mouth(ring, distance.abs() + reach)),
+                None => region_path(ring),
+            },
+            shore,
+            opacity,
+            groups,
+        );
+        if shore.outline.width > 0.0 {
+            let (paths, offset) = match river {
+                Some(river) => (vec![Arc::new(lines_path(&river.banks()))], [0.0, 0.0]),
+                None => self.outline_paths.get_mut(&id).map_or_else(
+                    || {
+                        let paths = coast_paths(outline).into_iter().map(Arc::new).collect();
+                        (paths, [0.0, 0.0])
+                    },
+                    |paths| (paths.coast(), offset),
+                ),
+            };
+            groups.push(
+                strokes(
+                    paths,
+                    shore.outline.color,
+                    shore.outline.width as f32,
+                    opacity,
+                )
+                .with_offset(offset),
+            );
+        }
+    }
+
+    /// The paths of `id`'s roughened `outline`, and the offset to draw them at: the paths
+    /// built before when it is the same outline, or while a gesture is live, the ones built
+    /// from an outline it is that one moved by the offset. Otherwise they are built anew.
+    fn outline_paths_for(
+        &mut self,
+        id: Id,
+        outline: &Arc<MultiPolygon>,
+    ) -> (&mut OutlinePaths, [f32; 2]) {
+        let build = self.build;
+        let offset = match self.outline_paths.get(&id) {
+            Some(paths) if Arc::ptr_eq(&paths.outline, outline) => Some([0.0, 0.0]),
+            Some(paths) if self.live => paths.outline.translation_to(outline).map(to_offset),
+            _ => None,
+        };
+        let Some(offset) = offset else {
+            let paths = self
+                .outline_paths
+                .entry(id)
+                .insert_entry(OutlinePaths::new(outline.clone(), build))
+                .into_mut();
+            return (paths, [0.0, 0.0]);
+        };
+        if offset != [0.0, 0.0] {
+            self.offset_ids.insert(id);
+        }
+        let paths = self
+            .outline_paths
+            .entry(id)
+            .or_insert_with(|| OutlinePaths::new(outline.clone(), build));
+        paths.build = build;
+        (paths, offset)
+    }
+
+    /// What the Landmass or Lake `id` last drew in `stretch`, moved onto `outline`, while a
+    /// gesture is live and its outline has only moved since and it draws alike at `opacity`.
+    /// `None` when it must be drawn anew.
+    fn moved_draw(
+        &mut self,
+        map: &Map,
+        id: Id,
+        stretch: Stretch,
+        outline: &MultiPolygon,
+        opacity: f32,
+    ) -> Option<Vec<VectorGroup>> {
+        if !self.live {
+            return None;
+        }
+        let drawn = self.drawn.get_mut(&(id, stretch))?;
+        if Look::of(map, id, opacity).as_ref() != Some(&drawn.look) {
+            return None;
+        }
+        let offset = to_offset(drawn.outline.translation_to(outline)?);
+        drawn.build = self.build;
+        self.rings.keep(id);
+        if offset != [0.0, 0.0] {
+            self.offset_ids.insert(id);
+        }
+        Some(
+            drawn
+                .groups
+                .iter()
+                .map(|group| group.clone().with_offset(offset))
+                .collect(),
+        )
+    }
+
+    /// Keeps `groups`, which the Landmass or Lake `id` drew around `outline` at `opacity` in
+    /// `stretch`, for [`MapScene::moved_draw`]. Groups drawn from rings still being computed,
+    /// or already moved, are not kept.
+    fn record(
+        &mut self,
+        map: &Map,
+        id: Id,
+        stretch: Stretch,
+        outline: &Arc<MultiPolygon>,
+        opacity: f32,
+        groups: &[VectorGroup],
+    ) {
+        let Some(look) = Look::of(map, id, opacity) else {
+            return;
+        };
+        let complete = look
+            .shore
+            .as_ref()
+            .is_none_or(|shore| self.rings.has_all(id, shore, look.rounded));
+        if !complete || groups.iter().any(|group| group.offset != [0.0, 0.0]) {
+            self.drawn.remove(&(id, stretch));
+            return;
+        }
+        self.drawn.insert(
+            (id, stretch),
+            Drawn {
+                outline: outline.clone(),
+                look,
+                groups: groups.to_vec(),
+                build: self.build,
+            },
+        );
+    }
+}
+
+/// A shift between outlines as the offset a group is drawn at.
+fn to_offset([x, y]: [f64; 2]) -> [f32; 2] {
+    [x as f32, y as f32]
 }
 
 /// Whether `id`'s shading rings are rounded: all but a River's (see [`shading_rings`]).
@@ -1262,94 +1488,149 @@ fn placement_in(map: &Map, membership: Membership) -> Placement {
     }
 }
 
-/// A scope starting at group `start`, clipped to the roughened outlines of the Landmasses
-/// `targets` minus every Lake that draws after the first of them.
-fn clip_scope(
-    map: &Map,
-    roughness: &mut RoughnessCache,
-    targets: &[Id],
-    order: &[Id],
-    start: usize,
-) -> ClipScope {
-    let fills = |outline: &MultiPolygon| -> Vec<VectorGroup> {
-        outline
-            .0
-            .iter()
-            .map(|polygon| {
-                VectorGroup::fill(
-                    polygon_path(polygon),
-                    Color::rgb(0, 0, 0),
-                    FillRule::EvenOdd,
-                )
-            })
-            .collect()
-    };
-    let land: Vec<VectorGroup> = targets
-        .iter()
-        .filter_map(|&target| outline(roughness, map, target))
-        .flat_map(|outline| fills(&outline))
-        .collect();
-    // Water that draws above the lowest of the Landmasses cuts into the scope.
-    let after = targets
-        .iter()
-        .filter_map(|&target| order.iter().position(|&id| id == target))
-        .min()
-        .map_or(0, |at| at + 1);
-    let mut holes = Vec::new();
-    for &id in &order[after..] {
-        if let Some(Node::Object(object)) = map.node(id)
-            && object.kind.is_water()
-            && let Some(outline) = outline(roughness, map, id)
-        {
-            holes.extend(fills(&outline));
+impl MapScene {
+    /// The scope `key` names, starting at group `start`.
+    fn scope(
+        &mut self,
+        key: &ScopeKey,
+        map: &Map,
+        roughness: &mut RoughnessCache,
+        order: &[Id],
+        start: usize,
+    ) -> ClipScope {
+        if key.lake {
+            self.lake_scope(map, roughness, &key.targets, start)
+        } else {
+            self.clip_scope(map, roughness, &key.targets, order, start)
         }
     }
-    ClipScope {
-        groups: start..start,
-        land,
-        holes,
+
+    /// A scope starting at group `start`, clipped to the roughened outlines of the Landmasses
+    /// `targets` minus every Lake that draws after the first of them.
+    fn clip_scope(
+        &mut self,
+        map: &Map,
+        roughness: &mut RoughnessCache,
+        targets: &[Id],
+        order: &[Id],
+        start: usize,
+    ) -> ClipScope {
+        let mut land = Vec::new();
+        for &target in targets {
+            self.mask_groups(map, roughness, target, None, &mut land);
+        }
+        // Water that draws above the lowest of the Landmasses cuts into the scope.
+        let after = targets
+            .iter()
+            .filter_map(|&target| order.iter().position(|&id| id == target))
+            .min()
+            .map_or(0, |at| at + 1);
+        let mut holes = Vec::new();
+        for &id in &order[after..] {
+            if let Some(Node::Object(object)) = map.node(id)
+                && object.kind.is_water()
+            {
+                self.mask_groups(map, roughness, id, None, &mut holes);
+            }
+        }
+        ClipScope {
+            groups: start..start,
+            land,
+            holes,
+        }
+    }
+
+    /// A scope starting at group `start` for Lakes, clipped to the roughened outlines of the
+    /// Landmasses `targets` less each one's Coastline stroke, so a Lake shows only on land and
+    /// the Coastline draws unbroken across it (#948). With no `targets` it shows nothing.
+    fn lake_scope(
+        &mut self,
+        map: &Map,
+        roughness: &mut RoughnessCache,
+        targets: &[Id],
+        start: usize,
+    ) -> ClipScope {
+        let mut land = Vec::new();
+        let mut holes = Vec::new();
+        for &target in targets {
+            let coast = map
+                .shore(target)
+                .map(|shore| shore.outline.width)
+                .filter(|&width| width > 0.0);
+            if let Some(coast) = self.mask_groups(map, roughness, target, coast, &mut land) {
+                holes.push(coast);
+            }
+        }
+        ClipScope {
+            groups: start..start,
+            land,
+            holes,
+        }
+    }
+
+    /// Adds to `fills` the fills of `id`'s roughened outline as a clip mask draws them, and
+    /// with a `coast` width gives its Coastline's stroke. Both are drawn from its outline
+    /// paths, so they share them with what `id` draws, move with it while a gesture is live,
+    /// and are cached as `id`'s by the masks' tessellation cache.
+    fn mask_groups(
+        &mut self,
+        map: &Map,
+        roughness: &mut RoughnessCache,
+        id: Id,
+        coast: Option<f64>,
+        fills: &mut Vec<VectorGroup>,
+    ) -> Option<VectorGroup> {
+        let outline = outline(roughness, map, id)?;
+        let object = ObjectRef {
+            id,
+            version: map.version(id)?,
+        };
+        let black = Color::rgb(0, 0, 0);
+        let (paths, offset) = self.outline_paths_for(id, &outline);
+        fills.extend(paths.fills.iter().map(|path| {
+            VectorGroup::fill(path.clone(), black, FillRule::EvenOdd)
+                .of_object(object)
+                .with_offset(offset)
+        }));
+        let width = coast?;
+        Some(
+            strokes(paths.coast(), black, width as f32, 1.0)
+                .of_object(object)
+                .with_offset(offset),
+        )
+    }
+
+    /// `content` with every clip scope's masks built again from the outlines as they are now,
+    /// each scope holding the groups it held. `None` if the scopes are not the content's.
+    fn rescoped(
+        &mut self,
+        map: &Map,
+        roughness: &mut RoughnessCache,
+        content: Content,
+    ) -> Option<Content> {
+        if self.scopes.len() != content.clips().len() {
+            return None;
+        }
+        let keys: Vec<ScopeKey> = self.scopes.iter().map(|scope| scope.key.clone()).collect();
+        // Only a Landmass's own scope needs the draw order, for the water over it.
+        let order = if keys.iter().all(|key| key.lake) {
+            Vec::new()
+        } else {
+            map.draw_order()
+        };
+        let masks = keys
+            .iter()
+            .zip(content.clips())
+            .map(|(key, clip)| self.scope(key, map, roughness, &order, clip.groups.start))
+            .collect();
+        Some(content.remasked(masks))
     }
 }
 
-/// A scope starting at group `start` for Lakes, clipped to the roughened outlines of the
-/// Landmasses `targets` less each one's Coastline stroke, so a Lake shows only on land and the
-/// Coastline draws unbroken across it (#948). With no `targets` it shows nothing.
-fn lake_scope(
-    map: &Map,
-    roughness: &mut RoughnessCache,
-    targets: &[Id],
-    start: usize,
-) -> ClipScope {
-    let mut land = Vec::new();
-    let mut holes = Vec::new();
-    for &target in targets {
-        let Some(outline) = outline(roughness, map, target) else {
-            continue;
-        };
-        land.extend(outline.0.iter().map(|polygon| {
-            VectorGroup::fill(
-                polygon_path(polygon),
-                Color::rgb(0, 0, 0),
-                FillRule::EvenOdd,
-            )
-        }));
-        if let Some(shore) = map.shore(target)
-            && shore.outline.width > 0.0
-        {
-            let paths = coast_paths(&outline).into_iter().map(Arc::new).collect();
-            holes.push(strokes(
-                paths,
-                Color::rgb(0, 0, 0),
-                shore.outline.width as f32,
-                1.0,
-            ));
-        }
-    }
-    ClipScope {
-        groups: start..start,
-        land,
-        holes,
-    }
+/// Whether `id` is a Landmass or water, whose outline can mask a clip scope.
+fn masks_scopes(map: &Map, id: Id) -> bool {
+    matches!(map.node(id), Some(Node::Object(o))
+        if matches!(o.kind, ObjectKind::Landmass(_)) || o.kind.is_water())
 }
 
 /// The opacity `id` draws with: its own, times that of every Group above it.
@@ -1397,6 +1678,7 @@ fn strokes(paths: Vec<Arc<Path>>, color: Color, width: f32, opacity: f32) -> Vec
         effect: false,
         object: None,
         placement: Placement::Canvas,
+        offset: [0.0, 0.0],
     }
 }
 
@@ -1464,6 +1746,7 @@ fn gradient_groups(
                 effect: false,
                 object: None,
                 placement: Placement::Canvas,
+                offset: [0.0, 0.0],
             }
             .with_effect(),
         );
@@ -2951,7 +3234,7 @@ mod tests {
     }
 
     #[test]
-    fn editing_a_clipped_map_rebuilds() {
+    fn editing_a_clipped_map_patches_its_scopes() {
         let (mut map, lands) = map_with_land();
         let layers: Vec<Id> = map.children(None).to_vec();
         map.execute(&Command::SetClip {
@@ -2962,15 +3245,17 @@ mod tests {
         let mut scene = MapScene::new(Fonts::bundled());
         let mut roughness = RoughnessCache::new();
         scene.content(&map, &mut roughness);
+        let build = scene.build;
         map.execute(&Command::Translate {
             ids: vec![lands[0]],
             offset: [10.0, 10.0],
         })
         .unwrap();
-        let rebuilt = scene.content(&map, &mut roughness);
+        let patched = scene.content(&map, &mut roughness);
+        assert_eq!(scene.build, build, "patched, not built again");
         let fresh = MapScene::new(Fonts::bundled()).content(&map, &mut RoughnessCache::new());
-        assert_eq!(rebuilt.clips().len(), fresh.clips().len());
-        assert_same_content(&rebuilt, &fresh);
+        assert_same_content(&patched, &fresh);
+        assert_same_clips(&patched, &fresh);
     }
 
     #[test]
@@ -3634,5 +3919,360 @@ mod tests {
             added.stamps().iter().filter(|s| s.clip.is_some()).count(),
             3
         );
+    }
+
+    /// `map_with_land` in the Inked Shore look, so its Landmasses draw hugging water lines.
+    fn map_with_inked_land() -> (Map, Vec<Id>) {
+        let (mut map, lands) = map_with_land();
+        map.execute(&Command::SetDefaultShore {
+            kind: starscript_core::ShoreKind::Landmass,
+            shore: ShoreStyle::landmass_default(),
+        })
+        .unwrap();
+        (map, lands)
+    }
+
+    /// The groups that draw `id`, in order.
+    fn groups_of(content: &Content, id: Id) -> Vec<VectorGroup> {
+        content
+            .groups()
+            .iter()
+            .filter(|g| g.object.is_some_and(|o| o.id == id))
+            .cloned()
+            .collect()
+    }
+
+    /// Whether `after` draws the very paths of `before`, shape for shape.
+    fn same_paths(before: &[VectorGroup], after: &[VectorGroup]) -> bool {
+        before.len() == after.len()
+            && before.iter().zip(after).all(|(x, y)| {
+                x.shapes.len() == y.shapes.len()
+                    && x.shapes
+                        .iter()
+                        .zip(&y.shapes)
+                        .all(|(a, b)| Arc::ptr_eq(&a.path, &b.path))
+            })
+    }
+
+    fn translate(map: &mut Map, id: Id, offset: [f64; 2]) {
+        map.execute(&Command::Translate {
+            ids: vec![id],
+            offset,
+        })
+        .unwrap();
+    }
+
+    /// While a gesture is live, a moved Landmass draws its fill, shading, coast, ripples and
+    /// water lines from the paths it had, moved by the drag; the others are left alone.
+    #[test]
+    fn a_live_move_draws_the_last_groups_moved() {
+        let (mut map, lands) = map_with_inked_land();
+        let mut scene = MapScene::new(Fonts::bundled());
+        let mut roughness = RoughnessCache::new();
+        let before = scene.content(&map, &mut roughness);
+        scene.set_live(true);
+        translate(&mut map, lands[1], [30.0, 20.0]);
+        let first = scene.content(&map, &mut roughness);
+        translate(&mut map, lands[1], [5.0, -4.0]);
+        let after = scene.content(&map, &mut roughness);
+        let (moved, now) = (groups_of(&before, lands[1]), groups_of(&after, lands[1]));
+        assert!(moved.len() >= 4, "ripples, fill, shading and coast");
+        assert!(
+            moved.iter().any(|g| g.effect),
+            "the Inked water lines or wave marks"
+        );
+        assert!(same_paths(&moved, &now));
+        assert!(now.iter().all(|g| g.offset == [35.0, 16.0]));
+        assert!(
+            groups_of(&first, lands[1])
+                .iter()
+                .all(|g| g.offset == [30.0, 20.0])
+        );
+        for &other in [lands[0], lands[2]].iter() {
+            assert_eq!(groups_of(&before, other), groups_of(&after, other));
+        }
+        assert_eq!(before.groups().len(), after.groups().len());
+    }
+
+    /// Without a live gesture a moved Landmass draws new paths where it is.
+    #[test]
+    fn a_move_that_is_not_live_draws_anew() {
+        let (mut map, lands) = map_with_inked_land();
+        let mut scene = MapScene::new(Fonts::bundled());
+        let mut roughness = RoughnessCache::new();
+        let before = scene.content(&map, &mut roughness);
+        translate(&mut map, lands[1], [30.0, 20.0]);
+        let after = assert_matches_fresh(&mut scene, &map, &mut roughness);
+        let now = groups_of(&after, lands[1]);
+        assert!(now.iter().all(|g| g.offset == [0.0, 0.0]));
+        let fills = |groups: &[VectorGroup]| -> Vec<Arc<Path>> {
+            groups
+                .iter()
+                .filter(|g| !g.effect)
+                .map(|g| g.shapes[0].path.clone())
+                .collect()
+        };
+        let (old, new) = (fills(&groups_of(&before, lands[1])), fills(&now));
+        assert!(old.iter().zip(&new).all(|(a, b)| !Arc::ptr_eq(a, b)));
+    }
+
+    /// Once the gesture ends the moved Landmass is drawn anew, as a scene that was never live
+    /// draws it.
+    #[test]
+    fn ending_a_live_gesture_draws_moved_objects_anew() {
+        let (mut map, lands) = map_with_inked_land();
+        let mut scene = MapScene::new(Fonts::bundled());
+        let mut roughness = RoughnessCache::new();
+        scene.content(&map, &mut roughness);
+        scene.set_live(true);
+        for step in [[30.0, 20.0], [12.5, -7.25]] {
+            translate(&mut map, lands[1], step);
+            scene.content(&map, &mut roughness);
+        }
+        assert!(scene.offset_ids.contains(&lands[1]));
+        scene.set_live(false);
+        let settled = assert_matches_fresh(&mut scene, &map, &mut roughness);
+        assert!(settled.groups().iter().all(|g| g.offset == [0.0, 0.0]));
+        assert!(scene.offset_ids.is_empty());
+        // Nothing left to settle: the content stands.
+        let again = scene.content(&map, &mut roughness);
+        assert!(same_paths(settled.groups(), again.groups()));
+    }
+
+    /// Export is never live: during a live move it draws the moved Landmass anew where it is,
+    /// as a scene that was never live draws it.
+    #[test]
+    fn complete_content_during_a_live_move_is_not_live() {
+        let (mut map, lands) = map_with_inked_land();
+        let mut scene = MapScene::new(Fonts::bundled());
+        let mut roughness = RoughnessCache::new();
+        scene.content(&map, &mut roughness);
+        scene.set_live(true);
+        translate(&mut map, lands[1], [30.0, 20.0]);
+        let live = scene.content(&map, &mut roughness);
+        assert!(
+            groups_of(&live, lands[1])
+                .iter()
+                .all(|g| g.offset == [30.0, 20.0])
+        );
+        let exported = scene.complete_content(&map, &mut roughness);
+        let fresh =
+            MapScene::new(Fonts::bundled()).complete_content(&map, &mut RoughnessCache::new());
+        assert_same_content(&exported, &fresh);
+        assert!(exported.groups().iter().all(|g| g.offset == [0.0, 0.0]));
+        assert!(scene.live, "the gesture is still live after export");
+    }
+
+    /// A live full build that reuses an unmoved Landmass's groups does not mark it moved.
+    #[test]
+    fn a_live_build_does_not_mark_unmoved_objects_moved() {
+        let (map, lands) = map_with_inked_land();
+        let mut scene = MapScene::new(Fonts::bundled());
+        let mut roughness = RoughnessCache::new();
+        scene.content(&map, &mut roughness);
+        scene.set_live(true);
+        scene.invalidate();
+        let live = scene.content(&map, &mut roughness);
+        assert!(
+            groups_of(&live, lands[1])
+                .iter()
+                .all(|g| g.offset == [0.0, 0.0])
+        );
+        assert!(scene.offset_ids.is_empty());
+    }
+
+    /// A live gesture that does more than move a Landmass, or changes how it draws, draws it
+    /// anew: only its fill and coast may still be drawn from the paths it had, moved, until
+    /// the gesture ends.
+    #[test]
+    fn a_live_reshape_or_restyle_draws_anew() {
+        let edits: [fn(&mut Map, Id); 3] = [
+            |map, id| {
+                map.execute(&Command::MoveNodes {
+                    id,
+                    nodes: vec![starscript_core::NodeRef {
+                        part: 0,
+                        ring: 0,
+                        index: 0,
+                    }],
+                    offset: [-10.0, -5.0],
+                })
+                .unwrap();
+            },
+            |map, id| {
+                let mut shore = map.shore(id).unwrap().clone();
+                shore.outline.width += 1.0;
+                map.execute(&Command::SetShore {
+                    ids: vec![id],
+                    shore: Some(shore),
+                })
+                .unwrap();
+                translate(map, id, [3.0, 0.0]);
+            },
+            |map, id| {
+                map.execute(&Command::SetOpacity { id, opacity: 0.5 })
+                    .unwrap();
+                translate(map, id, [3.0, 0.0]);
+            },
+        ];
+        for edit in edits {
+            let (mut map, lands) = map_with_inked_land();
+            let mut scene = MapScene::new(Fonts::bundled());
+            let mut roughness = RoughnessCache::new();
+            let before = scene.content(&map, &mut roughness);
+            scene.set_live(true);
+            edit(&mut map, lands[1]);
+            let after = scene.content(&map, &mut roughness);
+            let now = groups_of(&after, lands[1]);
+            assert!(!same_paths(&groups_of(&before, lands[1]), &now));
+            // Its shading, water lines and ripples are drawn anew where it is; at most its
+            // fill and coast are moved.
+            let moved = now.iter().filter(|g| g.offset != [0.0, 0.0]).count();
+            assert!(moved <= 2 && moved < now.len(), "{moved} of {}", now.len());
+            scene.set_live(false);
+            let settled = assert_matches_fresh(&mut scene, &map, &mut roughness);
+            assert!(settled.groups().iter().all(|g| g.offset == [0.0, 0.0]));
+        }
+    }
+
+    /// An Option-drag copies the Landmass anew each frame; from its second frame the copy
+    /// draws its first frame's groups, moved.
+    #[test]
+    fn a_live_copy_draws_its_first_frame_moved() {
+        let (mut map, lands) = map_with_inked_land();
+        let mut scene = MapScene::new(Fonts::bundled());
+        let mut roughness = RoughnessCache::new();
+        scene.content(&map, &mut roughness);
+        scene.set_live(true);
+        let copy = Id::new();
+        let duplicate = |map: &mut Map, offset: [f64; 2]| {
+            map.execute(&Command::Duplicate {
+                ids: vec![lands[1]],
+                new_ids: vec![copy],
+                offset,
+            })
+            .unwrap()
+        };
+        let undo = duplicate(&mut map, [10.0, 300.0]);
+        let first = groups_of(&scene.content(&map, &mut roughness), copy);
+        assert!(!first.is_empty());
+        assert!(first.iter().all(|g| g.offset == [0.0, 0.0]));
+        map.revert(undo);
+        duplicate(&mut map, [25.0, 310.0]);
+        let second = groups_of(&scene.content(&map, &mut roughness), copy);
+        assert!(same_paths(&first, &second));
+        assert!(second.iter().all(|g| g.offset == [15.0, 10.0]));
+        scene.set_live(false);
+        assert_matches_fresh(&mut scene, &map, &mut roughness);
+    }
+    /// The paths of every shape of `groups`, in order.
+    fn paths_of(groups: &[VectorGroup]) -> Vec<Arc<Path>> {
+        groups
+            .iter()
+            .flat_map(|g| g.shapes.iter().map(|shape| shape.path.clone()))
+            .collect()
+    }
+
+    /// Whether every path of `masks` is one of the paths `id` draws in `content`.
+    fn masks_share_paths(content: &Content, id: Id, masks: &[VectorGroup]) -> bool {
+        let own = paths_of(&groups_of(content, id));
+        paths_of(masks)
+            .iter()
+            .all(|path| own.iter().any(|drawn| Arc::ptr_eq(drawn, path)))
+    }
+
+    /// A Lake's scope is masked with the very paths of the Landmass's fill and Coastline, and
+    /// names the Landmass, so the masks' tessellation is cached with it.
+    #[test]
+    fn a_scopes_masks_share_the_outline_paths_of_their_landmass() {
+        let (map, land, _, _) = map_with_a_lake_on_the_coast();
+        let content = MapScene::new(Fonts::bundled()).content(&map, &mut RoughnessCache::new());
+        let [clip] = content.clips() else {
+            panic!("{:?}", content.clips().len())
+        };
+        assert!(masks_share_paths(&content, land, &clip.land));
+        assert!(masks_share_paths(&content, land, &clip.holes));
+        let version = map.version(land);
+        assert!(
+            clip.land
+                .iter()
+                .chain(&clip.holes)
+                .all(|g| g.object.map(|o| (o.id, Some(o.version))) == Some((land, version)))
+        );
+    }
+
+    /// While a gesture is live, moving the land under a Lake patches the content: the Lake's
+    /// scope is masked by the Landmass's last paths, moved, and once it ends, anew.
+    #[test]
+    fn a_live_move_of_the_land_under_a_lake_moves_its_masks() {
+        let (mut map, land, lake, _) = map_with_a_lake_on_the_coast();
+        let mut scene = MapScene::new(Fonts::bundled());
+        let mut roughness = RoughnessCache::new();
+        let before = scene.content(&map, &mut roughness);
+        let build = scene.build;
+        scene.set_live(true);
+        translate(&mut map, land, [30.0, 20.0]);
+        scene.content(&map, &mut roughness);
+        translate(&mut map, land, [5.0, -4.0]);
+        let after = scene.content(&map, &mut roughness);
+        assert_eq!(scene.build, build, "patched, not built again");
+        assert!(std::ptr::eq(after.stamps(), before.stamps()), "Stamps kept");
+        assert!(same_paths(
+            &groups_of(&before, lake),
+            &groups_of(&after, lake)
+        ));
+        let (was, now) = (&before.clips()[0], &after.clips()[0]);
+        assert_eq!(was.groups, now.groups);
+        assert!(!now.land.is_empty() && !now.holes.is_empty());
+        assert!(same_paths(&was.land, &now.land));
+        assert!(same_paths(&was.holes, &now.holes));
+        assert!(
+            now.land
+                .iter()
+                .chain(&now.holes)
+                .all(|g| g.offset == [35.0, 16.0])
+        );
+        scene.set_live(false);
+        let settled = assert_matches_fresh(&mut scene, &map, &mut roughness);
+        let fresh = MapScene::new(Fonts::bundled()).content(&map, &mut RoughnessCache::new());
+        assert_same_clips(&settled, &fresh);
+        assert!(scene.offset_ids.is_empty());
+    }
+
+    /// Without a live gesture, an edit to the land under a Lake, or to the Lake, patches the
+    /// content and masks the scope anew, as a fresh build would.
+    #[test]
+    fn editing_land_or_water_on_a_clipped_map_patches_it() {
+        let edits: [fn(&mut Map, Id, Id); 3] = [
+            |map, land, _| {
+                map.execute(&Command::MoveNodes {
+                    id: land,
+                    nodes: vec![starscript_core::NodeRef {
+                        part: 0,
+                        ring: 0,
+                        index: 0,
+                    }],
+                    offset: [-10.0, -5.0],
+                })
+                .unwrap();
+            },
+            |map, land, _| translate(map, land, [12.0, 3.0]),
+            |map, _, lake| translate(map, lake, [-20.0, 6.0]),
+        ];
+        for edit in edits {
+            let (mut map, land, lake, _) = map_with_a_lake_on_the_coast();
+            let mut scene = MapScene::new(Fonts::bundled());
+            let mut roughness = RoughnessCache::new();
+            scene.content(&map, &mut roughness);
+            let build = scene.build;
+            edit(&mut map, land, lake);
+            let patched = assert_matches_fresh(&mut scene, &map, &mut roughness);
+            assert_eq!(scene.build, build, "patched, not built again");
+            let fresh = MapScene::new(Fonts::bundled()).content(&map, &mut RoughnessCache::new());
+            assert_same_clips(&patched, &fresh);
+            let clip = &patched.clips()[0];
+            assert!(masks_share_paths(&patched, land, &clip.land));
+            assert!(masks_share_paths(&patched, land, &clip.holes));
+        }
     }
 }

@@ -653,6 +653,9 @@ impl Editor {
         self.rebuild_outlines_for_defaults();
         self.sync_background_outlines();
         self.caches.retain(&self.map);
+        // While a gesture is open, a moved Landmass or Lake draws its last meshes moved; the
+        // first build after it ends redraws them in full.
+        self.scene.set_live(self.gesture_open());
         self.scene.content(&self.map, self.caches.roughness())
     }
 

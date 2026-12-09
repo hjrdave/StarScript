@@ -10,8 +10,8 @@ use std::f64::consts::TAU;
 use starscript_core::land::{self, BrushStroke};
 use starscript_core::scatter::{ScatterBrush, ScatterStroke, Terrain, scatter_command};
 use starscript_core::{
-    Command, History, Id, Map, Node, ObjectKind, PickIndex, Point, Rect, Roughness, RoughnessCache,
-    Selection, ShoreKind, ShoreStyle, Stamp,
+    Command, History, Id, Map, MultiPolygon, Node, ObjectKind, PickIndex, Point, Polygon, Rect,
+    Roughness, RoughnessCache, Selection, ShoreKind, ShoreStyle, Stamp,
 };
 use starscript_render::View;
 
@@ -48,6 +48,7 @@ pub(super) enum Script {
     Paint,
     Erase,
     DragLandmass,
+    DragLandmassLake,
     DragStamps,
     Scatter,
     SliderAmount,
@@ -59,11 +60,12 @@ pub(super) enum Script {
 }
 
 impl Script {
-    pub(super) const ALL: [Script; 12] = [
+    pub(super) const ALL: [Script; 13] = [
         Script::PanZoom,
         Script::Paint,
         Script::Erase,
         Script::DragLandmass,
+        Script::DragLandmassLake,
         Script::DragStamps,
         Script::Scatter,
         Script::SliderAmount,
@@ -80,6 +82,7 @@ impl Script {
             Script::Paint => "paint",
             Script::Erase => "erase",
             Script::DragLandmass => "drag-landmass",
+            Script::DragLandmassLake => "drag-landmass-lake",
             Script::DragStamps => "drag-stamps",
             Script::Scatter => "scatter",
             Script::SliderAmount => "slider-amount",
@@ -99,6 +102,15 @@ impl Script {
     /// and zoom, which keeps the Map of issue #94).
     fn rough(self) -> bool {
         self != Script::PanZoom
+    }
+
+    /// Whether the script stands for a drag, a gesture the editor holds open, so the scene is
+    /// live while it runs and settles after it.
+    pub(super) fn live(self) -> bool {
+        matches!(
+            self,
+            Script::DragLandmass | Script::DragLandmassLake | Script::DragStamps
+        )
     }
 }
 
@@ -132,6 +144,9 @@ impl World {
         let children = map.children(Some(group)).to_vec();
         let (land, stamps) = children.split_at(landmasses.min(children.len()));
         let (land, stamps) = (land.to_vec(), stamps.to_vec());
+        if script == Script::DragLandmassLake {
+            add_lake(&mut map, group, land.len());
+        }
         if script.rough() {
             let (amount, scale, seed) = ROUGHNESS;
             run(
@@ -165,6 +180,38 @@ impl World {
     fn target(&self) -> Id {
         self.landmasses[TARGET_LANDMASS.min(self.landmasses.len() - 1)]
     }
+}
+
+/// Radius of the Lake `drag-landmass-lake` puts inside the dragged landmass.
+const LAKE_RADIUS: f64 = 400.0;
+
+/// Puts a Lake inside the dragged landmass, in `group` after its `landmasses` and before its
+/// Stamps, so the Lake is clipped to every landmass under it.
+fn add_lake(map: &mut Map, group: Id, landmasses: usize) {
+    let centre = work_centre();
+    let ring = (0..256)
+        .map(|i| {
+            let t = f64::from(i) / 256.0 * TAU;
+            [
+                centre[0] + LAKE_RADIUS * t.cos(),
+                centre[1] + LAKE_RADIUS * t.sin(),
+            ]
+        })
+        .collect();
+    run(
+        map,
+        &Command::CreateLake {
+            id: Id::new(),
+            parent: Some(group),
+            index: Some(landmasses),
+            geometry: MultiPolygon(vec![Polygon {
+                exterior: ring,
+                holes: Vec::new(),
+            }]),
+            fill: None,
+        },
+        "the Group takes a Lake",
+    );
 }
 
 fn stamp_of(map: &Map, id: Id) -> Option<Stamp> {
@@ -305,7 +352,7 @@ pub(super) fn edit(script: Script, frame: usize, world: &mut World) {
             }
         }
         Script::Raise => raise(world, frame, centre, target),
-        Script::DragLandmass => {
+        Script::DragLandmass | Script::DragLandmassLake => {
             run(
                 &mut world.map,
                 &Command::Translate {

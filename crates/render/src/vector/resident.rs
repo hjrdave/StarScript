@@ -1045,6 +1045,60 @@ mod tests {
         assert_eq!(arrays.resets, 1, "the spare room took it");
     }
 
+    /// Clip masks as the Canvas lists them: the land of two scopes, the first Landmass in
+    /// both, then the second scope's Coastline holes.
+    fn masks(a: ObjectRef, b: ObjectRef, paths: &[VectorGroup; 3]) -> Vec<VectorGroup> {
+        let [land_a, land_b, coast_a] = paths.clone();
+        vec![
+            land_a.clone().of_object(a),
+            land_a.of_object(a),
+            land_b.of_object(b),
+            coast_a.of_object(a),
+        ]
+    }
+
+    #[test]
+    fn clip_masks_are_cached_per_object_and_a_moved_one_writes_only_its_meshes() {
+        let (a, b) = (object(), object());
+        let paths = [square(0.0, 10.0), square(40.0, 10.0), outline(0.0, a)];
+        let cuts = [1, 1, 3];
+        let cache = TessellationCache::new();
+        let groups = masks(a, b, &paths);
+        let first = resolved(&groups, &cache);
+        // Unchanged paths tessellate nothing: the very meshes come back.
+        let again = resolved(&groups, &cache);
+        assert!(
+            first
+                .iter()
+                .zip(&again)
+                .all(|(x, y)| Arc::ptr_eq(x.as_ref().unwrap(), y.as_ref().unwrap()))
+        );
+        let mut resident = Resident::new(u64::MAX);
+        let mut arrays = Arrays::default();
+        resident.update(&again, &DrawnWidths::of(&groups), &cuts, None, &mut arrays);
+        // The second Landmass moves while a gesture is live: a new version, the same paths,
+        // drawn moved.
+        let moved_b = ObjectRef {
+            version: b.version + 1,
+            ..b
+        };
+        let mut moved = masks(a, moved_b, &paths);
+        moved[2] = moved[2].clone().with_offset([5.0, -2.0]);
+        let meshes = resolved(&moved, &cache);
+        for i in [0, 1, 3] {
+            assert!(Arc::ptr_eq(
+                meshes[i].as_ref().unwrap(),
+                first[i].as_ref().unwrap()
+            ));
+        }
+        let size = meshes[2].as_ref().unwrap().vertices.len();
+        let written = resident
+            .update(&meshes, &DrawnWidths::of(&moved), &cuts, None, &mut arrays)
+            .written;
+        assert_eq!(written, size, "only the moved Landmass's mask is written");
+        assert_eq!(cache.len(), 2, "one entry per Object, however many scopes");
+    }
+
     #[test]
     fn an_update_with_no_budget_left_writes_one_mesh() {
         let groups = interleaved(10, false);
