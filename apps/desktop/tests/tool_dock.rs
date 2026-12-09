@@ -106,7 +106,7 @@ fn all_nine_tools_show_at_the_minimum_window_size() {
 }
 
 #[test]
-fn the_dock_stays_inside_the_canvas_and_recentres_when_layers_collapses() {
+fn the_dock_stays_inside_the_canvas_and_recenters_when_layers_collapses() {
     let mut harness = app(egui::vec2(WIDTH, 800.0));
     // The left edge of the Canvas: the rail, and beside it the panel when that is open.
     let sidebar = |harness: &Harness<'static, DesktopApp>| {

@@ -160,7 +160,7 @@ icons! {
     Link, "Link", "link";
     Unlink, "Unlink", "unlink";
     AlignLeft, "Align left", "align-left";
-    AlignCentre, "Align centre", "align-centre";
+    AlignCenter, "Align center", "align-center";
     AlignRight, "Align right", "align-right";
     Italic, "Italic", "italic";
     AllCaps, "All caps", "all-caps";
@@ -174,10 +174,10 @@ icons! {
     PinFilled, "Pin filled", "pin-filled";
     PinDashed, "Pin dashed", "pin-dashed";
     ObjectsAlignLeft, "Align left edges", "objects-align-left";
-    ObjectsAlignCentre, "Align horizontal centres", "objects-align-centre";
+    ObjectsAlignCenter, "Align horizontal centers", "objects-align-center";
     ObjectsAlignRight, "Align right edges", "objects-align-right";
     ObjectsAlignTop, "Align top edges", "objects-align-top";
-    ObjectsAlignMiddle, "Align vertical centres", "objects-align-middle";
+    ObjectsAlignMiddle, "Align vertical centers", "objects-align-middle";
     ObjectsAlignBottom, "Align bottom edges", "objects-align-bottom";
     DistributeHorizontally, "Distribute horizontally", "distribute-horizontally";
     DistributeVertically, "Distribute vertically", "distribute-vertically";
@@ -372,7 +372,7 @@ fn texture(ctx: &egui::Context, scale: Scale, grid: Grid) -> Texture {
     texture
 }
 
-/// Centres a square of `size` points in `container`, rounded to whole physical pixels so the
+/// Centers a square of `size` points in `container`, rounded to whole physical pixels so the
 /// glyph never straddles a pixel boundary.
 fn snapped_rect(container: egui::Rect, size: f32, pixels_per_point: f32) -> egui::Rect {
     let pixels = (size * pixels_per_point).round().max(1.0);
@@ -381,7 +381,7 @@ fn snapped_rect(container: egui::Rect, size: f32, pixels_per_point: f32) -> egui
     egui::Rect::from_min_size(min, egui::Vec2::splat(pixels / pixels_per_point))
 }
 
-/// Paints `icon` centred in `container` at `size` points (use [`GRID`] or [`TOOL_GRID`] for a native size),
+/// Paints `icon` centered in `container` at `size` points (use [`GRID`] or [`TOOL_GRID`] for a native size),
 /// tinted with `tint`.
 pub(crate) fn paint(
     ui: &egui::Ui,
@@ -421,7 +421,7 @@ pub(crate) fn paint_flipped(
 /// mockups' `aria-label`, such as "Group selection (⌘G)") and the hover text.
 ///
 /// The glyph is tinted from the current egui visuals until the Phase 2 theme (#157) supplies
-/// palette colours.
+/// palette colors.
 pub(crate) fn icon_button(ui: &mut egui::Ui, icon: Icon, label: &str) -> egui::Response {
     icon_button_with(ui, icon, label, 24.0, GRID, None)
 }
@@ -437,7 +437,7 @@ pub(crate) fn icon_button_flipped(
 }
 
 /// [`icon_button`] with its button `side` and glyph `size` in points, and optionally a `tint`
-/// in place of the visuals' text colour.
+/// in place of the visuals' text color.
 pub(crate) fn icon_button_with(
     ui: &mut egui::Ui,
     icon: Icon,
@@ -532,7 +532,7 @@ mod tests {
     fn glyphs_are_white_on_transparent() {
         let atlas = Atlas::build(Scale::X2, Grid::Tool);
         for px in atlas.cell_pixels(Icon::Add).chunks_exact(4) {
-            // Premultiplied white: every colour channel equals alpha.
+            // Premultiplied white: every color channel equals alpha.
             assert!(px[0] == px[3] && px[1] == px[3] && px[2] == px[3]);
         }
     }
@@ -543,7 +543,7 @@ mod tests {
         assert_eq!(atlas.cell, 20);
         // Add's vertical bar spans 10 of 16 units: 12.5 px at 20 px, not a stretched 10.
         let cell = atlas.cell_pixels(Icon::Add);
-        // The bar is centred on the x = 10 pixel boundary, so sum the two columns it spans.
+        // The bar is centered on the x = 10 pixel boundary, so sum the two columns it spans.
         let column: u32 = (0..20)
             .flat_map(|y| [9, 10].map(|x| u32::from(cell[(y * 20 + x) * 4 + 3])))
             .sum();
@@ -552,7 +552,7 @@ mod tests {
 
     #[test]
     fn strokes_are_one_pixel_at_1x_and_three_at_2x_on_every_grid() {
-        // Add is a plus centred in the cell: a vertical bar crosses the row at a quarter.
+        // Add is a plus centered in the cell: a vertical bar crosses the row at a quarter.
         let row = |scale: Scale, grid: Grid| {
             let atlas = Atlas::build(scale, grid);
             let cell = scale.cell(grid) as usize;

@@ -111,7 +111,7 @@ fn view() -> View {
     }
 }
 
-fn off_canvas_colour(image: &RgbaImage) -> [u8; 4] {
+fn off_canvas_color(image: &RgbaImage) -> [u8; 4] {
     pixel(image, 5, 5)
 }
 
@@ -125,7 +125,7 @@ fn a_member_overflowing_the_edge_is_clipped() {
         Membership::Canvas,
     );
     let image = render(&headless, &map, &view());
-    let outside = off_canvas_colour(&image);
+    let outside = off_canvas_color(&image);
     assert!(!is(outside, LAND) && !is(outside, WATER));
     assert!(is(pixel(&image, 250, 200), LAND), "inside the Canvas");
     assert!(is(pixel(&image, 150, 200), WATER), "left of the block");
@@ -168,7 +168,7 @@ fn a_canvas_with_an_origin_renders_where_it_sits() {
         size: [400, 400],
     };
     let image = render(&headless, &map, &view);
-    let outside = off_canvas_colour(&image);
+    let outside = off_canvas_color(&image);
     assert!(!is(outside, LAND) && !is(outside, WATER));
     assert_eq!(pixel(&image, 75, 75), outside, "the block is clipped");
     assert_eq!(pixel(&image, 150, 50), outside, "above the Canvas");

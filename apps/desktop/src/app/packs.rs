@@ -17,7 +17,7 @@ pub(super) struct ReplacePrompt {
     update_maps: bool,
 }
 
-/// The Edit details dialog for a user pack: its licence, author and credits as typed so far,
+/// The Edit details dialog for a user pack: its license, author and credits as typed so far,
 /// and why the last Save failed.
 pub(super) struct DetailsPrompt {
     /// The pack being edited.
@@ -171,7 +171,7 @@ impl DesktopApp {
                 });
             },
         );
-        if shown.cancelled || dialog::enter_confirms(ctx) {
+        if shown.canceled || dialog::enter_confirms(ctx) {
             cancel = true;
         }
         if replace {
@@ -282,7 +282,7 @@ impl DesktopApp {
                 });
             },
         );
-        if shown.cancelled || dialog::enter_confirms(ctx) {
+        if shown.canceled || dialog::enter_confirms(ctx) {
             cancel = true;
         }
         if delete {
@@ -302,7 +302,7 @@ impl DesktopApp {
         }
     }
 
-    /// Opens Edit details for the user pack `id`, filled in with its licence, author and
+    /// Opens Edit details for the user pack `id`, filled in with its license, author and
     /// credits. Does nothing for a built-in pack or one that is gone.
     pub(super) fn open_pack_details(&mut self, id: &str) {
         let library = self.app.sprites.library();
@@ -320,7 +320,7 @@ impl DesktopApp {
         });
     }
 
-    /// Edit details: the licence, author and credits of a user pack, saved into its
+    /// Edit details: the license, author and credits of a user pack, saved into its
     /// `pack.toml`. Esc and Cancel close it unsaved; a failed Save keeps it open and says why.
     pub(super) fn pack_details_dialog(&mut self, ctx: &egui::Context) {
         let Some(mut prompt) = self.win.pack_details_prompt.take() else {
@@ -335,9 +335,9 @@ impl DesktopApp {
                 .num_columns(2)
                 .spacing([8.0, 6.0])
                 .show(ui, |ui| {
-                    let label = ui.label("Licence");
+                    let label = ui.label("License");
                     ui.add(
-                        egui::TextEdit::singleline(&mut details.licence)
+                        egui::TextEdit::singleline(&mut details.license)
                             .hint_text("CC-BY-4.0")
                             .desired_width(f32::INFINITY),
                     )
@@ -373,7 +373,7 @@ impl DesktopApp {
                 ui.add_space(6.0);
                 ui.label(egui::RichText::new(error).color(p.gold_text));
             }
-            let enabled = !details.licence.trim().is_empty() && !details.credits.trim().is_empty();
+            let enabled = !details.license.trim().is_empty() && !details.credits.trim().is_empty();
             dialog::buttons(ui, |ui| {
                 if dialog::primary_button(ui, enabled, "Save").clicked() {
                     save = true;
@@ -383,7 +383,7 @@ impl DesktopApp {
                 }
             });
         });
-        if shown.cancelled {
+        if shown.canceled {
             cancel = true;
         }
         if save {

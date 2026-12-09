@@ -176,7 +176,7 @@ impl PropertiesPanel {
         }
         let alt = ui.input(|i| i.modifiers.alt);
         let header = crate::tool_section::tool_header(editor, alt);
-        // Only the chip carries the mode's colour; the icon and title stay plain.
+        // Only the chip carries the mode's color; the icon and title stay plain.
         crate::shell::icon_header(ui, crate::tool_section::icon(tool), header.name, |ui| {
             crate::tool_section::header_actions(ui, editor);
             if let Some((text, danger)) = header.chip {
@@ -186,7 +186,7 @@ impl PropertiesPanel {
     }
 
     pub(crate) fn show(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
-        // A change ends when the pointer is released, or when Escape cancelled it.
+        // A change ends when the pointer is released, or when Escape canceled it.
         self.live.apply(editor, Edit::default(), "", || {
             unreachable!("nothing changed")
         });
@@ -371,15 +371,15 @@ impl PropertiesPanel {
         };
         prop_widgets::plain_section(ui, "Fill", |ui| {
             if target.landmass {
-                let customise = object_style::object_fill_customise();
+                let customize = object_style::object_fill_customize();
                 let style = target.fill_style;
-                let colour = (id, fill, target.fill_provenance);
+                let color = (id, fill, target.fill_provenance);
                 self.fill_style(
                     ui,
                     editor,
                     FillTarget::Landmass(id),
                     style,
-                    (customise, Some(colour)),
+                    (customize, Some(color)),
                 );
             } else {
                 self.fill(ui, editor, id, fill, target.fill_provenance);
@@ -398,22 +398,16 @@ impl PropertiesPanel {
         fill: Color,
         provenance: Provenance,
     ) {
-        let mut colour = Some(fill);
-        let response = prop_widgets::swatch_shown_as(
-            ui,
-            "Fill color",
-            "Color",
-            &mut colour,
-            false,
-            provenance,
-        );
+        let mut color = Some(fill);
+        let response =
+            prop_widgets::swatch_shown_as(ui, "Fill color", "Color", &mut color, false, provenance);
         if response.edit.reset {
             if editor.new_landmass().id() == id {
                 editor.new_landmass_mut().fill = None;
             }
             return;
         }
-        let fill = colour.unwrap_or(fill);
+        let fill = color.unwrap_or(fill);
         self.live
             .apply(editor, response.edit, "Change Fill", || Command::SetFill {
                 ids: vec![id],
@@ -481,9 +475,9 @@ struct TabTarget {
     landmass: bool,
     /// The "new Landmass" settings, not an Object on the Map.
     draft: bool,
-    /// The fill colour shown.
+    /// The fill color shown.
     fill: Option<Color>,
-    /// Where the fill colour comes from: the "new Landmass" settings follow the Map default
+    /// Where the fill color comes from: the "new Landmass" settings follow the Map default
     /// until set.
     fill_provenance: Provenance,
     /// The Fill style shown, the Map default where there is none of its own.

@@ -82,7 +82,7 @@ const SVG={
 };
 const S={w:4096,h:3072,linked:false,anchor:[0,0],scale:'0.25 mi per unit'};
 const log=[];const note=m=>{log.unshift(m);if(log.length>6)log.pop();};
-const NAMES=[['Top left','Top','Top right'],['Left','Centre','Right'],['Bottom left','Bottom','Bottom right']];
+const NAMES=[['Top left','Top','Top right'],['Left','Center','Right'],['Bottom left','Bottom','Bottom right']];
 const pf=(k,pre)=>`<div class="field pf"><span class="pre">${pre}</span><input aria-label="${k}" data-k="${k}" value="${S[k]}" inputmode="numeric"></div>`;
 const row=(l,f)=>`<div class="row"><label>${l}</label>${f}</div>`;
 function render(){

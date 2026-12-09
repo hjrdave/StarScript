@@ -165,8 +165,8 @@ fn assert_preview_is_the_cut(map: &mut Map, land: Id, island: Id, region: MultiP
     assert_matches_commit(&preview, &before, &after, false, region_for_check);
 }
 
-fn disc(centre: [f64; 2], radius: f64) -> MultiPolygon {
-    starscript_core::land::stroke_region(&[centre], radius)
+fn disc(center: [f64; 2], radius: f64) -> MultiPolygon {
+    starscript_core::land::stroke_region(&[center], radius)
 }
 
 #[test]

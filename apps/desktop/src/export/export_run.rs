@@ -35,7 +35,7 @@ pub enum Outcome {
 /// How an export ended, for the toast that says so.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) enum Ended {
-    Cancelled,
+    Canceled,
     /// The PNG is in place at the run's destination. The number is how many Assets the
     /// credits file written beside it credits; `None` when no credits file was written.
     Finished(ExportSize, Option<usize>),
@@ -47,7 +47,7 @@ pub(crate) enum Ended {
 /// the toast names it when one was written.
 pub(crate) fn report(editor: &mut Editor, ended: Ended, dest: &Path) {
     match ended {
-        Ended::Cancelled => editor.info("Export cancelled"),
+        Ended::Canceled => editor.info("Export canceled"),
         Ended::Finished(size, credited) => {
             let mut text = format!(
                 "Exported {} × {} px to {}",
@@ -128,7 +128,7 @@ impl<J: Stoppable> ExportRun<J> {
         self.progress
     }
 
-    /// Whether the run has ended, by finishing, failing or being cancelled.
+    /// Whether the run has ended, by finishing, failing or being canceled.
     pub fn is_over(&self) -> bool {
         self.job.is_none()
     }
@@ -266,7 +266,7 @@ pub fn show_progress(
             }
         });
     });
-    cancel || shown.cancelled
+    cancel || shown.canceled
 }
 
 #[cfg(test)]
@@ -277,19 +277,19 @@ mod tests {
     use std::rc::Rc;
 
     struct Fake {
-        cancelled: Rc<Cell<bool>>,
+        canceled: Rc<Cell<bool>>,
     }
 
     impl Stoppable for Fake {
         fn cancel(self) {
-            self.cancelled.set(true);
+            self.canceled.set(true);
         }
     }
 
     fn run(credits: Option<&str>, dest: &Path) -> (ExportRun<Fake>, Rc<Cell<bool>>) {
-        let cancelled = Rc::new(Cell::new(false));
+        let canceled = Rc::new(Cell::new(false));
         let fake = Fake {
-            cancelled: cancelled.clone(),
+            canceled: canceled.clone(),
         };
         (
             ExportRun::new(
@@ -300,7 +300,7 @@ mod tests {
                     assets: text.lines().count(),
                 }),
             ),
-            cancelled,
+            canceled,
         )
     }
 
@@ -375,8 +375,8 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_or_cancelled_export_offers_no_reveal() {
-        for ended in [Ended::Cancelled, Ended::Failed("disk full".to_owned())] {
+    fn a_failed_or_canceled_export_offers_no_reveal() {
+        for ended in [Ended::Canceled, Ended::Failed("disk full".to_owned())] {
             let mut editor = editor();
             report(&mut editor, ended, Path::new("/maps/Isle.png"));
             assert_eq!(editor.notice().expect("a toast").action, None);
@@ -422,27 +422,27 @@ mod tests {
 
     #[test]
     fn cancel_stops_the_job_and_ends_the_run() {
-        let (mut run, cancelled) = run(Some("credits\n"), Path::new("/x/a.png"));
+        let (mut run, canceled) = run(Some("credits\n"), Path::new("/x/a.png"));
         run.frame(|_| work(ExportStatus::Rendering { done: 1, total: 4 }));
         run.cancel();
-        assert!(cancelled.get());
+        assert!(canceled.get());
         assert!(run.is_over());
-        // Nothing steps a cancelled run.
+        // Nothing steps a canceled run.
         let outcome = run.frame(|_| work(ExportStatus::WaitingForDerivedData));
         assert!(matches!(outcome, Outcome::Failed(_)));
     }
 
     #[test]
-    fn an_error_ends_the_run_without_cancelling() {
-        let (mut run, cancelled) = run(None, Path::new("/x/a.png"));
+    fn an_error_ends_the_run_without_canceling() {
+        let (mut run, canceled) = run(None, Path::new("/x/a.png"));
         let outcome = run.frame(|_| Err::<ExportStep, _>("disk full"));
         assert_eq!(outcome, Outcome::Failed("disk full".into()));
         assert!(run.is_over());
-        assert!(!cancelled.get());
+        assert!(!canceled.get());
     }
 
     #[test]
-    fn finishing_writes_the_credits_file_but_cancelling_does_not() {
+    fn finishing_writes_the_credits_file_but_canceling_does_not() {
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("world.png");
         let (mut finished, _) = run(Some("Sword by Lorc\n"), &dest);
@@ -451,8 +451,8 @@ mod tests {
         assert_eq!(text, "Sword by Lorc\n");
 
         let other = dir.path().join("other.png");
-        let (mut cancelled, _) = run(Some("Sword by Lorc\n"), &other);
-        cancelled.cancel();
+        let (mut canceled, _) = run(Some("Sword by Lorc\n"), &other);
+        canceled.cancel();
         assert!(!dir.path().join("other.credits.txt").exists());
     }
 

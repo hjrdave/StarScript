@@ -1,6 +1,6 @@
 //! The Shore preset row (issue 651): one button per preset, each a thumbnail of that preset on
 //! a sample coast. Thumbnails are rendered by `starscript_render` on first use and kept as textures,
-//! one for each kind, preset and set of Map colours. Without a GPU (UI tests) the buttons show
+//! one for each kind, preset and set of Map colors. Without a GPU (UI tests) the buttons show
 //! the preset names alone.
 
 use std::collections::HashMap;
@@ -42,12 +42,12 @@ pub(crate) fn install(ctx: &egui::Context, render_state: &RenderState) {
     ctx.data_mut(|d| d.insert_temp(store_id(), shared));
 }
 
-/// What a thumbnail depends on: the kind, the preset and the Map's colours.
+/// What a thumbnail depends on: the kind, the preset and the Map's colors.
 fn key(kind: ShoreKind, name: &str, sample: &ShoreSample) -> String {
     format!("{kind:?}/{name}/{sample:?}")
 }
 
-/// The thumbnail of preset `name` for `kind` on a Map with `sample`'s colours, rendered now if
+/// The thumbnail of preset `name` for `kind` on a Map with `sample`'s colors, rendered now if
 /// it is the first time. `None` without a GPU or when it could not be rendered.
 fn thumbnail(
     ctx: &egui::Context,

@@ -24,7 +24,7 @@ use super::{difference, normalised, signed_area, to_geo};
 const TILE: usize = 32;
 
 /// How deep the field goes, in brush radii: open sea and land further than this from a coast
-/// count as this far. One pass at Strength s moves the field by s radii at its centre line, so
+/// count as this far. One pass at Strength s moves the field by s radii at its center line, so
 /// at the default 40% one pass over open water makes land (ADR 0024, issue #937).
 const FIELD_DEPTH: f64 = 0.25;
 
@@ -36,7 +36,7 @@ const DAB_SPACING: f64 = 0.25;
 
 /// The sum of the falloff of the dabs one pass lays past a point on its path, at
 /// [`DAB_SPACING`]: 1 + 2 × ((15/16)² + (12/16)² + (7/16)²). Each dab is divided by it, so one
-/// pass at full strength moves the field by one radius at the brush's centre line.
+/// pass at full strength moves the field by one radius at the brush's center line.
 const PASS_SUM: f64 = 4.265_625;
 
 /// The Irregularity noise's octaves: (wavelength in brush radii, amplitude).
@@ -64,7 +64,7 @@ struct Tile {
 pub struct SculptBrush {
     /// The brush radius, in Canvas units.
     pub radius: f64,
-    /// How much one pass moves the coast, as a share of the radius at the brush's centre line,
+    /// How much one pass moves the coast, as a share of the radius at the brush's center line,
     /// from 0 to 1.
     pub strength: f64,
     /// How much the noise varies each dab, from 0 (smooth) to 1.
@@ -258,9 +258,9 @@ impl Sculpt {
         )
     }
 
-    /// Adds one dab at `centre`: `strength × falloff × (1 + irregularity × noise)`, raising the
-    /// field (or lowering it), most at the centre and nothing at the radius.
-    fn dab(&mut self, map: &Map, centre: Point) {
+    /// Adds one dab at `center`: `strength × falloff × (1 + irregularity × noise)`, raising the
+    /// field (or lowering it), most at the center and nothing at the radius.
+    fn dab(&mut self, map: &Map, center: Point) {
         let SculptBrush {
             radius,
             strength,
@@ -270,12 +270,12 @@ impl Sculpt {
         } = self.brush;
         let h = self.spacing;
         let (i0, i1) = (
-            ((centre[0] - radius) / h).floor() as i64,
-            ((centre[0] + radius) / h).ceil() as i64,
+            ((center[0] - radius) / h).floor() as i64,
+            ((center[0] + radius) / h).ceil() as i64,
         );
         let (j0, j1) = (
-            ((centre[1] - radius) / h).floor() as i64,
-            ((centre[1] + radius) / h).ceil() as i64,
+            ((center[1] - radius) / h).floor() as i64,
+            ((center[1] + radius) / h).ceil() as i64,
         );
         // One sample more on each side, so the samples around the edge of what the stroke
         // touched are always ones it left alone.
@@ -295,7 +295,7 @@ impl Sculpt {
             for i in i0..=i1 {
                 let p = [i as f64 * h, j as f64 * h];
                 let t2 =
-                    ((p[0] - centre[0]).powi(2) + (p[1] - centre[1]).powi(2)) / (radius * radius);
+                    ((p[0] - center[0]).powi(2) + (p[1] - center[1]).powi(2)) / (radius * radius);
                 if t2 >= 1.0 {
                     continue;
                 }
@@ -312,7 +312,7 @@ impl Sculpt {
                 }
             }
         }
-        self.dabs.push(centre);
+        self.dabs.push(center);
     }
 
     /// The signed distance to the scope's Coastlines at every sample of tile `(tx, ty)`, capped
@@ -568,7 +568,7 @@ fn lattice(seed: u32, octave: u64, i: i64, j: i64) -> f64 {
 /// The closed rings around every cell value above zero, in grid coordinates (sample `(u, v)`
 /// at `[u, v]`), with the inside on the left. `grid` is `w` samples wide, row by row, and its
 /// border must be outside, so every ring closes. A saddle cell joins its inside corners when
-/// the cell's centre is inside.
+/// the cell's center is inside.
 fn marching_squares(grid: &[f64], w: usize, rows: usize) -> Vec<Vec<Point>> {
     if w < 2 || rows < 2 {
         return Vec::new();
@@ -598,13 +598,13 @@ fn marching_squares(grid: &[f64], w: usize, rows: usize) -> Vec<Vec<Point>> {
             if count == 0 {
                 continue;
             }
-            let centre_inside = corners.iter().map(|&k| grid[k]).sum::<f64>() > 0.0;
+            let center_inside = corners.iter().map(|&k| grid[k]).sum::<f64>() > 0.0;
             for k in 0..4 {
                 // A crossing from inside to out, walking counter-clockwise, starts a segment.
                 if !(state[k] && !state[(k + 1) % 4]) {
                     continue;
                 }
-                let end = if count == 2 || centre_inside {
+                let end = if count == 2 || center_inside {
                     (1..4)
                         .map(|step| (k + step) % 4)
                         .find(|&e| !state[e] && state[(e + 1) % 4])
@@ -699,7 +699,7 @@ mod tests {
     }
 
     #[test]
-    fn one_pass_moves_the_centre_line_by_the_strength() {
+    fn one_pass_moves_the_center_line_by_the_strength() {
         // Along a straight path, away from its ends, the dabs add up to strength × radius, on
         // open water that starts FIELD_DEPTH radii below the coast.
         let map = Map::new(crate::Canvas::new(

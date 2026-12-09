@@ -107,7 +107,7 @@ impl Hits<'_> {
 
 /// The Artboard tool. Click a board's edge or label to select it (not its inside, so Objects
 /// on it are not selected by accident), then drag a handle to resize it (Shift keeps the
-/// aspect ratio, Alt resizes from the centre) or its label to move it. Dragging on empty
+/// aspect ratio, Alt resizes from the center) or its label to move it. Dragging on empty
 /// pasteboard draws a new Artboard. Each of these is one Undo step and none touches an
 /// Object.
 pub(super) fn canvas_tool(

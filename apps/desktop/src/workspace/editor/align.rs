@@ -9,11 +9,11 @@
 use super::*;
 use starscript_core::Membership;
 
-/// Which edge or centre line the selection lines up on.
+/// Which edge or center line the selection lines up on.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Alignment {
     Left,
-    Centre,
+    Center,
     Right,
     Top,
     Middle,
@@ -24,7 +24,7 @@ impl Alignment {
     /// Every alignment, in the order the menus and the Properties panel list them.
     pub const ALL: [Alignment; 6] = [
         Alignment::Left,
-        Alignment::Centre,
+        Alignment::Center,
         Alignment::Right,
         Alignment::Top,
         Alignment::Middle,
@@ -35,7 +35,7 @@ impl Alignment {
     pub fn label(self) -> &'static str {
         match self {
             Alignment::Left => "Align Left",
-            Alignment::Centre => "Align Centre",
+            Alignment::Center => "Align Center",
             Alignment::Right => "Align Right",
             Alignment::Top => "Align Top",
             Alignment::Middle => "Align Middle",
@@ -48,7 +48,7 @@ impl Alignment {
         use crate::icons::Icon;
         match self {
             Alignment::Left => Icon::ObjectsAlignLeft,
-            Alignment::Centre => Icon::ObjectsAlignCentre,
+            Alignment::Center => Icon::ObjectsAlignCenter,
             Alignment::Right => Icon::ObjectsAlignRight,
             Alignment::Top => Icon::ObjectsAlignTop,
             Alignment::Middle => Icon::ObjectsAlignMiddle,
@@ -61,7 +61,7 @@ impl Alignment {
     fn axis_and_anchor(self) -> (usize, f64) {
         match self {
             Alignment::Left => (0, 0.0),
-            Alignment::Centre => (0, 0.5),
+            Alignment::Center => (0, 0.5),
             Alignment::Right => (0, 1.0),
             Alignment::Top => (1, 0.0),
             Alignment::Middle => (1, 0.5),
@@ -252,10 +252,10 @@ impl Editor {
             return false;
         }
         let axis = distribute.axis();
-        let centre = |unit: &Unit| unit.bounds.min[axis] + unit.bounds.max[axis];
-        units.sort_by(|a, b| centre(a).total_cmp(&centre(b)));
+        let center = |unit: &Unit| unit.bounds.min[axis] + unit.bounds.max[axis];
+        units.sort_by(|a, b| center(a).total_cmp(&center(b)));
         let size = |unit: &Unit| unit.bounds.max[axis] - unit.bounds.min[axis];
-        // The span runs between the outermost edges: a wide unit whose centre is not last can
+        // The span runs between the outermost edges: a wide unit whose center is not last can
         // still reach furthest.
         let start = units
             .iter()
@@ -443,7 +443,7 @@ mod tests {
         for (align, axis, edge, want) in [
             (Alignment::Left, 0, 0.0, 10.0),
             (Alignment::Right, 0, 1.0, 250.0),
-            (Alignment::Centre, 0, 0.5, 130.0),
+            (Alignment::Center, 0, 0.5, 130.0),
             (Alignment::Top, 1, 0.0, 5.0),
             (Alignment::Bottom, 1, 1.0, 100.0),
             (Alignment::Middle, 1, 0.5, 52.5),
@@ -589,8 +589,8 @@ mod tests {
         );
         editor.select(vec![a, b, c]);
         let (b_before, c_before) = (bounds(&mut editor, b), bounds(&mut editor, c));
-        // Every one is off the centre line, 130.
-        assert!(editor.align_selection(Alignment::Centre));
+        // Every one is off the center line, 130.
+        assert!(editor.align_selection(Alignment::Center));
         let moved = bounds(&mut editor, a);
         assert_eq!((moved.min[0] + moved.max[0]) / 2.0, 130.0);
         assert_eq!(bounds(&mut editor, b), b_before);
@@ -602,8 +602,8 @@ mod tests {
     #[test]
     fn the_span_runs_between_the_outermost_edges_not_the_end_units_own() {
         let (mut editor, group) = editor();
-        // Centres at 25, 60 and 100, but the middle one is wide and reaches 160, past the
-        // far edge of the one whose centre is last.
+        // Centers at 25, 60 and 100, but the middle one is wide and reaches 160, past the
+        // far edge of the one whose center is last.
         let ids = [
             land(&mut editor, group, rect(10.0, 0.0, 30.0, 10.0)),
             land(&mut editor, group, rect(-40.0, 20.0, 200.0, 10.0)),
@@ -613,11 +613,11 @@ mod tests {
         assert!(editor.distribute_selection(Distribute::Horizontally));
         let boxes: Vec<Bounds> = ids.iter().map(|&id| bounds(&mut editor, id)).collect();
         // The span is the outermost edges, -40 to 160, not the first and last units' own
-        // (10 to 110): the first in centre order starts at one end and the last ends at the
+        // (10 to 110): the first in center order starts at one end and the last ends at the
         // other.
         assert_eq!(boxes[0].min[0], -40.0);
         assert_eq!(boxes[2].max[0], 160.0);
-        // In centre order the gaps are equal: here they are negative, as the units are wider
+        // In center order the gaps are equal: here they are negative, as the units are wider
         // together than the span.
         let gap_a = boxes[1].min[0] - boxes[0].max[0];
         let gap_b = boxes[2].min[0] - boxes[1].max[0];

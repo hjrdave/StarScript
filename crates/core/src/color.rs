@@ -1,4 +1,4 @@
-//! Colours as users pick them.
+//! Colors as users pick them.
 
 use std::borrow::Cow;
 use std::fmt;
@@ -8,7 +8,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use thiserror::Error;
 
-/// An sRGB colour with straight (not premultiplied) alpha. It is stored as `"#rrggbb"`, or
+/// An sRGB color with straight (not premultiplied) alpha. It is stored as `"#rrggbb"`, or
 /// `"#rrggbbaa"` when not opaque.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Color {
@@ -28,12 +28,12 @@ impl Color {
     /// Opaque white.
     pub const WHITE: Color = Color::rgb(0xff, 0xff, 0xff);
 
-    /// An opaque colour from its red, green and blue channels.
+    /// An opaque color from its red, green and blue channels.
     pub const fn rgb(r: u8, g: u8, b: u8) -> Self {
         Self { r, g, b, a: 255 }
     }
 
-    /// A colour from its red, green, blue and alpha channels.
+    /// A color from its red, green, blue and alpha channels.
     pub const fn rgba(r: u8, g: u8, b: u8, a: u8) -> Self {
         Self { r, g, b, a }
     }
@@ -49,9 +49,9 @@ impl fmt::Display for Color {
     }
 }
 
-/// Why a string is not a colour: it is not `#rrggbb` or `#rrggbbaa`.
+/// Why a string is not a color: it is not `#rrggbb` or `#rrggbbaa`.
 #[derive(Clone, PartialEq, Eq, Debug, Error)]
-#[error("“{0}” is not a colour; expected #rrggbb or #rrggbbaa")]
+#[error("“{0}” is not a color; expected #rrggbb or #rrggbbaa")]
 pub struct ParseColorError(String);
 
 impl FromStr for Color {
@@ -95,7 +95,7 @@ impl JsonSchema for Color {
         json_schema!({
             "type": "string",
             "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
-            "description": "An sRGB colour as #rrggbb, or #rrggbbaa with straight alpha.",
+            "description": "An sRGB color as #rrggbb, or #rrggbbaa with straight alpha.",
         })
     }
 }
@@ -105,7 +105,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn colours_round_trip_through_hex() {
+    fn colors_round_trip_through_hex() {
         for text in ["#d8c49a", "#3d6e8c80"] {
             let color: Color = text.parse().unwrap();
             assert_eq!(color.to_string(), text);

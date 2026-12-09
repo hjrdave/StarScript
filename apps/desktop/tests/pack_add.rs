@@ -14,7 +14,7 @@ use std::time::Duration;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use starscript_core::asset::{PackRoots, TODO_LICENCE};
+use starscript_core::asset::{PackRoots, TODO_LICENSE};
 use starscript_core::{Canvas, Command, DistanceUnit, Id, Scale, Stamp};
 use starscript_desktop::DesktopApp;
 use starscript_desktop::pack_install::Status;
@@ -354,10 +354,10 @@ fn a_wonderdraft_pack_is_imported_with_its_silhouettes() {
             assert!(message.contains("Test Pack 1"), "{message}");
             assert!(message.contains("2 Assets"), "{message}");
             assert!(
-                warnings.iter().any(|w| w.contains(TODO_LICENCE)),
+                warnings.iter().any(|w| w.contains(TODO_LICENSE)),
                 "{warnings:?}"
             );
-            // `sample_color` colouring is carried over, so it is not warned about.
+            // `sample_color` coloring is carried over, so it is not warned about.
             assert!(
                 !warnings.iter().any(|w| w.contains("Oak Trees")),
                 "{warnings:?}"
@@ -370,7 +370,7 @@ fn a_wonderdraft_pack_is_imported_with_its_silhouettes() {
     assert!(manifest.is_file());
     let library = f.harness.state().sprites().library();
     let pack = library.pack("test-pack-1").expect("the pack is installed");
-    assert_eq!(pack.licence, TODO_LICENCE);
+    assert_eq!(pack.license, TODO_LICENSE);
     assert_eq!(pack.assets.len(), 2);
     for asset in &pack.assets {
         let silhouette = asset
@@ -380,7 +380,7 @@ fn a_wonderdraft_pack_is_imported_with_its_silhouettes() {
         assert!(pack.dir.join(silhouette).is_file(), "{}", asset.id);
         assert!(
             asset.tint_from_fill,
-            "{} takes its colour from the fill",
+            "{} takes its color from the fill",
             asset.id
         );
     }
@@ -397,7 +397,7 @@ fn a_wonderdraft_pack_is_imported_with_its_silhouettes() {
     // The page lists what to fill in by hand.
     f.harness.run();
     f.harness.get_by_label("Show pack.toml");
-    f.harness.get_by_label_contains(TODO_LICENCE);
+    f.harness.get_by_label_contains(TODO_LICENSE);
 }
 
 /// Stands in for the Trash: moves the folder to `trash/` beside the user packs folder.
@@ -439,7 +439,7 @@ fn import_old_style(f: &mut Fixture, name: &str) -> PathBuf {
     source
 }
 
-/// Whether the active Map's embedded copy of `asset` takes its colour from the fill.
+/// Whether the active Map's embedded copy of `asset` takes its color from the fill.
 fn embedded_tint(f: &mut Fixture, asset: &str) -> bool {
     let editor = f.harness.state_mut().active_editor_mut().unwrap();
     editor.map().embedded().assets[&asset.parse().unwrap()].tint_from_fill
@@ -506,7 +506,7 @@ fn importing_an_installed_wonderdraft_pack_again_replaces_it_and_updates_open_ma
 }
 
 #[test]
-fn cancelling_the_replace_leaves_the_installed_pack_alone() {
+fn canceling_the_replace_leaves_the_installed_pack_alone() {
     let mut f = fixture();
     let source = import_old_style(&mut f, "Test Pack 3");
     let before = fs::read_to_string(f.user.join("test-pack-3/pack.toml")).unwrap();

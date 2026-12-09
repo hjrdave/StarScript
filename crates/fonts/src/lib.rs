@@ -1,7 +1,7 @@
 //! The fonts bundled with the app (ADR 0006), embedded so a Map renders the same everywhere.
 //!
 //! The files live in `assets/fonts/`, one folder per family with its `OFL.txt`. They are a
-//! crate of their own so `cargo deny` checks their licence.
+//! crate of their own so `cargo deny` checks their license.
 
 /// One bundled font file.
 #[derive(Clone, Copy, Debug)]
@@ -13,14 +13,14 @@ pub struct BundledFont {
     pub data: &'static [u8],
 }
 
-/// One bundled family and its licence.
+/// One bundled family and its license.
 #[derive(Clone, Copy, Debug)]
 pub struct BundledFamily {
     pub name: &'static str,
     /// The folder under `assets/fonts/`.
     pub folder: &'static str,
     /// The full text of its SIL Open Font License, with the copyright notice.
-    pub licence: &'static str,
+    pub license: &'static str,
     /// Whether it supplies characters the display families lack, rather than being offered
     /// for Labels in its own right.
     pub fallback: bool,
@@ -42,7 +42,7 @@ macro_rules! fonts {
         pub const FAMILIES: &[BundledFamily] = &[$(BundledFamily {
             name: $family,
             folder: $folder,
-            licence: include_str!(concat!("../../../assets/fonts/", $folder, "/OFL.txt")),
+            license: include_str!(concat!("../../../assets/fonts/", $folder, "/OFL.txt")),
             fallback: matches!($family.as_bytes(), b"Noto Serif"),
         },)+];
     };
@@ -95,18 +95,18 @@ pub const UI_MEDIUM_FONT: BundledFont = BundledFont {
     data: include_bytes!("../../../assets/fonts/Inter/static/Inter_18pt-Medium.ttf"),
 };
 
-/// The UI font families and their licences.
+/// The UI font families and their licenses.
 pub const UI_FAMILIES: &[BundledFamily] = &[
     BundledFamily {
         name: UI_PROPORTIONAL_FAMILY,
         folder: "Inter",
-        licence: include_str!("../../../assets/fonts/Inter/OFL.txt"),
+        license: include_str!("../../../assets/fonts/Inter/OFL.txt"),
         fallback: false,
     },
     BundledFamily {
         name: UI_MONOSPACE_FAMILY,
         folder: "JetBrains_Mono",
-        licence: include_str!("../../../assets/fonts/JetBrains_Mono/OFL.txt"),
+        license: include_str!("../../../assets/fonts/JetBrains_Mono/OFL.txt"),
         fallback: false,
     },
 ];
@@ -199,7 +199,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_family_has_fonts_and_an_ofl_licence() {
+    fn every_family_has_fonts_and_an_ofl_license() {
         for family in FAMILIES {
             assert!(
                 FONTS.iter().any(|font| font.family == family.name),
@@ -208,7 +208,7 @@ mod tests {
             );
             assert!(
                 family
-                    .licence
+                    .license
                     .contains("licensed under the SIL Open Font License, Version 1.1"),
                 "{} is not under the OFL 1.1",
                 family.name
@@ -234,7 +234,7 @@ mod tests {
             assert!(!FONTS.iter().any(|f| f.family == family.name));
             assert!(
                 family
-                    .licence
+                    .license
                     .contains("licensed under the SIL Open Font License, Version 1.1")
             );
             assert!(UI_FONTS.iter().any(|f| f.family == family.name));

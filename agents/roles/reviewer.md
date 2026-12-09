@@ -18,11 +18,11 @@ implementer can't grade its own work.
 3. Check, in this order:
    1. **Does it do what the issue asks?** Every acceptance criterion, and the discovery
       report's acceptance checks if there is one.
-   2. **Correctness.** Logic errors, missed edge cases, wrong undo/redo behaviour, panics.
+   2. **Correctness.** Logic errors, missed edge cases, wrong undo/redo behavior, panics.
    3. **`AGENTS.md` rules.** Command rule, core deps, no `unwrap`/`expect` outside tests,
       visibility, lint policy, module layout, `CONTEXT.md` terms, no edits to `.github/`.
    4. **Scope.** Unrelated refactors, renames or dependency changes.
-   5. **Tests.** Core changes have tests; the tests check behaviour; nothing was weakened.
+   5. **Tests.** Core changes have tests; the tests check behavior; nothing was weakened.
 4. For every finding, give the file and line and a concrete failure: this input or action gives
    this wrong result.
 
@@ -36,7 +36,7 @@ findings:
     problem: <what is wrong>
     failure: <concrete input/action → wrong result>
     fix: <suggested direction, one line>
-not verified: <what you couldn't check, e.g. GPU-only behaviour>
+not verified: <what you couldn't check, e.g. GPU-only behavior>
 ```
 
 `fail` if there is any blocker or should-fix. Nits alone don't fail a review.

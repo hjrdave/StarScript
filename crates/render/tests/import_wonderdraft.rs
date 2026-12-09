@@ -9,7 +9,7 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
-use starscript_core::asset::{PackSource, TODO_LICENCE, read_pack};
+use starscript_core::asset::{PackSource, TODO_LICENSE, read_pack};
 
 /// A `size`-pixel square ring of ink: the tests' own art, not a real pack's.
 fn ring(path: &Path, size: u32) {
@@ -56,7 +56,7 @@ fn imports_the_pack_with_its_silhouettes() {
     assert!(out.status.success(), "{stdout}\n{stderr}");
 
     let pack = read_pack(&dest, PackSource::User).unwrap();
-    assert_eq!(pack.licence, TODO_LICENCE);
+    assert_eq!(pack.license, TODO_LICENSE);
     assert_eq!(pack.assets.len(), 2);
     for asset in &pack.assets {
         let silhouette = asset
@@ -68,7 +68,7 @@ fn imports_the_pack_with_its_silhouettes() {
     }
     assert!(stdout.contains("2 Assets"), "{stdout}");
     assert!(
-        stderr.contains("warning:") && stderr.contains(TODO_LICENCE),
+        stderr.contains("warning:") && stderr.contains(TODO_LICENSE),
         "{stderr}"
     );
 }

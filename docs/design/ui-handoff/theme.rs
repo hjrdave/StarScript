@@ -3,7 +3,7 @@
 //! Written against egui 0.31 (`CornerRadius`, `Shadow { offset: [i8; 2], blur: u8, spread: u8, .. }`).
 //! On older egui, rename `corner_radius` → `rounding` and adjust `Shadow` fields.
 //! Treat this as a starting point: custom widgets (tabs, tool dock, layer rows,
-//! scrub fields) should read colours from `Palette` rather than from `Visuals`.
+//! scrub fields) should read colors from `Palette` rather than from `Visuals`.
 
 use egui::{Color32, CornerRadius, FontFamily, FontId, Margin, Shadow, Stroke, Style, TextStyle, Visuals};
 

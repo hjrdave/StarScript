@@ -15,10 +15,10 @@ The Lake Brush painted round strokes: a click made a circle, a drag a sausage. W
 - `B = 1 − (d / r)²`, where `d` is the distance from `p` to the stroke's polyline and `r` the brush radius;
 - `v = B + irregularity × 1.7 × fbm((p − press) / (0.5 r), seed, detail + 1 octaves) × min(1, 0.3 + (1 − B))`.
 
-Water is where `v` is above zero. `fbm` is value noise with a quintic fade, lacunarity 2 and gain 0.48, normalised by the square root of the sum of its amplitudes, so it stays about in −1 to 1. The last factor keeps only 30% of the noise on the centreline, rising to all of it toward the rim, so the noise shapes the shore but never holes the middle of a stroke. Nothing is water further than two radii from the stroke.
+Water is where `v` is above zero. `fbm` is value noise with a quintic fade, lacunarity 2 and gain 0.48, normalised by the square root of the sum of its amplitudes, so it stays about in −1 to 1. The last factor keeps only 30% of the noise on the centerline, rising to all of it toward the rim, so the noise shapes the shore but never holes the middle of a stroke. Nothing is water further than two radii from the stroke.
 
 - **One field per stroke.** A drag paints one bigger Lake: the whole stroke shares one field, with its noise anchored at the press point, not a stamp of separate noisy dabs. Wonderdraft lays a dab per step instead. The owner chose one field so a drag reads as one lake, not a chain of blobs.
-- **The contour.** Marching squares trace the zero contour on a grid anchored at the press point, about a thirty-second of the radius per cell, over the stroke's bounds grown by two radii. The cells grow on a long drag so one stroke samples at most 250,000 grid nodes. Saddles are resolved by the cell's centre value. The rings are simplified to the stroke's tolerance, holes are dropped, so a Lake is all water, and specks under 0.4% of the brush's disc are dropped.
+- **The contour.** Marching squares trace the zero contour on a grid anchored at the press point, about a thirty-second of the radius per cell, over the stroke's bounds grown by two radii. The cells grow on a long drag so one stroke samples at most 250,000 grid nodes. Saddles are resolved by the cell's center value. The rings are simplified to the stroke's tolerance, holes are dropped, so a Lake is all water, and specks under 0.4% of the brush's disc are dropped.
 - **Droplets.** Noise peaks past the rim give small separate parts. They are parts of the same Lake (one MultiPolygon), so a stroke makes one `CreateLake` or `AddRegion` and one Undo step (ADR 0004).
 - **Anchored at the press.** Because the grid and the noise are measured from the press point, a click with a given seed makes the same Lake wherever it lands.
 - **Irregularity 0** gives exactly `brush_region`, the round stroke the brush painted before.
@@ -45,10 +45,10 @@ Erase stays the round `brush_region` and keeps its rule: cut from the selected L
 
 ### The flat look
 
-- **New default.** `ShoreStyle::lake_default()` is flat: a thin grey-green outline (1.1, `#687a74`), a narrow dark shade just inside it (2.5 wide, falloff 0.8), no ripples, and a soft brown glow (12 wide, `#967046` at 42%, falloff 0.8). `Lake::DEFAULT_FILL` is a pale grey-teal, `#abc4bf`, slightly see-through so the paper's grain shows faintly.
+- **New default.** `ShoreStyle::lake_default()` is flat: a thin gray-green outline (1.1, `#687a74`), a narrow dark shade just inside it (2.5 wide, falloff 0.8), no ripples, and a soft brown glow (12 wide, `#967046` at 42%, falloff 0.8). `Lake::DEFAULT_FILL` is a pale gray-teal, `#abc4bf`, slightly see-through so the paper's grain shows faintly.
 - **Deep.** The look from issue 753 is kept as the preset "Deep" (`ShoreStyle::lake_deep()`), made for Lakes filled with `Lake::DEEP_FILL`. Picking it changes only the Shore style, not any Lake's fill. Lake presets are Default, Deep and Classic.
 - **New Lakes take the Map's Lake fill.** `MapDefaults::lake_fill` is the fill of a Lake created without one, as `land_fill` is for Landmasses. New Maps and the Parchment template start with `DEFAULT_FILL`.
-- **Old files.** A Map whose file has no Lake default reads with `lake_deep()`, a Lake with no fill with `DEEP_FILL`, and a Map with no `lake_fill` with `DEEP_FILL`, so existing Maps look as they did and a Lake painted in one matches the Lakes already there. The templates that keep the Deep Lake shore (Flat Colour, Still Waters) keep the deep fill too.
+- **Old files.** A Map whose file has no Lake default reads with `lake_deep()`, a Lake with no fill with `DEEP_FILL`, and a Map with no `lake_fill` with `DEEP_FILL`, so existing Maps look as they did and a Lake painted in one matches the Lakes already there. The templates that keep the Deep Lake shore (Flat Color, Still Waters) keep the deep fill too.
 - **Lakes glow on the land.** A Lake draws its glow outward from its shore, over the land around it and beneath its own fill, without filling the closed coast (it would show through the translucent fill). The Properties panel offers a Lake's Shore the Outer glow group; water lines and wave marks stay Landmass only.
 - **Rivers.** A River still shares the Lakes' default Shore style (ADR 0012), so in a new Map it gets the flat outline and shade, but it draws no glow, and its fill stays `DEEP_FILL`. The owner chose this over a separate River default.
 
@@ -60,7 +60,7 @@ Erase stays the round `brush_region` and keeps its rule: cut from the selected L
 
 ## Consequences
 
-- One stroke's cost is bounded twice: the grid has at most 250,000 nodes, and the centreline's segments visit at most 3,000,000 nodes in all, since each segment visits every node within reach of it and a stroke scribbling over a small area would otherwise cost its length times the area. Past that budget the grid's cells grow (to an eighth of a radius), then the centreline is spaced wider. A click and ordinary strokes stay under both and are sampled at full detail. The preview and the cursor run the same function.
+- One stroke's cost is bounded twice: the grid has at most 250,000 nodes, and the centerline's segments visit at most 3,000,000 nodes in all, since each segment visits every node within reach of it and a stroke scribbling over a small area would otherwise cost its length times the area. Past that budget the grid's cells grow (to an eighth of a radius), then the centerline is spaced wider. A click and ordinary strokes stay under both and are sampled at full detail. The preview and the cursor run the same function.
 - Lakes in new Maps look different from old ones. The Deep preset switches a Map's Lake shore; the fill of each Lake is its own.
 - Clipping a Lake to the land it is painted on is out of scope here; it is issue #948 (ADR 0027).
 - Golden images that draw the new Lake look need a software GPU to compare (see `AGENTS.md`).

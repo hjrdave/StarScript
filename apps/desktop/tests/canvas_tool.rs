@@ -228,7 +228,7 @@ fn shift_keeps_the_aspect_ratio() {
 }
 
 #[test]
-fn alt_resizes_from_the_centre() {
+fn alt_resizes_from_the_center() {
     let (mut harness, label) = app();
     let before = format!("{:?}", harness.state().editor().map().node(label));
     drag_corner(

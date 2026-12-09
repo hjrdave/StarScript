@@ -85,7 +85,7 @@ nobody has seen it yet. Check it by hand:
 - [ ] ⌘T (New Map), ⌘W, ⌘1 (Home), ⌘2–⌘9 (⌘9 is the last tab), ⌃Tab and ⌃⇧Tab.
 - [ ] Home tab (#162): launching with no file shows Home and no Map tab; launching with a
       file opens it in a tab. The left rail is 232 px with All maps, Recent, Open in tabs
-      (counts), Asset packs, Credits & licences (opens the Credits window) and the version.
+      (counts), Asset packs, Credits & licenses (opens the Credits window) and the version.
       The grid has 4 columns, the dashed New Map card first (⌘N), then one card per Map with
       its preview, name, "Edited … ago", Canvas size and an "Open in tab" chip when open.
       Search, the Last edited / Name sort and Open… work. Delete a listed file: its card

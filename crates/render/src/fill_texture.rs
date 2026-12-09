@@ -10,7 +10,7 @@
 //! Every image is kept at [`TEXTURE_SIZE`] pixels square, with mip levels, so a zoomed-out
 //! fill averages the image rather than shimmering. An image of another size is resampled with
 //! wrap-around, which keeps a seamless texture seamless. A texture that is not installed or
-//! cannot be read becomes mid-grey, which leaves the fill as it was.
+//! cannot be read becomes mid-gray, which leaves the fill as it was.
 
 use std::sync::{Mutex, PoisonError};
 
@@ -158,7 +158,7 @@ fn build(
         mip_level_count: MIP_LEVELS,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        // Not sRGB: the shader blends the encoded values, with mid-grey meaning no change.
+        // Not sRGB: the shader blends the encoded values, with mid-gray meaning no change.
         format: wgpu::TextureFormat::Rgba8Unorm,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
@@ -212,12 +212,12 @@ fn build(
     })
 }
 
-/// Mid-grey: what a missing texture is, and what multiplies a fill by 1.
+/// Mid-gray: what a missing texture is, and what multiplies a fill by 1.
 fn neutral_pixels() -> Vec<u8> {
     vec![128; (TEXTURE_SIZE * TEXTURE_SIZE * 4) as usize]
 }
 
-/// The mip levels of `texture` from the installed packs, or of mid-grey if it cannot be had.
+/// The mip levels of `texture` from the installed packs, or of mid-gray if it cannot be had.
 fn load_mips(library: Option<&PackLibrary>, texture: &AssetRef) -> Vec<Vec<u8>> {
     mips(&load(library, texture).unwrap_or_else(neutral_pixels))
 }
@@ -245,7 +245,7 @@ fn resample(rgba: &[u8], width: u32, height: u32) -> Vec<u8> {
     let mut out = Vec::with_capacity((TEXTURE_SIZE * TEXTURE_SIZE * 4) as usize);
     for oy in 0..TEXTURE_SIZE {
         for ox in 0..TEXTURE_SIZE {
-            // The source position of this pixel's centre, then the four pixels around it.
+            // The source position of this pixel's center, then the four pixels around it.
             let sx = (ox as f32 + 0.5) * width as f32 / TEXTURE_SIZE as f32 - 0.5;
             let sy = (oy as f32 + 0.5) * height as f32 / TEXTURE_SIZE as f32 - 0.5;
             let (x0, y0) = (sx.floor(), sy.floor());
@@ -306,15 +306,15 @@ mod tests {
 
     #[test]
     fn resampling_wraps_and_keeps_a_uniform_image_uniform() {
-        let grey = vec![200; 4 * 4 * 4];
-        let out = resample(&grey, 4, 4);
+        let gray = vec![200; 4 * 4 * 4];
+        let out = resample(&gray, 4, 4);
         assert_eq!(out.len(), (TEXTURE_SIZE * TEXTURE_SIZE * 4) as usize);
         assert!(out.chunks(4).all(|px| px == [200, 200, 200, 255]));
         // A 2x1 image of black then white blends across the wrap from white back to black.
         let stripes = [0, 0, 0, 255, 255, 255, 255, 255];
         let out = resample(&stripes, 2, 1);
         let at = |x: u32| out[(x * 4) as usize];
-        // The source pixel centres land near output x = 64 (black) and 192 (white).
+        // The source pixel centers land near output x = 64 (black) and 192 (white).
         assert!(at(TEXTURE_SIZE / 4) < 8 && at(TEXTURE_SIZE * 3 / 4) > 247);
         // Across the wrap the two edge pixels sit either side of the midpoint, with no seam.
         let (last, first) = (i32::from(at(TEXTURE_SIZE - 1)), i32::from(at(0)));

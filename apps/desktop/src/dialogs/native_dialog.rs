@@ -2,7 +2,7 @@
 //!
 //! A dialog runs on a thread of its own so the egui frame keeps running while it is open.
 //! The result comes back through a channel that the app polls once a frame; `None` means the
-//! user cancelled.
+//! user canceled.
 
 use std::any::Any;
 use std::path::{Path, PathBuf};
@@ -36,8 +36,8 @@ pub(crate) enum Polled {
     Idle,
     /// The dialog is still showing.
     Open,
-    /// The user cancelled, or the dialog failed to open.
-    Cancelled,
+    /// The user canceled, or the dialog failed to open.
+    Canceled,
     /// The user chose this path.
     Chosen(PathBuf),
 }
@@ -62,7 +62,7 @@ pub(crate) fn launch_native(
 }
 
 /// A launcher for tests without a window to put a system dialog on: the dialog counts as open
-/// and never answers. The sender is kept so it doesn't read as cancelled.
+/// and never answers. The sender is kept so it doesn't read as canceled.
 pub(crate) fn launch_headless(
     _ctx: &egui::Context,
     sender: Sender<Option<PathBuf>>,
@@ -153,7 +153,7 @@ impl Pick {
             Ok(None) | Err(TryRecvError::Disconnected) => {
                 self.answer = None;
                 self.keep = None;
-                Polled::Cancelled
+                Polled::Canceled
             }
             Err(TryRecvError::Empty) => Polled::Open,
         }
@@ -214,19 +214,19 @@ mod tests {
     }
 
     #[test]
-    fn cancelling_is_reported_once() {
+    fn canceling_is_reported_once() {
         let (sender, receiver) = mpsc::channel();
         let mut pick = Pick::with_answer(receiver);
         sender.send(None).unwrap();
-        assert_eq!(pick.poll(), Polled::Cancelled);
+        assert_eq!(pick.poll(), Polled::Canceled);
         assert_eq!(pick.poll(), Polled::Idle);
     }
 
     #[test]
-    fn a_dialog_thread_that_dies_counts_as_cancelled() {
+    fn a_dialog_thread_that_dies_counts_as_canceled() {
         let (sender, receiver) = mpsc::channel();
         let mut pick = Pick::with_answer(receiver);
         drop(sender);
-        assert_eq!(pick.poll(), Polled::Cancelled);
+        assert_eq!(pick.poll(), Polled::Canceled);
     }
 }

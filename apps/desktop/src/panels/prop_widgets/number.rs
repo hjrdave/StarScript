@@ -235,9 +235,9 @@ fn compact_parts(
         Stroke::new(1.0, palette.border_subtle),
         StrokeKind::Inside,
     );
-    let colour = palette.text_tertiary;
+    let color = palette.text_tertiary;
     // A word names the field, so it reads like a label: gold where it overrides a default.
-    let word_colour = match (ui.is_enabled(), spec.provenance) {
+    let word_color = match (ui.is_enabled(), spec.provenance) {
         (false, _) => palette.text_tertiary,
         (_, Provenance::Overridden) => palette.gold_text,
         _ => palette.text_secondary,
@@ -247,7 +247,7 @@ fn compact_parts(
         Handle::Word(text) => Some(ui.painter().layout_no_wrap(
             text.to_owned(),
             egui::FontId::proportional(theme::BODY),
-            word_colour,
+            word_color,
         )),
         _ => None,
     };
@@ -267,7 +267,7 @@ fn compact_parts(
                     handle_rect.left() + 6.0,
                     handle_rect.center().y - galley.size().y / 2.0,
                 );
-                ui.painter().galley(pos, galley, word_colour);
+                ui.painter().galley(pos, galley, word_color);
             }
         }
         Handle::Text(text) => {
@@ -276,10 +276,10 @@ fn compact_parts(
                 egui::Align2::CENTER_CENTER,
                 text,
                 egui::FontId::proportional(theme::CAPTION),
-                colour,
+                color,
             );
         }
-        Handle::Icon(icon) => icons::paint(ui, handle_rect, icon, 12.0, colour),
+        Handle::Icon(icon) => icons::paint(ui, handle_rect, icon, 12.0, color),
     }
     // The value box overlaps a letter or glyph slot a little, but not a word.
     let overlap = if word_handle { 0.0 } else { 6.0 };
@@ -291,18 +291,18 @@ fn compact_parts(
         let unit = ui.painter().layout_no_wrap(
             spec.unit.trim().to_owned(),
             egui::FontId::proportional(theme::CAPTION),
-            colour,
+            color,
         );
         let shown = ui.painter().layout_no_wrap(
             spec.format_bare(value),
             egui::FontId::new(theme::MONO, theme::mono_family()),
-            colour,
+            color,
         );
         let unit_left = rect.right() - 6.0 - unit.size().x;
         // `paint_value` insets the value 6 points from the left of its rect.
         if value_rect.left() + 6.0 + shown.size().x + 2.0 <= unit_left - 2.0 {
             let pos = egui::pos2(unit_left, rect.center().y - unit.size().y / 2.0);
-            ui.painter().galley(pos, unit, colour);
+            ui.painter().galley(pos, unit, color);
             value_rect.max.x = unit_left - 2.0;
         }
     }
@@ -561,7 +561,7 @@ fn number_box(
                 next = Some(stepped);
             }
         }
-        let colour = if !enabled {
+        let color = if !enabled {
             palette.text_tertiary
         } else if response.hovered() {
             palette.gold_text
@@ -584,7 +584,7 @@ fn number_box(
             ]
         };
         ui.painter()
-            .add(egui::Shape::convex_polygon(points, colour, Stroke::NONE));
+            .add(egui::Shape::convex_polygon(points, color, Stroke::NONE));
     }
     next
 }

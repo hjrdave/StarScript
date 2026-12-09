@@ -89,14 +89,14 @@ fn island() -> MultiPolygon {
     }])
 }
 
-fn colour(c: Color) -> egui::Color32 {
+fn color(c: Color) -> egui::Color32 {
     egui::Color32::from_rgb(c.r, c.g, c.b)
 }
 
 /// Draws the sample island roughened by `roughness` on `water`, in `land`, into `rect`.
 fn paint_island(ui: &egui::Ui, rect: egui::Rect, roughness: &Roughness, water: Color, land: Color) {
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, crate::theme::RADIUS_FIELD, colour(water));
+    painter.rect_filled(rect, crate::theme::RADIUS_FIELD, color(water));
     let scale = (rect.width() as f64 / SAMPLE[0]).min(rect.height() as f64 / SAMPLE[1]);
     let offset = rect.center().to_vec2()
         - egui::vec2((SAMPLE[0] * scale) as f32, (SAMPLE[1] * scale) as f32) / 2.0;
@@ -110,10 +110,10 @@ fn paint_island(ui: &egui::Ui, rect: egui::Rect, roughness: &Roughness, water: C
         .map(|[x, y]| egui::pos2((x * scale) as f32, (y * scale) as f32) + offset)
         .collect();
     // The island is star-shaped from its middle, so a fan from there fills it.
-    let fill = colour(land);
-    let centre = rect.center();
+    let fill = color(land);
+    let center = rect.center();
     let mut mesh = egui::Mesh::default();
-    mesh.colored_vertex(centre, fill);
+    mesh.colored_vertex(center, fill);
     for &point in &points {
         mesh.colored_vertex(point, fill);
     }
@@ -162,13 +162,13 @@ pub(super) fn preset_row(
 /// What a Roughness preset row shows and how it writes: the Map default's, or a Landmass's
 /// or Lake's own.
 pub(super) struct RoughnessRow<'a> {
-    /// The Roughness the fields under Customise edit. Its first member is the one shown, its
+    /// The Roughness the fields under Customize edit. Its first member is the one shown, its
     /// label names every Undo step.
     pub(super) group: Inherit<'a, Roughness>,
     /// Where the preset the values came from is remembered for the session.
     pub(super) base_id: egui::Id,
     /// Where whether the "Customize <preset>" row is open is remembered for the session.
-    pub(super) customise: egui::Id,
+    pub(super) customize: egui::Id,
     /// The Command that sets the whole Roughness, for a picked or reset preset.
     pub(super) apply: &'a dyn Fn(Roughness) -> Command,
     /// How the "Roughness" heading is drawn.
@@ -176,11 +176,11 @@ pub(super) struct RoughnessRow<'a> {
 }
 
 impl PropertiesPanel {
-    /// The Roughness section: the Smooth, Gentle and Rugged thumbnails, then the "Customise
+    /// The Roughness section: the Smooth, Gentle and Rugged thumbnails, then the "Customize
     /// <preset>" row and, while it is open, the fields, under `fields_salt`. The preset the
     /// values came from is the one they match, else the one they last matched or was last
     /// picked this session, else the nearest; once they no longer match it, its thumbnail has
-    /// the pencil and the Customise row a reset (docs/design/presets.md). Its fields have no
+    /// the pencil and the Customize row a reset (docs/design/presets.md). Its fields have no
     /// groups, so there are no section resets.
     pub(super) fn roughness_row(
         &mut self,
@@ -208,14 +208,14 @@ impl PropertiesPanel {
         prop_widgets::headed_section(ui, row.heading, "Roughness", |ui| {
             match preset_row(ui, base, modified, &roughness, water, land) {
                 Some(index) if index == base && !modified => {
-                    prop_widgets::toggle_disclosure(ui, row.customise);
+                    prop_widgets::toggle_disclosure(ui, row.customize);
                 }
                 Some(index) => picked = Some(index),
                 None => {}
             }
-            let customise = prop_widgets::customise_row(ui, row.customise, name, modified);
-            reset = customise.reset;
-            if customise.open {
+            let customize = prop_widgets::customize_row(ui, row.customize, name, modified);
+            reset = customize.reset;
+            if customize.open {
                 ui.push_id(fields_salt, |ui| {
                     self.roughness_fields(ui, editor, &row.group);
                 });

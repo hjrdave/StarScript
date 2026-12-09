@@ -163,11 +163,11 @@ impl PropertiesPanel {
     }
 
     /// The Fills tab's Background section: the template looks as cards, then the
-    /// "Customize <template>" row and, while it is open, the Water colour, the Texture, the
+    /// "Customize <template>" row and, while it is open, the Water color, the Texture, the
     /// Paper (grain and stains), the Vignette and the Wave marks, each group under a quiet
     /// caption. Picking a card or editing a field changes the background. The card of the
     /// template the background came from has the gold ring, and once a field was edited the
-    /// pencil; the Customise row then resets it all, and each group's caption that group
+    /// pencil; the Customize row then resets it all, and each group's caption that group
     /// (docs/design/presets.md).
     fn background_section(
         &mut self,
@@ -210,7 +210,7 @@ impl PropertiesPanel {
             ui.ctx().data_mut(|d| d.insert_temp(base_id, name));
         }
         let base_name = base.map_or("background", |i| looks[i].0.as_str());
-        let customise = egui::Id::unique(("map panel customise background", board));
+        let customize = egui::Id::unique(("map panel customize background", board));
         let mut picked = None;
         let mut reset = false;
         prop_widgets::divider_section(
@@ -226,14 +226,14 @@ impl PropertiesPanel {
                         let clicked = template_look(ui, name, look, size, on, on && modified);
                         if clicked {
                             if on && !modified {
-                                prop_widgets::toggle_disclosure(ui, customise);
+                                prop_widgets::toggle_disclosure(ui, customize);
                             } else {
                                 picked = Some(index);
                             }
                         }
                     }
                 });
-                let row = prop_widgets::customise_row(ui, customise, base_name, modified);
+                let row = prop_widgets::customize_row(ui, customize, base_name, modified);
                 reset = row.reset;
                 if row.open {
                     let preset = base.map(|i| (base_name, &looks[i].1));
@@ -279,7 +279,7 @@ impl PropertiesPanel {
             edit.finished |= next_edit.finished;
         };
         caption(ui, BackgroundSection::Water);
-        merge(colour_row(ui, "Water colour", "Colour", &mut next.water));
+        merge(color_row(ui, "Water color", "Color", &mut next.water));
         caption(ui, BackgroundSection::Texture);
         merge(style_row(ui, &mut next.texture.style));
         let mut strength = f64::from(next.texture.strength);
@@ -313,13 +313,13 @@ impl PropertiesPanel {
         merge(scale_edit);
         next.texture.strength = strength as f32;
         next.texture.scale = scale as f32;
-        merge(colour_row(
+        merge(color_row(
             ui,
             "Texture light",
             "Light",
             &mut next.texture.light,
         ));
-        merge(colour_row(
+        merge(color_row(
             ui,
             "Texture dark",
             "Dark",
@@ -342,7 +342,7 @@ impl PropertiesPanel {
 
     /// The Map section of the sidebar: Canvas, Scale, background and the Map-wide defaults.
     pub(crate) fn map_panel(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
-        // A change ends when the pointer is released, or when Escape cancelled it.
+        // A change ends when the pointer is released, or when Escape canceled it.
         self.live.apply(editor, Edit::default(), "", || {
             unreachable!("nothing changed")
         });
@@ -389,7 +389,7 @@ impl PropertiesPanel {
                 defaults: None,
             },
             base_id: egui::Id::unique("map panel roughness base"),
-            customise: egui::Id::unique("map panel customise roughness"),
+            customize: egui::Id::unique("map panel customize roughness"),
             apply: &apply,
             heading: Heading::Ruled,
         };
@@ -398,7 +398,7 @@ impl PropertiesPanel {
 
     /// The Fill style that Landmasses take unless they set their own: the Flat and Aged
     /// thumbnails, then the "Customize <finish>" row and, while it is open, the settings. Once
-    /// they no longer match the finish, the thumbnail has the pencil and the Customise row a
+    /// they no longer match the finish, the thumbnail has the pencil and the Customize row a
     /// reset (docs/design/presets.md).
     fn default_fill(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
         let style = editor.map().defaults().fill_style.clone();
@@ -408,9 +408,9 @@ impl PropertiesPanel {
             |_| {},
             |ui| {
                 ui.push_id("default fill style", |ui| {
-                    let customise = egui::Id::unique("map panel customise fill");
+                    let customize = egui::Id::unique("map panel customize fill");
                     let target = FillTarget::MapDefault;
-                    self.fill_style(ui, editor, target, style, (customise, None));
+                    self.fill_style(ui, editor, target, style, (customize, None));
                 });
             },
         );
@@ -445,7 +445,7 @@ impl PropertiesPanel {
                 reset: None,
                 defaults: None,
             };
-            let customise = egui::Id::unique(("map panel customise shore", title));
+            let customize = egui::Id::unique(("map panel customize shore", title));
             // The Lake default is also the Rivers', but Lakes draw its glow.
             ui.push_id(title, |ui| {
                 self.shore_fields(
@@ -454,7 +454,7 @@ impl PropertiesPanel {
                     kind,
                     true,
                     &group,
-                    (customise, Some((title, Heading::Ruled))),
+                    (customize, Some((title, Heading::Ruled))),
                 );
             });
         }
@@ -530,7 +530,7 @@ fn template_look(
 }
 
 /// A swatch card for a template's look, where there is no thumbnail of it (no GPU): its water
-/// colour with its name on it, ringed when `same`, with the pencil when `modified`. Named
+/// color with its name on it, ringed when `same`, with the pencil when `modified`. Named
 /// "<name> look" for assistive tools.
 fn look_card(
     ui: &mut egui::Ui,
@@ -581,13 +581,13 @@ fn look_card(
     response.on_hover_text(label)
 }
 
-/// A colour row under a group caption. The caption says "Water" or "Texture", so the row only
+/// A color row under a group caption. The caption says "Water" or "Texture", so the row only
 /// shows what it is (`shown`); the accessible name (`label`) keeps the whole of it.
-fn colour_row(ui: &mut egui::Ui, label: &str, shown: &str, colour: &mut Color) -> Edit {
-    let mut value = Some(*colour);
+fn color_row(ui: &mut egui::Ui, label: &str, shown: &str, color: &mut Color) -> Edit {
+    let mut value = Some(*color);
     let edit =
         prop_widgets::swatch_shown_as(ui, label, shown, &mut value, false, Provenance::Plain).edit;
-    *colour = value.unwrap_or(*colour);
+    *color = value.unwrap_or(*color);
     edit
 }
 
@@ -694,8 +694,8 @@ fn paper_fields(
     } else {
         Edit::default()
     };
-    let colour = colour_row(ui, "Vignette colour", "Colour", &mut texture.vignette_color);
-    [grain, size, stains, seed, strength, reach, shape, colour]
+    let color = color_row(ui, "Vignette color", "Color", &mut texture.vignette_color);
+    [grain, size, stains, seed, strength, reach, shape, color]
         .into_iter()
         .fold(Edit::default(), merge_edits)
 }
@@ -738,7 +738,7 @@ fn size_field(ui: &mut egui::Ui, value: &mut f32, spec: ScrubSpec<'_>, min: f64,
     edit
 }
 
-/// The background's Wave marks: a checkbox that adds or removes them, then their colour,
+/// The background's Wave marks: a checkbox that adds or removes them, then their color,
 /// opacity, spacing, size, shape and scatter.
 fn wave_fields(
     ui: &mut egui::Ui,
@@ -754,7 +754,7 @@ fn wave_fields(
     let Some(marks) = waves.as_mut() else {
         return Edit::default();
     };
-    let colour = colour_row(ui, "Wave colour", "Colour", &mut marks.color);
+    let color = color_row(ui, "Wave color", "Color", &mut marks.color);
     let opacity = percent_field(
         ui,
         &mut marks.opacity,
@@ -848,7 +848,7 @@ fn wave_fields(
         ScrubSpec::new("Wave pairs").prefix("Pairs"),
     );
     [
-        colour,
+        color,
         opacity,
         across_edit,
         rows_edit,
@@ -947,7 +947,7 @@ fn stays_put(x: u8, y: u8) -> &'static str {
         (1, 0) => "top edge",
         (2, 0) => "top right corner",
         (0, 1) => "left edge",
-        (1, 1) => "centre",
+        (1, 1) => "center",
         (2, 1) => "right edge",
         (0, 2) => "bottom left corner",
         (1, 2) => "bottom edge",

@@ -49,16 +49,16 @@ fn scale() -> f64 {
         .unwrap_or(1.0)
 }
 
-fn coastline(centre: [f64; 2], vertices: usize) -> MultiPolygon {
-    coastline_of(centre, 1_000.0, vertices)
+fn coastline(center: [f64; 2], vertices: usize) -> MultiPolygon {
+    coastline_of(center, 1_000.0, vertices)
 }
 
-fn coastline_of(centre: [f64; 2], radius: f64, vertices: usize) -> MultiPolygon {
+fn coastline_of(center: [f64; 2], radius: f64, vertices: usize) -> MultiPolygon {
     let ring = (0..vertices)
         .map(|i| {
             let t = i as f64 / vertices as f64 * TAU;
             let r = radius + radius * 0.04 * (t * 37.0).sin();
-            [centre[0] + r * t.cos(), centre[1] + r * t.sin()]
+            [center[0] + r * t.cos(), center[1] + r * t.sin()]
         })
         .collect();
     MultiPolygon(vec![Polygon {

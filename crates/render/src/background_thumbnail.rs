@@ -42,7 +42,7 @@ fn feature_width(style: BackgroundStyle) -> f64 {
 /// The sample Canvas for `background`, in Canvas units, a whole multiple of
 /// [`BACKGROUND_THUMBNAIL_PIXELS`]. It is seen from far enough that a few of the texture's
 /// widest features (stains, washes or clouds) fit across, and the paper grain shows at least
-/// as a tone; closer, and one wash fills the thumbnail and reads as a flat colour. Wave marks
+/// as a tone; closer, and one wash fills the thumbnail and reads as a flat color. Wave marks
 /// keep it close enough that a mark is still a mark. The vignette is a share of the Canvas, so
 /// it frames the thumbnail as it frames a Map.
 pub fn background_sample_size(background: &Background) -> [u32; 2] {

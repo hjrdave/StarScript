@@ -4,7 +4,7 @@ description = "The fonts bundled with StarScript, under the SIL Open Font Licens
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-# The fonts' licence, not our code's: this crate holds only font data (see deny.toml).
+# The fonts' license, not our code's: this crate holds only font data (see deny.toml).
 license = "OFL-1.1"
 publish.workspace = true
 

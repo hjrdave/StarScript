@@ -14,20 +14,20 @@ pub(crate) struct OceanUniform {
     /// Picks the sheet: mixed into every noise hash.
     pub(crate) seed: u32,
     pub(crate) _pad: f32,
-    /// Linear, premultiplied colours the noise lightens and darkens towards.
+    /// Linear, premultiplied colors the noise lightens and darkens towards.
     pub(crate) light: [f32; 4],
     pub(crate) dark: [f32; 4],
-    /// Linear, premultiplied colour the edges are tinted towards.
+    /// Linear, premultiplied color the edges are tinted towards.
     pub(crate) vignette_color: [f32; 4],
     /// Grain amount, grain size, vignette strength and vignette width.
     pub(crate) paper: [f32; 4],
     /// Stain strength, the style (0 mottled, 1 paper, 2 clouds), then padding.
     pub(crate) stains: [f32; 4],
-    /// Linear, premultiplied water colour: in the paper style, the paper on its ramp.
+    /// Linear, premultiplied water color: in the paper style, the paper on its ramp.
     pub(crate) water: [f32; 4],
     /// The clouds style's cloud detail, cloud coverage, vignette corners and vignette mottle.
     pub(crate) clouds: [f32; 4],
-    /// Linear, premultiplied wave mark colour, with the marks' opacity in its alpha.
+    /// Linear, premultiplied wave mark color, with the marks' opacity in its alpha.
     pub(crate) wave_color: [f32; 4],
     /// Wave spacing along a row and between rows, mark length and height, in Canvas units.
     pub(crate) wave_grid: [f32; 4],

@@ -10,9 +10,9 @@
 //! empty. The import is [`starscript_core::asset::plan_import`]; the Silhouettes are made as the
 //! `silhouettes` tool makes them, with the same `--size` and `--gap`.
 //!
-//! Wonderdraft packs carry no licence, so the new `pack.toml` says `TODO` for its licence and
+//! Wonderdraft packs carry no license, so the new `pack.toml` says `TODO` for its license and
 //! author. The tool prints that, and everything else it could not carry over, as warnings.
-//! Check the pack's licence before using or sharing it: many may only be used in Wonderdraft.
+//! Check the pack's license before using or sharing it: many may only be used in Wonderdraft.
 
 use std::path::PathBuf;
 use std::process::ExitCode;

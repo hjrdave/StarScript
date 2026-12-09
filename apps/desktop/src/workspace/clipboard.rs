@@ -15,7 +15,7 @@ pub struct Clipboard {
     pub subtrees: Vec<Subtree>,
     /// The middle of the copied Objects' combined bounds, in Canvas units. Paste puts this
     /// point under the cursor. `None` when nothing copied has an extent.
-    pub centre: Option<[f64; 2]>,
+    pub center: Option<[f64; 2]>,
     /// Whether any copied branch is an Object rather than a Group, so it needs a Group around it.
     pub has_objects: bool,
 }
@@ -25,16 +25,16 @@ struct Payload {
     format: String,
     version: u32,
     #[serde(default)]
-    centre: Option<[f64; 2]>,
+    center: Option<[f64; 2]>,
     layers: Vec<Subtree>,
 }
 
 impl Clipboard {
-    pub fn new(subtrees: Vec<Subtree>, centre: Option<[f64; 2]>) -> Self {
+    pub fn new(subtrees: Vec<Subtree>, center: Option<[f64; 2]>) -> Self {
         let has_objects = subtrees.iter().any(|s| !s.node.is_group());
         Self {
             subtrees,
-            centre,
+            center,
             has_objects,
         }
     }
@@ -45,7 +45,7 @@ impl Clipboard {
         serde_json::to_string(&Payload {
             format: FORMAT.to_owned(),
             version: VERSION,
-            centre: self.centre,
+            center: self.center,
             layers: self.subtrees.clone(),
         })
         .expect("a tree of plain data serialises")
@@ -56,7 +56,7 @@ impl Clipboard {
     pub fn from_text(text: &str) -> Option<Self> {
         let payload: Payload = serde_json::from_str(text).ok()?;
         (payload.format == FORMAT && payload.version == VERSION && !payload.layers.is_empty())
-            .then(|| Self::new(payload.layers, payload.centre))
+            .then(|| Self::new(payload.layers, payload.center))
     }
 }
 

@@ -177,7 +177,7 @@ impl Bounds {
         ))
     }
 
-    pub fn centre(&self) -> [f64; 2] {
+    pub fn center(&self) -> [f64; 2] {
         self.point([0.5, 0.5])
     }
 
@@ -269,14 +269,14 @@ pub(crate) fn scaled(label: &Label, styles: &LabelStyles, scale: f64, fixed: [f6
     out
 }
 
-/// `label` rotated clockwise by `degrees` about the Canvas point `centre`.
-pub(crate) fn rotated(label: &Label, degrees: f64, centre: [f64; 2]) -> Label {
+/// `label` rotated clockwise by `degrees` about the Canvas point `center`.
+pub(crate) fn rotated(label: &Label, degrees: f64, center: [f64; 2]) -> Label {
     let (sin, cos) = degrees.to_radians().sin_cos();
-    let [dx, dy] = [label.position[0] - centre[0], label.position[1] - centre[1]];
+    let [dx, dy] = [label.position[0] - center[0], label.position[1] - center[1]];
     let mut out = label.clone();
     out.position = [
-        centre[0] + dx * cos - dy * sin,
-        centre[1] + dx * sin + dy * cos,
+        center[0] + dx * cos - dy * sin,
+        center[1] + dx * sin + dy * cos,
     ];
     out.rotation = (label.rotation + degrees).rem_euclid(360.0);
     out
@@ -302,14 +302,14 @@ pub(crate) fn scaled_stamp(stamp: &Stamp, scale: f64, fixed: [f64; 2]) -> Stamp 
     }
 }
 
-/// `stamp` rotated clockwise by `degrees` about the Canvas point `centre`.
-pub(crate) fn rotated_stamp(stamp: &Stamp, degrees: f64, centre: [f64; 2]) -> Stamp {
+/// `stamp` rotated clockwise by `degrees` about the Canvas point `center`.
+pub(crate) fn rotated_stamp(stamp: &Stamp, degrees: f64, center: [f64; 2]) -> Stamp {
     let (sin, cos) = degrees.to_radians().sin_cos();
-    let [dx, dy] = [stamp.position[0] - centre[0], stamp.position[1] - centre[1]];
+    let [dx, dy] = [stamp.position[0] - center[0], stamp.position[1] - center[1]];
     Stamp {
         position: [
-            centre[0] + dx * cos - dy * sin,
-            centre[1] + dx * sin + dy * cos,
+            center[0] + dx * cos - dy * sin,
+            center[1] + dx * sin + dy * cos,
         ],
         rotation: (stamp.rotation + degrees).rem_euclid(360.0),
         ..stamp.clone()
@@ -342,7 +342,7 @@ pub(crate) fn hit(
     pointer: egui::Pos2,
     knobs: Knobs,
 ) -> Option<Grip> {
-    let near = |centre: egui::Pos2| (pointer - centre).abs().max_elem() <= HANDLE_RADIUS + 2.0;
+    let near = |center: egui::Pos2| (pointer - center).abs().max_elem() <= HANDLE_RADIUS + 2.0;
     if knobs.rotate && near(rotate_knob(bounds, view, origin, ppp)) {
         return Some(Grip::Rotate);
     }
@@ -388,13 +388,13 @@ pub(crate) fn paint_outline(
 }
 
 /// The little curve drawn on the arch knob: flat at 0, bowing up for a positive arch.
-fn arch_glyph(centre: egui::Pos2, arch: f64) -> Vec<egui::Pos2> {
+fn arch_glyph(center: egui::Pos2, arch: f64) -> Vec<egui::Pos2> {
     let half = HANDLE_RADIUS;
     let bow = (arch.clamp(-1.0, 1.0) as f32) * half;
     (0..=8)
         .map(|i| {
             let t = i as f32 / 8.0 * 2.0 - 1.0;
-            egui::pos2(centre.x + t * half, centre.y - bow * (1.0 - t * t))
+            egui::pos2(center.x + t * half, center.y - bow * (1.0 - t * t))
         })
         .collect()
 }
@@ -472,8 +472,8 @@ pub(crate) fn paint(
         return;
     }
     for handle in Handle::ALL {
-        let centre = to_screen(view, origin, ppp, bounds.point(handle.anchor()));
-        let square = egui::Rect::from_center_size(centre, egui::Vec2::splat(2.0 * HANDLE_RADIUS));
+        let center = to_screen(view, origin, ppp, bounds.point(handle.anchor()));
+        let square = egui::Rect::from_center_size(center, egui::Vec2::splat(2.0 * HANDLE_RADIUS));
         painter.rect_filled(square, 1.0, egui::Color32::WHITE);
         painter.rect_stroke(
             square,
@@ -554,7 +554,7 @@ mod tests {
     }
 
     #[test]
-    fn handles_are_hit_near_their_centres() {
+    fn handles_are_hit_near_their_centers() {
         let view = View {
             origin: [0.0, 0.0],
             zoom: 2.0,
@@ -571,7 +571,7 @@ mod tests {
             hit(&BOX, &view, origin, 1.0, origin, Knobs::rotate(true)),
             None
         );
-        // Top centre at Canvas (60, 20) is (120, 40), and the knob 20 points above it.
+        // Top center at Canvas (60, 20) is (120, 40), and the knob 20 points above it.
         let knob = origin + egui::vec2(120.0, 20.0);
         assert_eq!(
             hit(&BOX, &view, origin, 1.0, knob, Knobs::rotate(true)),
@@ -588,9 +588,9 @@ mod tests {
             min: [10.0, 20.0],
             max: [110.0, 25.0],
         };
-        let top_centre = origin + egui::vec2(120.0, 42.0);
+        let top_center = origin + egui::vec2(120.0, 42.0);
         assert_eq!(
-            hit(&thin, &view, origin, 1.0, top_centre, Knobs::rotate(true)),
+            hit(&thin, &view, origin, 1.0, top_center, Knobs::rotate(true)),
             None
         );
         let outside = origin + egui::vec2(221.0, 52.0);
@@ -608,7 +608,7 @@ mod tests {
             size: [400, 300],
         };
         let origin = egui::pos2(100.0, 50.0);
-        // The bottom centre at Canvas (60, 70) is (120, 140); the knob 20 points below.
+        // The bottom center at Canvas (60, 70) is (120, 140); the knob 20 points below.
         let at = origin + egui::vec2(120.0, 160.0);
         let archable = Knobs {
             rotate: true,

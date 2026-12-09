@@ -40,9 +40,9 @@ h2{margin:0 0 14px;font-size:13px;line-height:18px;font-weight:600;letter-spacin
   </div>
 
   <div style="display:flex;gap:28px;align-items:flex-start">
-    <!-- Colour tokens -->
+    <!-- Color tokens -->
     <div class="card" style="flex:1.35">
-      <h2>Colour tokens</h2>
+      <h2>Color tokens</h2>
       <div class="tk" style="height:22px;border-bottom:1px solid #2E333B"><span class="meta">Dark</span><span class="meta">Light</span><span class="meta">Token</span><span class="meta">Dark</span><span class="meta">Light</span><span class="meta">Use</span></div>
       <sc-for list="{{tokens}}" as="t" hint-placeholder-count="19">
         <div class="tk">
@@ -115,7 +115,7 @@ h2{margin:0 0 14px;font-size:13px;line-height:18px;font-weight:600;letter-spacin
         <div style="flex:1;height:64px;border-radius:8px;background:#24282F;border:1px solid #3B414B;box-shadow:0 8px 24px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;flex-direction:column"><b style="font-weight:600">e2 Popover</b><span class="meta">y8 blur24 · 50%</span></div>
         <div style="flex:1;height:64px;border-radius:12px;background:#1F2228;border:1px solid #3B414B;box-shadow:0 24px 60px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;flex-direction:column"><b style="font-weight:600">e3 Dialog</b><span class="meta">y24 blur60 · 60%</span></div>
       </div>
-      <div class="meta" style="margin-top:10px">Each maps to one <span class="mono">epaint::Shadow</span> (offset, blur, spread 0, colour). No backdrop blur; modal scrim is a flat rgba(8,9,11,.55).</div>
+      <div class="meta" style="margin-top:10px">Each maps to one <span class="mono">epaint::Shadow</span> (offset, blur, spread 0, color). No backdrop blur; modal scrim is a flat rgba(8,9,11,.55).</div>
     </div>
 
     <!-- Icons -->
@@ -135,7 +135,7 @@ h2{margin:0 0 14px;font-size:13px;line-height:18px;font-weight:600;letter-spacin
           <rect x="1.5" y="1.5" width="13" height="13" fill="none" stroke="#2D2638" stroke-width=".1"/>
           <path d="M11.5 2 14 4.5 8 10.5 5.5 8ZM5.5 8C3.5 8.3 3 10 2.5 13.5 6 13 7.7 12.5 8 10.5" fill="none" stroke="#CDB6E6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <div style="color:#A1A1AA;line-height:18px">16 px grid, 1.5 px stroke, round caps and joins, 1.5 px live-area inset. 14 px variant for layer rows. Drawn in <span class="mono">currentColor</span> so state colour comes from the parent. Kind icons (Landmass, Lake, Stamp, Label, Layer) are always paired with a name — never colour alone.</div>
+        <div style="color:#A1A1AA;line-height:18px">16 px grid, 1.5 px stroke, round caps and joins, 1.5 px live-area inset. 14 px variant for layer rows. Drawn in <span class="mono">currentColor</span> so state color comes from the parent. Kind icons (Landmass, Lake, Stamp, Label, Layer) are always paired with a name — never color alone.</div>
       </div>
     </div>
   </div>
@@ -155,7 +155,7 @@ h2{margin:0 0 14px;font-size:13px;line-height:18px;font-weight:600;letter-spacin
       <div class="st"><span class="cap">Overridden value</span><span class="num" style="border-color:#6D57A5"><span class="ovr"></span>3 <i>lines</i><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" style="width:12px;height:12px;margin-left:auto;color:#B79BD0"><path d="M3.5 6H10a3 3 0 0 1 0 6H7M6 3.5 3.5 6 6 8.5"/></svg></span></div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px;color:#A1A1AA;line-height:18px">
-      <div><b style="color:#F8FAFC;font-weight:600">Never colour alone.</b> Active = gold fill + inset ring. Overridden = gold dot + reset arrow. Inherited = italic + link glyph. Locked = filled padlock; inherited lock = dashed padlock. Hidden = slashed eye + italic name.</div>
+      <div><b style="color:#F8FAFC;font-weight:600">Never color alone.</b> Active = gold fill + inset ring. Overridden = gold dot + reset arrow. Inherited = italic + link glyph. Locked = filled padlock; inherited lock = dashed padlock. Hidden = slashed eye + italic name.</div>
       <div><b style="color:#F8FAFC;font-weight:600">Mixed values</b> show the word “Mixed” in tertiary italic. Scrubbing a mixed field offsets every selected Object relatively; typing sets them all.</div>
       <div><b style="color:#F8FAFC;font-weight:600">Light theme</b> swaps the token column only. The accent darkens to #6B4C9A to keep 5:1 on parchment panels; overlays (select.blue) darken to #2F78B8.</div>
     </div>
@@ -214,7 +214,7 @@ class Component extends DCLogic {
       { n: 'accent.goldSubtle', d: '#2D2638', l: '#E6DCF2', u: 'Selected row, active tool fill' },
       { n: 'overlay.select', d: '#4FA3E0', l: '#2F78B8', u: 'Selection, nodes, marquee' },
       { n: 'overlay.clip', d: '#7FB6E6', l: '#2F6A9E', u: 'Clip-to-Landmass glyph' },
-      { n: 'status.warn', d: '#F2B65A', l: '#8A5A0E', u: 'Large export, licence gaps' },
+      { n: 'status.warn', d: '#F2B65A', l: '#8A5A0E', u: 'Large export, license gaps' },
       { n: 'status.danger', d: '#F2A093', l: '#A63A2A', u: 'Discard, delete' },
       { n: 'status.ok', d: '#8FD49A', l: '#2F7A3C', u: 'Export finished' }
     ];

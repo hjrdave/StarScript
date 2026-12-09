@@ -25,7 +25,7 @@ The v1 desktop app is a Cargo workspace at the repo root, split into `crates/cor
 ```
 Cargo.toml            # workspace root
 rust-toolchain.toml   # pinned stable; this is also the MSRV
-deny.toml             # cargo-deny licence policy
+deny.toml             # cargo-deny license policy
 crates/{core,fonts,render}   # shared libraries
 apps/desktop/         # StarScript Desktop (egui/eframe binary)
 apps/cli/             # reserved for the StarScript CLI

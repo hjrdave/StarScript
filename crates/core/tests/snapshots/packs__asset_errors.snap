@@ -7,7 +7,7 @@ bad/pack.toml: Asset `#2`: field `file`: `../outside.svg` must be a relative pat
 bad/pack.toml: Asset `#2`: field `anchor`: must be `[x, y]`, each from 0 to 1 across the art's width and height
 bad/pack.toml: Asset `#2`: field `width`: must be greater than 0, not -1
 bad/pack.toml: Asset `#2`: field `modified`: `2026-13-01` must be a date written `YYYY-MM-DD`
-bad/pack.toml: Asset `ok (#3)`: field `anchr`: unknown field; known fields are `id`, `name`, `category`, `tags`, `file`, `anchor`, `width`, `silhouette`, `variant_group`, `tint_from_fill`, `author`, `source_url`, `licence`, `modified`
+bad/pack.toml: Asset `ok (#3)`: field `anchr`: unknown field; known fields are `id`, `name`, `category`, `tags`, `file`, `anchor`, `width`, `silhouette`, `variant_group`, `tint_from_fill`, `author`, `source_url`, `license`, `modified`
 bad/pack.toml: Asset `ok (#3)`: field `id`: is used by an earlier Asset in this pack
 bad/pack.toml: Asset `ok (#3)`: field `tags`: every entry must be a string, not integer
 bad/pack.toml: Asset `ok (#3)`: field `file`: `art\dup.gif` must use `/` between folders

@@ -23,7 +23,7 @@ pub const MAX_REACH: f64 = 500.0;
 pub struct ShoreOutline {
     /// In Canvas units.
     pub width: f64,
-    /// The line's colour.
+    /// The line's color.
     pub color: Color,
 }
 
@@ -36,7 +36,7 @@ pub struct ShoreRipples {
     pub spacing: f64,
     /// The width of each line, in Canvas units.
     pub width: f64,
-    /// The lines' colour.
+    /// The lines' color.
     pub color: Color,
     /// How much each line fades relative to the one before it, from 0 (none) to 1 (the last
     /// line is invisible).
@@ -48,7 +48,7 @@ pub struct ShoreRipples {
 pub struct ShoreShading {
     /// How far in the glow reaches, in Canvas units. Zero draws nothing.
     pub width: f64,
-    /// The colour at the coast; its alpha is the strength there, fading to nothing inward.
+    /// The color at the coast; its alpha is the strength there, fading to nothing inward.
     pub color: Color,
     /// How the shading fades, from 0 (linear) to 1 (soft); see [`falloff_strength`]. Files saved before
     /// it existed have 0, the linear fade they were drawn with.
@@ -76,7 +76,7 @@ pub const CLASSIC_GLOW_FALLOFF: f64 = 0.25;
 pub struct ShoreGlow {
     /// How far out the glow reaches, in Canvas units.
     pub width: f64,
-    /// The colour at the coast; its alpha is the strength there, fading to nothing outward.
+    /// The color at the coast; its alpha is the strength there, fading to nothing outward.
     pub color: Color,
     /// How the glow fades, from 0 (linear) to 1 (soft); see [`falloff_strength`]. Files saved before it
     /// existed have [`CLASSIC_GLOW_FALLOFF`], the fade they were drawn with.
@@ -96,7 +96,7 @@ fn is_classic_glow_falloff(value: &f64) -> bool {
 }
 
 impl Default for ShoreGlow {
-    /// Off, with the colour and Falloff a switched-on glow starts with.
+    /// Off, with the color and Falloff a switched-on glow starts with.
     fn default() -> Self {
         Self {
             width: 0.0,
@@ -129,7 +129,7 @@ pub struct ShoreLines {
     pub length: f64,
     /// The width of each line, in Canvas units.
     pub width: f64,
-    /// The lines' colour; they fade out along their length.
+    /// The lines' color; they fade out along their length.
     pub color: Color,
     /// How much each line thins towards its far end, from 0 (even width) to 1 (a point).
     /// Files saved before it existed have 0.
@@ -201,7 +201,7 @@ pub struct ShoreWaves {
     pub density: f64,
     /// How long each mark is, in Canvas units.
     pub size: f64,
-    /// The marks' colour.
+    /// The marks' color.
     pub color: Color,
     /// Picks where the marks fall and how each one looks.
     #[serde(default, skip_serializing_if = "is_zero_seed")]
@@ -284,7 +284,7 @@ impl ShoreStyle {
 
     /// The Map-wide Landmass default from issue 860 until issue 916, in the classic Wonderdraft
     /// style: a thin dark outline, a wide soft warm shade that darkens the land toward the coast
-    /// and a wide soft dark blue-grey glow fading out over the water. No ripples, water lines or
+    /// and a wide soft dark blue-gray glow fading out over the water. No ripples, water lines or
     /// wave marks. A file saved without a Landmass default reads with it, so it looks as it did.
     pub fn landmass_gradient() -> Self {
         let waves = Self::landmass_waves();
@@ -345,7 +345,7 @@ impl ShoreStyle {
     }
 
     /// The Map-wide default for Lakes in new Maps (issue 947), after Wonderdraft's flat lakes
-    /// over the pale [`Lake::DEFAULT_FILL`](crate::Lake::DEFAULT_FILL): a thin grey-green
+    /// over the pale [`Lake::DEFAULT_FILL`](crate::Lake::DEFAULT_FILL): a thin gray-green
     /// outline, a narrow dark shade just inside it that softens the edge, and a soft brown
     /// shadow on the land around the Lake. No ripples.
     pub fn lake_default() -> Self {
@@ -475,7 +475,7 @@ impl ShoreStyle {
                 hug: 29.5,
                 wobble: 0.75,
             },
-            // Off, with a matching colour and size for when someone turns them on.
+            // Off, with a matching color and size for when someone turns them on.
             waves: ShoreWaves {
                 density: 0.0,
                 size: 14.0,

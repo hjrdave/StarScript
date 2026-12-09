@@ -215,7 +215,7 @@ fn pasting_into_another_map_needs_nothing_when_it_has_it_all() {
     assert_eq!(to.paste_gaps(), Some(PasteGaps::default()));
     let pasted = to.paste([5.0, 5.0]).unwrap();
     assert_eq!(to.map.parent(pasted[0]), Some(target));
-    // Cancelling the popup is not pasting: the Map is as it was.
+    // Canceling the popup is not pasting: the Map is as it was.
     assert_eq!(to.undo_label(), Some("Paste"));
     to.undo();
     assert!(to.map.children(Some(target)).is_empty());
@@ -284,7 +284,7 @@ fn an_asset_the_other_map_lacks_pastes_as_a_placeholder_and_cancel_pastes_nothin
     )));
     let gaps = to.paste_gaps().unwrap();
     assert_eq!(gaps.assets, vec!["pack/asset".parse::<AssetRef>().unwrap()]);
-    // Cancelling the popup never reaches paste: the Map is untouched.
+    // Canceling the popup never reaches paste: the Map is untouched.
     assert!(to.map.children(Some(target)).is_empty());
     assert_ne!(to.undo_label(), Some("Paste"));
     // Pasting anyway keeps the Stamp, which draws as a placeholder.
@@ -598,7 +598,7 @@ fn placing_a_label_creates_a_group_and_is_one_undo_step() {
 }
 
 #[test]
-fn cancelling_a_placement_restores_the_selection() {
+fn canceling_a_placement_restores_the_selection() {
     let mut editor = editor();
     let group = editor.new_empty_group().unwrap();
     let (_, gesture) = editor.place_label([50.0, 50.0]).unwrap();
@@ -856,7 +856,7 @@ fn asset(reference: &str) -> AssetRef {
 /// An Editor whose only pack asks for attribution, with one Stamp of it placed.
 fn editor_using_credited_asset() -> Editor {
     use starscript_core::asset::{PackLibrary, PackSource, parse_manifest};
-    let manifest = "[pack]\nid = \"icons\"\nname = \"Icons\"\nlicence = \"CC-BY-3.0\"\n\
+    let manifest = "[pack]\nid = \"icons\"\nname = \"Icons\"\nlicense = \"CC-BY-3.0\"\n\
                     credits = \"Icons made by Lorc.\"\nattribution_required = true\n\
                     modified = \"2026-01-01\"\n\n[[asset]]\nid = \"sword\"\nname = \"Sword\"\n\
                     category = \"c\"\nfile = \"sword.svg\"\nanchor = [0.5, 0.5]\nwidth = 8\n\
@@ -1156,7 +1156,7 @@ fn editor_with_named_variants() -> Editor {
         )
     };
     let manifest = format!(
-        "[pack]\nid = \"woods\"\nname = \"Woods\"\nlicence = \"CC0-1.0\"\n\
+        "[pack]\nid = \"woods\"\nname = \"Woods\"\nlicense = \"CC0-1.0\"\n\
          credits = \"Test art.\"\nauthor = \"Tests\"\nmodified = \"2026-01-01\"\n\n{}\n{}",
         entry("pine", "Pine Tree"),
         entry("pine-tall", "Tall Pine"),
@@ -1328,21 +1328,21 @@ fn a_scatter_stroke_places_its_stamps_around_the_stamp_tool_scale() {
 fn scatter_size_still_sets_the_scatter_radius() {
     let (mut editor, group) = editor_with_island();
     editor.scatter.placement = starscript_core::scatter::Placement::Anywhere;
-    let centre = [100.0, 100.0];
+    let center = [100.0, 100.0];
     let distance = |stamp: &Stamp| {
         let [x, y] = stamp.position;
-        (x - centre[0]).hypot(y - centre[1])
+        (x - center[0]).hypot(y - center[1])
     };
     editor.brush_size = 40.0;
     editor.stamp_scale = 4.0;
-    assert!(editor.scatter_stamps(&[centre]));
+    assert!(editor.scatter_stamps(&[center]));
     let small = stamps_in(&editor, group);
     assert!(!small.is_empty());
     assert!(small.iter().all(|s| distance(s) <= 20.0 + 1e-9));
     editor.undo();
 
     editor.brush_size = 200.0;
-    assert!(editor.scatter_stamps(&[centre]));
+    assert!(editor.scatter_stamps(&[center]));
     let large = stamps_in(&editor, group);
     assert!(large.iter().all(|s| distance(s) <= 100.0 + 1e-9));
     assert!(large.iter().any(|s| distance(s) > 20.0));
@@ -1446,7 +1446,7 @@ fn a_gesture_commits_one_undo_step() {
 }
 
 #[test]
-fn cancelling_a_gesture_rolls_it_back() {
+fn canceling_a_gesture_rolls_it_back() {
     let mut editor = editor();
     let group = editor.new_empty_group().unwrap();
     let undo_steps = editor.history.undo_len();

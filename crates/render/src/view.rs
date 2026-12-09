@@ -10,7 +10,7 @@ pub struct View {
 }
 
 impl View {
-    /// Fits a `canvas` of the given size inside `size`, centred, leaving `margin` pixels clear.
+    /// Fits a `canvas` of the given size inside `size`, centered, leaving `margin` pixels clear.
     pub fn fit(canvas: [f64; 2], size: [u32; 2], margin: f64) -> Self {
         Self::fit_at([0.0, 0.0], canvas, size, margin)
     }
@@ -119,7 +119,7 @@ mod tests {
     }
 
     #[test]
-    fn fit_centres_the_canvas() {
+    fn fit_centers_the_canvas() {
         let view = View::fit([1000.0, 500.0], [800, 600], 0.0);
         assert_eq!(view.zoom, 0.8);
         assert_eq!(view.to_canvas([400.0, 300.0]), [500.0, 250.0]);

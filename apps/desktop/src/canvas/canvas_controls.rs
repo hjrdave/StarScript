@@ -1,5 +1,5 @@
 //! The controls drawn over the Canvas: the zoom control at the bottom right and the node-edit
-//! banner at the top centre. Editor visuals only; they never reach an export.
+//! banner at the top center. Editor visuals only; they never reach an export.
 
 use eframe::egui;
 
@@ -26,8 +26,8 @@ fn zoom_control_anchor(canvas: egui::Rect) -> egui::Pos2 {
     )
 }
 
-/// The Y of the zoom control's horizontal centre line, which the tool dock is centred on.
-pub(crate) fn zoom_control_centre_y(canvas: egui::Rect) -> f32 {
+/// The Y of the zoom control's horizontal center line, which the tool dock is centered on.
+pub(crate) fn zoom_control_center_y(canvas: egui::Rect) -> f32 {
     zoom_control_anchor(canvas).y - theme::metrics::ZOOM_BAR_HEIGHT / 2.0
 }
 
@@ -182,7 +182,7 @@ fn zoom_menu(
     chosen
 }
 
-/// The blue banner at the top centre of `canvas` while nodes are edited.
+/// The blue banner at the top center of `canvas` while nodes are edited.
 pub(crate) fn node_banner(
     ctx: &egui::Context,
     canvas: egui::Rect,
@@ -248,14 +248,14 @@ mod tests {
     }
 
     #[test]
-    fn zoom_control_centre_matches_tool_dock_centre() {
+    fn zoom_control_center_matches_tool_dock_center() {
         let canvas = egui::Rect::from_min_size(egui::pos2(10.0, 20.0), egui::vec2(800.0, 600.0));
         let zoom_bottom = zoom_control_anchor(canvas).y;
-        let zoom_centre = zoom_bottom - theme::metrics::ZOOM_BAR_HEIGHT / 2.0;
-        let dock_centre = crate::tool_dock::anchor(canvas).y;
-        assert_eq!(dock_centre, zoom_centre);
+        let zoom_center = zoom_bottom - theme::metrics::ZOOM_BAR_HEIGHT / 2.0;
+        let dock_center = crate::tool_dock::anchor(canvas).y;
+        assert_eq!(dock_center, zoom_center);
         // The taller dock hangs below the zoom control by half the height difference.
-        let dock_bottom = dock_centre + theme::metrics::TOOL_DOCK_HEIGHT / 2.0;
+        let dock_bottom = dock_center + theme::metrics::TOOL_DOCK_HEIGHT / 2.0;
         let drop = (theme::metrics::TOOL_DOCK_HEIGHT - theme::metrics::ZOOM_BAR_HEIGHT) / 2.0;
         assert_eq!(dock_bottom, zoom_bottom + drop);
     }

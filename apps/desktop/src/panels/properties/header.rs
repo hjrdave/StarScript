@@ -77,11 +77,11 @@ impl PropertiesPanel {
                     palette.text_tertiary,
                 );
                 hover.on_hover_text("Group");
-                for (text, colour) in [
+                for (text, color) in [
                     (node_name(map, group), palette.text_tertiary),
                     ("›".to_owned(), palette.text_tertiary),
                 ] {
-                    ui.label(egui::RichText::new(text).size(theme::CAPTION).color(colour));
+                    ui.label(egui::RichText::new(text).size(theme::CAPTION).color(color));
                 }
             }
             ui.label(
@@ -141,7 +141,7 @@ fn off_the_boards_text(off: usize, total: usize) -> String {
 }
 
 /// The 32 pt warning line under the breadcrumb, on a faint warning tint: a dashed square, then
-/// what is off the boards, in the warning colour. Export draws the Canvas only, so an Object
+/// what is off the boards, in the warning color. Export draws the Canvas only, so an Object
 /// off the boards is not exported; the tooltip says how to include it.
 fn off_the_boards(ui: &mut egui::Ui, off: usize, total: usize) {
     const HEIGHT: f32 = 32.0;

@@ -35,7 +35,7 @@ impl FillTarget {
         }
     }
 
-    /// The fill colour the thumbnails are drawn in: the Landmass's own (or the "new Landmass"
+    /// The fill color the thumbnails are drawn in: the Landmass's own (or the "new Landmass"
     /// settings'), or the Map default.
     fn land(self, editor: &Editor) -> Color {
         let default = editor.map().defaults().land_fill;
@@ -69,14 +69,14 @@ pub(super) enum Frame {
 
 /// Where a Landmass's Fill tab remembers whether its "Customize <finish>" row is open: one
 /// place for every Landmass, for the session.
-pub(super) fn object_fill_customise() -> egui::Id {
-    egui::Id::unique("object fill customise")
+pub(super) fn object_fill_customize() -> egui::Id {
+    egui::Id::unique("object fill customize")
 }
 
 /// Where the Landmass and Lake panels remember whether their Roughness "Customize <preset>"
 /// row is open: one place for every Landmass and Lake, for the session.
-pub(super) fn object_roughness_customise() -> egui::Id {
-    egui::Id::unique("object roughness customise")
+pub(super) fn object_roughness_customize() -> egui::Id {
+    egui::Id::unique("object roughness customize")
 }
 
 impl PropertiesPanel {
@@ -100,8 +100,8 @@ impl PropertiesPanel {
     }
 
     /// How a Landmass's fill is drawn: a row of Flat and Aged thumbnails, then the
-    /// "Customize <finish>" row and, while it is open (as the row remembered under `customise`
-    /// says), the fill's Color when `colour` gives one (the Landmass, its fill and where that
+    /// "Customize <finish>" row and, while it is open (as the row remembered under `customize`
+    /// says), the fill's Color when `color` gives one (the Landmass, its fill and where that
     /// comes from), then the mottle's settings when it is Aged. Picking a finish replaces the style with
     /// that finish at its defaults, clearing any texture from before issue 915, and clicking
     /// the finish already chosen opens or closes the settings. Once they no longer match the
@@ -115,7 +115,7 @@ impl PropertiesPanel {
         editor: &mut Editor,
         target: FillTarget,
         style: FillStyle,
-        (customise, colour): (egui::Id, Option<(Id, Color, Provenance)>),
+        (customize, color): (egui::Id, Option<(Id, Color, Provenance)>),
     ) {
         if let FillTarget::Landmass(id) = target {
             let own = match draft(editor, id) {
@@ -145,12 +145,12 @@ impl PropertiesPanel {
                         target.set(next)
                     });
             }
-            Some(_) => prop_widgets::toggle_disclosure(ui, customise),
+            Some(_) => prop_widgets::toggle_disclosure(ui, customize),
             None => {}
         }
-        let row = prop_widgets::customise_row(
+        let row = prop_widgets::customize_row(
             ui,
-            customise,
+            customize,
             fill_thumbnails::FINISHES[current],
             modified,
         );
@@ -165,17 +165,17 @@ impl PropertiesPanel {
         if !row.open {
             return;
         }
-        if let Some((id, fill, provenance)) = colour {
+        if let Some((id, fill, provenance)) = color {
             self.fill(ui, editor, id, fill, provenance);
         }
         match style.mottle {
             Some(mottle) => self.mottle_fields(ui, editor, target, style, mottle),
-            None if colour.is_none() => super::caption(ui, "A flat fill has no settings."),
+            None if color.is_none() => super::caption(ui, "A flat fill has no settings."),
             None => {}
         }
     }
 
-    /// Colour, scale, contrast, seed and cloudiness of the mottle of `style`.
+    /// Color, scale, contrast, seed and cloudiness of the mottle of `style`.
     fn mottle_fields(
         &mut self,
         ui: &mut egui::Ui,
@@ -190,11 +190,11 @@ impl PropertiesPanel {
                 ..style.clone()
             })
         };
-        // The patch colour; its popover changes it live, as the fill's does.
-        let mut colour = Some(mottle.color);
+        // The patch color; its popover changes it live, as the fill's does.
+        let mut color = Some(mottle.color);
         let response =
-            prop_widgets::swatch(ui, "Mottle color", &mut colour, false, Provenance::Plain);
-        let color = colour.unwrap_or(mottle.color);
+            prop_widgets::swatch(ui, "Mottle color", &mut color, false, Provenance::Plain);
+        let color = color.unwrap_or(mottle.color);
         self.live.apply(editor, response.edit, "Change Mottle", || {
             with(Mottle { color, ..mottle })
         });
@@ -362,7 +362,7 @@ impl PropertiesPanel {
                     group,
                     // Each Landmass, Lake and the "new Landmass" draft remembers its own preset.
                     base_id: egui::Id::unique(("object roughness base", &ids)),
-                    customise: object_roughness_customise(),
+                    customize: object_roughness_customize(),
                     apply: &apply,
                     heading: prop_widgets::Heading::Plain,
                 };

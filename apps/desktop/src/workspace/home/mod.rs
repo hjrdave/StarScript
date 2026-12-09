@@ -437,7 +437,7 @@ impl Home {
         {
             self.view = View::Packs;
         }
-        if rail_row(ui, false, "Credits & licences", None).clicked() {
+        if rail_row(ui, false, "Credits & licenses", None).clicked() {
             out.push(Action::Credits);
         }
         ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {

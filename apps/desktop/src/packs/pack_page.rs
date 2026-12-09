@@ -28,7 +28,7 @@ const CARD_FOOTER: f32 = 92.0;
 /// What the user did on the page this frame.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) enum Action {
-    /// Open the Credits & licences view.
+    /// Open the Credits & licenses view.
     Credits,
     /// Open the folder dialog to add a pack.
     AddPack,
@@ -97,9 +97,9 @@ pub(crate) fn can_edit_details(pack: &Pack) -> bool {
     !pack.is_built_in()
 }
 
-/// The warning on a user pack whose licence or author is still the import's "TODO", or `None`.
+/// The warning on a user pack whose license or author is still the import's "TODO", or `None`.
 pub(crate) fn details_warning(pack: &Pack) -> Option<&'static str> {
-    (can_edit_details(pack) && pack.needs_details()).then_some("Licence or author is still “TODO”")
+    (can_edit_details(pack) && pack.needs_details()).then_some("License or author is still “TODO”")
 }
 
 /// The accessible name of a card's warning chip, which opens Edit details.
@@ -203,7 +203,7 @@ impl PackPage {
                             .strong(),
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button("Credits & licences").clicked() {
+                        if ui.button("Credits & licenses").clicked() {
                             actions.push(Action::Credits);
                         }
                         let running = matches!(status, Some(Status::Installing { .. }));
@@ -217,7 +217,7 @@ impl PackPage {
                             .add_enabled(!running, egui::Button::new("Import Wonderdraft pack…"))
                             .on_hover_text(
                                 "Turn a Wonderdraft pack folder into an Asset pack. Check the \
-                                 pack’s licence first: many may only be used in Wonderdraft.",
+                                 pack’s license first: many may only be used in Wonderdraft.",
                             )
                             .clicked()
                         {
@@ -360,7 +360,7 @@ impl PackPage {
             ui,
             egui::pos2(left, top + 18.0),
             text_width,
-            &format!("{} · {}", author_label(pack), pack.licence),
+            &format!("{} · {}", author_label(pack), pack.license),
             theme::CAPTION,
             p.text_tertiary,
         );
@@ -458,7 +458,7 @@ impl PackPage {
                         "{} · {} · {} · {}",
                         origin_label(pack),
                         author_label(pack),
-                        pack.licence,
+                        pack.license,
                         asset_count_label(pack)
                     ))
                     .size(theme::BODY)
@@ -487,7 +487,7 @@ impl PackPage {
                             .size(theme::CAPTION)
                             .color(p.gold_text),
                         );
-                        if ui.link("Credits & licences").clicked() {
+                        if ui.link("Credits & licenses").clicked() {
                             actions.push(Action::Credits);
                         }
                     });
@@ -781,7 +781,7 @@ mod tests {
             tint_from_fill: false,
             author: author.into(),
             source_url: None,
-            licence: "CC0-1.0".into(),
+            license: "CC0-1.0".into(),
             modified: "2026-10-14".into(),
         }
     }
@@ -789,7 +789,7 @@ mod tests {
     fn pack(source: PackSource, assets: Vec<Asset>) -> Pack {
         let mut pack = parse_manifest(
             Path::new("p/pack.toml"),
-            "[pack]\nid = \"p\"\nname = \"P\"\nlicence = \"CC0-1.0\"\ncredits = \"-\"\n",
+            "[pack]\nid = \"p\"\nname = \"P\"\nlicense = \"CC0-1.0\"\ncredits = \"-\"\n",
             source,
         )
         .unwrap();
@@ -819,7 +819,7 @@ mod tests {
         assert_eq!(details_warning(&pack(PackSource::User, vec![])), None);
         let todo = |source| {
             let mut pack = pack(source, vec![]);
-            pack.licence = "TODO".into();
+            pack.license = "TODO".into();
             pack
         };
         assert!(details_warning(&todo(PackSource::User)).is_some());

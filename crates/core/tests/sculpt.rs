@@ -175,7 +175,7 @@ fn one_dab_on_open_water_makes_no_land_and_one_pass_makes_a_landmass() {
         other => panic!("{passes} passes make a Landmass: {other:?}"),
     };
     let (one, two) = (height(&mut world, 1), height(&mut world, 2));
-    // Clearly more than a sliver, most at the centre line, and passes add up.
+    // Clearly more than a sliver, most at the center line, and passes add up.
     assert!(one > 0.25 * RADIUS, "{one}");
     assert!(one < two && two < 2.0 * RADIUS, "{one} {two}");
 }

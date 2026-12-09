@@ -2,7 +2,7 @@
 
 Status: accepted (amends the Images row of ADR 0001)
 
-An Asset's art is either SVG, rasterised into the atlas at the zoom or export scale needed (resvg/usvg in `render`), or PNG at its native resolution. The default CC0 base, the Kenney Cartography Pack, ships PNGs of only 64–128px, which would blur on print-size exports, and its ink line art is naturally vector. Its stamps are also outline-only, so overlapping Stamps would show each other's lines. Each Asset therefore has a **Silhouette** (generated when the pack is built by filling from the outer edge, or hand-authored). The renderer fills the Silhouette with a fill colour beneath the line art, defaulting to the Map's land colour and overridable per Stamp. The Silhouette also gives pixel-accurate picking.
+An Asset's art is either SVG, rasterised into the atlas at the zoom or export scale needed (resvg/usvg in `render`), or PNG at its native resolution. The default CC0 base, the Kenney Cartography Pack, ships PNGs of only 64–128px, which would blur on print-size exports, and its ink line art is naturally vector. Its stamps are also outline-only, so overlapping Stamps would show each other's lines. Each Asset therefore has a **Silhouette** (generated when the pack is built by filling from the outer edge, or hand-authored). The renderer fills the Silhouette with a fill color beneath the line art, defaulting to the Map's land color and overridable per Stamp. The Silhouette also gives pixel-accurate picking.
 
 Overlapping terrain must draw back to front, so a Layer can switch on **Depth sort**. The Stamps directly inside it then draw by Anchor height, the layer tree lists them in that order, and manual reordering inside that Layer is disabled. This is the second deliberate, narrow exception to "one ordered tree decides stacking" (the first is ripple lines under land, ADR 0002). It is confined to Layers where the user switched it on, and the tree still shows the true draw order.
 
@@ -14,9 +14,9 @@ An Asset pack is a folder with a hand-editable `pack.toml` and image files. Per 
 - default size in Canvas units
 - optional Silhouette file
 - Variant group
-- `author`, `source_url`, `licence`, `modified`
+- `author`, `source_url`, `license`, `modified`
 
-The pack also carries its own licence and credits text, and Assets are referenced as `pack-id/asset-id`. Stamps store the concrete Asset they got, never a variant group, so editing a pack never reshuffles existing Maps. v1 loads the built-in packs from the repo's `assets/` plus an unsupported per-user packs folder.
+The pack also carries its own license and credits text, and Assets are referenced as `pack-id/asset-id`. Stamps store the concrete Asset they got, never a variant group, so editing a pack never reshuffles existing Maps. v1 loads the built-in packs from the repo's `assets/` plus an unsupported per-user packs folder.
 
 ## Considered options
 

@@ -303,7 +303,7 @@ pub(super) fn valid_roughness(roughness: &Roughness) -> Result<(), CommandError>
     }
 }
 
-/// Sets the fill colour of Landmasses and Lakes.
+/// Sets the fill color of Landmasses and Lakes.
 pub(super) fn set_fill(map: &Map, ids: &[Id], fill: Color) -> Result<Vec<Op>, CommandError> {
     Ok(outlined(map, ids)?
         .into_iter()
@@ -327,7 +327,7 @@ pub(super) fn set_roughness(
         .collect())
 }
 
-/// Sets how the fill colour of Landmasses is drawn, or returns them to the Map default.
+/// Sets how the fill color of Landmasses is drawn, or returns them to the Map default.
 pub(super) fn set_fill_style(
     map: &Map,
     ids: &[Id],

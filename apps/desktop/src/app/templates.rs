@@ -34,7 +34,7 @@ impl DesktopApp {
         if dialog::enter_confirms(ctx) && !name.trim().is_empty() {
             save = true;
         }
-        if shown.cancelled {
+        if shown.canceled {
             cancel = true;
         }
         if save {

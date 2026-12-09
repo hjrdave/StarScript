@@ -135,7 +135,7 @@ fn a_broken_art_file_keeps_its_error() {
         "[pack]\n\
          id = \"broken-pack\"\n\
          name = \"Broken pack\"\n\
-         licence = \"CC0-1.0\"\n\
+         license = \"CC0-1.0\"\n\
          credits = \"Test.\"\n\
          author = \"Tests\"\n\
          modified = \"2026-10-13\"\n\

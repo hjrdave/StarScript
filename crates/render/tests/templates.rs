@@ -107,9 +107,9 @@ fn every_template_renders_and_screen_and_export_match() {
         );
 
         // The Canvas is the template's water, not the area off the Canvas or the default ocean.
-        let centre = pixel(&screen, SIDES[0] / 2, SIDES[1] / 2);
-        assert_eq!(centre[3], 0xff);
-        waters.push((template.name().to_owned(), centre));
+        let center = pixel(&screen, SIDES[0] / 2, SIDES[1] / 2);
+        assert_eq!(center[3], 0xff);
+        waters.push((template.name().to_owned(), center));
     }
     for (i, (name, water)) in waters.iter().enumerate() {
         for (other, other_water) in &waters[i + 1..] {

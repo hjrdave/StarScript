@@ -1,6 +1,6 @@
 # Presets
 
-Every preset row in the app marks a customised preset and resets it the same way (issue 942). A preset row added later follows these rules and uses the shared widgets in `apps/desktop/src/panels/prop_widgets`.
+Every preset row in the app marks a customized preset and resets it the same way (issue 942). A preset row added later follows these rules and uses the shared widgets in `apps/desktop/src/panels/prop_widgets`.
 
 ## The row
 
@@ -13,23 +13,23 @@ The preset the values came from is ringed in gold. It is the preset last picked,
 | Mark | Where | Widget |
 | --- | --- | --- |
 | Pencil | The ringed thumbnail's top-right corner | `prop_widgets::preset_pencil` |
-| Reset all | The right end of the "Customize <preset>" row | `prop_widgets::customise_row`, which returns `Customise { open, reset }` |
-| Reset section | The right end of each section's heading row inside Customise | `prop_widgets::section_heading` |
+| Reset all | The right end of the "Customize <preset>" row | `prop_widgets::customize_row`, which returns `Customize { open, reset }` |
+| Reset section | The right end of each section's heading row inside Customize | `prop_widgets::section_heading` |
 
 - **Pencil.** The gold line icon, alone: no fill, outline, halo or chip behind it. It is painted at 14 pt in a 16 pt box inset 3 pt from the top and right edges of the thumbnail image. It is a marker, not a button. Clicking the thumbnail does what it always does. Assistive tools read it as an image named "Customized".
-- **Reset icons.** `Icon::Reset` in a 20 × 20 pt hit area, `text_secondary`, and `text_primary` on a `hover_fill` square when hovered. The Customise row's is named "Reset <preset>", with the tooltip "Reset all of <preset>". A section's is named "Reset <section>", with the tooltip "Reset <section> to <preset>". A click resets with no confirmation, as one Undo step, through a `Command`.
+- **Reset icons.** `Icon::Reset` in a 20 × 20 pt hit area, `text_secondary`, and `text_primary` on a `hover_fill` square when hovered. The Customize row's is named "Reset <preset>", with the tooltip "Reset all of <preset>". A section's is named "Reset <section>", with the tooltip "Reset <section> to <preset>". A click resets with no confirmation, as one Undo step, through a `Command`.
 - **When each shows.** Each mark shows only while what it marks or resets differs from the preset. When nothing differs, the pencil and every reset icon are gone.
 
-Take every colour from `theme::palette`, so the light theme works.
+Take every color from `theme::palette`, so the light theme works.
 
 ## What a section is
 
-A section is a group inside Customise with its own heading row: a checkbox group (the Shore style's Outline, Ripples, Inner shade, Outer glow, Water lines and Wave marks) or a group caption (the Background's Water, Texture, Paper, Vignette and Wave marks). A section's reset puts back every value in it, its on/off checkbox included. Fields with no sections, such as Roughness's Amount, Scale and Seed or an Aged fill's mottle, get only the Customise row's reset.
+A section is a group inside Customize with its own heading row: a checkbox group (the Shore style's Outline, Ripples, Inner shade, Outer glow, Water lines and Wave marks) or a group caption (the Background's Water, Texture, Paper, Vignette and Wave marks). A section's reset puts back every value in it, its on/off checkbox included. Fields with no sections, such as Roughness's Amount, Scale and Seed or an Aged fill's mottle, get only the Customize row's reset.
 
 ## Several selected objects
 
 - **Same preset.** When every selected Landmass or Lake came from the same preset, it is ringed. The pencil shows if any of them differs from it. The resets put back every member that differs, as one Undo step.
-- **Different presets.** When they came from different presets, none is ringed and there is no pencil. The "Preset" caption says "Mixed presets", and the Customise row has no reset. Each section reset puts each member back to its own preset.
+- **Different presets.** When they came from different presets, none is ringed and there is no pencil. The "Preset" caption says "Mixed presets", and the Customize row has no reset. Each section reset puts each member back to its own preset.
 
 ## Where it applies
 

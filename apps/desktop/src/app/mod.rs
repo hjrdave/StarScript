@@ -144,7 +144,7 @@ struct WindowState {
     pack_delete_prompt: Option<String>,
     /// The Wonderdraft pack added again while installed; the dialog confirms replacing it.
     pack_replace_prompt: Option<packs::ReplacePrompt>,
-    /// The user pack whose licence, author and credits are being edited.
+    /// The user pack whose license, author and credits are being edited.
     pack_details_prompt: Option<packs::DetailsPrompt>,
     /// The pack whose open Maps' copies of its art are updated once its replacement is in.
     pack_update_after: Option<String>,

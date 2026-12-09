@@ -165,15 +165,15 @@ fn shown_bounds(editor: &mut Editor, show_bounds: bool) -> Option<Bounds> {
 
 /// Gives `view` a new target size, keeping the Canvas point at the middle of the target where
 /// it is, so the Map does not jump when a panel opens, closes or resizes beside it.
-fn resize_keeping_centre(view: &mut View, size: [u32; 2]) {
+fn resize_keeping_center(view: &mut View, size: [u32; 2]) {
     if view.size == size {
         return;
     }
-    let centre = view.to_canvas([f64::from(view.size[0]) / 2.0, f64::from(view.size[1]) / 2.0]);
+    let center = view.to_canvas([f64::from(view.size[0]) / 2.0, f64::from(view.size[1]) / 2.0]);
     view.size = size;
     view.origin = [
-        centre[0] - f64::from(size[0]) / (2.0 * view.zoom),
-        centre[1] - f64::from(size[1]) / (2.0 * view.zoom),
+        center[0] - f64::from(size[0]) / (2.0 * view.zoom),
+        center[1] - f64::from(size[1]) / (2.0 * view.zoom),
     ];
 }
 
@@ -269,7 +269,7 @@ impl CanvasView {
             .or_else(|| {
                 self.view
                     .as_ref()
-                    .map(|view| view.to_canvas(zoom::centre(view)))
+                    .map(|view| view.to_canvas(zoom::center(view)))
             })
     }
 
@@ -326,7 +326,7 @@ impl CanvasView {
             let canvas = [f64::from(canvas.width), f64::from(canvas.height)];
             View::fit_at(editor.map().canvas().origin, canvas, size, FIT_MARGIN * ppp)
         });
-        resize_keeping_centre(view, size);
+        resize_keeping_center(view, size);
 
         // Before the tools, so a click on the control is not also a click on the Canvas.
         let requested = canvas_controls::zoom_control(
@@ -408,7 +408,7 @@ impl CanvasView {
         } else {
             paint_placeholder(&painter, rect, &scene, &view, ppp);
         }
-        let select = tools::selection_mode(editor).colour(crate::theme::palette(ui.ctx()));
+        let select = tools::selection_mode(editor).color(crate::theme::palette(ui.ctx()));
         if let Some(bounds) = handles_bounds(editor) {
             let knobs = tools::selection_knobs(editor);
             handles::paint(&painter, &bounds, &view, rect.min, ppp, knobs, select);
@@ -420,7 +420,7 @@ impl CanvasView {
             };
             handles::paint(&painter, &bounds, &view, rect.min, ppp, plain, select);
         }
-        // The Artboard tool names the boards itself, in the colour of the selection.
+        // The Artboard tool names the boards itself, in the color of the selection.
         if editor.active_tool != tools::ToolId::Canvas {
             paint_board_labels(
                 &painter,
@@ -517,8 +517,8 @@ impl CanvasView {
                 .add_enabled(editor.has_clipboard(), egui::Button::new("Paste"))
                 .clicked()
             {
-                let centre = at.unwrap_or_else(|| view.to_canvas(zoom::centre(view)));
-                editor.paste(centre);
+                let center = at.unwrap_or_else(|| view.to_canvas(zoom::center(view)));
+                editor.paste(center);
                 ui.close();
             }
             let single = match editor.selection() {
@@ -979,12 +979,12 @@ mod tests {
     }
     use starscript_core::{Canvas, DistanceUnit, Id, Map, MultiPolygon, NodeRef, Polygon, Scale};
 
-    fn centre(view: &View) -> [f64; 2] {
+    fn center(view: &View) -> [f64; 2] {
         view.to_canvas([f64::from(view.size[0]) / 2.0, f64::from(view.size[1]) / 2.0])
     }
 
     #[test]
-    fn the_canvas_centre_is_unchanged_when_the_layers_panel_collapses() {
+    fn the_canvas_center_is_unchanged_when_the_layers_panel_collapses() {
         let ppp = 2.0;
         let window = 1440.0_f32;
         let mut shell = crate::shell::Shell::default();
@@ -998,9 +998,9 @@ mod tests {
         let pixels = |points: f32| (f64::from(points) * ppp) as u32;
         let mut view = View::fit([4096.0, 3072.0], [pixels(width_with), 1200], 64.0);
         view.zoom_at([300.0, 200.0], 2.5);
-        let before = centre(&view);
-        resize_keeping_centre(&mut view, [pixels(width_without), 1200]);
-        let after = centre(&view);
+        let before = center(&view);
+        resize_keeping_center(&mut view, [pixels(width_without), 1200]);
+        let after = center(&view);
         assert!((before[0] - after[0]).abs() < 1e-9 && (before[1] - after[1]).abs() < 1e-9);
         assert_eq!(view.size[0], pixels(width_without));
     }

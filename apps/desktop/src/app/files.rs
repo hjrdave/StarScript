@@ -602,7 +602,7 @@ fn recovery_modal(
         });
     });
     if choice.is_none() {
-        if shown.cancelled {
+        if shown.canceled {
             choice = Some(RecoveryChoice::Later);
         } else if dialog::enter_confirms(ctx) {
             choice = Some(RecoveryChoice::Recover);
