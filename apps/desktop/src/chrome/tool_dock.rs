@@ -31,13 +31,15 @@ pub(crate) fn button_label(tool: ToolId) -> String {
     format!("{} ({})", tool.label(), tool.shortcut_text())
 }
 
-/// Draws the dock centred in `canvas` and sets `active` to the tool the user clicks.
-pub(crate) fn show(ctx: &egui::Context, canvas: egui::Rect, active: &mut ToolId) {
+/// Draws the dock centred in `canvas`, with `active` shown pressed, and returns the tool the
+/// user clicks.
+pub(crate) fn show(ctx: &egui::Context, canvas: egui::Rect, active: ToolId) -> Option<ToolId> {
     let palette = theme::palette(ctx);
     let anchor = egui::pos2(
         canvas.center().x,
         canvas.bottom() - theme::metrics::TOOL_DOCK_BOTTOM_OFFSET,
     );
+    let mut chosen = None;
     egui::Area::new(egui::Id::unique("tool_dock"))
         .order(egui::Order::Foreground)
         .pivot(egui::Align2::CENTER_BOTTOM)
@@ -57,14 +59,15 @@ pub(crate) fn show(ctx: &egui::Context, canvas: egui::Rect, active: &mut ToolId)
                                 divider(ui, palette);
                             }
                             for &tool in *group {
-                                if tool_button(ui, palette, tool, *active == tool).clicked() {
-                                    *active = tool;
+                                if tool_button(ui, palette, tool, active == tool).clicked() {
+                                    chosen = Some(tool);
                                 }
                             }
                         }
                     });
                 });
         });
+    chosen
 }
 
 fn divider(ui: &mut egui::Ui, palette: &Palette) {
