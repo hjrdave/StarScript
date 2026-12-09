@@ -138,7 +138,7 @@ struct WindowState {
     delete_prompt: Option<PathBuf>,
     /// Revert to Saved is asking before it throws away the active tab's unsaved changes.
     revert_prompt: bool,
-    /// The Art board a Delete asked about; the dialog confirms before it is deleted.
+    /// The Artboard a Delete asked about; the dialog confirms before it is deleted.
     delete_board_prompt: Option<starscript_core::Id>,
     /// The id of the Asset pack a card's Delete asked about; the dialog confirms first.
     pack_delete_prompt: Option<String>,

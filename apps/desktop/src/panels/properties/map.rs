@@ -20,7 +20,7 @@ use crate::prop_widgets::{self, Edit, Handle, Provenance, ScrubSpec};
 
 impl PropertiesPanel {
     /// Width, height and the anchor they grow or shrink from, of the board `id` whose box is
-    /// `canvas`: the Canvas, or an Art board. Each change is one Command; Objects are never
+    /// `canvas`: the Canvas, or an Artboard. Each change is one Command; Objects are never
     /// touched.
     pub(super) fn canvas_fields(
         &mut self,
@@ -352,7 +352,7 @@ impl PropertiesPanel {
     }
 
     /// Two tabs: Fills (the Background and the Landmass fill), and Shores (the Roughness and the
-    /// shore styles that Landmasses and Lakes inherit). The Canvas is in the Art boards section.
+    /// shore styles that Landmasses and Lakes inherit). The Canvas is in the Artboards section.
     /// The tab is remembered for the session.
     fn map_fields(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
         let canvas = editor.map().canvas().clone();
@@ -895,7 +895,7 @@ pub(super) fn merge_edits(a: Edit, b: Edit) -> Edit {
 }
 
 /// The Command that sets a board's origin and size: for the Canvas the one older Maps and
-/// journals already use, for an Art board the board's own.
+/// journals already use, for an Artboard the board's own.
 pub(super) fn resize(
     editor: &Editor,
     id: Id,
@@ -919,7 +919,7 @@ pub(super) fn resize(
     }
 }
 
-/// The Command that sets a board's background: the Canvas's own, or an Art board's.
+/// The Command that sets a board's background: the Canvas's own, or an Artboard's.
 pub(super) fn background_command(
     editor: &Editor,
     id: Id,

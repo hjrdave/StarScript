@@ -17,7 +17,7 @@ Comparisons allow a per-pixel tolerance and a cap on the share of pixels that di
 - **`render`:** golden images, including export tile seams and Silhouette fills.
 - **`app`:** egui_kittest tests of UI behaviour. Logic belongs in `core`.
   - *Amended after acceptance, to match the tests:* this layer began as a few smoke tests (launch, open a Map, run a tool) and grew into feature-level UI tests.
-  - Integration tests in `apps/desktop/tests/` drive the whole app through `Harness::builder`. They cover tabs, menus, dialogs, recovery, tools and the tool dock, selection and nudging, Art Boards, Labels, brush settings, and adding, reloading and deleting Asset packs.
+  - Integration tests in `apps/desktop/tests/` drive the whole app through `Harness::builder`. They cover tabs, menus, dialogs, recovery, tools and the tool dock, selection and nudging, Artboards, Labels, brush settings, and adding, reloading and deleting Asset packs.
   - Unit tests in the panel, canvas and chrome modules render a single panel or widget.
   - Tests find and act on widgets through the accessibility tree (kittest `Queryable`). They don't compare screenshots; rendering is checked by the `render` golden images.
 

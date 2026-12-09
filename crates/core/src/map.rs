@@ -22,7 +22,7 @@ use crate::node::{Lake, Landmass, Membership, Node, Object, ObjectKind};
 use crate::roughness::Roughness;
 use crate::shore::{ShoreKind, ShoreStyle};
 
-/// The longest side a Canvas or Art board can have, in Canvas units.
+/// The longest side a Canvas or Artboard can have, in Canvas units.
 pub const MAX_CANVAS_SIDE: u32 = 1_000_000;
 
 /// Whether a board `width` by `height` at `origin` is one Commands could make: each side 1 to
@@ -91,14 +91,14 @@ impl Canvas {
     }
 }
 
-/// One drawing area of a Map: the Canvas, or an Art board. It has its own size, origin and
+/// One drawing area of a Map: the Canvas, or an Artboard. It has its own size, origin and
 /// background. The real-world scale is one Map-wide setting, so the `scale` inside a board's
-/// [`Canvas`] only mirrors the primary board's and is never read for an Art board.
+/// [`Canvas`] only mirrors the primary board's and is never read for an Artboard.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct Board {
     /// The board's identity. Duplicate names are allowed, so this is what Objects refer to.
     pub id: Id,
-    /// The name the user gave it. `None` shows as "Art board N"; the primary board always
+    /// The name the user gave it. `None` shows as "Artboard N"; the primary board always
     /// shows as "Canvas" (see [`Map::board_label`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -109,7 +109,7 @@ pub struct Board {
 
 impl Board {
     /// The id of the primary board of a Map made with [`Map::new`] and of one migrated from a
-    /// file saved before Art boards existed, so those load the same every time.
+    /// file saved before Artboards existed, so those load the same every time.
     pub const FIRST_ID: Id = Id::from_uuid(uuid::Uuid::from_u128(1));
 }
 
@@ -588,7 +588,7 @@ impl Map {
     }
 
     /// The name a board shows under: "Canvas" for the primary, otherwise its own name or
-    /// "Art board N", N counting the Art boards in order from 1. `None` for an unknown id.
+    /// "Artboard N", N counting the Artboards in order from 1. `None` for an unknown id.
     pub fn board_label(&self, id: Id) -> Option<String> {
         let board = self.board(id)?;
         if id == self.primary {
@@ -602,7 +602,7 @@ impl Map {
             .iter()
             .filter(|b| b.id != self.primary)
             .position(|b| b.id == id)?;
-        Some(format!("Art board {}", n + 1))
+        Some(format!("Artboard {}", n + 1))
     }
 
     /// Replaces the Canvas without a Command, so a test can set one up. Not for production code

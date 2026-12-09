@@ -79,7 +79,7 @@ fn map_harness(fixture: Fixture) -> Harness<'static, Fixture> {
     harness
 }
 
-/// The Art boards section, which holds the Canvas and the Art boards.
+/// The Artboards section, which holds the Canvas and the Artboards.
 fn boards_harness(fixture: Fixture) -> Harness<'static, Fixture> {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(320.0, 900.0))
@@ -2744,7 +2744,7 @@ fn the_map_panel_has_fills_and_shores_tabs_and_no_canvas_tab() {
             .query_by_role_and_label(egui::accesskit::Role::Button, "Canvas")
             .is_none()
     );
-    // It starts on Fills; the Canvas is in the Art boards section.
+    // It starts on Fills; the Canvas is in the Artboards section.
     harness.get_by_label("Parchment look");
     assert!(harness.query_by_label("Canvas width").is_none());
     assert!(harness.query_by_label("Outline width").is_none());

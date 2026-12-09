@@ -1,4 +1,4 @@
-//! The Art boards panel in the left sidebar: the Canvas and every Art board in one list, with
+//! The Artboards panel in the left sidebar: the Canvas and every Artboard in one list, with
 //! the settings of the selected row under it. It is always available. The real app, driven
 //! headlessly.
 #![allow(
@@ -38,13 +38,13 @@ fn app() -> Harness<'static, DesktopApp> {
     harness
 }
 
-/// An app showing the Art boards panel on a Map with one Art board, selected.
+/// An app showing the Artboards panel on a Map with one Artboard, selected.
 fn with_art_board() -> Harness<'static, DesktopApp> {
     let mut harness = app();
     harness.state_mut().run_command(Command::NewArtBoard);
     harness.run();
     show_boards(&mut harness);
-    harness.get_by_label("Art board 1").click();
+    harness.get_by_label("Artboard 1").click();
     harness.run();
     harness
 }
@@ -99,7 +99,7 @@ fn with_only_the_canvas_the_section_is_still_there() {
     assert_eq!(section(&harness), SidebarSection::Boards);
     assert_eq!(boards(&harness), 1);
     harness.get_by_label("Canvas");
-    harness.get_by_label("New Art Board");
+    harness.get_by_label("New Artboard");
     // The Canvas is the selected row, so its settings show.
     harness.get_by_label("Resize from");
     harness.get_by_label("Scale");
@@ -113,7 +113,7 @@ fn the_shortcut_lists_the_boards() {
     show_boards(&mut harness);
     assert_eq!(section(&harness), SidebarSection::Boards);
     harness.get_by_label("Canvas");
-    harness.get_by_label("Art board 1");
+    harness.get_by_label("Artboard 1");
     // Only one section shows at a time.
     assert!(harness.query_by_label("Search Layers").is_none());
 }
@@ -128,10 +128,10 @@ fn clicking_a_row_selects_that_board_and_shows_its_settings() {
     harness.get_by_label("Canvas").click();
     harness.run();
     assert_eq!(harness.state().editor().selected_board(), Some(canvas));
-    // Scale and the Set as Canvas / Delete actions are not for an Art board.
+    // Scale and the Set as Canvas / Delete actions are not for an Artboard.
     harness.get_by_label("Scale");
     assert!(harness.query_by_label("Set as Canvas").is_none());
-    harness.get_by_label("Art board 1").click();
+    harness.get_by_label("Artboard 1").click();
     harness.run();
     let art = harness.state().editor().selected_board().unwrap();
     assert_ne!(art, canvas);
@@ -164,7 +164,7 @@ fn an_art_board_is_renamed_from_the_name_row_in_one_undo_step() {
     harness.state_mut().active_editor_mut().unwrap().undo();
     harness.run();
     assert_eq!(harness.state().editor().history_steps().0.len(), steps);
-    harness.get_by_label("Art board 1");
+    harness.get_by_label("Artboard 1");
 }
 
 #[test]
@@ -218,7 +218,7 @@ fn move_up_and_move_down_reorder_the_boards() {
     let mut harness = with_art_board();
     harness.state_mut().run_command(Command::NewArtBoard);
     harness.run();
-    harness.get_by_label("Art board 1").click();
+    harness.get_by_label("Artboard 1").click();
     harness.run();
     let [canvas, one, two] = board_ids(&harness)[..] else {
         panic!("three boards")
@@ -248,10 +248,10 @@ fn the_plus_button_adds_and_selects_a_board() {
     harness.run();
     show_boards(&mut harness);
     assert_eq!(boards(&harness), 2);
-    harness.get_by_label("New Art Board").click();
+    harness.get_by_label("New Artboard").click();
     harness.run();
     assert_eq!(boards(&harness), 3);
-    assert!(harness.query_all_by_label("Art board 2").next().is_some());
+    assert!(harness.query_all_by_label("Artboard 2").next().is_some());
     assert!(harness.state().editor().selected_board().is_some());
 }
 

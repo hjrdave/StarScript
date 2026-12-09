@@ -196,15 +196,15 @@ fn is_opaque(opacity: &f32) -> bool {
 /// off-Canvas Object shows in full around the boards and is not exported.
 ///
 /// The Canvas is the primary board, so `Canvas` always means the current primary board, and
-/// `Board` names an Art board. Setting a new primary board rewrites the members of both.
+/// `Board` names an Artboard. Setting a new primary board rewrites the members of both.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Membership {
-    /// Belongs to the primary board, the Canvas. Files saved before membership or Art boards
+    /// Belongs to the primary board, the Canvas. Files saved before membership or Artboards
     /// existed get this.
     #[default]
     Canvas,
-    /// Belongs to the Art board with this id.
+    /// Belongs to the Artboard with this id.
     Board(Id),
     /// Sits off the Canvas. Saved as `pasteboard`, the name files and journals already use.
     #[serde(rename = "pasteboard")]
