@@ -410,12 +410,22 @@ mod tests {
 mod link_tests {
     use super::*;
     use starscript_core::{
-        Canvas, DistanceUnit, Map, MultiPolygon, Node, Polygon, Scale, Stamp as MapStamp,
+        Canvas, DistanceUnit, Map, MultiPolygon, Node, Polygon, Scale, ShoreKind, ShoreStyle,
+        Stamp as MapStamp,
     };
+    use starscript_render::{Content, VectorGroup};
+    use std::sync::Arc;
 
     fn square(x: f64) -> MultiPolygon {
         MultiPolygon(vec![Polygon {
             exterior: vec![[x, 0.0], [x + 10.0, 0.0], [x + 10.0, 10.0], [x, 10.0]],
+            holes: Vec::new(),
+        }])
+    }
+
+    fn rect(x: f64, y: f64, size: f64) -> MultiPolygon {
+        MultiPolygon(vec![Polygon {
+            exterior: vec![[x, y], [x + size, y], [x + size, y + size], [x, y + size]],
             holes: Vec::new(),
         }])
     }
@@ -503,6 +513,131 @@ mod link_tests {
         assert_eq!(left(&editor, b), 100.0);
         assert_eq!(editor.stamp(s).unwrap().position, [200.0, 5.0]);
         assert_eq!(editor.undo_label().map(str::to_owned), undo_label);
+    }
+
+    /// The groups that draw `id`, in order.
+    fn groups_of(content: &Content, id: Id) -> Vec<VectorGroup> {
+        content
+            .groups()
+            .iter()
+            .filter(|g| g.object.is_some_and(|o| o.id == id))
+            .cloned()
+            .collect()
+    }
+
+    /// Whether `after` draws the very paths of `before`, shape for shape.
+    fn same_paths(before: &[VectorGroup], after: &[VectorGroup]) -> bool {
+        before.len() == after.len()
+            && before.iter().zip(after).all(|(x, y)| {
+                x.shapes.len() == y.shapes.len()
+                    && x.shapes
+                        .iter()
+                        .zip(&y.shapes)
+                        .all(|(a, b)| Arc::ptr_eq(&a.path, &b.path))
+            })
+    }
+
+    /// While a Landmass is dragged the scene draws its last groups, and the masks of the Lake
+    /// on it, moved by the drag; once it ends they are drawn anew, as a new Editor draws them,
+    /// and the move is one Undo step.
+    #[test]
+    fn dragging_a_landmass_draws_its_last_groups_moved_until_it_ends() {
+        let mut editor = Editor::new(Map::new(Canvas::new(
+            500,
+            500,
+            Scale::new(1.0, DistanceUnit::Miles),
+        )));
+        let (group, land, lake) = (Id::new(), Id::new(), Id::new());
+        let commands = [
+            Command::SetDefaultShore {
+                kind: ShoreKind::Landmass,
+                shore: ShoreStyle::landmass_default(),
+            },
+            Command::CreateEmptyGroup {
+                id: group,
+                parent: None,
+                index: None,
+                name: "Land".into(),
+            },
+            Command::CreateLandmass {
+                id: land,
+                parent: Some(group),
+                index: None,
+                geometry: rect(50.0, 50.0, 200.0),
+                fill: None,
+            },
+            Command::CreateLake {
+                id: lake,
+                parent: Some(group),
+                index: None,
+                geometry: rect(100.0, 100.0, 50.0),
+                fill: None,
+            },
+            Command::SetMoveLocked {
+                id: land,
+                locked: false,
+            },
+        ];
+        for command in commands {
+            assert!(editor.run(command).is_ok());
+        }
+        let geometry = |editor: &Editor| match editor.map().node(land) {
+            Some(Node::Object(o)) => o.kind.geometry().cloned(),
+            _ => None,
+        };
+        let start = geometry(&editor);
+        let before = editor.scene_content();
+        assert!(
+            !before.clips().is_empty(),
+            "the Lake is clipped to the land"
+        );
+
+        editor.select(vec![land]);
+        let mut state = ToolState::default();
+        let bounds = Bounds::of_selection(&mut editor);
+        start_drag(&mut editor, &mut state, bounds, None, [60.0, 60.0], false);
+        let drag = state.drag.as_ref().expect("the drag started");
+        let mut during = Content::default();
+        for point in [[80.0, 70.0], [95.0, 52.0]] {
+            for command in drag_commands(drag, point, false).unwrap() {
+                assert!(state.replace_held(&mut editor, command));
+            }
+            during = editor.scene_content();
+        }
+        let delta = [35.0, -8.0];
+        let (was, now) = (groups_of(&before, land), groups_of(&during, land));
+        assert!(!now.is_empty());
+        assert!(same_paths(&was, &now), "the Landmass's paths from before");
+        assert!(now.iter().all(|g| g.offset == delta));
+        let (was, now) = (&before.clips()[0], &during.clips()[0]);
+        assert!(!now.land.is_empty() && !now.holes.is_empty());
+        assert!(same_paths(&was.land, &now.land));
+        assert!(same_paths(&was.holes, &now.holes));
+        assert!(now.land.iter().chain(&now.holes).all(|g| g.offset == delta));
+
+        state.drag = None;
+        state.end_held(&mut editor);
+        let settled = editor.scene_content();
+        assert!(settled.groups().iter().all(|g| g.offset == [0.0, 0.0]));
+        assert!(
+            settled
+                .clips()
+                .iter()
+                .flat_map(|c| c.land.iter().chain(&c.holes))
+                .all(|g| g.offset == [0.0, 0.0])
+        );
+        let fresh = Editor::new(editor.map().clone()).scene_content();
+        assert_eq!(settled.groups(), fresh.groups());
+        assert_eq!(settled.clips().len(), fresh.clips().len());
+        for (x, y) in settled.clips().iter().zip(fresh.clips()) {
+            assert_eq!(x.groups, y.groups);
+            assert_eq!(x.land, y.land);
+            assert_eq!(x.holes, y.holes);
+        }
+
+        assert_eq!(editor.undo_label(), Some("Move"));
+        editor.undo();
+        assert_eq!(geometry(&editor), start);
     }
 
     #[test]
