@@ -3,7 +3,7 @@
 //!
 //! Embedded copies are Map state, changed only by Ops: a content-hash-keyed store of blobs
 //! (art, Silhouettes, font files), plus one record per `pack-id/asset-id` and per font file
-//! holding its manifest entry, credits and licence. Identical bytes are stored once. The
+//! holding its manifest entry, credits and license. Identical bytes are stored once. The
 //! embedded copy wins over an installed pack's art until the user updates it from the pack.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -170,7 +170,7 @@ fn from_hex(text: &str) -> Result<Vec<u8>, ParseHexError> {
         .collect()
 }
 
-/// An Asset's manifest entry, its pack's credits and licence, and the hashes of its files, as
+/// An Asset's manifest entry, its pack's credits and license, and the hashes of its files, as
 /// they were when embedded.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct EmbeddedAsset {
@@ -201,26 +201,26 @@ pub struct EmbeddedAsset {
     pub author: String,
     /// Where the Asset came from, if it says.
     pub source_url: Option<String>,
-    /// The Asset's licence.
-    pub licence: String,
+    /// The Asset's license.
+    pub license: String,
     /// When the Asset was last changed, as its manifest records it.
     pub modified: String,
     /// The name of the Asset pack it came from.
     pub pack_name: String,
-    /// The pack's licence.
-    pub pack_licence: String,
-    /// A link to the pack's licence text, if it has one.
-    pub pack_licence_url: Option<String>,
+    /// The pack's license.
+    pub pack_license: String,
+    /// A link to the pack's license text, if it has one.
+    pub pack_license_url: Option<String>,
     /// The pack's credits text.
     pub pack_credits: String,
-    /// Whether the pack's licence requires crediting it.
+    /// Whether the pack's license requires crediting it.
     pub attribution_required: bool,
     /// Fields from a newer file format that this version keeps without reading.
     #[serde(flatten)]
     pub extra: Extra,
 }
 
-/// One embedded font file and its licence.
+/// One embedded font file and its license.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct EmbeddedFont {
     /// The family name Labels store, such as "Cinzel".
@@ -229,8 +229,8 @@ pub struct EmbeddedFont {
     pub file: String,
     /// The font file.
     pub data: ContentHash,
-    /// The full licence text.
-    pub licence: String,
+    /// The full license text.
+    pub license: String,
     /// Fields from a newer file format that this version keeps without reading.
     #[serde(flatten)]
     pub extra: Extra,
@@ -312,8 +312,8 @@ pub struct EmbedFont {
     pub family: String,
     /// The font's file name.
     pub file: String,
-    /// The full licence text.
-    pub licence: String,
+    /// The full license text.
+    pub license: String,
     /// The font file.
     pub data: Blob,
 }
@@ -342,11 +342,11 @@ impl EmbedAsset {
             tint_from_fill: asset.tint_from_fill,
             author: asset.author.clone(),
             source_url: asset.source_url.clone(),
-            licence: asset.licence.clone(),
+            license: asset.license.clone(),
             modified: asset.modified.clone(),
             pack_name: pack.name.clone(),
-            pack_licence: pack.licence.clone(),
-            pack_licence_url: pack.licence_url.clone(),
+            pack_license: pack.license.clone(),
+            pack_license_url: pack.license_url.clone(),
             pack_credits: pack.credits.clone(),
             attribution_required: pack.attribution_required,
             extra: Extra::new(),

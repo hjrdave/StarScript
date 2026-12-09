@@ -27,7 +27,7 @@ const VALID_PACK: &str = r#"
 [pack]
 id = "p"
 name = "P"
-licence = "CC0-1.0"
+license = "CC0-1.0"
 credits = "Nobody."
 "#;
 
@@ -35,7 +35,7 @@ credits = "Nobody."
 fn the_test_pack_loads() {
     let pack = read_pack(&test_packs().join("test-pack"), PackSource::BuiltIn).unwrap();
     assert_eq!(pack.id, "test-pack");
-    assert_eq!(pack.licence, "CC0-1.0");
+    assert_eq!(pack.license, "CC0-1.0");
     assert!(!pack.attribution_required);
     let ids: Vec<&str> = pack.assets.iter().map(|asset| asset.id.as_str()).collect();
     assert_eq!(ids, ["mountain-1", "mountain-2", "tree", "castle", "well"]);
@@ -47,7 +47,7 @@ fn the_test_pack_loads() {
     assert_eq!(mountain.tags, ["peak", "rocky"]);
     // Inherited from [pack].
     assert_eq!(mountain.author, "StarScript contributors");
-    assert_eq!(mountain.licence, "CC0-1.0");
+    assert_eq!(mountain.license, "CC0-1.0");
     assert_eq!(mountain.modified, "2026-10-13");
     assert_eq!(mountain.source_url, None);
     assert!(
@@ -180,7 +180,7 @@ fn the_test_pack_has_a_texture() {
     assert!(pack.path(&texture.file).is_file());
     // Inherited from [pack].
     assert_eq!(texture.author, "StarScript contributors");
-    assert_eq!(texture.licence, "CC0-1.0");
+    assert_eq!(texture.license, "CC0-1.0");
     assert_eq!(texture.modified, "2026-10-13");
     assert!(pack.texture("nope").is_none());
     // Textures are not Assets: the Asset list is unchanged.
@@ -292,7 +292,7 @@ fn a_texture_needs_its_credit_fields_like_an_asset() {
 [pack]
 id = "p"
 name = "P"
-licence = "CC0-1.0"
+license = "CC0-1.0"
 credits = "Nobody."
 
 [[texture]]
@@ -306,7 +306,7 @@ file = "t.png"
         message.contains("field `modified`: is missing"),
         "{message}"
     );
-    assert!(!message.contains("licence"), "{message}");
+    assert!(!message.contains("license"), "{message}");
     let message = errors(&format!("{VALID_PACK}\n[[texture]]\nid = 3\n"));
     assert!(message.contains("must be a string"), "{message}");
     let message = errors(&format!("texture = 3\n{VALID_PACK}"));
@@ -408,7 +408,7 @@ fn the_shipped_texture_pack_loads() {
     let built_in = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/packs");
     let pack = read_pack(&built_in.join("textures"), PackSource::BuiltIn).unwrap();
     assert_eq!(pack.id, "textures");
-    assert_eq!(pack.licence, "CC0-1.0");
+    assert_eq!(pack.license, "CC0-1.0");
     assert!(!pack.default, "the Asset browser keeps the default pack");
     assert!(!pack.attribution_required);
     assert!(pack.assets.is_empty());
@@ -429,7 +429,7 @@ fn the_shipped_default_pack_loads_and_is_the_default() {
     let built_in = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/packs");
     let pack = read_pack(&built_in.join("default"), PackSource::BuiltIn).unwrap();
     assert_eq!(pack.id, "default");
-    assert_eq!(pack.licence, "CC0-1.0");
+    assert_eq!(pack.license, "CC0-1.0");
     assert!(
         pack.default,
         "the Asset browser selects the pack flagged default"
@@ -449,7 +449,7 @@ fn the_shipped_default_pack_loads_and_is_the_default() {
             .unwrap_or_else(|| panic!("{} has a Silhouette; run the silhouettes tool", asset.id));
         assert!(pack.path(silhouette).is_file(), "{} has its file", asset.id);
         assert_eq!(asset.author, "Kenney");
-        assert_eq!(asset.licence, "CC0-1.0");
+        assert_eq!(asset.license, "CC0-1.0");
     }
 
     let roots = PackRoots {

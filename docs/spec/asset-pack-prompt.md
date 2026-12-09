@@ -25,9 +25,9 @@ Leave out the `silhouettes/` folder. It is generated afterwards (see the end of 
 [pack]
 id = "my-pack"                 # required
 name = "My Pack"               # required, shown in the app
-licence = "CC0-1.0"            # required, the default licence for every Asset
+license = "CC0-1.0"            # required, the default license for every Asset
 credits = "Art by …"           # required, shown wherever the pack is credited
-licence_url = "https://…"      # optional
+license_url = "https://…"      # optional
 attribution_required = false   # optional; true means exports must credit the pack
 author = "…"                   # needed: every Asset and texture's author (see below)
 source_url = "https://…"       # optional default for every Asset and texture
@@ -50,7 +50,7 @@ file = "textures/parchment.png"  # required, a seamless PNG
 tags = ["paper"]               # optional
 ```
 
-An Asset or texture may also set its own `author`, `source_url`, `licence` and `modified`. When
+An Asset or texture may also set its own `author`, `source_url`, `license` and `modified`. When
 it doesn't, the `[pack]` values apply. Every Asset and texture must end up with an `author` and a
 `modified` date, so set both in `[pack]` (as the built-in pack does) unless every entry sets its
 own. Without either, the pack doesn't load ("is missing, and `[pack]` has no default for it").
@@ -118,9 +118,9 @@ Make 3–5 variants of things that repeat on a map (trees, mountains, hills, hou
 variants of one thing the same `variant_group`, a different `id` each (`tree-oak-1`,
 `tree-oak-2`, …) and the same `name`.
 
-## Licence
+## License
 
-Set `licence` and `credits` to match the terms of the tool that made the art. If the pack is ever
+Set `license` and `credits` to match the terms of the tool that made the art. If the pack is ever
 to ship with the app, it must be CC0 or the owner's own art (ADR 0003).
 
 ## After the pack is made

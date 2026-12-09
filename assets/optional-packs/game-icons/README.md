@@ -1,7 +1,7 @@
 # game-icons.net (optional pack)
 
 [game-icons.net](https://game-icons.net) icons under
-[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The licence requires credit, so the
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The license requires credit, so the
 pack is flagged `attribution_required = true`: the credits screen lists it, and an export of a
 Map that uses its icons must credit them ("Icons made by {author}. Available on
 https://game-icons.net").

@@ -26,7 +26,7 @@ pub struct ManifestError {
     /// The Asset's id, or `#n` (counting from 1) when its id is unusable. `None` for the
     /// `[pack]` table and the file as a whole.
     pub asset: Option<String>,
-    /// The field, such as `anchor` or `pack.licence`. `None` when the problem is not one field.
+    /// The field, such as `anchor` or `pack.license`. `None` when the problem is not one field.
     pub field: Option<String>,
     /// What is wrong.
     pub message: String,
@@ -161,8 +161,8 @@ pub fn parse_manifest(file: &Path, text: &str, source: PackSource) -> Result<Pac
         errors.push(None, Some("pack.id"), INVALID_ID);
     }
     let name = section.required(&mut errors, "name", Section::string);
-    let licence = section.required(&mut errors, "licence", Section::string);
-    let licence_url = section.optional(&mut errors, "licence_url", Section::url);
+    let license = section.required(&mut errors, "license", Section::string);
+    let license_url = section.optional(&mut errors, "license_url", Section::url);
     let credits = section.required(&mut errors, "credits", Section::string);
     let attribution_required = section
         .optional(&mut errors, "attribution_required", Section::boolean)
@@ -186,7 +186,7 @@ pub fn parse_manifest(file: &Path, text: &str, source: PackSource) -> Result<Pac
             i,
             table,
             &defaults,
-            licence.as_deref(),
+            license.as_deref(),
             &mut seen,
         );
         assets.extend(asset);
@@ -201,7 +201,7 @@ pub fn parse_manifest(file: &Path, text: &str, source: PackSource) -> Result<Pac
             i,
             table,
             &defaults,
-            licence.as_deref(),
+            license.as_deref(),
             &mut seen,
         );
         textures.extend(texture);
@@ -209,8 +209,8 @@ pub fn parse_manifest(file: &Path, text: &str, source: PackSource) -> Result<Pac
 
     let author = defaults.author;
     // Each of these is `None` only if an error says why.
-    let (Some(id), Some(name), Some(licence), Some(credits), true) =
-        (id, name, licence, credits, errors.list.is_empty())
+    let (Some(id), Some(name), Some(license), Some(credits), true) =
+        (id, name, license, credits, errors.list.is_empty())
     else {
         return Err(errors.finish());
     };
@@ -218,8 +218,8 @@ pub fn parse_manifest(file: &Path, text: &str, source: PackSource) -> Result<Pac
         id,
         name,
         dir: file.parent().map(Path::to_path_buf).unwrap_or_default(),
-        licence,
-        licence_url,
+        license,
+        license_url,
         credits,
         author,
         attribution_required,
@@ -269,8 +269,8 @@ fn table_list<'a>(
 const PACK_FIELDS: &[&str] = &[
     "id",
     "name",
-    "licence",
-    "licence_url",
+    "license",
+    "license_url",
     "credits",
     "attribution_required",
     "default",
@@ -292,7 +292,7 @@ const ASSET_FIELDS: &[&str] = &[
     "tint_from_fill",
     "author",
     "source_url",
-    "licence",
+    "license",
     "modified",
 ];
 
@@ -303,7 +303,7 @@ const TEXTURE_FIELDS: &[&str] = &[
     "file",
     "author",
     "source_url",
-    "licence",
+    "license",
     "modified",
 ];
 
@@ -321,7 +321,7 @@ fn read_asset(
     index: usize,
     table: &Table,
     defaults: &Defaults,
-    pack_licence: Option<&str>,
+    pack_license: Option<&str>,
     seen: &mut HashSet<String>,
 ) -> Option<Asset> {
     let before = errors.list.len();
@@ -371,11 +371,11 @@ fn read_asset(
     let source_url = section
         .optional(errors, "source_url", Section::url)
         .or_else(|| defaults.source_url.clone());
-    let licence = section.inherited(
+    let license = section.inherited(
         errors,
-        "licence",
+        "license",
         Section::string,
-        &pack_licence.map(str::to_owned),
+        &pack_license.map(str::to_owned),
     );
     let modified = section.inherited(errors, "modified", Section::date, &defaults.modified);
 
@@ -397,7 +397,7 @@ fn read_asset(
         tint_from_fill,
         author: author?,
         source_url,
-        licence: licence?,
+        license: license?,
         modified: modified?,
     })
 }
@@ -407,7 +407,7 @@ fn read_texture(
     index: usize,
     table: &Table,
     defaults: &Defaults,
-    pack_licence: Option<&str>,
+    pack_license: Option<&str>,
     seen: &mut HashSet<String>,
 ) -> Option<Texture> {
     let before = errors.list.len();
@@ -448,11 +448,11 @@ fn read_texture(
     let source_url = section
         .optional(errors, "source_url", Section::url)
         .or_else(|| defaults.source_url.clone());
-    let licence = section.inherited(
+    let license = section.inherited(
         errors,
-        "licence",
+        "license",
         Section::string,
-        &pack_licence.map(str::to_owned),
+        &pack_license.map(str::to_owned),
     );
     let modified = section.inherited(errors, "modified", Section::date, &defaults.modified);
 
@@ -466,7 +466,7 @@ fn read_texture(
         file: file?,
         author: author?,
         source_url,
-        licence: licence?,
+        license: license?,
         modified: modified?,
     })
 }
@@ -495,7 +495,7 @@ impl Errors<'_> {
 struct Section<'a> {
     table: &'a Table,
     asset: Option<&'a str>,
-    /// Prepended to field names in errors, so `[pack]` fields read `pack.licence`.
+    /// Prepended to field names in errors, so `[pack]` fields read `pack.license`.
     prefix: &'static str,
 }
 

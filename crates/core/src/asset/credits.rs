@@ -14,18 +14,18 @@ pub struct PackCredit {
     pub pack_id: String,
     /// The pack's display name.
     pub name: String,
-    /// The pack's licence.
-    pub licence: String,
-    /// Where the licence text can be read, if the pack says.
-    pub licence_url: Option<String>,
+    /// The pack's license.
+    pub license: String,
+    /// Where the license text can be read, if the pack says.
+    pub license_url: Option<String>,
     /// The pack's free-form credit line.
     pub credits: String,
-    /// Whether the pack's licence requires crediting it.
+    /// Whether the pack's license requires crediting it.
     pub attribution_required: bool,
     /// Every distinct Asset author, sorted.
     pub authors: Vec<String>,
-    /// Every distinct licence the pack's Assets are under, sorted. Usually just the pack's own.
-    pub licences: Vec<String>,
+    /// Every distinct license the pack's Assets are under, sorted. Usually just the pack's own.
+    pub licenses: Vec<String>,
     /// Every distinct Asset source link, sorted.
     pub sources: Vec<String>,
 }
@@ -41,10 +41,10 @@ pub struct AttributedAsset {
     pub asset_name: String,
     /// Who made the Asset.
     pub author: String,
-    /// The Asset's licence.
-    pub licence: String,
-    /// A link to the licence text, if there is one.
-    pub licence_url: Option<String>,
+    /// The Asset's license.
+    pub license: String,
+    /// A link to the license text, if there is one.
+    pub license_url: Option<String>,
     /// Where the Asset came from, if it says.
     pub source_url: Option<String>,
     /// The pack's credit line.
@@ -56,9 +56,9 @@ impl AttributedAsset {
     fn credit_line(&self) -> String {
         let mut line = format!(
             "{} by {}, {} ({})",
-            self.asset_name, self.author, self.pack_name, self.licence
+            self.asset_name, self.author, self.pack_name, self.license
         );
-        if let Some(url) = self.source_url.as_ref().or(self.licence_url.as_ref()) {
+        if let Some(url) = self.source_url.as_ref().or(self.license_url.as_ref()) {
             line.push(' ');
             line.push_str(url);
         }
@@ -93,12 +93,12 @@ impl Pack {
         PackCredit {
             pack_id: self.id.clone(),
             name: self.name.clone(),
-            licence: self.licence.clone(),
-            licence_url: self.licence_url.clone(),
+            license: self.license.clone(),
+            license_url: self.license_url.clone(),
             credits: self.credits.clone(),
             attribution_required: self.attribution_required,
             authors: distinct(self.assets.iter().map(|a| a.author.as_str()).collect()),
-            licences: distinct(self.assets.iter().map(|a| a.licence.as_str()).collect()),
+            licenses: distinct(self.assets.iter().map(|a| a.license.as_str()).collect()),
             sources: distinct(
                 self.assets
                     .iter()
@@ -137,8 +137,8 @@ impl PackLibrary {
                     pack_name: pack.name.clone(),
                     asset_name: asset.name.clone(),
                     author: asset.author.clone(),
-                    licence: asset.licence.clone(),
-                    licence_url: pack.licence_url.clone(),
+                    license: asset.license.clone(),
+                    license_url: pack.license_url.clone(),
                     source_url: asset.source_url.clone(),
                     credits: pack.credits.clone(),
                 })

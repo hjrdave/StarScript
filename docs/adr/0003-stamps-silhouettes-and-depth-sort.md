@@ -14,9 +14,9 @@ An Asset pack is a folder with a hand-editable `pack.toml` and image files. Per 
 - default size in Canvas units
 - optional Silhouette file
 - Variant group
-- `author`, `source_url`, `licence`, `modified`
+- `author`, `source_url`, `license`, `modified`
 
-The pack also carries its own licence and credits text, and Assets are referenced as `pack-id/asset-id`. Stamps store the concrete Asset they got, never a variant group, so editing a pack never reshuffles existing Maps. v1 loads the built-in packs from the repo's `assets/` plus an unsupported per-user packs folder.
+The pack also carries its own license and credits text, and Assets are referenced as `pack-id/asset-id`. Stamps store the concrete Asset they got, never a variant group, so editing a pack never reshuffles existing Maps. v1 loads the built-in packs from the repo's `assets/` plus an unsupported per-user packs folder.
 
 ## Considered options
 

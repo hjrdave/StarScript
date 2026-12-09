@@ -51,7 +51,7 @@ fn font(file: &str, data: &[u8]) -> EmbedFont {
     EmbedFont {
         family: "Cinzel".into(),
         file: file.into(),
-        licence: "SIL Open Font License".into(),
+        license: "SIL Open Font License".into(),
         data: Blob::new(data.to_vec()),
     }
 }
@@ -121,11 +121,11 @@ fn a_map_saved_with_a_user_pack_opens_identically_without_it() {
     let record = &embedded.assets[&mountain];
     assert_eq!(record.name, "Mountain");
     assert_eq!(record.pack_name, "Test pack");
-    assert_eq!(record.licence, "CC0-1.0");
+    assert_eq!(record.license, "CC0-1.0");
     assert_eq!(record.anchor, [0.5, 0.92]);
     assert_eq!(embedded.family_files("Cinzel").count(), 1);
     assert_eq!(
-        embedded.fonts["Cinzel[wght].ttf"].licence,
+        embedded.fonts["Cinzel[wght].ttf"].license,
         "SIL Open Font License"
     );
 }

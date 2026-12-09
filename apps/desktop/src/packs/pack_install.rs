@@ -4,7 +4,7 @@
 //! A folder with no `pack.toml` that is a Wonderdraft pack is imported first (issue 602): the
 //! importer writes it as an Asset pack in a temporary folder, its Silhouettes are generated
 //! there, and that folder is then installed like any other. What the importer could not carry
-//! over, such as the licence, is listed in the result for the user to fill in by hand.
+//! over, such as the license, is listed in the result for the user to fill in by hand.
 //!
 //! Importing a Wonderdraft pack that is already installed replaces it, once the user has
 //! confirmed ([`installed_import`] tells the app when to ask): the fresh import goes in under the
@@ -47,7 +47,7 @@ pub enum Status {
         message: String,
         /// The new pack's `pack.toml`, where the user fills in what is missing.
         manifest: PathBuf,
-        /// What the importer could not carry over, such as the licence.
+        /// What the importer could not carry over, such as the license.
         warnings: Vec<String>,
     },
     /// The pack was not added; the reason.

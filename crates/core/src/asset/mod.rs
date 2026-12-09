@@ -8,8 +8,8 @@
 //! [pack]
 //! id = "kenney-cartography"          # lowercase letters, digits, `-` and `_`
 //! name = "Kenney Cartography"
-//! licence = "CC0-1.0"                # the default for every Asset
-//! licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"  # optional
+//! license = "CC0-1.0"                # the default for every Asset
+//! license_url = "https://creativecommons.org/publicdomain/zero/1.0/"  # optional
 //! credits = "Art by Kenney (kenney.nl)."
 //! attribution_required = false       # optional; true means exports must credit it
 //! default = false                    # optional; true makes the Asset browser select this pack
@@ -30,7 +30,7 @@
 //! tint_from_fill = false             # optional; true multiplies the art by the Stamp's fill
 //! author = "Kenney"                  # these four fall back to the [pack] values
 //! source_url = "https://kenney.nl/assets/cartography-pack"
-//! licence = "CC0-1.0"
+//! license = "CC0-1.0"
 //! modified = "2024-05-01"
 //! ```
 //!
@@ -45,7 +45,7 @@
 //! tags = ["paper"]                   # optional
 //! author = "Kenney"                  # these four fall back to the [pack] values
 //! source_url = "https://kenney.nl/"
-//! licence = "CC0-1.0"
+//! license = "CC0-1.0"
 //! modified = "2024-05-01"
 //! ```
 //!
@@ -77,7 +77,7 @@ pub use manage::{
 pub use manifest::{ManifestError, ManifestErrors, parse_manifest, read_pack};
 pub use unzip::{UnzipError, is_zip, unzip_pack};
 pub use wonderdraft::{
-    TODO_LICENCE, WonderdraftError, WonderdraftImport, pack_id as wonderdraft_pack_id, plan_import,
+    TODO_LICENSE, WonderdraftError, WonderdraftImport, pack_id as wonderdraft_pack_id, plan_import,
 };
 
 /// One Asset pack, as read from its manifest.
@@ -89,10 +89,10 @@ pub struct Pack {
     pub name: String,
     /// The folder holding `pack.toml`. Asset files are relative to it.
     pub dir: PathBuf,
-    /// The pack's licence.
-    pub licence: String,
-    /// Where the licence text can be read.
-    pub licence_url: Option<String>,
+    /// The pack's license.
+    pub license: String,
+    /// Where the license text can be read.
+    pub license_url: Option<String>,
     /// Free-form credits text shown wherever the pack is credited.
     pub credits: String,
     /// The author `[pack]` gives, which every Asset without its own takes.
@@ -172,8 +172,8 @@ pub struct Asset {
     pub author: String,
     /// Where the Asset came from, if it says.
     pub source_url: Option<String>,
-    /// The Asset's licence.
-    pub licence: String,
+    /// The Asset's license.
+    pub license: String,
     /// `YYYY-MM-DD`.
     pub modified: String,
 }
@@ -193,8 +193,8 @@ pub struct Texture {
     pub author: String,
     /// Where the texture came from, if it says.
     pub source_url: Option<String>,
-    /// The texture's licence.
-    pub licence: String,
+    /// The texture's license.
+    pub license: String,
     /// `YYYY-MM-DD`.
     pub modified: String,
 }

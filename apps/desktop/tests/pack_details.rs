@@ -1,4 +1,4 @@
-//! Editing a user pack's licence, author and credits from the Asset packs page (issue 871):
+//! Editing a user pack's license, author and credits from the Asset packs page (issue 871):
 //! the action, the dialog, the "TODO" warning, and built-in packs without it (no window
 //! needed).
 #![allow(
@@ -46,7 +46,7 @@ struct Fixture {
 enum Install {
     BuiltIn,
     User,
-    /// A user pack whose licence and author are "TODO", as a Wonderdraft import leaves them.
+    /// A user pack whose license and author are "TODO", as a Wonderdraft import leaves them.
     UserTodo,
 }
 
@@ -67,7 +67,7 @@ fn fixture(install: Install) -> Fixture {
         if install == Install::UserTodo {
             let text = fs::read_to_string(&manifest)
                 .unwrap()
-                .replace("licence = \"CC0-1.0\"", "licence = \"TODO\"")
+                .replace("license = \"CC0-1.0\"", "license = \"TODO\"")
                 .replace("author = \"StarScript contributors\"", "author = \"TODO\"");
             fs::write(&manifest, text).unwrap();
         }
@@ -103,9 +103,9 @@ impl Fixture {
         self.harness.run();
     }
 
-    fn licence(&self) -> String {
+    fn license(&self) -> String {
         let library = self.harness.state().sprites().library();
-        library.pack("test-pack").unwrap().licence.clone()
+        library.pack("test-pack").unwrap().license.clone()
     }
 
     /// Replaces the text of the dialog field labelled `label` with `text`.
@@ -135,7 +135,7 @@ impl Fixture {
 }
 
 #[test]
-fn editing_a_user_pack_s_licence_rewrites_pack_toml_and_updates_the_page() {
+fn editing_a_user_pack_s_license_rewrites_pack_toml_and_updates_the_page() {
     let mut f = fixture(Install::User);
     assert!(f.harness.query_by_label_contains("Needs details").is_none());
     f.open_card_menu();
@@ -144,27 +144,27 @@ fn editing_a_user_pack_s_licence_rewrites_pack_toml_and_updates_the_page() {
     assert!(f.harness.state().pack_details_prompt_open());
     f.harness.get_by_label("Edit details of “Test pack”");
 
-    f.type_into("Licence", "CC-BY-4.0");
+    f.type_into("License", "CC-BY-4.0");
     f.type_into("Credits", "Art by the test suite, edited.");
     f.harness.get_by_label("Save").click();
     f.harness.run();
 
     assert!(!f.harness.state().pack_details_prompt_open());
-    assert_eq!(f.licence(), "CC-BY-4.0");
+    assert_eq!(f.license(), "CC-BY-4.0");
     let file = fs::read_to_string(&f.manifest).unwrap();
-    assert!(file.contains("licence = \"CC-BY-4.0\""), "{file}");
+    assert!(file.contains("license = \"CC-BY-4.0\""), "{file}");
     assert!(file.contains("credits = \"Art by the test suite, edited.\""));
     // The rest of the file is kept: its comment header, the author and the Assets.
     assert!(file.starts_with("# A small pack for tests"), "{file}");
     assert!(file.contains("author = \"StarScript contributors\""));
     assert!(file.contains("id = \"mountain-1\""));
-    // The opened pack shows the new licence.
+    // The opened pack shows the new license.
     f.harness.get_by_label_contains("Open Test pack").click();
     f.harness.run();
     f.harness.get_by_label_contains("CC-BY-4.0");
-    // And so does Credits & licences.
+    // And so does Credits & licenses.
     f.harness
-        .get_all_by_label("Credits & licences")
+        .get_all_by_label("Credits & licenses")
         .next()
         .unwrap()
         .click();
@@ -180,11 +180,11 @@ fn cancel_keeps_the_pack_as_it_was() {
     f.open_card_menu();
     f.harness.get_by_label("Edit details…").click();
     f.harness.run();
-    f.type_into("Licence", "MIT");
+    f.type_into("License", "MIT");
     f.harness.get_by_label("Cancel").click();
     f.harness.run();
     assert!(!f.harness.state().pack_details_prompt_open());
-    assert_eq!(f.licence(), "CC0-1.0");
+    assert_eq!(f.license(), "CC0-1.0");
     assert_eq!(fs::read_to_string(&f.manifest).unwrap(), before);
 }
 
@@ -209,7 +209,7 @@ fn a_todo_pack_shows_a_warning_that_opens_edit_details() {
         .click();
     f.harness.run();
     assert!(f.harness.state().pack_details_prompt_open());
-    f.type_into("Licence", "CC0-1.0");
+    f.type_into("License", "CC0-1.0");
     f.type_into("Author", "Ada");
     f.harness.get_by_label("Save").click();
     f.harness.run();
@@ -227,7 +227,7 @@ fn an_opened_todo_pack_says_so_and_offers_edit_details() {
     f.harness.get_by_label_contains("Open Test pack").click();
     f.harness.run();
     f.harness
-        .get_by_label_contains("Licence or author is still “TODO”");
+        .get_by_label_contains("License or author is still “TODO”");
     f.harness.get_by_label("Edit details…").click();
     f.harness.run();
     assert!(f.harness.state().pack_details_prompt_open());

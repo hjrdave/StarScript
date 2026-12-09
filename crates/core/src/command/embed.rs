@@ -66,7 +66,7 @@ pub(super) fn embed_assets(
                 family: font.family.clone(),
                 file: font.file.clone(),
                 data: font.data.hash(),
-                licence: font.licence.clone(),
+                license: font.license.clone(),
                 extra: Default::default(),
             })),
         });

@@ -238,7 +238,7 @@ fn bad_templates_are_refused() {
 
 fn pack(extra: &str) -> String {
     format!(
-        "[pack]\nid = \"p\"\nname = \"P\"\nlicence = \"CC0-1.0\"\ncredits = \"Nobody.\"\n{extra}"
+        "[pack]\nid = \"p\"\nname = \"P\"\nlicense = \"CC0-1.0\"\ncredits = \"Nobody.\"\n{extra}"
     )
 }
 

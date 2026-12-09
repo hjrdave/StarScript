@@ -2,7 +2,7 @@
 
 The fonts Labels can use (ADR 0006), each under the SIL Open Font License 1.1 with its
 `OFL.txt` beside it. The app embeds them through the `starscript-fonts` crate
-(`crates/fonts`), which is also how `cargo deny` checks their licence.
+(`crates/fonts`), which is also how `cargo deny` checks their license.
 
 | Family | Folder | Role |
 | --- | --- | --- |

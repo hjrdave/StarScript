@@ -174,7 +174,7 @@ fn unchanged_bundled_fonts_need_no_override() {
         vec![EmbedFont {
             family: font.family.into(),
             file: font.file.into(),
-            licence: "OFL".into(),
+            license: "OFL".into(),
             data: Blob::new(font.data),
         }],
     );
@@ -191,7 +191,7 @@ fn an_embedded_font_wins_over_the_bundled_one() {
         vec![EmbedFont {
             family: cinzel.family.into(),
             file: cinzel.file.into(),
-            licence: "OFL".into(),
+            license: "OFL".into(),
             data: Blob::new(noto.data),
         }],
     );
@@ -213,7 +213,7 @@ fn an_embedded_font_over_the_limit_falls_back_to_the_bundled_one() {
         vec![EmbedFont {
             family: cinzel.family.into(),
             file: cinzel.file.into(),
-            licence: "OFL".into(),
+            license: "OFL".into(),
             data: Blob::new(data),
         }],
     );

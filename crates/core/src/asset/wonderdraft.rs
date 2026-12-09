@@ -14,12 +14,12 @@
 //! `.wonderdraft_symbols` is a small JSON file: the set's `name`, its `radius`, `offset_x` and
 //! `offset_y`, and a `draw_mode`, where `sample_color` means Wonderdraft colors the art from
 //! the map: its Assets are imported with `tint_from_fill`, so a Stamp multiplies the art by
-//! its fill color. A pack has no licence or credit file. The `radius` (how far apart Wonderdraft
+//! its fill color. A pack has no license or credit file. The `radius` (how far apart Wonderdraft
 //! scatters the set) has no Asset equivalent and is not read.
 //!
 //! [`plan_import`] reads such a folder and works out the `pack.toml` and the files to copy;
 //! [`WonderdraftImport::write`] writes them. Each PNG becomes one Asset, and each symbol set a
-//! Variant group. What can't be carried over (the licence, offsets, other folders) is listed
+//! Variant group. What can't be carried over (the license, offsets, other folders) is listed
 //! in [`WonderdraftImport::warnings`] for the author to finish by hand.
 //!
 //! A Wonderdraft folder is as untrusted as a pack folder (#637 finding 12): the import refuses
@@ -37,8 +37,8 @@ use thiserror::Error;
 use super::manage::{MAX_PACK_BYTES, MAX_PACK_FILES};
 use super::{PACK_MANIFEST, is_valid_id};
 
-/// The licence written for a pack whose licence isn't known, for the author to replace.
-pub const TODO_LICENCE: &str = "TODO";
+/// The license written for a pack whose license isn't known, for the author to replace.
+pub const TODO_LICENSE: &str = "TODO";
 
 /// The settings file in each Wonderdraft symbol set folder.
 const SYMBOLS_FILE: &str = ".wonderdraft_symbols";
@@ -135,7 +135,7 @@ pub struct WonderdraftImport {
     pub manifest: String,
     /// Each PNG to copy: from its place in the Wonderdraft pack to its place in the new one.
     pub files: Vec<(PathBuf, PathBuf)>,
-    /// What the author still has to do by hand, such as fill in the licence.
+    /// What the author still has to do by hand, such as fill in the license.
     pub warnings: Vec<String>,
 }
 
@@ -198,7 +198,7 @@ struct Manifest {
 struct PackSection {
     id: String,
     name: String,
-    licence: String,
+    license: String,
     credits: String,
     author: String,
     modified: String,
@@ -227,8 +227,8 @@ fn plan_within(src: &Path, limits: Limits) -> Result<WonderdraftImport, Wonderdr
     let root = pack_root(src)?;
     let (pack_id, name) = id_and_name(&root)?;
     let mut warnings = vec![format!(
-        "Wonderdraft packs have no licence: `licence` and `author` are \"{TODO_LICENCE}\". \
-         Check the pack's licence before using or sharing it, then fill in its licence, \
+        "Wonderdraft packs have no license: `license` and `author` are \"{TODO_LICENSE}\". \
+         Check the pack's license before using or sharing it, then fill in its license, \
          author and credits with Edit details on its card."
     )];
     for entry in sorted_entries(&root)? {
@@ -306,15 +306,15 @@ fn plan_within(src: &Path, limits: Limits) -> Result<WonderdraftImport, Wonderdr
         pack: PackSection {
             id: pack_id.clone(),
             name: name.clone(),
-            licence: TODO_LICENCE.to_owned(),
+            license: TODO_LICENSE.to_owned(),
             credits: format!("TODO: who made {name}, from the Wonderdraft pack."),
-            author: TODO_LICENCE.to_owned(),
+            author: TODO_LICENSE.to_owned(),
             modified: newest_date(&art),
         },
         asset: assets,
     })?;
     let header = format!(
-        "# Imported from the Wonderdraft pack \"{name}\". Fill in `licence`, `author` and \
+        "# Imported from the Wonderdraft pack \"{name}\". Fill in `license`, `author` and \
          `credits` before using it.\n\n"
     );
     Ok(WonderdraftImport {

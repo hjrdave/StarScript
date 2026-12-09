@@ -123,7 +123,7 @@ A reusable piece of map art, such as a mountain or a castle, defined in an Asset
 _Avoid_: Symbol, prop, icon
 
 **Asset pack**:
-A named bundle of Assets with a manifest that records each Asset's metadata, author and licence.
+A named bundle of Assets with a manifest that records each Asset's metadata, author and license.
 _Avoid_: Library, set, collection
 
 **Sprite**:

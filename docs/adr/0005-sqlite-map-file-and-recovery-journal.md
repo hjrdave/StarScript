@@ -7,7 +7,7 @@ A Map is saved as one `.ssmap` file that is a SQLite database (`rusqlite`, bundl
 ## Layout
 
 - Each Object is a row: id (UUIDv7), parent, order, kind, properties as **JSON**, and geometry as a separate **binary blob** of little-endian `f64` pairs. JSON is readable and tolerant of added fields; binary keeps polygon-heavy Maps compact.
-- **Every Asset and font the Map uses is embedded**, de-duplicated by content hash, with its manifest entry, credits and licence. The `pack-id/asset-id` reference is kept too. A Map renders identically even if a pack is updated, removed or never installed, and an "Update from pack" Command can re-pull newer art.
+- **Every Asset and font the Map uses is embedded**, de-duplicated by content hash, with its manifest entry, credits and license. The `pack-id/asset-id` reference is kept too. A Map renders identically even if a pack is updated, removed or never installed, and an "Update from pack" Command can re-pull newer art.
 - The metadata table holds `format_version`, the save generation id, the last export settings, and a 512px preview PNG refreshed on every save.
 
 ## Saving and recovery

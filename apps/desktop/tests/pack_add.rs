@@ -14,7 +14,7 @@ use std::time::Duration;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use starscript_core::asset::{PackRoots, TODO_LICENCE};
+use starscript_core::asset::{PackRoots, TODO_LICENSE};
 use starscript_core::{Canvas, Command, DistanceUnit, Id, Scale, Stamp};
 use starscript_desktop::DesktopApp;
 use starscript_desktop::pack_install::Status;
@@ -354,7 +354,7 @@ fn a_wonderdraft_pack_is_imported_with_its_silhouettes() {
             assert!(message.contains("Test Pack 1"), "{message}");
             assert!(message.contains("2 Assets"), "{message}");
             assert!(
-                warnings.iter().any(|w| w.contains(TODO_LICENCE)),
+                warnings.iter().any(|w| w.contains(TODO_LICENSE)),
                 "{warnings:?}"
             );
             // `sample_color` coloring is carried over, so it is not warned about.
@@ -370,7 +370,7 @@ fn a_wonderdraft_pack_is_imported_with_its_silhouettes() {
     assert!(manifest.is_file());
     let library = f.harness.state().sprites().library();
     let pack = library.pack("test-pack-1").expect("the pack is installed");
-    assert_eq!(pack.licence, TODO_LICENCE);
+    assert_eq!(pack.license, TODO_LICENSE);
     assert_eq!(pack.assets.len(), 2);
     for asset in &pack.assets {
         let silhouette = asset
@@ -397,7 +397,7 @@ fn a_wonderdraft_pack_is_imported_with_its_silhouettes() {
     // The page lists what to fill in by hand.
     f.harness.run();
     f.harness.get_by_label("Show pack.toml");
-    f.harness.get_by_label_contains(TODO_LICENCE);
+    f.harness.get_by_label_contains(TODO_LICENSE);
 }
 
 /// Stands in for the Trash: moves the folder to `trash/` beside the user packs folder.

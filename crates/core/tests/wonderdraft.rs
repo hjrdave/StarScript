@@ -10,7 +10,7 @@ use std::io::Write;
 use std::path::Path;
 
 use starscript_core::asset::{
-    PackSource, TODO_LICENCE, WonderdraftError, plan_import, read_pack, unzip_pack,
+    PackSource, TODO_LICENSE, WonderdraftError, plan_import, read_pack, unzip_pack,
     wonderdraft_pack_id,
 };
 
@@ -77,8 +77,8 @@ fn a_pack_becomes_an_asset_pack_that_loads() {
     import.write(&out).unwrap();
     let pack = read_pack(&out, PackSource::User).unwrap();
     assert_eq!(pack.id, "test-pack-1");
-    assert_eq!(pack.licence, TODO_LICENCE);
-    assert_eq!(pack.assets[0].author, TODO_LICENCE);
+    assert_eq!(pack.license, TODO_LICENSE);
+    assert_eq!(pack.assets[0].author, TODO_LICENSE);
     // The day the made-up art was written: today.
     assert!(
         pack.assets[0].modified.starts_with("20"),
@@ -114,7 +114,7 @@ fn what_is_not_carried_over_is_warned_about() {
     let src = tempfile::tempdir().unwrap();
     wonderdraft_pack(src.path());
     let warnings = plan_import(src.path()).unwrap().warnings.join("\n");
-    assert!(warnings.contains("no licence"), "{warnings}");
+    assert!(warnings.contains("no license"), "{warnings}");
     // `sample_color` is carried over as `tint_from_fill`, so it is not warned about.
     assert!(!warnings.contains("Oak Trees"), "{warnings}");
     assert!(

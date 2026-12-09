@@ -817,7 +817,7 @@ impl Editor {
                 Some(EmbedFont {
                     family: font.family.to_owned(),
                     file: font.file.to_owned(),
-                    licence: family.licence.to_owned(),
+                    license: family.license.to_owned(),
                     data: Blob::new(font.data),
                 })
             })

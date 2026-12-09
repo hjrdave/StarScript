@@ -77,7 +77,7 @@ The accent is the logo purple: `accent.gold` `#A687BE`, `accent.goldText` `#CDB6
 Stacks two things:
 1. **Active tool section** (tinted bg `#1E1C24`, tool icon + shortcut in header) — only for tools with settings:
    - Land Brush: Draw mode (Brush / Lasso; Lasso hides Size and Irregularity), brush-tip row (Round, Rough, Crag, Shoal, Fjord, Soft), Mode (Paint / Erase ⌥), Size, Smoothing, Paint into (Landmass dropdown incl. New Landmass / New Lake).
-   - Scatter Brush (and Stamp): **Asset picker** — search, category dropdown, 4-column thumbnail grid (variant count badge, gold dot = attribution needed), picked Asset's pack · author · licence + attribution notice, then Place on (Land / Water / Any), Density, Spacing, Size jitter, Rotation jitter, Random flip, Variant (Random / Cycle / Fixed).
+   - Scatter Brush (and Stamp): **Asset picker** — search, category dropdown, 4-column thumbnail grid (variant count badge, gold dot = attribution needed), picked Asset's pack · author · license + attribution notice, then Place on (Land / Water / Any), Density, Spacing, Size jitter, Rotation jitter, Random flip, Variant (Random / Cycle / Fixed).
    - Label: handled by the Label section itself (style dropdown + overrides).
    - Select, Pan, Stamp Eraser, Export Region: no tool section.
 2. **Selection section(s)** — breadcrumb (`Layer › Object`), then collapsible sections. When nothing is selected, show the **active Layer** (Opacity, Clip to Landmass, Depth-sort).
@@ -113,7 +113,7 @@ Undo, zoom and export live in the macOS menu bar (use the `muda` crate or equiva
 - Panels: user-collapsed state persists and wins over auto-collapse.
 
 ## Home tab
-Left rail (232): All maps / Recent / Open in tabs (counts), Folders (+ Add folder…), Library (Asset packs, Credits & licences), version + What's new.
+Left rail (232): All maps / Recent / Open in tabs (counts), Folders (+ Add folder…), Library (Asset packs, Credits & licenses), version + What's new.
 Main: "All maps" title, search, sort (Last edited ▾), Open…; grid of 4 columns: first card = New Map (dashed), then maps with 512 px previews shown at ~2×, name, edited time, pixel size, "Open in tab" chip for open Maps.
 Bottom banner (first launch only): opt-in automatic update checks (Not now / Check automatically).
 

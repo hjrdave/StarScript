@@ -856,7 +856,7 @@ fn asset(reference: &str) -> AssetRef {
 /// An Editor whose only pack asks for attribution, with one Stamp of it placed.
 fn editor_using_credited_asset() -> Editor {
     use starscript_core::asset::{PackLibrary, PackSource, parse_manifest};
-    let manifest = "[pack]\nid = \"icons\"\nname = \"Icons\"\nlicence = \"CC-BY-3.0\"\n\
+    let manifest = "[pack]\nid = \"icons\"\nname = \"Icons\"\nlicense = \"CC-BY-3.0\"\n\
                     credits = \"Icons made by Lorc.\"\nattribution_required = true\n\
                     modified = \"2026-01-01\"\n\n[[asset]]\nid = \"sword\"\nname = \"Sword\"\n\
                     category = \"c\"\nfile = \"sword.svg\"\nanchor = [0.5, 0.5]\nwidth = 8\n\
@@ -1156,7 +1156,7 @@ fn editor_with_named_variants() -> Editor {
         )
     };
     let manifest = format!(
-        "[pack]\nid = \"woods\"\nname = \"Woods\"\nlicence = \"CC0-1.0\"\n\
+        "[pack]\nid = \"woods\"\nname = \"Woods\"\nlicense = \"CC0-1.0\"\n\
          credits = \"Test art.\"\nauthor = \"Tests\"\nmodified = \"2026-01-01\"\n\n{}\n{}",
         entry("pine", "Pine Tree"),
         entry("pine-tall", "Tall Pine"),
