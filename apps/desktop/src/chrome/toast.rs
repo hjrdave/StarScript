@@ -150,7 +150,7 @@ impl Toasts {
     }
 }
 
-/// Draws `toasts` top-centre over `canvas` and returns the action clicked, if any. Removes
+/// Draws `toasts` top-center over `canvas` and returns the action clicked, if any. Removes
 /// expired toasts first, keeps hovered ones, and schedules the repaint that expires the rest.
 pub(crate) fn show(
     ctx: &egui::Context,

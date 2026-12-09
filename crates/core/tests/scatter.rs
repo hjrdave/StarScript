@@ -375,7 +375,7 @@ fn a_stroke_places_its_stamps_from_start_to_end() {
     .unwrap();
     let stamps = placed(&command);
     assert!(stamps.len() > 10);
-    // Two discs' centres in stroke order are at most a disc's width out of order.
+    // Two discs' centers in stroke order are at most a disc's width out of order.
     for pair in stamps.windows(2) {
         assert!(
             pair[1].position[0] >= pair[0].position[0] - 2.0 * radius,

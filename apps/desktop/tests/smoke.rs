@@ -482,7 +482,7 @@ fn select_move_and_resize_landmasses_and_lakes() {
 
     // Dragging the island's body moves it by the pointer's Canvas distance. The island is
     // selected first: the toolbar is wider than this window once something is selected, which
-    // resizes the Canvas, and the Canvas keeps its centre through a resize.
+    // resizes the Canvas, and the Canvas keeps its center through a resize.
     let at = screen(&harness, [50.0, 300.0]);
     harness.hover_at(at);
     harness.run();
@@ -573,7 +573,7 @@ fn dragging_an_object_on_and_off_the_canvas_changes_its_membership_in_one_undo_s
     use_select(&mut harness);
     assert_eq!(membership(&harness, island), Membership::Canvas);
 
-    // Across the right edge with its centre still on the Canvas: it stays a member.
+    // Across the right edge with its center still on the Canvas: it stays a member.
     let from = screen(&harness, [50.0, 300.0]);
     let to = screen(&harness, [700.0, 300.0]);
     drag(&mut harness, from, to, true);
@@ -583,7 +583,7 @@ fn dragging_an_object_on_and_off_the_canvas_changes_its_membership_in_one_undo_s
     );
     assert_eq!(membership(&harness, island), Membership::Canvas);
 
-    // Its centre past the edge: it becomes an off-Canvas object, in one undo step.
+    // Its center past the edge: it becomes an off-Canvas object, in one undo step.
     let from = screen(&harness, [700.0, 300.0]);
     let off = screen(&harness, [900.0, 300.0]);
     drag(&mut harness, from, off, true);

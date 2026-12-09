@@ -567,7 +567,7 @@ impl Map {
         self.boards.iter_mut().find(|board| board.id == id)
     }
 
-    /// The membership an Object has when it is dropped with its centre at `point`: the topmost
+    /// The membership an Object has when it is dropped with its center at `point`: the topmost
     /// board that contains the point (a later board in the Map's order draws over an earlier
     /// one), the Canvas if that is the primary board, or none when no board does.
     pub fn membership_at(&self, point: Point) -> Membership {

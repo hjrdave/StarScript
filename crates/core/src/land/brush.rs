@@ -19,7 +19,7 @@ use super::{
     to_geo, union, union_with_origins,
 };
 
-/// Chaikin passes over a stroke's centreline before it becomes a region. Each pass doubles
+/// Chaikin passes over a stroke's centerline before it becomes a region. Each pass doubles
 /// the points and rounds every corner.
 const SMOOTHING_PASSES: usize = 2;
 
@@ -36,10 +36,10 @@ pub fn stroke_region(points: &[Point], radius: f64) -> MultiPolygon {
     if points.is_empty() || !(radius.is_finite() && radius > 0.0) {
         return MultiPolygon::default();
     }
-    from_geo(&centreline(points).buffer_with_style(BufferStyle::new(radius)))
+    from_geo(&centerline(points).buffer_with_style(BufferStyle::new(radius)))
 }
 
-/// The region a finished brush stroke adds or erases: the centreline smoothed (Chaikin),
+/// The region a finished brush stroke adds or erases: the centerline smoothed (Chaikin),
 /// stroked with round caps and joins, and its outline simplified (Ramer–Douglas–Peucker)
 /// to within `tolerance`, so stored outlines stay light and every node stays editable.
 pub fn brush_region(points: &[Point], radius: f64, tolerance: f64) -> MultiPolygon {
@@ -64,7 +64,7 @@ pub fn brush_region(points: &[Point], radius: f64, tolerance: f64) -> MultiPolyg
     // A lone point has no line to stroke, so it is buffered as a point: a click is a dab.
     let stroked = match kept.as_slice() {
         [only] => geo::Point::new(only[0], only[1]).buffer_with_style(BufferStyle::new(radius)),
-        _ => centreline(&kept)
+        _ => centerline(&kept)
             .chaikin_smoothing(SMOOTHING_PASSES)
             .buffer_with_style(BufferStyle::new(radius)),
     };
@@ -697,7 +697,7 @@ fn outline_of(map: &Map, id: Id) -> Option<(&MultiPolygon, Point)> {
     }
 }
 
-fn centreline(points: &[Point]) -> LineString<f64> {
+fn centerline(points: &[Point]) -> LineString<f64> {
     LineString::from(points.to_vec())
 }
 

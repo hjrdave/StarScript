@@ -8,7 +8,7 @@
 //! the repository root). Nothing is downloaded or copied: every pixel comes from the seeded noise
 //! below, so the output is the same on every run and every machine, and the PNGs carry no
 //! licence of anyone else's. The noise wraps around the image, so a texture tiles with no seam.
-//! Each texture is centred on mid-grey, which the fill shader treats as "no change".
+//! Each texture is centered on mid-grey, which the fill shader treats as "no change".
 //!
 //! To change a texture, edit its function here and rerun the tool; to add one, add it to
 //! `TEXTURES` and to `assets/packs/textures/pack.toml`.

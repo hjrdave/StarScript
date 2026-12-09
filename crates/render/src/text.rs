@@ -230,7 +230,7 @@ struct CaretStop {
 struct Bend {
     radius: f32,
     /// The x of the line's middle, where the arc touches the baseline.
-    centre: f32,
+    center: f32,
     baseline: f32,
 }
 
@@ -239,16 +239,16 @@ impl CaretStop {
     fn at(&self, x: f32, y: f32) -> [f64; 2] {
         let Some(Bend {
             radius,
-            centre,
+            center,
             baseline,
         }) = self.arc
         else {
             return [f64::from(x), f64::from(y)];
         };
-        let (sin, cos) = ((x - centre) / radius).sin_cos();
+        let (sin, cos) = ((x - center) / radius).sin_cos();
         let up = y - baseline;
         [
-            f64::from(centre + radius * sin - up * sin),
+            f64::from(center + radius * sin - up * sin),
             f64::from(baseline + radius - radius * cos + up * cos),
         ]
     }
@@ -322,11 +322,11 @@ impl LabelLayout {
             block_top = block_top.min(run.line_top);
             block_bottom = block_bottom.max(run.line_top + run.line_height);
         }
-        // Lines centre vertically on the position.
+        // Lines center vertically on the position.
         let dy = -(block_top + block_bottom) / 2.0;
         for run in &runs {
             // Letter spacing follows every character, but the last shouldn't push the line
-            // off centre.
+            // off center.
             let width = if run.glyphs.is_empty() {
                 0.0
             } else {
@@ -334,15 +334,15 @@ impl LabelLayout {
             };
             let dx = match label.align {
                 Align::Left => 0.0,
-                Align::Centre => -width / 2.0,
+                Align::Center => -width / 2.0,
                 Align::Right => -width,
             };
             // The arc's radius: the line's width spans `arch` half circles. Its sign is the
-            // side of the line the circle's centre is on (below for an arch up, y down).
+            // side of the line the circle's center is on (below for an arch up, y down).
             let radius = (label.arch != 0.0 && width > 0.0)
                 .then(|| f64::from(width) / (label.arch * std::f64::consts::PI))
                 .map(|r| r as f32);
-            let centre = dx + width / 2.0;
+            let center = dx + width / 2.0;
             let baseline = run.line_y + dy;
             let (top, bottom) = (run.line_top + dy, run.line_top + run.line_height + dy);
             if radius.is_none() {
@@ -358,7 +358,7 @@ impl LabelLayout {
                 bottom,
                 arc: radius.map(|radius| Bend {
                     radius,
-                    centre,
+                    center,
                     baseline,
                 }),
             };
@@ -374,9 +374,9 @@ impl LabelLayout {
                 let mid = glyph.x + dx + glyph.w / 2.0;
                 let (pivot, sin, cos) = match radius {
                     Some(r) => {
-                        let angle = (mid - centre) / r;
+                        let angle = (mid - center) / r;
                         let (sin, cos) = angle.sin_cos();
-                        (point(centre + r * sin, baseline + r - r * cos), sin, cos)
+                        (point(center + r * sin, baseline + r - r * cos), sin, cos)
                     }
                     None => (point(mid, baseline), 0.0, 1.0),
                 };
@@ -543,7 +543,7 @@ impl LabelLayout {
             style: starscript_core::FillStyle::FLAT,
         }];
         if label.halo.width > 0.0 {
-            // The stroke is centred on the outline, and the fill hides its inner half.
+            // The stroke is centered on the outline, and the fill hides its inner half.
             shapes.push(VectorShape {
                 path,
                 color: label.halo.color.faded(opacity),
@@ -838,14 +838,14 @@ mod tests {
     }
 
     #[test]
-    fn lines_stack_by_line_height_and_centre_on_the_position() {
+    fn lines_stack_by_line_height_and_center_on_the_position() {
         let mut fonts = Fonts::bundled();
         let mut two = label("North\nSea", "Cinzel");
         two.line_height = 1.5;
         let [min, max] = LabelLayout::shape(&mut fonts, &two).bounds();
         assert!((max[1] - min[1] - 300.0).abs() < 1e-3, "two lines of 150");
-        assert!((min[1] + max[1]).abs() < 1e-3, "centred vertically");
-        assert!((min[0] + max[0]).abs() < 1e-3, "centred horizontally");
+        assert!((min[1] + max[1]).abs() < 1e-3, "centered vertically");
+        assert!((min[0] + max[0]).abs() < 1e-3, "centered horizontally");
     }
 
     #[test]

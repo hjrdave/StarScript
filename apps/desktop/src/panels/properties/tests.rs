@@ -2643,7 +2643,7 @@ fn a_labels_halo_is_off_without_a_width_and_overrides_can_be_reset_from_the_head
         "Italic",
         "All caps",
         "Align left",
-        "Align centre",
+        "Align center",
         "Align right",
     ] {
         assert!(harness.query_by_label(label).is_some(), "{label}");

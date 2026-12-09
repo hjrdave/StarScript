@@ -378,15 +378,15 @@ fn measure(
     measured
 }
 
-/// The scripted path: zoom into the Canvas centre, pan around, zoom back out. The same every
+/// The scripted path: zoom into the Canvas center, pan around, zoom back out. The same every
 /// run.
 fn path(canvas: [f64; 2]) -> Vec<View> {
     let mut view = View::fit(canvas, TARGET, 20.0);
-    let centre = [f64::from(TARGET[0]) / 2.0, f64::from(TARGET[1]) / 2.0];
+    let center = [f64::from(TARGET[0]) / 2.0, f64::from(TARGET[1]) / 2.0];
     let zoom_step = 16.0_f64.powf(1.0 / PHASE_FRAMES as f64);
     let mut views = vec![view];
     for _ in 0..PHASE_FRAMES {
-        view.zoom_at(centre, zoom_step);
+        view.zoom_at(center, zoom_step);
         views.push(view);
     }
     for i in 0..PHASE_FRAMES {
@@ -395,7 +395,7 @@ fn path(canvas: [f64; 2]) -> Vec<View> {
         views.push(view);
     }
     for _ in 0..PHASE_FRAMES {
-        view.zoom_at(centre, 1.0 / zoom_step);
+        view.zoom_at(center, 1.0 / zoom_step);
         views.push(view);
     }
     views
@@ -559,7 +559,7 @@ fn large_map(scale: f64, asset: AssetRef) -> (Map, Id) {
     for i in 0..LANDMASSES {
         let id = Id::new();
         let geometry = coastline(
-            scripts::centre_of(i),
+            scripts::center_of(i),
             ((VERTICES_PER_LANDMASS as f64 * scale) as usize).max(3),
         );
         scripts::run(
@@ -600,12 +600,12 @@ fn large_map(scale: f64, asset: AssetRef) -> (Map, Id) {
     (map, group)
 }
 
-fn coastline(centre: [f64; 2], vertices: usize) -> MultiPolygon {
+fn coastline(center: [f64; 2], vertices: usize) -> MultiPolygon {
     let ring = (0..vertices)
         .map(|i| {
             let t = i as f64 / vertices as f64 * TAU;
             let r = 1_000.0 + 40.0 * (t * 37.0).sin();
-            [centre[0] + r * t.cos(), centre[1] + r * t.sin()]
+            [center[0] + r * t.cos(), center[1] + r * t.sin()]
         })
         .collect();
     MultiPolygon(vec![Polygon {
@@ -768,7 +768,7 @@ mod tests {
     fn the_edit_views_frame_the_edited_landmass() {
         let view = scripts::views(Script::Paint, [16_384.0; 2])[0];
         let middle = view.to_canvas([640.0, 400.0]);
-        let target = scripts::centre_of(12);
+        let target = scripts::center_of(12);
         assert!((middle[0] - target[0]).abs() < 1e-6 && (middle[1] - target[1]).abs() < 1e-6);
     }
 }

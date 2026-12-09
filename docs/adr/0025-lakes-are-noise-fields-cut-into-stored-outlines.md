@@ -15,10 +15,10 @@ The Lake Brush painted round strokes: a click made a circle, a drag a sausage. W
 - `B = 1 − (d / r)²`, where `d` is the distance from `p` to the stroke's polyline and `r` the brush radius;
 - `v = B + irregularity × 1.7 × fbm((p − press) / (0.5 r), seed, detail + 1 octaves) × min(1, 0.3 + (1 − B))`.
 
-Water is where `v` is above zero. `fbm` is value noise with a quintic fade, lacunarity 2 and gain 0.48, normalised by the square root of the sum of its amplitudes, so it stays about in −1 to 1. The last factor keeps only 30% of the noise on the centreline, rising to all of it toward the rim, so the noise shapes the shore but never holes the middle of a stroke. Nothing is water further than two radii from the stroke.
+Water is where `v` is above zero. `fbm` is value noise with a quintic fade, lacunarity 2 and gain 0.48, normalised by the square root of the sum of its amplitudes, so it stays about in −1 to 1. The last factor keeps only 30% of the noise on the centerline, rising to all of it toward the rim, so the noise shapes the shore but never holes the middle of a stroke. Nothing is water further than two radii from the stroke.
 
 - **One field per stroke.** A drag paints one bigger Lake: the whole stroke shares one field, with its noise anchored at the press point, not a stamp of separate noisy dabs. Wonderdraft lays a dab per step instead. The owner chose one field so a drag reads as one lake, not a chain of blobs.
-- **The contour.** Marching squares trace the zero contour on a grid anchored at the press point, about a thirty-second of the radius per cell, over the stroke's bounds grown by two radii. The cells grow on a long drag so one stroke samples at most 250,000 grid nodes. Saddles are resolved by the cell's centre value. The rings are simplified to the stroke's tolerance, holes are dropped, so a Lake is all water, and specks under 0.4% of the brush's disc are dropped.
+- **The contour.** Marching squares trace the zero contour on a grid anchored at the press point, about a thirty-second of the radius per cell, over the stroke's bounds grown by two radii. The cells grow on a long drag so one stroke samples at most 250,000 grid nodes. Saddles are resolved by the cell's center value. The rings are simplified to the stroke's tolerance, holes are dropped, so a Lake is all water, and specks under 0.4% of the brush's disc are dropped.
 - **Droplets.** Noise peaks past the rim give small separate parts. They are parts of the same Lake (one MultiPolygon), so a stroke makes one `CreateLake` or `AddRegion` and one Undo step (ADR 0004).
 - **Anchored at the press.** Because the grid and the noise are measured from the press point, a click with a given seed makes the same Lake wherever it lands.
 - **Irregularity 0** gives exactly `brush_region`, the round stroke the brush painted before.
@@ -60,7 +60,7 @@ Erase stays the round `brush_region` and keeps its rule: cut from the selected L
 
 ## Consequences
 
-- One stroke's cost is bounded twice: the grid has at most 250,000 nodes, and the centreline's segments visit at most 3,000,000 nodes in all, since each segment visits every node within reach of it and a stroke scribbling over a small area would otherwise cost its length times the area. Past that budget the grid's cells grow (to an eighth of a radius), then the centreline is spaced wider. A click and ordinary strokes stay under both and are sampled at full detail. The preview and the cursor run the same function.
+- One stroke's cost is bounded twice: the grid has at most 250,000 nodes, and the centerline's segments visit at most 3,000,000 nodes in all, since each segment visits every node within reach of it and a stroke scribbling over a small area would otherwise cost its length times the area. Past that budget the grid's cells grow (to an eighth of a radius), then the centerline is spaced wider. A click and ordinary strokes stay under both and are sampled at full detail. The preview and the cursor run the same function.
 - Lakes in new Maps look different from old ones. The Deep preset switches a Map's Lake shore; the fill of each Lake is its own.
 - Clipping a Lake to the land it is painted on is out of scope here; it is issue #948 (ADR 0027).
 - Golden images that draw the new Lake look need a software GPU to compare (see `AGENTS.md`).

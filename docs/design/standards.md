@@ -28,4 +28,4 @@ UI text uses US English: "Color", "Customize", "Gray". The app still has British
 
 ## Canvas overlays
 
-The tool dock and the zoom control share a vertical centre line. The zoom control stays fixed, `ZOOM_BAR_BOTTOM_OFFSET` above the Canvas's bottom edge. The dock is anchored by its centre on the zoom control's centre line, so it moves to match whatever their heights (issue 974).
+The tool dock and the zoom control share a vertical center line. The zoom control stays fixed, `ZOOM_BAR_BOTTOM_OFFSET` above the Canvas's bottom edge. The dock is anchored by its center on the zoom control's center line, so it moves to match whatever their heights (issue 974).

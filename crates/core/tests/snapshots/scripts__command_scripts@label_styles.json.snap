@@ -322,7 +322,7 @@ input_file: crates/core/tests/scripts/label_styles.json
                 {
                   "id": "00000000-0000-7000-8000-000000000002",
                   "kind": {
-                    "align": "centre",
+                    "align": "center",
                     "all_caps": null,
                     "arch": null,
                     "fill": null,
@@ -347,7 +347,7 @@ input_file: crates/core/tests/scripts/label_styles.json
                 {
                   "id": "00000000-0000-7000-8000-000000000003",
                   "kind": {
-                    "align": "centre",
+                    "align": "center",
                     "all_caps": null,
                     "arch": null,
                     "fill": "#aa0000",
@@ -590,7 +590,7 @@ input_file: crates/core/tests/scripts/label_styles.json
           {
             "id": "00000000-0000-7000-8000-000000000002",
             "kind": {
-              "align": "centre",
+              "align": "center",
               "all_caps": null,
               "arch": null,
               "fill": null,
@@ -615,7 +615,7 @@ input_file: crates/core/tests/scripts/label_styles.json
           {
             "id": "00000000-0000-7000-8000-000000000003",
             "kind": {
-              "align": "centre",
+              "align": "center",
               "all_caps": null,
               "arch": null,
               "fill": "#aa0000",

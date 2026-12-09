@@ -1304,7 +1304,7 @@ fn halos_never_show_through_translucent_fill() {
     };
     let plain = render_labels(headless, [400, 400], vec![stem]);
     let with_halo = render_labels(headless, [400, 400], vec![haloed]);
-    // The centre of the stem, at half size.
+    // The center of the stem, at half size.
     let (inside, inside_haloed) = (pixel(&plain, 100, 100), pixel(&with_halo, 100, 100));
     for (a, b) in inside.iter().zip(inside_haloed.iter()) {
         assert!(a.abs_diff(*b) <= 2, "{inside:?} vs {inside_haloed:?}");

@@ -68,27 +68,27 @@ pub fn wave_marks(
     for j in rows {
         for i in columns.clone() {
             let mut unit = unit_stream(seed, [i as f64, j as f64]);
-            let centre = [(i as f64 + unit()) * cell, (j as f64 + unit()) * cell];
+            let center = [(i as f64 + unit()) * cell, (j as f64 + unit()) * cell];
             let (length, flip, phase) = (size * (0.7 + 0.3 * unit()), unit() < 0.5, unit());
-            if !zones.iter().any(|z| z.contains(centre))
-                || !in_band(outline, &zones, centre, near, far)
+            if !zones.iter().any(|z| z.contains(center))
+                || !in_band(outline, &zones, center, near, far)
             {
                 continue;
             }
-            marks.push(mark(centre, length, flip, phase));
+            marks.push(mark(center, length, flip, phase));
         }
     }
     marks
 }
 
-/// A wavy line about `length` long, centred on `centre`.
-fn mark(centre: [f64; 2], length: f64, flip: bool, phase: f64) -> WaveMark {
+/// A wavy line about `length` long, centered on `center`.
+fn mark(center: [f64; 2], length: f64, flip: bool, phase: f64) -> WaveMark {
     let amplitude = length * 0.18 * if flip { -1.0 } else { 1.0 };
     (0..MARK_POINTS)
         .map(|k| {
             let t = k as f64 / (MARK_POINTS - 1) as f64;
             let wave = (std::f64::consts::TAU * (1.5 * t + phase * 0.25)).sin();
-            [centre[0] + (t - 0.5) * length, centre[1] + amplitude * wave]
+            [center[0] + (t - 0.5) * length, center[1] + amplitude * wave]
         })
         .collect()
 }

@@ -36,11 +36,11 @@ fn zoom_about(view: &mut View, pixel: [f64; 2], target: f64) {
 }
 
 /// The middle of the view, in target pixels.
-pub(crate) fn centre(view: &View) -> [f64; 2] {
+pub(crate) fn center(view: &View) -> [f64; 2] {
     [f64::from(view.size[0]) / 2.0, f64::from(view.size[1]) / 2.0]
 }
 
-/// Applies a zoom that keeps the view's centre. `bounds` is what Zoom to Selection frames;
+/// Applies a zoom that keeps the view's center. `bounds` is what Zoom to Selection frames;
 /// `canvas` is the Canvas size for Zoom to Fit. Returns false when nothing changed because
 /// there was nothing to frame.
 pub(crate) fn apply(
@@ -50,7 +50,7 @@ pub(crate) fn apply(
     canvas: [f64; 2],
     bounds: Option<Bounds>,
 ) -> bool {
-    let middle = centre(view);
+    let middle = center(view);
     match zoom {
         Zoom::In => zoom_about(view, middle, view.zoom * STEP),
         Zoom::Out => zoom_about(view, middle, view.zoom / STEP),
@@ -67,7 +67,7 @@ pub(crate) fn apply(
     true
 }
 
-/// A view of `size` pixels with `bounds` centred and filling it, `margin` pixels clear.
+/// A view of `size` pixels with `bounds` centered and filling it, `margin` pixels clear.
 pub(crate) fn frame(bounds: &Bounds, size: [u32; 2], margin: f64) -> View {
     let extent = [
         (bounds.max[0] - bounds.min[0]).max(1.0),
@@ -80,7 +80,7 @@ pub(crate) fn frame(bounds: &Bounds, size: [u32; 2], margin: f64) -> View {
     let zoom = (available[0] / extent[0])
         .min(available[1] / extent[1])
         .clamp(MIN_ZOOM, MAX_ZOOM);
-    let middle = bounds.centre();
+    let middle = bounds.center();
     View {
         origin: [
             middle[0] - f64::from(size[0]) / (2.0 * zoom),
@@ -106,9 +106,9 @@ mod tests {
     }
 
     #[test]
-    fn presets_and_steps_keep_the_centre() {
+    fn presets_and_steps_keep_the_center() {
         let before = view();
-        let middle = before.to_canvas(centre(&before));
+        let middle = before.to_canvas(center(&before));
         for zoom in [
             Zoom::In,
             Zoom::Out,
@@ -118,7 +118,7 @@ mod tests {
         ] {
             let mut after = before;
             assert!(apply(&mut after, zoom, 1.0, CANVAS, None));
-            assert!(near(after.to_canvas(centre(&after)), middle), "{zoom:?}");
+            assert!(near(after.to_canvas(center(&after)), middle), "{zoom:?}");
         }
     }
 
@@ -164,14 +164,14 @@ mod tests {
     }
 
     #[test]
-    fn selection_is_framed_and_centred() {
+    fn selection_is_framed_and_centered() {
         let bounds = Bounds {
             min: [1000.0, 500.0],
             max: [1400.0, 600.0],
         };
         let mut v = view();
         assert!(apply(&mut v, Zoom::Selection, 1.0, CANVAS, Some(bounds)));
-        assert!(near(v.to_canvas(centre(&v)), bounds.centre()));
+        assert!(near(v.to_canvas(center(&v)), bounds.center()));
         // The width is the tight side: 1200 - 2 * 32 pixels across 400 units.
         assert!((v.zoom - 1136.0 / 400.0).abs() < 1e-9);
         let corner = v.to_canvas([FRAME_MARGIN, 0.0]);

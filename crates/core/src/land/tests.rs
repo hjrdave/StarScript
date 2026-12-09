@@ -229,14 +229,14 @@ fn a_lasso_loop_becomes_a_valid_region_even_when_it_crosses_itself() {
     assert!(lasso_region(&[[0.0, 0.0], [5.0, 5.0], [10.0, 10.0]], 0.0).is_empty());
 }
 
-/// How far a region's outline strays from a circle about `centre`: the spread between its
+/// How far a region's outline strays from a circle about `center`: the spread between its
 /// nearest and farthest points, as a share of the farthest.
-fn out_of_round(region: &MultiPolygon, centre: Point) -> f64 {
+fn out_of_round(region: &MultiPolygon, center: Point) -> f64 {
     let distances: Vec<f64> = region
         .0
         .iter()
         .flat_map(|polygon| polygon.exterior.iter())
-        .map(|p| (p[0] - centre[0]).hypot(p[1] - centre[1]))
+        .map(|p| (p[0] - center[0]).hypot(p[1] - center[1]))
         .collect();
     let far = distances.iter().copied().fold(0.0, f64::max);
     let near = distances.iter().copied().fold(f64::INFINITY, f64::min);
@@ -508,23 +508,23 @@ fn full_union(outline: &MultiPolygon, region: &MultiPolygon) -> MultiPolygon {
 
 /// A hand-drawn-scale island: 400 vertices on uneven coordinates, edges about 16 units.
 fn drawn_island() -> (MultiPolygon, Point) {
-    let centre = [503.17, 498.71];
+    let center = [503.17, 498.71];
     let ring = (0..400)
         .map(|i| {
             let t = f64::from(i) / 400.0 * std::f64::consts::TAU;
             let r = 1_000.0 + 37.3 * (t * 7.0).sin();
-            [centre[0] + r * t.cos(), centre[1] + r * t.sin()]
+            [center[0] + r * t.cos(), center[1] + r * t.sin()]
         })
         .collect();
     let island = MultiPolygon(vec![Polygon {
         exterior: ring,
         holes: Vec::new(),
     }]);
-    (island, centre)
+    (island, center)
 }
 
 /// The roughened points of `outline` on the far (left) side of the island.
-fn far_side(outline: &MultiPolygon, centre: Point) -> Vec<Point> {
+fn far_side(outline: &MultiPolygon, center: Point) -> Vec<Point> {
     let rough = crate::Roughness::new(8.0, 25.0, 7);
     crate::roughen(outline, &rough)
         .0
@@ -532,18 +532,18 @@ fn far_side(outline: &MultiPolygon, centre: Point) -> Vec<Point> {
         .flat_map(Polygon::rings)
         .flatten()
         .copied()
-        .filter(|p| p[0] < centre[0] - 900.0)
+        .filter(|p| p[0] < center[0] - 900.0)
         .collect()
 }
 
 #[test]
 fn adding_on_the_coast_leaves_the_far_coast_and_its_rough_detail_as_they_were() {
-    let (island, centre) = drawn_island();
+    let (island, center) = drawn_island();
     // At the top of the island: away from its first vertex, which roughening measures from.
     let region = stroke_region(
         &[
-            [centre[0], centre[1] + 1_000.0],
-            [centre[0], centre[1] + 1_100.0],
+            [center[0], center[1] + 1_000.0],
+            [center[0], center[1] + 1_100.0],
         ],
         30.0,
     );
@@ -553,26 +553,26 @@ fn adding_on_the_coast_leaves_the_far_coast_and_its_rough_detail_as_they_were() 
         joined.0[0].exterior[0], island.0[0].exterior[0],
         "it starts where it did"
     );
-    for p in island.0[0].exterior.iter().filter(|p| p[0] < centre[0]) {
+    for p in island.0[0].exterior.iter().filter(|p| p[0] < center[0]) {
         assert!(joined.0[0].exterior.contains(p), "{p:?} is kept exactly");
     }
-    assert_eq!(far_side(&joined, centre), far_side(&island, centre));
+    assert_eq!(far_side(&joined, center), far_side(&island, center));
 }
 
 #[test]
 fn a_bite_across_the_coast_leaves_the_far_rough_detail_as_it_was() {
-    let (island, centre) = drawn_island();
+    let (island, center) = drawn_island();
     let region = stroke_region(
         &[
-            [centre[0], centre[1] + 950.0],
-            [centre[0], centre[1] + 1_100.0],
+            [center[0], center[1] + 950.0],
+            [center[0], center[1] + 1_100.0],
         ],
         40.0,
     );
     let cut = difference(&island, &region);
     assert_same_land(&cut, &full_difference(&island, &region));
     assert!(area(&cut) < area(&island));
-    assert_eq!(far_side(&cut, centre), far_side(&island, centre));
+    assert_eq!(far_side(&cut, center), far_side(&island, center));
 }
 
 #[test]
@@ -597,7 +597,7 @@ fn points_the_boolean_drops_on_a_straight_coast_come_back() {
 
 #[test]
 fn random_strokes_on_the_coast_cut_and_join_as_the_plain_boolean_does() {
-    let (mut land, centre) = drawn_island();
+    let (mut land, center) = drawn_island();
     let mut seed = 0x9e37_79b9_u64;
     let mut next = move || {
         seed ^= seed << 13;
@@ -608,7 +608,7 @@ fn random_strokes_on_the_coast_cut_and_join_as_the_plain_boolean_does() {
     for k in 0..60 {
         let angle = next() * std::f64::consts::TAU;
         let r = 900.0 + next() * 250.0;
-        let from = [centre[0] + r * angle.cos(), centre[1] + r * angle.sin()];
+        let from = [center[0] + r * angle.cos(), center[1] + r * angle.sin()];
         let to = [
             from[0] + next() * 200.0 - 100.0,
             from[1] + next() * 200.0 - 100.0,

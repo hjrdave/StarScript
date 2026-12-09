@@ -111,9 +111,9 @@ fn paint_island(ui: &egui::Ui, rect: egui::Rect, roughness: &Roughness, water: C
         .collect();
     // The island is star-shaped from its middle, so a fan from there fills it.
     let fill = color(land);
-    let centre = rect.center();
+    let center = rect.center();
     let mut mesh = egui::Mesh::default();
-    mesh.colored_vertex(centre, fill);
+    mesh.colored_vertex(center, fill);
     for &point in &points {
         mesh.colored_vertex(point, fill);
     }

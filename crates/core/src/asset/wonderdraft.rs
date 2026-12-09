@@ -266,7 +266,7 @@ fn plan_within(src: &Path, limits: Limits) -> Result<WonderdraftImport, Wonderdr
     }
     if !offsets.is_empty() {
         warnings.push(format!(
-            "These sets have a Wonderdraft offset, but every anchor is the bottom centre, so \
+            "These sets have a Wonderdraft offset, but every anchor is the bottom center, so \
              adjust `anchor` where one sits wrong: {}.",
             offsets.join(", ")
         ));

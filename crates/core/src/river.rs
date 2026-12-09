@@ -408,17 +408,17 @@ pub fn ending_at_shore(path: &[RiverPoint], terrain: &Terrain) -> Vec<RiverPoint
                 a.position[1] + dy * length * t - dx * half,
             ]
         };
-        let Some(centre) = leaves_land(&on_land, |t| along(t, 0.0), length, a.width.min(b.width))
+        let Some(center) = leaves_land(&on_land, |t| along(t, 0.0), length, a.width.min(b.width))
         else {
             continue;
         };
         // Each bank crosses the shore where it does; a bank already in the water at the
-        // centre's crossing counts from there.
+        // center's crossing counts from there.
         let bank = |side: f64| {
             leaves_land(&on_land, |t| along(t, side), length, a.width.min(b.width))
-                .unwrap_or(centre)
+                .unwrap_or(center)
         };
-        let latest = centre.max(bank(1.0)).max(bank(-1.0));
+        let latest = center.max(bank(1.0)).max(bank(-1.0));
         let end = (latest + SHORE_OVERSHOOT / length).min(1.0);
         let mut cut = path[..=i].to_vec();
         cut.push(RiverPoint::new(
@@ -1052,8 +1052,8 @@ mod tests {
         let cut = ending_at_shore(&path, &terrain);
         let end = cut[cut.len() - 1];
         let reach = 10.0 * std::f64::consts::FRAC_1_SQRT_2;
-        // The banks run 7.07 either side of the centre; the later one meets x = 300 or
-        // y = 300 only once the centre is that far past the first shore crossing.
+        // The banks run 7.07 either side of the center; the later one meets x = 300 or
+        // y = 300 only once the center is that far past the first shore crossing.
         assert!(end.position[0] > 300.0 + reach - 0.5, "{:?}", end.position);
         assert!(end.position[1] > 300.0 + reach - 0.5, "{:?}", end.position);
     }

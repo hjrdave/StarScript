@@ -116,7 +116,7 @@ const S={sel:1,open:1,linked:false,ratio:null,anchor:[0,0],scale:'0.25 mi per un
   {id:3,num:2,name:'',w:2048,h:1536,x:4400,y:1200,bg:'#3a3425'}]};
 let nextId=4;
 const log=[];const note=m=>{log.unshift(m);if(log.length>6)log.pop();};
-const NAMES=[['Top left','Top','Top right'],['Left','Centre','Right'],['Bottom left','Bottom','Bottom right']];
+const NAMES=[['Top left','Top','Top right'],['Left','Center','Right'],['Bottom left','Bottom','Bottom right']];
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 const label=b=>b.p?'Canvas':(b.name||'Artboard '+b.num);
 const cur=()=>S.boards.find(b=>b.id===S.sel)||S.boards[0];

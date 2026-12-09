@@ -88,11 +88,11 @@ Stacks two things:
    - Multi-selection: shared fields show **Mixed**; scrubbing a Mixed field offsets all relatively, typing sets all.
 
 ### Canvas overlays
-- **Tool dock**: floating, bottom-centre of the canvas area (never over a panel), 40 px from bottom. Groups: Select V, Pan H │ Land Brush B (L picks it in Lasso mode), Label T │ Stamp S, Scatter Brush ⇧S, Stamp Eraser E │ Export Region X. Active = gold-subtle fill + gold inset ring. Tooltip above after 500 ms: name + shortcut.
+- **Tool dock**: floating, bottom-center of the canvas area (never over a panel), 40 px from bottom. Groups: Select V, Pan H │ Land Brush B (L picks it in Lasso mode), Label T │ Stamp S, Scatter Brush ⇧S, Stamp Eraser E │ Export Region X. Active = gold-subtle fill + gold inset ring. Tooltip above after 500 ms: name + shortcut.
 - **Zoom control**: bottom-right: − | `84%` | +. The dropdown: editable % field, Zoom to Fit (⇧1), Zoom to Selection (⇧2), 25 / 50 / 100 (⇧0) / 200 / 400 / 800 %.
 - **Cursor HUD**: small pill near the cursor during a gesture ("Paint · 48 px → Valdren mainland", "Scatter · Pine cluster · Land only · +212 this stroke").
 - Selection = blue `#4FA3E0` bounds + white handles. Brush cursor = white ring over a dark ring. In-progress stroke = gold dashed outline.
-- Node editing: blue banner top-centre ("Editing points · 3 of 142 selected · Cancel / Done"), square nodes (selected = filled blue), box-select marquee, + ghost on hovered edge for "double-click to add".
+- Node editing: blue banner top-center ("Editing points · 3 of 142 selected · Cancel / Done"), square nodes (selected = filled blue), box-select marquee, + ghost on hovered edge for "double-click to add".
 
 ### Status bar (24 px)
 Zoom %, cursor X/Y in px plus real-world units, selection summary (or Active Layer), frame time (right).
@@ -126,7 +126,7 @@ Bottom banner (first launch only): opt-in automatic update checks (Not now / Che
 - **Label styles** — style list with live previews + editor (Name, Font, Weight, Size, Tracking, Line height, All caps, Fill, Opacity, Halo, Align, Rotation); Delete disabled while in use.
 
 ## Responsive
-Min window 1024 × 640. ≥1360 full; 1180–1359 Layers narrows to 200; 1024–1179 Layers becomes the 40 px rail (overlay on click); at minimum both panels are rails and Properties opens as a floating inspector. Canvas keeps its zoom centre when panels change. Status bar drops frame time, then real-world coords, below 1180.
+Min window 1024 × 640. ≥1360 full; 1180–1359 Layers narrows to 200; 1024–1179 Layers becomes the 40 px rail (overlay on click); at minimum both panels are rails and Properties opens as a floating inspector. Canvas keeps its zoom center when panels change. Status bar drops frame time, then real-world coords, below 1180.
 
 ## Icons
 16 pt grid, 1.5 pt stroke, round caps/joins, drawn in the current text color. SVG paths are in `Foundations.html` (`icons` array) and inline in every mockup. Pipeline: rasterise with `resvg` at build time into 1× (16 px) and 2× (32 px) atlases; pick by `pixels_per_point()`; tint at draw time. Hand-hint 1× variants where 1.5 pt blurs.

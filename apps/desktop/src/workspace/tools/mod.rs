@@ -142,7 +142,7 @@ pub fn drawing_keys() -> Vec<(String, &'static str)> {
         ),
         (
             format!("{erase}-drag a Canvas edge"),
-            "Resize about the centre (Canvas tool)",
+            "Resize about the center (Canvas tool)",
         ),
         (format!("{command}Y"), "Redo"),
         ("Ctrl+Tab, Ctrl+Shift+Tab".into(), "Next or previous tab"),

@@ -682,7 +682,7 @@ mod tests {
         }
         assert!(!editor.gesture_open());
         assert_eq!(editor.history_steps().1, before + 1);
-        let knob = Bounds::of_selection(&mut editor).map(|b| b.centre());
+        let knob = Bounds::of_selection(&mut editor).map(|b| b.center());
         assert!(knob.is_some() && state.editing.is_some());
         let more = Box::new(starscript_core::Label {
             text: "abcd".into(),
@@ -826,7 +826,7 @@ mod tests {
             panic!("no layout");
         };
         let [min, max] = layout.bounds();
-        let (x, y) = (bounds.centre()[0] as f32, bounds.max[1] as f32 + 20.0);
+        let (x, y) = (bounds.center()[0] as f32, bounds.max[1] as f32 + 20.0);
         let before = editor.history_steps().1;
         select_tool(&mut editor, &view, &mut state, &press(x, y));
         assert!(state.drag.is_some());
@@ -862,7 +862,7 @@ mod tests {
         let Some(bounds) = Bounds::of_selection(&mut editor) else {
             panic!("no bounds");
         };
-        let knob = (bounds.centre()[0] as f32, bounds.min[1] as f32 - 20.0);
+        let knob = (bounds.center()[0] as f32, bounds.min[1] as f32 - 20.0);
         select_tool(&mut editor, &view, &mut state, &press(knob.0, knob.1));
         select_tool(
             &mut editor,

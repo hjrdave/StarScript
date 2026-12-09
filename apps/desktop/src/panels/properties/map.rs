@@ -947,7 +947,7 @@ fn stays_put(x: u8, y: u8) -> &'static str {
         (1, 0) => "top edge",
         (2, 0) => "top right corner",
         (0, 1) => "left edge",
-        (1, 1) => "centre",
+        (1, 1) => "center",
         (2, 1) => "right edge",
         (0, 2) => "bottom left corner",
         (1, 2) => "bottom edge",

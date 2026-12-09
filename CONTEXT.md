@@ -101,7 +101,7 @@ How fine the Lake Brush's variation goes, from 1 to 3: higher values add smaller
 _Avoid_: Octaves, complexity
 
 **Raise**:
-A Land Brush mode that builds land up a little with each pass of a soft brush, most at the brush's centre and nothing at its edge: a few passes over water grow an island, and a pass across a narrow strait bridges it (ADR 0024). Alt switches it to Lower.
+A Land Brush mode that builds land up a little with each pass of a soft brush, most at the brush's center and nothing at its edge: a few passes over water grow an island, and a pass across a narrow strait bridges it (ADR 0024). Alt switches it to Lower.
 _Avoid_: Grow, extrude, height brush
 
 **Lower**:
@@ -135,7 +135,7 @@ An Object that places one Asset on a Map, with its own position, scale, rotation
 _Avoid_: Instance, symbol, placed asset
 
 **Anchor**:
-The point of an Asset that sits on the ground, such as a mountain's base centre. Stamps are positioned, rotated, scaled and depth-sorted by it.
+The point of an Asset that sits on the ground, such as a mountain's base center. Stamps are positioned, rotated, scaled and depth-sorted by it.
 _Avoid_: Origin, pivot, hotspot
 
 **Variant group**:

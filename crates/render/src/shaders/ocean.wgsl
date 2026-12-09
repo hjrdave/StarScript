@@ -398,8 +398,8 @@ fn wave_hash(row: i32, column: i32, salt: i32) -> f32 {
     return hash(vec2<i32>(column * 31 + salt * 7919, row * 17 + salt * 104729));
 }
 
-// How much of the mark with the given centre and seed salts covers `p`, times its strength.
-fn wave_mark(p: vec2<f32>, centre: vec2<f32>, row: i32, column: i32, salt: i32, pixel: f32) -> f32 {
+// How much of the mark with the given center and seed salts covers `p`, times its strength.
+fn wave_mark(p: vec2<f32>, center: vec2<f32>, row: i32, column: i32, salt: i32, pixel: f32) -> f32 {
     let length_ = ocean.wave_grid.z * (0.6 + 0.8 * wave_hash(row, column, salt));
     let humps = max(0.5, ocean.wave_shape.x * (0.7 + 0.6 * wave_hash(row, column, salt + 1)));
     let amp = ocean.wave_grid.w * (0.7 + 0.6 * wave_hash(row, column, salt + 2));
@@ -407,13 +407,13 @@ fn wave_mark(p: vec2<f32>, centre: vec2<f32>, row: i32, column: i32, salt: i32, 
     let phase = select(0.0, 3.14159265, wave_hash(row, column, salt + 4) >= 0.5);
     let width = ocean.wave_shape.y * (0.8 + 0.4 * wave_hash(row, column, salt + 5));
 
-    let start = centre.x - length_ * 0.5;
+    let start = center.x - length_ * 0.5;
     let u = (p.x - start) / length_;
     let uc = clamp(u, 0.0, 1.0);
     let k = humps * 6.2831853;
     let taper = sin(3.14159265 * min(1.0, uc * 1.15));
     let lift = amp * (0.4 + 0.6 * taper);
-    let y = centre.y - sin(uc * k + phase) * lift;
+    let y = center.y - sin(uc * k + phase) * lift;
     var dist: f32;
     if (u >= 0.0 && u <= 1.0) {
         let slope = cos(uc * k + phase) * lift * k / length_;
@@ -449,14 +449,14 @@ fn wave_cover(canvas: vec2<f32>, pixel: f32) -> f32 {
         let column0 = i32(round((p.x - shift) / spacing.x));
         for (var dc = -columns; dc <= columns; dc++) {
             let column = column0 + dc;
-            let centre = vec2(
+            let center = vec2(
                 shift + f32(column) * spacing.x + (wave_hash(row, column, 1) - 0.5) * spacing.x * jitter,
                 f32(row) * spacing.y + (wave_hash(row, column, 2) - 0.5) * spacing.y * jitter,
             );
-            cover = max(cover, wave_mark(p, centre, row, column, 10, pixel));
+            cover = max(cover, wave_mark(p, center, row, column, 10, pixel));
             if (wave_hash(row, column, 3) < pairs) {
                 let side = select(-1.0, 1.0, wave_hash(row, column, 4) < 0.5);
-                let twin = centre + vec2(
+                let twin = center + vec2(
                     (wave_hash(row, column, 5) - 0.3) * length_ * 0.8,
                     spacing.y * 0.38 * side,
                 );

@@ -55,7 +55,7 @@ pub(crate) fn tessellated_width(width: f32) -> f32 {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Paint {
     Fill(FillRule),
-    /// A stroke centred on the path, `width` Canvas units across, with round joins and caps.
+    /// A stroke centered on the path, `width` Canvas units across, with round joins and caps.
     Stroke {
         width: f32,
     },

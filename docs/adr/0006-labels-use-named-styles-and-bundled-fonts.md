@@ -4,7 +4,7 @@ Status: accepted
 
 A Label is an Object sized in Canvas units, so the screen matches the export. It stores:
 - text, with explicit line breaks;
-- position, alignment (left, centre, right) and rotation;
+- position, alignment (left, center, right) and rotation;
 - font family and style, size, letter spacing, line height and a non-destructive all-caps flag;
 - fill color, opacity, and halo width and color (the halo is drawn as a stroke).
 

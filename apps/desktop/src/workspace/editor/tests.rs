@@ -1328,21 +1328,21 @@ fn a_scatter_stroke_places_its_stamps_around_the_stamp_tool_scale() {
 fn scatter_size_still_sets_the_scatter_radius() {
     let (mut editor, group) = editor_with_island();
     editor.scatter.placement = starscript_core::scatter::Placement::Anywhere;
-    let centre = [100.0, 100.0];
+    let center = [100.0, 100.0];
     let distance = |stamp: &Stamp| {
         let [x, y] = stamp.position;
-        (x - centre[0]).hypot(y - centre[1])
+        (x - center[0]).hypot(y - center[1])
     };
     editor.brush_size = 40.0;
     editor.stamp_scale = 4.0;
-    assert!(editor.scatter_stamps(&[centre]));
+    assert!(editor.scatter_stamps(&[center]));
     let small = stamps_in(&editor, group);
     assert!(!small.is_empty());
     assert!(small.iter().all(|s| distance(s) <= 20.0 + 1e-9));
     editor.undo();
 
     editor.brush_size = 200.0;
-    assert!(editor.scatter_stamps(&[centre]));
+    assert!(editor.scatter_stamps(&[center]));
     let large = stamps_in(&editor, group);
     assert!(large.iter().all(|s| distance(s) <= 100.0 + 1e-9));
     assert!(large.iter().any(|s| distance(s) > 20.0));

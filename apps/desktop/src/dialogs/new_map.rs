@@ -687,7 +687,7 @@ impl NewMapDialog {
     }
 }
 
-/// The largest rectangle with the given width ÷ height ratio centred in `outer`.
+/// The largest rectangle with the given width ÷ height ratio centered in `outer`.
 fn fit(outer: egui::Rect, aspect: f32) -> egui::Rect {
     let mut size = egui::vec2(outer.width(), outer.width() / aspect);
     if size.y > outer.height() {
@@ -762,14 +762,14 @@ fn paint_template(painter: &egui::Painter, rect: egui::Rect, template: &MapTempl
     }
     let defaults = template.defaults();
     let shore = &defaults.shore;
-    let centre = rect.center();
+    let center = rect.center();
     let radius = egui::vec2(rect.width() * 0.3, rect.height() * 0.32);
     let blob = |grow: f32| -> Vec<egui::Pos2> {
         (0..48)
             .map(|k| {
                 let a = k as f32 / 48.0 * std::f32::consts::TAU;
                 let wobble = 1.0 + 0.08 * (3.0 * a).sin() + 0.05 * (5.0 * a + 1.0).sin();
-                centre + egui::vec2(a.cos() * radius.x, a.sin() * radius.y) * wobble * grow
+                center + egui::vec2(a.cos() * radius.x, a.sin() * radius.y) * wobble * grow
             })
             .collect()
     };

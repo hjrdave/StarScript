@@ -100,13 +100,13 @@ const I={
  pin:svg('<path d="M6 2.5h4l-.5 4 2 2.5h-7l2-2.5ZM8 9v4.5"/>'),
  lock:svg('<path d="M4 7.5h8v6H4ZM5.5 7.5v-2a2.5 2.5 0 0 1 5 0v2"/>'),
  left:svg('<path d="M2.5 3.5h11M2.5 6.5h7M2.5 9.5h11M2.5 12.5h7"/>'),
- centre:svg('<path d="M2.5 3.5h11M4.5 6.5h7M2.5 9.5h11M4.5 12.5h7"/>'),
+ center:svg('<path d="M2.5 3.5h11M4.5 6.5h7M2.5 9.5h11M4.5 12.5h7"/>'),
  right:svg('<path d="M2.5 3.5h11M6.5 6.5h7M2.5 9.5h11M6.5 12.5h7"/>'),
  italic:svg('<path d="M6.5 3h5M4.5 13h5M9.5 3l-3 10"/>'),
  more:svg('<path d="M3.5 8h.01M8 8h.01M12.5 8h.01"/>'),
  reset:svg('<path d="M3.5 6H10a3 3 0 0 1 0 6H7M6 3.5 3.5 6 6 8.5"/>')
 };
-const D={text:'Label',style:'Default',font:'Cinzel',weight:400,size:48,lh:1.2,ls:0,arch:0,italic:false,caps:false,align:'centre',fill:'#2B2118',hsize:0,hcol:'#F4EAD2',opacity:100,rot:0,board:'Canvas'};
+const D={text:'Label',style:'Default',font:'Cinzel',weight:400,size:48,lh:1.2,ls:0,arch:0,italic:false,caps:false,align:'center',fill:'#2B2118',hsize:0,hcol:'#F4EAD2',opacity:100,rot:0,board:'Canvas'};
 const S={...D,over:{}};
 let mode='tool',variant='A';
 const log=[];const note=m=>{log.unshift(m);if(log.length>6)log.pop();};
@@ -123,7 +123,7 @@ const pair=(a,b)=>`<div class="pair">${a}${b}</div>`;
 const sec=(title,body,reset)=>`<h2><span>${title}</span>${reset?`<button class="ib" data-reset title="Reset to the Label style" aria-label="Reset to the Label style">${I.reset}</button>`:''}</h2><div class="sec">${body}</div>`;
 const fmt=()=>`<div class="seg" role="group" aria-label="Format"><button data-t="italic" class="${S.italic?'on':''}" title="Italic" aria-pressed="${S.italic}">${I.italic}</button><button data-t="caps" class="${S.caps?'on':''}" title="All caps" aria-pressed="${S.caps}"><span class="at">AT</span></button></div>`;
 const fmtBox=()=>A()?`<div class="row" style="grid-template-columns:1fr">${fmt()}</div>`:`<div class="above"><label>Format</label>${fmt()}</div>`;
-const alignSeg=()=>`<div class="seg" role="radiogroup" aria-label="Align" style="${A()?'':'max-width:140px'}">${['left','centre','right'].map(a=>`<button role="radio" aria-checked="${S.align===a}" data-al="${a}" class="${S.align===a?'on':''}" title="Align ${a}">${I[a]}</button>`).join('')}</div>`;
+const alignSeg=()=>`<div class="seg" role="radiogroup" aria-label="Align" style="${A()?'':'max-width:140px'}">${['left','center','right'].map(a=>`<button role="radio" aria-checked="${S.align===a}" data-al="${a}" class="${S.align===a?'on':''}" title="Align ${a}">${I[a]}</button>`).join('')}</div>`;
 const sepB=()=>A()?'':'<div class="hr"></div>';
 function typography(){
  const reset=Object.keys(S.over).some(k=>['font','weight','size','lh','ls','arch','italic','caps','align'].includes(k));

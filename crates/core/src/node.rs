@@ -589,9 +589,9 @@ impl Default for Stamp {
 pub enum Align {
     /// Lines start at the Label's left edge.
     Left,
-    /// Lines are centred on the Label's position.
+    /// Lines are centered on the Label's position.
     #[default]
-    Centre,
+    Center,
     /// Lines end at the Label's right edge.
     Right,
 }

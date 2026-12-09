@@ -90,9 +90,9 @@ fn bits(p: Point) -> (u64, u64) {
     (p[0].to_bits(), p[1].to_bits())
 }
 
-/// Asserts every point of the rough coast `before` further than `reach` from `centre` is still a
+/// Asserts every point of the rough coast `before` further than `reach` from `center` is still a
 /// point of `after`, bit for bit, and that there are many such points.
-fn assert_far_coast_kept(before: &MultiPolygon, after: &MultiPolygon, centre: Point, reach: f64) {
+fn assert_far_coast_kept(before: &MultiPolygon, after: &MultiPolygon, center: Point, reach: f64) {
     let kept: HashSet<_> = after
         .0
         .iter()
@@ -106,7 +106,7 @@ fn assert_far_coast_kept(before: &MultiPolygon, after: &MultiPolygon, centre: Po
         .flat_map(Polygon::rings)
         .flatten()
         .copied()
-        .filter(|p| (p[0] - centre[0]).hypot(p[1] - centre[1]) > reach)
+        .filter(|p| (p[0] - center[0]).hypot(p[1] - center[1]) > reach)
         .collect();
     assert!(far.len() > 1000, "only {} points far away", far.len());
     let moved = far.iter().filter(|&&p| !kept.contains(&bits(p))).count();
@@ -343,8 +343,8 @@ fn the_origin_property_is_only_for_stored_outlines() {
 }
 
 /// Asserts the preview of `command` covers what committing it changes in the rough coast,
-/// sampled on a grid around `centre`.
-fn assert_preview_is_the_change(map: &mut Map, island: Id, command: &Command, centre: Point) {
+/// sampled on a grid around `center`.
+fn assert_preview_is_the_change(map: &mut Map, island: Id, command: &Command, center: Point) {
     let mut cache = RoughnessCache::new();
     let before = cache.outline(map, island).unwrap();
     let preview = preview_area(map, &mut cache, command).expect("the stroke changes land");
@@ -357,8 +357,8 @@ fn assert_preview_is_the_change(map: &mut Map, island: Id, command: &Command, ce
         for j in 0..steps {
             let off = std::f64::consts::FRAC_1_SQRT_2;
             let p = [
-                centre[0] - 80.0 + 160.0 * (f64::from(i) + off) / f64::from(steps),
-                centre[1] - 80.0 + 160.0 * (f64::from(j) + off) / f64::from(steps),
+                center[0] - 80.0 + 160.0 * (f64::from(i) + off) / f64::from(steps),
+                center[1] - 80.0 + 160.0 * (f64::from(j) + off) / f64::from(steps),
             ];
             let expected = if added {
                 after.contains(p) && !before.contains(p)

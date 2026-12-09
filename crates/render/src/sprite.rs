@@ -571,7 +571,7 @@ pub const PLACEHOLDER_SIZE: [f64; 2] = [64.0, 40.0];
 /// The box's border, in pixels.
 const PLACEHOLDER_BORDER: u32 = 2;
 
-/// The plain box a Stamp shows when its Asset is not installed, centred on the Anchor. It
+/// The plain box a Stamp shows when its Asset is not installed, centered on the Anchor. It
 /// carries no name: the app writes that over it.
 pub fn placeholder() -> Sprite {
     let width = (PLACEHOLDER_SIZE[0] * PIXELS_PER_UNIT) as u32;

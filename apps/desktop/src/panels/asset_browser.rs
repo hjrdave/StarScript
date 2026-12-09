@@ -169,7 +169,7 @@ impl AssetBrowser {
         .show(ui);
         ui.add_space(theme::SPACING[1]);
         ui.horizontal(|ui| {
-            // The two dropdowns share one height and sit on one centre line.
+            // The two dropdowns share one height and sit on one center line.
             ui.spacing_mut().interact_size.y = FILTER_HEIGHT;
             let width = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
             egui::ComboBox::from_id_salt("asset pack")

@@ -805,13 +805,13 @@ impl PropertiesPanel {
         ctx: &LabelEdit<'_>,
         next: &mut ResolvedLabel,
     ) {
-        let aligns = [Align::Left, Align::Centre, Align::Right];
+        let aligns = [Align::Left, Align::Center, Align::Right];
         let align_options = [
             (Icon::AlignLeft, "Align left", next.align == Align::Left),
             (
-                Icon::AlignCentre,
-                "Align centre",
-                next.align == Align::Centre,
+                Icon::AlignCenter,
+                "Align center",
+                next.align == Align::Center,
             ),
             (Icon::AlignRight, "Align right", next.align == Align::Right),
         ];

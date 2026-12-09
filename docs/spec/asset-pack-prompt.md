@@ -90,7 +90,7 @@ own. Without either, the pack doesn't load ("is missing, and `[pack]` has no def
 width and height. `[0, 0]` is the top-left corner and `[1, 1]` the bottom-right. For most Stamps
 it is the middle of the base, around `[0.5, 0.9]`, which is what the built-in pack uses for
 every Stamp. A flat, round thing seen from above (a well, a
-pond) uses its centre, `[0.5, 0.5]`. The app stacks overlapping Stamps by this point, so it must
+pond) uses its center, `[0.5, 0.5]`. The app stacks overlapping Stamps by this point, so it must
 be accurate. It also rotates and scales around it.
 
 ## Width

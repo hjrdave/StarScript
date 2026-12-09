@@ -1,4 +1,4 @@
-//! Dragging Objects between boards: the board under the centre of what is dragged becomes
+//! Dragging Objects between boards: the board under the center of what is dragged becomes
 //! theirs, the gap between boards makes them off-board, and one drag is one Undo step.
 #![allow(
     clippy::unwrap_used,
@@ -119,7 +119,7 @@ fn app() -> (Harness<'static, DesktopApp>, Id, Id) {
 fn dragging_an_object_onto_an_art_board_makes_it_a_member_in_one_undo_step() {
     let (mut harness, island, board) = app();
     assert_eq!(membership(&harness, island), Membership::Canvas);
-    // Its centre (200, 200) lands at (1650, 200).
+    // Its center (200, 200) lands at (1650, 200).
     drag(&mut harness, [50.0, 300.0], [1500.0, 300.0]);
     assert_eq!(membership(&harness, island), Membership::Board(board));
     assert_eq!(harness.state().editor().undo_label(), Some("Move"));
@@ -133,10 +133,10 @@ fn dropping_it_between_the_boards_sets_it_off_the_boards_and_back_on_the_canvas(
     let (mut harness, island, board) = app();
     drag(&mut harness, [50.0, 300.0], [1500.0, 300.0]);
     assert_eq!(membership(&harness, island), Membership::Board(board));
-    // Centre to (1150, 200): in the gap.
+    // Center to (1150, 200): in the gap.
     drag(&mut harness, [1500.0, 300.0], [1000.0, 300.0]);
     assert_eq!(membership(&harness, island), Membership::OffCanvas);
-    // Centre to (500, 200): on the Canvas again.
+    // Center to (500, 200): on the Canvas again.
     drag(&mut harness, [1000.0, 300.0], [350.0, 300.0]);
     assert_eq!(membership(&harness, island), Membership::Canvas);
 }

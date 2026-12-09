@@ -245,7 +245,7 @@ fn resample(rgba: &[u8], width: u32, height: u32) -> Vec<u8> {
     let mut out = Vec::with_capacity((TEXTURE_SIZE * TEXTURE_SIZE * 4) as usize);
     for oy in 0..TEXTURE_SIZE {
         for ox in 0..TEXTURE_SIZE {
-            // The source position of this pixel's centre, then the four pixels around it.
+            // The source position of this pixel's center, then the four pixels around it.
             let sx = (ox as f32 + 0.5) * width as f32 / TEXTURE_SIZE as f32 - 0.5;
             let sy = (oy as f32 + 0.5) * height as f32 / TEXTURE_SIZE as f32 - 0.5;
             let (x0, y0) = (sx.floor(), sy.floor());
@@ -314,7 +314,7 @@ mod tests {
         let stripes = [0, 0, 0, 255, 255, 255, 255, 255];
         let out = resample(&stripes, 2, 1);
         let at = |x: u32| out[(x * 4) as usize];
-        // The source pixel centres land near output x = 64 (black) and 192 (white).
+        // The source pixel centers land near output x = 64 (black) and 192 (white).
         assert!(at(TEXTURE_SIZE / 4) < 8 && at(TEXTURE_SIZE * 3 / 4) > 247);
         // Across the wrap the two edge pixels sit either side of the midpoint, with no seam.
         let (last, first) = (i32::from(at(TEXTURE_SIZE - 1)), i32::from(at(0)));

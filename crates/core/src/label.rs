@@ -19,8 +19,8 @@ use crate::node::{Align, FontFace, Halo};
 pub struct Label {
     /// The text, with explicit line breaks as `\n`.
     pub text: String,
-    /// The anchor in Canvas units: the vertical centre of the text block, and its left edge,
-    /// centre or right edge according to `align`.
+    /// The anchor in Canvas units: the vertical center of the text block, and its left edge,
+    /// center or right edge according to `align`.
     pub position: Point,
     /// How the lines line up with each other and with `position`.
     pub align: Align,
@@ -58,7 +58,7 @@ impl Default for Label {
         Self {
             text: String::new(),
             position: [0.0, 0.0],
-            align: Align::Centre,
+            align: Align::Center,
             rotation: 0.0,
             style: LabelStyle::DEFAULT_ID,
             font: None,
