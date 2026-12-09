@@ -13,6 +13,7 @@ mod common;
 
 use starscript_core::{Canvas, DistanceUnit, Scale};
 use starscript_desktop::DesktopApp;
+use starscript_desktop::tools::ToolId;
 
 fn app() -> Harness<'static, DesktopApp> {
     let mut harness = Harness::builder()
@@ -423,6 +424,12 @@ fn outline_start(harness: &Harness<'_, DesktopApp>, id: starscript_core::Id) -> 
     }
 }
 
+/// Chooses the Select tool again: selecting a Landmass makes the Land Brush active.
+fn use_select(harness: &mut Harness<'_, DesktopApp>) {
+    harness.state_mut().active_editor_mut().unwrap().active_tool = ToolId::Select;
+    harness.run();
+}
+
 /// Presses at `from`, moves through to `to` over a few frames, and optionally releases.
 fn drag(harness: &mut Harness<'_, DesktopApp>, from: egui::Pos2, to: egui::Pos2, release: bool) {
     harness.hover_at(from);
@@ -466,6 +473,11 @@ fn select_move_and_resize_landmasses_and_lakes() {
             expected,
             "at {point:?}"
         );
+        // Only the Landmass switches to the Land Brush.
+        let tool = harness.state().editor().active_tool;
+        let landmass = expected == [island];
+        assert_eq!(tool == ToolId::LandBrush, landmass, "at {point:?}");
+        use_select(&mut harness);
     }
 
     // Dragging the island's body moves it by the pointer's Canvas distance. The island is
@@ -477,6 +489,7 @@ fn select_move_and_resize_landmasses_and_lakes() {
     harness.drag_at(at);
     harness.drop_at(at);
     harness.run();
+    use_select(&mut harness);
     let from = screen(&harness, [50.0, 300.0]);
     let to = screen(&harness, [150.0, 350.0]);
     drag(&mut harness, from, to, true);
@@ -557,6 +570,7 @@ fn dragging_an_object_on_and_off_the_canvas_changes_its_membership_in_one_undo_s
     harness.drag_at(at);
     harness.drop_at(at);
     harness.run();
+    use_select(&mut harness);
     assert_eq!(membership(&harness, island), Membership::Canvas);
 
     // Across the right edge with its centre still on the Canvas: it stays a member.
@@ -617,11 +631,13 @@ fn a_landmass_gets_its_own_roughness_in_one_undo_step() {
     assert_eq!(harness.state().editor().selection(), [island]);
     assert_eq!(roughness(&harness), None);
 
-    // Re-rolling, on the Shape tab, gives the island its own copy of the default, with
-    // another seed.
+    // Re-rolling, on the Shore tab under "Customise Smooth", gives the island its own copy of
+    // the default, with another seed.
     harness
-        .get_by_role_and_label(egui::accesskit::Role::Button, "Shape")
+        .get_by_role_and_label(egui::accesskit::Role::Button, "Shore")
         .click();
+    harness.run();
+    harness.get_by_label("Customise Smooth").click();
     harness.run();
     harness.get_by_label("Re-roll").click();
     harness.run();
@@ -758,9 +774,12 @@ fn a_landmass_gets_its_own_shore_style_in_one_undo_step() {
     // Typing a new outline width gives the island its own copy of the default style.
     let default = harness.state().editor().map().defaults().shore.clone();
     let shown = format!("{:.1} u", default.outline.width);
-    // The Shore settings sit behind the closed "Customise <preset>" row (docs/design/presets.md).
+    // The Shore settings sit behind the closed "Customise <preset>" row (docs/design/presets.md),
+    // the last one on the Shore tab, after Roughness's.
     harness
-        .get_by(|n| n.label().is_some_and(|l| l.starts_with("Customise ")))
+        .get_all_by(|n| n.label().is_some_and(|l| l.starts_with("Customise ")))
+        .last()
+        .expect("a Customise row")
         .click();
     harness.run();
     harness

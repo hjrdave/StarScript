@@ -373,70 +373,26 @@ impl PropertiesPanel {
         }
     }
 
-    /// The Roughness that Landmasses and Lakes take unless they set their own: the Smooth,
-    /// Gentle and Rugged thumbnails, then the "Customise <preset>" row and, while it is open,
-    /// the fields. The preset the values came from is the one they match, else the one they
-    /// last matched or was last picked this session, else the nearest; once they no longer
-    /// match it, its thumbnail has the pencil and the Customise row a reset
-    /// (docs/design/presets.md). Its fields have no groups, so there are no section resets.
+    /// The Roughness that Landmasses and Lakes take unless they set their own, as a preset row
+    /// (`roughness_presets`).
     fn default_roughness(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
-        let roughness = editor.map().defaults().roughness.clone();
-        let base_id = egui::Id::unique("map panel roughness base");
-        let matched = roughness_presets::preset_of(&roughness);
-        if let Some(index) = matched {
-            // The preset the values match is the one they came from once they are edited.
-            ui.ctx().data_mut(|d| d.insert_temp(base_id, index));
-        }
-        let base = matched
-            .or_else(|| ui.ctx().data(|d| d.get_temp::<usize>(base_id)))
-            .filter(|&i| i < roughness_presets::PRESETS.len())
-            .unwrap_or_else(|| roughness_presets::closest(&roughness));
-        let modified = matched.is_none();
-        let name = roughness_presets::PRESETS[base].name;
-        let customise = egui::Id::unique("map panel customise roughness");
-        let water = editor.map().canvas().background.water;
-        let land = editor.map().defaults().land_fill;
-        let mut picked = None;
-        let mut reset = false;
-        prop_widgets::divider_section(
-            ui,
-            "Roughness",
-            |_| {},
-            |ui| {
-                match roughness_presets::preset_row(ui, base, modified, &roughness, water, land) {
-                    Some(index) if index == base && !modified => {
-                        prop_widgets::toggle_disclosure(ui, customise);
-                    }
-                    Some(index) => picked = Some(index),
-                    None => {}
-                }
-                let row = prop_widgets::customise_row(ui, customise, name, modified);
-                reset = row.reset;
-                if row.open {
-                    let current = [roughness.clone()];
-                    let set = |_, roughness| Command::SetDefaultRoughness { roughness };
-                    let group = Inherit {
-                        members: &current,
-                        provenance: Provenance::Plain,
-                        label: "Change Default Roughness",
-                        set: &set,
-                        reset: None,
-                        defaults: None,
-                    };
-                    ui.push_id("default roughness", |ui| {
-                        self.roughness_fields(ui, editor, &group);
-                    });
-                }
+        let current = [editor.map().defaults().roughness.clone()];
+        let set = |_, roughness| Command::SetDefaultRoughness { roughness };
+        let apply = |roughness| Command::SetDefaultRoughness { roughness };
+        let row = roughness_presets::RoughnessRow {
+            group: Inherit {
+                members: &current,
+                provenance: Provenance::Plain,
+                label: "Change Default Roughness",
+                set: &set,
+                reset: None,
+                defaults: None,
             },
-        );
-        if let Some(index) = picked.or(reset.then_some(base)) {
-            ui.ctx().data_mut(|d| d.insert_temp(base_id, index));
-            let roughness = roughness_presets::PRESETS[index].applied_to(&roughness);
-            self.live
-                .apply(editor, Edit::instant(), "Change Default Roughness", || {
-                    Command::SetDefaultRoughness { roughness }
-                });
-        }
+            base_id: egui::Id::unique("map panel roughness base"),
+            customise: egui::Id::unique("map panel customise roughness"),
+            apply: &apply,
+        };
+        self.roughness_row(ui, editor, &row, "default roughness");
     }
 
     /// The Fill style that Landmasses take unless they set their own: the Flat and Aged

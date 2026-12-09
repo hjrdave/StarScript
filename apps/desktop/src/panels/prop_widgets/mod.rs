@@ -157,6 +157,17 @@ impl LiveEdit {
         label: &str,
         commands: impl FnOnce() -> Vec<Command>,
     ) {
+        let commands = edit.changed.then(commands);
+        // An edit of the "new Landmass" settings changes no Map: no gesture, no Undo step. A
+        // gesture a drag's first frame opened has done nothing, so closing it adds no step.
+        if let Some(commands) = &commands
+            && editor.edit_new_landmass(commands)
+        {
+            if let Some(id) = self.owns_gesture.take() {
+                editor.end_gesture(id);
+            }
+            return;
+        }
         if (edit.began || edit.changed) && self.owns_gesture.is_none() && !editor.gesture_open() {
             let id = editor.begin_gesture(label);
             if editor.is_open(&id) {
@@ -169,8 +180,8 @@ impl LiveEdit {
         if let Some(id) = self.owns_gesture.take_if(|id| !editor.is_open(id)) {
             editor.end_gesture(id);
         }
-        if edit.changed {
-            for (i, command) in commands().into_iter().enumerate() {
+        if let Some(commands) = commands {
+            for (i, command) in commands.into_iter().enumerate() {
                 match &self.owns_gesture {
                     Some(id) if i == 0 => {
                         editor.gesture_replace(id, command);
@@ -190,6 +201,14 @@ impl LiveEdit {
         {
             editor.end_gesture(id);
         }
+    }
+}
+
+/// Runs `command` as a step of its own, or takes it into the "new Landmass" settings when it
+/// is aimed at their draft id, with no Undo step.
+pub(crate) fn run_or_draft(editor: &mut Editor, command: Command) {
+    if !editor.edit_new_landmass(std::slice::from_ref(&command)) {
+        let _ = editor.run(command);
     }
 }
 
@@ -1484,6 +1503,95 @@ mod tests {
         assert_eq!(editor.undo_label(), Some("Change Opacity"));
         editor.undo();
         assert_ne!(editor.undo_label(), Some("Change Opacity"));
+    }
+
+    #[test]
+    fn a_live_edit_of_the_new_landmass_settings_makes_no_undo_step() {
+        use starscript_core::{
+            Canvas, DistanceUnit, Id, Map, MultiPolygon, Polygon, Roughness, Scale,
+        };
+
+        let mut editor = Editor::new(Map::new(Canvas::new(
+            100,
+            100,
+            Scale::new(1.0, DistanceUnit::Miles),
+        )));
+        let island = Id::new();
+        let square = MultiPolygon(vec![Polygon {
+            exterior: vec![[0.0, 0.0], [40.0, 0.0], [40.0, 40.0], [0.0, 40.0]],
+            holes: Vec::new(),
+        }]);
+        assert!(
+            editor
+                .run(Command::CreateLandmass {
+                    id: island,
+                    parent: None,
+                    index: None,
+                    geometry: square,
+                    fill: None,
+                })
+                .is_ok()
+        );
+        let steps_before = editor.undo_label().map(str::to_owned);
+        let revision = editor.map().revision();
+        let draft = editor.new_landmass().id();
+        let rough = Roughness::new(7.0, 30.0, 3);
+        let set = |id| Command::SetRoughness {
+            ids: vec![id],
+            roughness: Some(rough.clone()),
+        };
+        let scrub = |began, changed, finished| Edit {
+            began,
+            changed,
+            finished,
+            reset: false,
+        };
+
+        // A scrub of the draft: its first frame only begins, as a drag does.
+        let mut live = LiveEdit::default();
+        live.apply(
+            &mut editor,
+            scrub(true, false, false),
+            "Change Roughness",
+            || unreachable!("nothing changed"),
+        );
+        live.apply(
+            &mut editor,
+            scrub(false, true, false),
+            "Change Roughness",
+            || set(draft),
+        );
+        live.apply(
+            &mut editor,
+            scrub(false, false, true),
+            "Change Roughness",
+            || unreachable!("nothing changed"),
+        );
+        assert!(!editor.gesture_open());
+        assert_eq!(editor.undo_label().map(str::to_owned), steps_before);
+        assert_eq!(editor.map().revision(), revision);
+        assert_eq!(editor.new_landmass().roughness.as_ref(), Some(&rough));
+
+        // A reset of the draft goes back to the Map default, again with no Undo step.
+        run_or_draft(
+            &mut editor,
+            Command::SetRoughness {
+                ids: vec![draft],
+                roughness: None,
+            },
+        );
+        assert_eq!(editor.undo_label().map(str::to_owned), steps_before);
+        assert_eq!(editor.map().revision(), revision);
+        assert_eq!(editor.new_landmass().roughness, None);
+
+        // The same edit of a real Landmass is one Undo step.
+        let mut live = LiveEdit::default();
+        live.apply(&mut editor, Edit::instant(), "Change Roughness", || {
+            set(island)
+        });
+        assert_eq!(editor.undo_label(), Some("Change Roughness"));
+        assert_ne!(editor.map().revision(), revision);
+        assert_eq!(editor.new_landmass().roughness, None);
     }
 
     #[test]

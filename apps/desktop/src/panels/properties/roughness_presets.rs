@@ -1,11 +1,15 @@
 //! The Roughness preset row of the Map panel (issue 926): Smooth, Gentle and Rugged, each a
 //! thumbnail of a small island on water, roughened as the preset roughens a coast. The
-//! thumbnails are drawn with the egui painter, so they show without a GPU too.
+//! thumbnails are drawn with the egui painter, so they show without a GPU too. The same row,
+//! with its "Customise <preset>" row, is on a Landmass's or Lake's Shore tab.
 
 use eframe::egui;
-use starscript_core::{Color, MultiPolygon, Polygon, Roughness, roughen};
+use starscript_core::{Color, Command, MultiPolygon, Polygon, Roughness, roughen};
 
 use super::shore_presets::{thumbnail_button_with, thumbnail_grid, thumbnail_size};
+use super::{Inherit, PropertiesPanel};
+use crate::editor::Editor;
+use crate::prop_widgets::{self, Edit};
 
 /// A Roughness preset: its name, Amount and Scale. Picking one keeps the Seed.
 pub(super) struct RoughnessPreset {
@@ -153,6 +157,82 @@ pub(super) fn preset_row(
         }
     });
     picked
+}
+
+/// What a Roughness preset row shows and how it writes: the Map default's, or a Landmass's
+/// or Lake's own.
+pub(super) struct RoughnessRow<'a> {
+    /// The Roughness the fields under Customise edit. Its first member is the one shown, its
+    /// label names every Undo step.
+    pub(super) group: Inherit<'a, Roughness>,
+    /// Where the preset the values came from is remembered for the session.
+    pub(super) base_id: egui::Id,
+    /// Where whether the "Customise <preset>" row is open is remembered for the session.
+    pub(super) customise: egui::Id,
+    /// The Command that sets the whole Roughness, for a picked or reset preset.
+    pub(super) apply: &'a dyn Fn(Roughness) -> Command,
+}
+
+impl PropertiesPanel {
+    /// The Roughness section: the Smooth, Gentle and Rugged thumbnails, then the "Customise
+    /// <preset>" row and, while it is open, the fields, under `fields_salt`. The preset the
+    /// values came from is the one they match, else the one they last matched or was last
+    /// picked this session, else the nearest; once they no longer match it, its thumbnail has
+    /// the pencil and the Customise row a reset (docs/design/presets.md). Its fields have no
+    /// groups, so there are no section resets.
+    pub(super) fn roughness_row(
+        &mut self,
+        ui: &mut egui::Ui,
+        editor: &mut Editor,
+        row: &RoughnessRow<'_>,
+        fields_salt: impl egui::AsIdSalt,
+    ) {
+        let roughness = row.group.current().clone();
+        let matched = preset_of(&roughness);
+        if let Some(index) = matched {
+            // The preset the values match is the one they came from once they are edited.
+            ui.ctx().data_mut(|d| d.insert_temp(row.base_id, index));
+        }
+        let base = matched
+            .or_else(|| ui.ctx().data(|d| d.get_temp::<usize>(row.base_id)))
+            .filter(|&i| i < PRESETS.len())
+            .unwrap_or_else(|| closest(&roughness));
+        let modified = matched.is_none();
+        let name = PRESETS[base].name;
+        let water = editor.map().canvas().background.water;
+        let land = editor.map().defaults().land_fill;
+        let mut picked = None;
+        let mut reset = false;
+        prop_widgets::divider_section(
+            ui,
+            "Roughness",
+            |_| {},
+            |ui| {
+                match preset_row(ui, base, modified, &roughness, water, land) {
+                    Some(index) if index == base && !modified => {
+                        prop_widgets::toggle_disclosure(ui, row.customise);
+                    }
+                    Some(index) => picked = Some(index),
+                    None => {}
+                }
+                let customise = prop_widgets::customise_row(ui, row.customise, name, modified);
+                reset = customise.reset;
+                if customise.open {
+                    ui.push_id(fields_salt, |ui| {
+                        self.roughness_fields(ui, editor, &row.group);
+                    });
+                }
+            },
+        );
+        if let Some(index) = picked.or(reset.then_some(base)) {
+            ui.ctx().data_mut(|d| d.insert_temp(row.base_id, index));
+            let roughness = PRESETS[index].applied_to(&roughness);
+            self.live
+                .apply(editor, Edit::instant(), row.group.label, || {
+                    (row.apply)(roughness)
+                });
+        }
+    }
 }
 
 #[cfg(test)]

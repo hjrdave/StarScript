@@ -366,6 +366,32 @@ pub fn canvas_input(
     pixels_per_point: f64,
 ) {
     let frame = CanvasFrame::from_response(response, pixels_per_point);
+    if let Some(icon) = frame_input(editor, view, state, &frame) {
+        response.ctx.set_cursor_icon(icon);
+    }
+}
+
+/// The second click of a double-click whose first click picked a Landmass and so switched
+/// to the Land Brush. egui reports it as a click too, which the brush would take as a dab
+/// (or, with the lasso, a first corner). The first press after the switch clears the mark,
+/// so only that one click is ignored; an ordinary click or drag after it paints.
+fn second_click_of_pick(editor: &mut Editor, frame: &CanvasFrame) -> bool {
+    if editor.active_tool != ToolId::LandBrush {
+        // Another tool was chosen since the pick.
+        editor.take_picked_land_brush();
+        return false;
+    }
+    let pressed = frame.drag_started || frame.clicked;
+    pressed && editor.take_picked_land_brush() && frame.double_clicked
+}
+
+/// What [`canvas_input`] does with one frame's input; the cursor the active tool wants.
+fn frame_input(
+    editor: &mut Editor,
+    view: &mut View,
+    state: &mut ToolState,
+    frame: &CanvasFrame,
+) -> Option<egui::CursorIcon> {
     if editor.active_tool != ToolId::Select {
         editor.leave_node_edit();
     }
@@ -374,38 +400,35 @@ pub fn canvas_input(
         state.board_labels.clear();
         editor.select_board(None);
     }
-    if pan::pan_tool(editor, view, &frame) {
-        return;
+    if pan::pan_tool(editor, view, frame) || second_click_of_pick(editor, frame) {
+        return None;
     }
     let cursor = match editor.active_tool {
         ToolId::Select if editor.node_edit().is_some() => {
-            node_edit::node_edit_tool(editor, view, state, &frame)
+            node_edit::node_edit_tool(editor, view, state, frame)
         }
-        ToolId::Select => select::select_tool(editor, view, state, &frame),
+        ToolId::Select => select::select_tool(editor, view, state, frame),
         ToolId::LandBrush if editor.draw_mode == DrawMode::Lasso => {
-            lasso::lasso_tool(editor, view, state, &frame);
+            lasso::lasso_tool(editor, view, state, frame);
             frame.hovered.then_some(egui::CursorIcon::Crosshair)
         }
         ToolId::LandBrush | ToolId::WaterBrush => {
             let water = editor.active_tool == ToolId::WaterBrush;
-            brush::land_brush(editor, view, state, &frame, water)
+            brush::land_brush(editor, view, state, frame, water)
         }
-        ToolId::River => river::river_tool(editor, view, state, &frame),
+        ToolId::River => river::river_tool(editor, view, state, frame),
         ToolId::Pan => None,
         ToolId::Stamp | ToolId::StampEraser => {
             let erase = editor.active_tool == ToolId::StampEraser;
-            scatter::scatter_tool(editor, view, state, &frame, erase)
+            scatter::scatter_tool(editor, view, state, frame, erase)
         }
-        ToolId::ExportRegion => export_region::export_region_tool(editor, view, state, &frame),
-        ToolId::Canvas => canvas_tool::canvas_tool(editor, view, state, &frame),
+        ToolId::ExportRegion => export_region::export_region_tool(editor, view, state, frame),
+        ToolId::Canvas => canvas_tool::canvas_tool(editor, view, state, frame),
         ToolId::Label => {
-            label::label_tool(editor, view, state, &frame);
+            label::label_tool(editor, view, state, frame);
             None
         }
     };
-    if let Some(icon) = cursor {
-        response.ctx.set_cursor_icon(icon);
-    }
     if editor.active_tool != ToolId::ExportRegion {
         state.region_drag = None;
     }
@@ -428,6 +451,7 @@ pub fn canvas_input(
         || state.river.is_some()
         || state.region_drag.is_some()
         || (scattering && state.stroke.is_some());
+    cursor
 }
 
 /// Draws what the active tool shows over the Canvas: the land brush's outline under the
@@ -461,4 +485,75 @@ pub fn paint_overlay(
         return;
     }
     brush::paint_brush(painter, editor, view, state, origin, hover, ppp);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::test_util::*;
+    use super::*;
+
+    fn double_click(x: f32, y: f32) -> CanvasFrame {
+        CanvasFrame {
+            double_clicked: true,
+            ..click(x, y)
+        }
+    }
+
+    #[test]
+    fn the_second_click_of_a_double_click_that_picked_a_landmass_does_not_paint() {
+        let (mut editor, mut view, mut state) = with_land();
+        frame_input(&mut editor, &mut view, &mut state, &click(150.0, 125.0));
+        assert_eq!(editor.active_tool, ToolId::LandBrush);
+        let (steps, revision) = (editor.history_steps(), editor.map().revision());
+        // egui reports the second click as a click as well as a double-click.
+        frame_input(
+            &mut editor,
+            &mut view,
+            &mut state,
+            &double_click(150.0, 125.0),
+        );
+        assert_eq!(editor.history_steps(), steps);
+        assert_eq!(editor.map().revision(), revision);
+        assert!(!editor.gesture_open());
+        // The next click is a dab again.
+        frame_input(&mut editor, &mut view, &mut state, &click_at(300.0, 300.0));
+        assert_eq!(editor.history_steps().1, steps.1 + 1);
+    }
+
+    #[test]
+    fn a_press_after_the_pick_paints_and_clears_the_mark() {
+        let (mut editor, mut view, mut state) = with_land();
+        frame_input(&mut editor, &mut view, &mut state, &click(150.0, 125.0));
+        assert_eq!(editor.active_tool, ToolId::LandBrush);
+        let steps = editor.history_steps().1;
+        frame_input(&mut editor, &mut view, &mut state, &press(300.0, 300.0));
+        frame_input(&mut editor, &mut view, &mut state, &drag_to(320.0, 320.0));
+        frame_input(&mut editor, &mut view, &mut state, &release(320.0, 320.0));
+        assert_eq!(editor.history_steps().1, steps + 1);
+        // The mark went with that press: a later double-click paints like any click.
+        frame_input(
+            &mut editor,
+            &mut view,
+            &mut state,
+            &double_click(400.0, 400.0),
+        );
+        assert_eq!(editor.history_steps().1, steps + 2);
+    }
+
+    #[test]
+    fn choosing_another_tool_after_the_pick_clears_the_mark() {
+        let (mut editor, mut view, mut state) = with_land();
+        frame_input(&mut editor, &mut view, &mut state, &click(150.0, 125.0));
+        editor.active_tool = ToolId::Pan;
+        frame_input(&mut editor, &mut view, &mut state, &input());
+        editor.active_tool = ToolId::LandBrush;
+        let steps = editor.history_steps().1;
+        frame_input(
+            &mut editor,
+            &mut view,
+            &mut state,
+            &double_click(400.0, 400.0),
+        );
+        assert_eq!(editor.history_steps().1, steps + 1);
+    }
 }

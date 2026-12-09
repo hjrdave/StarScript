@@ -13,6 +13,7 @@ use starscript_core::{
 };
 use starscript_desktop::DesktopApp;
 use starscript_desktop::menu::Command as MenuCommand;
+use starscript_desktop::tools::ToolId;
 
 fn square(min: f64, size: f64) -> Vec<[f64; 2]> {
     vec![
@@ -107,6 +108,10 @@ fn app() -> (Harness<'static, DesktopApp>, Id, Id) {
     harness.drop_at(at);
     harness.run();
     assert_eq!(harness.state().editor().selection(), [island]);
+    // Selecting a Landmass makes the Land Brush active; moving it needs Select again.
+    assert_eq!(harness.state().editor().active_tool, ToolId::LandBrush);
+    harness.state_mut().active_editor_mut().unwrap().active_tool = ToolId::Select;
+    harness.run();
     (harness, island, board)
 }
 

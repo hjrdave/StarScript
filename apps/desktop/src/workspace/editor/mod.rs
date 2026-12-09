@@ -8,6 +8,7 @@ mod caches;
 mod clipboard;
 mod gesture;
 mod history;
+mod new_landmass;
 mod nudge;
 mod paste;
 mod placement;
@@ -50,6 +51,7 @@ use caches::Caches;
 use clipboard::ClipboardSlot;
 use gesture::OpenGesture;
 pub use gesture::{Gesture, GestureId};
+pub use new_landmass::NewLandmass;
 pub use rivers::DEFAULT_RIVER_WIDTH;
 
 pub use starscript_core::{DEFAULT_BRUSH_IRREGULARITY, DEFAULT_BRUSH_SIZE};
@@ -108,6 +110,9 @@ pub struct Editor {
     /// The Map revision [`Editor::rebuild_outlines_for_defaults`] last looked at.
     outlines_checked: u64,
     pub active_tool: ToolId,
+    /// Set when a pick switched to the Land Brush, until the next press on the Canvas: the
+    /// second click of the double-click that made the pick must not paint.
+    picked_land_brush: bool,
     /// The Stamp and Stamp Eraser's brush diameter, in Canvas units (the scatter brush uses
     /// half of it as its radius). The Land and Lake brushes keep their own per mode.
     pub brush_size: f64,
@@ -149,6 +154,9 @@ pub struct Editor {
     clipboard: ClipboardSlot,
     /// A node the Canvas menu asked the Layers panel to start renaming.
     rename_request: Option<Id>,
+    /// What the Land Brush gives each Landmass it creates while nothing is selected. Kept for
+    /// the session only: not in the Map, not saved, no Undo step.
+    new_landmass: NewLandmass,
 }
 
 /// What a new Object is, for choosing the Group it goes into.
@@ -355,10 +363,12 @@ impl Editor {
             repaint: None,
             outlines_checked: 0,
             active_tool: ToolId::Select,
+            picked_land_brush: false,
             scatter: ScatterBrush::default(),
             stamp_scale: DEFAULT_STAMP_SCALE,
             clipboard: ClipboardSlot::default(),
             rename_request: None,
+            new_landmass: NewLandmass::default(),
             brush_size: DEFAULT_BRUSH_SIZE,
             draw_mode: DrawMode::default(),
             erase_default: false,
@@ -489,12 +499,46 @@ impl Editor {
         }
         self.selection = ids;
         self.selected_board = None;
+        self.picked_land_brush = false;
         if let Some(&last) = self.selection.last() {
             self.active_group = match self.map.node(last) {
                 Some(Node::Group(_)) => Some(last),
                 _ => self.map.parent(last),
             };
         }
+    }
+
+    /// Replaces the Selection with what the person picked in the layer tree or with the
+    /// Select tool. A pick that changes the Selection to exactly one Landmass makes the Land
+    /// Brush the active tool, so a stroke paints into that Landmass. Switching into it from
+    /// another tool puts it in Paint; when the Land Brush is already active its mode (Erase,
+    /// Raise, Lower, a lasso) stays. Picking the same Selection again leaves the tool alone,
+    /// so choosing Select afterwards sticks, and so does a tool the Export dialog is drawing a
+    /// region with. Switching tools is not a Map edit: it makes no Undo step.
+    pub(crate) fn pick_selection(&mut self, ids: Vec<Id>) {
+        let changed = self.selection != ids;
+        self.select(ids);
+        if changed
+            && self.active_tool != ToolId::ExportRegion
+            && let [id] = self.selection[..]
+            && matches!(
+                self.map.node(id),
+                Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_))
+            )
+        {
+            let switching = self.active_tool != ToolId::LandBrush;
+            self.active_tool = ToolId::LandBrush;
+            if switching {
+                self.set_land_mode(LandMode::Paint);
+                self.picked_land_brush = true;
+            }
+        }
+    }
+
+    /// Whether the last pick switched to the Land Brush and no press has come since; the
+    /// mark is cleared. See [`crate::tools::canvas_input`].
+    pub(crate) fn take_picked_land_brush(&mut self) -> bool {
+        std::mem::take(&mut self.picked_land_brush)
     }
 
     /// The board selected with the Art board tool: the Canvas or an Art board. A board that

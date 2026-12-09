@@ -273,7 +273,7 @@ impl LayerTree {
                             range(&rows, from.unwrap_or(id), id)
                         }
                     };
-                    editor.select(selection);
+                    editor.pick_selection(selection);
                 }
                 Action::Paste => self.paste_requested = true,
                 Action::Run(command) => {
