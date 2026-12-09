@@ -1118,6 +1118,36 @@ fn the_label_panel_fits_at_its_narrowest_width() {
 }
 
 #[test]
+fn the_land_brush_s_select_mode_fits_the_panel() {
+    use crate::editor::LandMode;
+    const WIDTH: f32 = theme::metrics::PROPERTIES_PANEL_WIDTH;
+    let (mut fixture, _, island) = fixture();
+    fixture.editor.select(vec![island]);
+    fixture.editor.active_tool = ToolId::LandBrush;
+    fixture.editor.set_land_mode(LandMode::Select);
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(WIDTH, 1600.0))
+        .build_ui_state(
+            |ui, fixture: &mut Fixture| {
+                theme::install(&ui.ctx().clone());
+                fixture.panel.show(ui, &mut fixture.editor);
+            },
+            fixture,
+        );
+    harness.run();
+    // The hint is the widest line here: it wraps rather than pushing the panel wider.
+    harness.get_by_label_contains("Drag the box to move this Landmass");
+    let clipped: Vec<_> = harness
+        .root()
+        .children_recursive()
+        .filter(|node| node.accesskit_node().bounding_box().is_some())
+        .map(|node| node.rect())
+        .filter(|rect| rect.right() > WIDTH + 0.5 || rect.left() < -0.5)
+        .collect();
+    assert!(clipped.is_empty(), "outside the panel: {clipped:?}");
+}
+
+#[test]
 fn shuffle_variant_in_properties_stays_within_the_variant_group() {
     use starscript_core::asset::{AssetRef, PackLibrary, PackRoots};
     use starscript_render::SpriteStore;
