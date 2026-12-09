@@ -161,41 +161,28 @@ impl PropertiesPanel {
             || nothing
             || tool != crate::tools::ToolId::Select)
         {
-            let tint = theme::palette(ui.ctx()).text_primary;
             // A selected Label is titled by its kind, with the Label tool's icon; the
             // breadcrumb under it carries its name.
             if let [id] = editor.selection()
                 && is_label(editor.map(), *id)
             {
-                crate::shell::icon_header(ui, Icon::Label, tint, "Label", |_| {});
+                crate::shell::icon_header(ui, Icon::Label, "Label", |_| {});
                 return;
             }
             // The breadcrumb under the header says which item is selected.
             let icon = crate::tool_section::icon(crate::tools::ToolId::Select);
-            crate::shell::icon_header(ui, icon, tint, "Select", |_| {});
+            crate::shell::icon_header(ui, icon, "Select", |_| {});
             return;
         }
         let alt = ui.input(|i| i.modifiers.alt);
         let header = crate::tool_section::tool_header(editor, alt);
-        let palette = theme::palette(ui.ctx());
-        let erasing = header.chip.is_some_and(|(_, erase)| erase);
-        let tint = if erasing {
-            palette.danger
-        } else {
-            palette.text_primary
-        };
-        crate::shell::icon_header(
-            ui,
-            crate::tool_section::icon(tool),
-            tint,
-            header.name,
-            |ui| {
-                crate::tool_section::header_actions(ui, editor);
-                if let Some((text, danger)) = header.chip {
-                    crate::shell::mode_chip(ui, text, danger);
-                }
-            },
-        );
+        // Only the chip carries the mode's colour; the icon and title stay plain.
+        crate::shell::icon_header(ui, crate::tool_section::icon(tool), header.name, |ui| {
+            crate::tool_section::header_actions(ui, editor);
+            if let Some((text, danger)) = header.chip {
+                crate::shell::mode_chip(ui, text, danger);
+            }
+        });
     }
 
     pub(crate) fn show(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {

@@ -4173,3 +4173,44 @@ fn the_halo_checkbox_turns_the_halo_on_and_off_as_one_undo_step_each() {
     harness.run();
     assert_eq!(width(&harness), 0.0);
 }
+
+/// The colour the Properties header's icon was painted in last frame: the leftmost textured
+/// mesh on the header's row, which the mode chip `chip` sits on.
+fn header_icon_tint(harness: &Harness<'_, Fixture>, chip: &str) -> egui::Color32 {
+    let row = harness.get_by_label(chip).rect();
+    harness
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::epaint::Shape::Mesh(mesh)
+                if mesh.texture_id != egui::TextureId::default() && !mesh.vertices.is_empty() =>
+            {
+                let bounds = mesh.calc_bounds();
+                (bounds.center().y >= row.top() && bounds.center().y <= row.bottom())
+                    .then_some((bounds.left(), mesh.vertices[0].color))
+            }
+            _ => None,
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, color)| color)
+        .expect("the header icon")
+}
+
+#[test]
+fn the_header_icon_is_not_tinted_by_the_mode() {
+    // Erase is said by the red chip alone; the Land Brush icon keeps its plain colour.
+    let (mut fixture, _, _) = fixture();
+    fixture.editor.active_tool = ToolId::LandBrush;
+    let mut harness = harness(fixture);
+    let paint = header_icon_tint(&harness, "Mode: Paint");
+    harness
+        .state_mut()
+        .editor
+        .set_land_mode(crate::editor::LandMode::Erase);
+    harness.run();
+    let erase = header_icon_tint(&harness, "Mode: Erase");
+    let palette = theme::palette(&harness.ctx);
+    assert_eq!(paint, palette.text_primary);
+    assert_eq!(erase, palette.text_primary);
+}

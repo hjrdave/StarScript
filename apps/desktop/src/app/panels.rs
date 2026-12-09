@@ -243,13 +243,11 @@ pub(super) fn layers_panel(ui: &mut egui::Ui, shell: &mut shell::Shell, tab: &mu
 fn sidebar_section(ui: &mut egui::Ui, shell: &mut shell::Shell, tab: &mut MapTab) {
     match shell.sidebar_section() {
         shell::SidebarSection::Map => {
-            let tint = crate::theme::palette(ui.ctx()).text_primary;
-            shell::icon_header(ui, icons::Icon::Map, tint, "Map", |_| {});
+            shell::icon_header(ui, icons::Icon::Map, "Map", |_| {});
             tab.properties.map_panel(ui, &mut tab.editor);
         }
         shell::SidebarSection::Boards => {
-            let tint = crate::theme::palette(ui.ctx()).text_primary;
-            shell::icon_header(ui, icons::Icon::ExportRegion, tint, "Art boards", |ui| {
+            shell::icon_header(ui, icons::Icon::ExportRegion, "Art boards", |ui| {
                 if icons::icon_button(ui, icons::Icon::Add, "New Art Board").clicked()
                     && let Some(board) = tab.editor.new_art_board()
                 {
@@ -270,8 +268,7 @@ fn sidebar_section(ui: &mut egui::Ui, shell: &mut shell::Shell, tab: &mut MapTab
             let back = format!("Step Back{}", hint(crate::menu::Command::Undo));
             let forward = format!("Step Forward{}", hint(crate::menu::Command::Redo));
             let (can_back, can_forward) = (tab.editor.can_undo(), tab.editor.can_redo());
-            let tint = crate::theme::palette(ui.ctx()).text_primary;
-            shell::icon_header(ui, icons::Icon::History, tint, "History", |ui| {
+            shell::icon_header(ui, icons::Icon::History, "History", |ui| {
                 // Right to left: Step Forward is added first so Step Back sits left of it.
                 ui.add_enabled_ui(can_forward, |ui| {
                     if icons::icon_button_flipped(ui, icons::Icon::Undo, &forward, true).clicked() {
@@ -290,8 +287,7 @@ fn sidebar_section(ui: &mut egui::Ui, shell: &mut shell::Shell, tab: &mut MapTab
             }
         }
         shell::SidebarSection::Layers => {
-            let tint = crate::theme::palette(ui.ctx()).text_primary;
-            shell::icon_header(ui, icons::Icon::LayerGroup, tint, "Layers", |_| {});
+            shell::icon_header(ui, icons::Icon::LayerGroup, "Layers", |_| {});
             let mut show_bounds = shell.show_bounds();
             tab.layer_tree.show(ui, &mut tab.editor, &mut show_bounds);
             shell.set_show_bounds(show_bounds);

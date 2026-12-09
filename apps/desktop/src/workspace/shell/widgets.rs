@@ -13,15 +13,15 @@ pub fn panel_header(ui: &mut egui::Ui, title: &str, trailing: impl FnOnce(&mut e
     header(ui, None, title, trailing);
 }
 
-/// [`panel_header`] with an icon before the title, painted in `tint` (a tool's icon and name).
+/// [`panel_header`] with an icon before the title (a tool's icon and name). The icon and title
+/// are never tinted by state or mode: a mode goes in the [`mode_chip`] (issue 976).
 pub fn icon_header(
     ui: &mut egui::Ui,
     icon: Icon,
-    tint: egui::Color32,
     title: &str,
     trailing: impl FnOnce(&mut egui::Ui),
 ) {
-    header(ui, Some((icon, tint)), title, trailing);
+    header(ui, Some(icon), title, trailing);
 }
 
 /// A small rounded label at a header's right edge, such as the tool's mode. `danger` paints it
@@ -50,7 +50,7 @@ pub fn mode_chip(ui: &mut egui::Ui, text: &str, danger: bool) {
 
 fn header(
     ui: &mut egui::Ui,
-    lead: Option<(Icon, egui::Color32)>,
+    lead: Option<Icon>,
     title: &str,
     trailing: impl FnOnce(&mut egui::Ui),
 ) {
@@ -61,10 +61,10 @@ fn header(
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
             ui.add_space(theme::SPACING[3]);
-            if let Some((icon, tint)) = lead {
+            if let Some(icon) = lead {
                 let (rect, _) =
                     ui.allocate_exact_size(egui::Vec2::splat(icons::GRID), egui::Sense::hover());
-                icons::paint(ui, rect, icon, icons::GRID, tint);
+                icons::paint(ui, rect, icon, icons::GRID, palette.text_primary);
             }
             ui.label(
                 egui::RichText::new(title)
