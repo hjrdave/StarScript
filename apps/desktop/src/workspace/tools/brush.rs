@@ -597,13 +597,13 @@ mod tests {
     }
 
     #[test]
-    fn a_raise_click_makes_nothing_and_one_drag_is_one_undo_step_that_makes_land() {
+    fn a_raise_click_makes_a_speck_and_one_drag_is_one_undo_step() {
         let (mut editor, view, mut state) = (land_editor(), view(), ToolState::default());
         editor.active_tool = ToolId::LandBrush;
         editor.set_land_mode(crate::editor::LandMode::Raise);
         editor.sculpt_settings_mut(false).irregularity = 0.0;
         let before = editor.history_steps().1;
-        // A click on open water is too little to make land: no Undo step.
+        // A click on open water makes a speck of land, as one Undo step.
         land_brush(
             &mut editor,
             &view,
@@ -612,12 +612,56 @@ mod tests {
             false,
         );
         assert!(!editor.gesture_open());
-        assert_eq!(editor.history_steps().1, before);
-        sculpt_drag(&mut editor, &view, &mut state, 1, false);
-        assert!(!editor.gesture_open() && state.sculpt.is_none());
         assert_eq!(editor.undo_label(), Some("Raise Land"));
         assert_eq!(editor.history_steps().1, before + 1);
         assert_eq!(land_objects(&editor), 1);
+        sculpt_drag(&mut editor, &view, &mut state, 1, false);
+        assert!(!editor.gesture_open() && state.sculpt.is_none());
+        assert_eq!(editor.undo_label(), Some("Raise Land"));
+        assert_eq!(editor.history_steps().1, before + 2);
+    }
+
+    #[test]
+    fn a_second_raise_click_grows_the_same_landmass_as_another_undo_step() {
+        let (mut editor, view, mut state) = (land_editor(), view(), ToolState::default());
+        editor.active_tool = ToolId::LandBrush;
+        editor.set_land_mode(crate::editor::LandMode::Raise);
+        editor.sculpt_settings_mut(false).irregularity = 0.0;
+        let width = |editor: &Editor, id| match editor.map().node(id) {
+            Some(starscript_core::Node::Object(o)) => o
+                .kind
+                .geometry()
+                .and_then(MultiPolygon::bounds)
+                .map(|b| b.width()),
+            _ => None,
+        };
+        let before = editor.history_steps().1;
+        land_brush(
+            &mut editor,
+            &view,
+            &mut state,
+            &click_at(200.0, 300.0),
+            false,
+        );
+        // The new Landmass is the Selection, so the next click builds on it.
+        let [id] = editor.selection() else {
+            panic!("the first click selects its Landmass");
+        };
+        let id = *id;
+        let first = width(&editor, id).unwrap();
+        land_brush(
+            &mut editor,
+            &view,
+            &mut state,
+            &click_at(200.0, 300.0),
+            false,
+        );
+        assert!(!editor.gesture_open() && state.sculpt.is_none());
+        assert_eq!(editor.undo_label(), Some("Raise Land"));
+        assert_eq!(editor.history_steps().1, before + 2);
+        assert_eq!(land_objects(&editor), 1);
+        assert_eq!(editor.selection(), [id]);
+        assert!(width(&editor, id).unwrap() > first);
     }
 
     #[test]

@@ -342,8 +342,8 @@ fn lake_shape(ui: &mut egui::Ui, editor: &mut Editor) {
     }
 }
 
-/// Raise and Lower's Strength (how much one pass moves the coast) and Irregularity (how much
-/// the noise varies each dab: the bays and specks stored in the outline), as percentages.
+/// Raise and Lower's Strength (how much one click or pass moves the coast) and Irregularity
+/// (how lobed the outline it makes is: the bays and headlands stored in it), as percentages.
 fn sculpt(ui: &mut egui::Ui, editor: &mut Editor, lower: bool) {
     let defaults = crate::editor::SculptSettings::default();
     let settings = editor.sculpt_settings_mut(lower);
@@ -363,8 +363,13 @@ fn sculpt(ui: &mut egui::Ui, editor: &mut Editor, lower: bool) {
     if prop_widgets::slider(ui, &mut irregularity, &spec).changed {
         settings.irregularity = irregularity / 100.0;
     }
+    let caption = if lower {
+        "Click to wear land down a little at a time; drag to break it up."
+    } else {
+        "Click to build land up a little at a time; drag to scatter islets."
+    };
     ui.label(
-        egui::RichText::new("Each pass builds a little more. Drag back and forth to grow land.")
+        egui::RichText::new(caption)
             .size(theme::CAPTION)
             .color(theme::palette(ui.ctx()).text_tertiary),
     );
