@@ -67,13 +67,13 @@ pub(super) enum Frame {
     Tab,
 }
 
-/// Where a Landmass's Fill tab remembers whether its "Customise <finish>" row is open: one
+/// Where a Landmass's Fill tab remembers whether its "Customize <finish>" row is open: one
 /// place for every Landmass, for the session.
 pub(super) fn object_fill_customise() -> egui::Id {
     egui::Id::unique("object fill customise")
 }
 
-/// Where the Landmass and Lake panels remember whether their Roughness "Customise <preset>"
+/// Where the Landmass and Lake panels remember whether their Roughness "Customize <preset>"
 /// row is open: one place for every Landmass and Lake, for the session.
 pub(super) fn object_roughness_customise() -> egui::Id {
     egui::Id::unique("object roughness customise")
@@ -100,11 +100,12 @@ impl PropertiesPanel {
     }
 
     /// How a Landmass's fill is drawn: a row of Flat and Aged thumbnails, then the
-    /// "Customise <finish>" row and, while it is open (as the row remembered under `customise`
-    /// says), the mottle's settings when it is Aged. Picking a finish replaces the style with
+    /// "Customize <finish>" row and, while it is open (as the row remembered under `customise`
+    /// says), the fill's Color when `colour` gives one (the Landmass, its fill and where that
+    /// comes from), then the mottle's settings when it is Aged. Picking a finish replaces the style with
     /// that finish at its defaults, clearing any texture from before issue 915, and clicking
     /// the finish already chosen opens or closes the settings. Once they no longer match the
-    /// finish, its thumbnail has the pencil and the Customise row a reset that puts the finish
+    /// finish, its thumbnail has the pencil and the Customize row a reset that puts the finish
     /// back (docs/design/presets.md); the settings have no groups, so there are no section
     /// resets. Each scrub of a value is one Undo step. A Landmass with an override of its own
     /// also gets a button that returns it to the Map default.
@@ -114,7 +115,7 @@ impl PropertiesPanel {
         editor: &mut Editor,
         target: FillTarget,
         style: FillStyle,
-        customise: egui::Id,
+        (customise, colour): (egui::Id, Option<(Id, Color, Provenance)>),
     ) {
         if let FillTarget::Landmass(id) = target {
             let own = match draft(editor, id) {
@@ -164,9 +165,13 @@ impl PropertiesPanel {
         if !row.open {
             return;
         }
+        if let Some((id, fill, provenance)) = colour {
+            self.fill(ui, editor, id, fill, provenance);
+        }
         match style.mottle {
             Some(mottle) => self.mottle_fields(ui, editor, target, style, mottle),
-            None => super::caption(ui, "A flat fill has no settings."),
+            None if colour.is_none() => super::caption(ui, "A flat fill has no settings."),
+            None => {}
         }
     }
 
@@ -188,7 +193,7 @@ impl PropertiesPanel {
         // The patch colour; its popover changes it live, as the fill's does.
         let mut colour = Some(mottle.color);
         let response =
-            prop_widgets::swatch(ui, "Mottle colour", &mut colour, false, Provenance::Plain);
+            prop_widgets::swatch(ui, "Mottle color", &mut colour, false, Provenance::Plain);
         let color = colour.unwrap_or(mottle.color);
         self.live.apply(editor, response.edit, "Change Mottle", || {
             with(Mottle { color, ..mottle })
@@ -359,6 +364,7 @@ impl PropertiesPanel {
                     base_id: egui::Id::unique(("object roughness base", &ids)),
                     customise: object_roughness_customise(),
                     apply: &apply,
+                    heading: prop_widgets::Heading::Plain,
                 };
                 self.roughness_row(ui, editor, &row, ("roughness", &ids));
             }

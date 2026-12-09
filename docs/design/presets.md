@@ -4,7 +4,7 @@ Every preset row in the app marks a customised preset and resets it the same way
 
 ## The row
 
-A preset row is a set of thumbnails, one per preset, then the "Customise <preset>" row. Its fields show only while that row is open. Clicking the row, or the thumbnail already chosen, opens or closes them. The row remembers for the session whether it is open.
+A preset row is a set of thumbnails, one per preset, then the "Customize <preset>" row. Its fields show only while that row is open. Clicking the row, or the thumbnail already chosen, opens or closes them. The row remembers for the session whether it is open.
 
 The preset the values came from is ringed in gold. It is the preset last picked, or, for values never picked from one, the preset they look like.
 
@@ -13,10 +13,10 @@ The preset the values came from is ringed in gold. It is the preset last picked,
 | Mark | Where | Widget |
 | --- | --- | --- |
 | Pencil | The ringed thumbnail's top-right corner | `prop_widgets::preset_pencil` |
-| Reset all | The right end of the "Customise <preset>" row | `prop_widgets::customise_row`, which returns `Customise { open, reset }` |
+| Reset all | The right end of the "Customize <preset>" row | `prop_widgets::customise_row`, which returns `Customise { open, reset }` |
 | Reset section | The right end of each section's heading row inside Customise | `prop_widgets::section_heading` |
 
-- **Pencil.** The gold line icon, alone: no fill, outline, halo or chip behind it. It is painted at 14 pt in a 16 pt box inset 3 pt from the top and right edges of the thumbnail image. It is a marker, not a button. Clicking the thumbnail does what it always does. Assistive tools read it as an image named "Customised".
+- **Pencil.** The gold line icon, alone: no fill, outline, halo or chip behind it. It is painted at 14 pt in a 16 pt box inset 3 pt from the top and right edges of the thumbnail image. It is a marker, not a button. Clicking the thumbnail does what it always does. Assistive tools read it as an image named "Customized".
 - **Reset icons.** `Icon::Reset` in a 20 × 20 pt hit area, `text_secondary`, and `text_primary` on a `hover_fill` square when hovered. The Customise row's is named "Reset <preset>", with the tooltip "Reset all of <preset>". A section's is named "Reset <section>", with the tooltip "Reset <section> to <preset>". A click resets with no confirmation, as one Undo step, through a `Command`.
 - **When each shows.** Each mark shows only while what it marks or resets differs from the preset. When nothing differs, the pencil and every reset icon are gone.
 

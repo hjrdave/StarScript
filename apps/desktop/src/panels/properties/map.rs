@@ -16,7 +16,7 @@ use super::{
     Inherit, PropertiesPanel, caption, group_caption, group_caption_with_reset, roughness_presets,
 };
 use crate::editor::Editor;
-use crate::prop_widgets::{self, Edit, Handle, Provenance, ScrubSpec};
+use crate::prop_widgets::{self, Edit, Handle, Heading, Provenance, ScrubSpec};
 
 impl PropertiesPanel {
     /// Width, height and the anchor they grow or shrink from, of the board `id` whose box is
@@ -163,7 +163,7 @@ impl PropertiesPanel {
     }
 
     /// The Fills tab's Background section: the template looks as cards, then the
-    /// "Customise <template>" row and, while it is open, the Water colour, the Texture, the
+    /// "Customize <template>" row and, while it is open, the Water colour, the Texture, the
     /// Paper (grain and stains), the Vignette and the Wave marks, each group under a quiet
     /// caption. Picking a card or editing a field changes the background. The card of the
     /// template the background came from has the gold ring, and once a field was edited the
@@ -360,7 +360,7 @@ impl PropertiesPanel {
         let tab_id = egui::Id::unique("map panel tab");
         let mut tab = ui.ctx().data(|d| d.get_temp::<usize>(tab_id)).unwrap_or(0);
         let tabs = [(Icon::PaintBucket, "Fills"), (Icon::Waves, "Shores")];
-        if prop_widgets::segmented_tabs(ui, &tabs, &mut tab) {
+        if prop_widgets::segmented_tabs(ui, &tabs, &mut tab, true) {
             ui.ctx().data_mut(|d| d.insert_temp(tab_id, tab));
         }
         match tab {
@@ -391,12 +391,13 @@ impl PropertiesPanel {
             base_id: egui::Id::unique("map panel roughness base"),
             customise: egui::Id::unique("map panel customise roughness"),
             apply: &apply,
+            heading: Heading::Ruled,
         };
         self.roughness_row(ui, editor, &row, "default roughness");
     }
 
     /// The Fill style that Landmasses take unless they set their own: the Flat and Aged
-    /// thumbnails, then the "Customise <finish>" row and, while it is open, the settings. Once
+    /// thumbnails, then the "Customize <finish>" row and, while it is open, the settings. Once
     /// they no longer match the finish, the thumbnail has the pencil and the Customise row a
     /// reset (docs/design/presets.md).
     fn default_fill(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
@@ -409,7 +410,7 @@ impl PropertiesPanel {
                 ui.push_id("default fill style", |ui| {
                     let customise = egui::Id::unique("map panel customise fill");
                     let target = FillTarget::MapDefault;
-                    self.fill_style(ui, editor, target, style, customise);
+                    self.fill_style(ui, editor, target, style, (customise, None));
                 });
             },
         );
@@ -417,7 +418,7 @@ impl PropertiesPanel {
 
     /// The Map's default Roughness, which applies to Landmasses and Lakes alike, then the
     /// Landmass shore and the Lake shore as sections of their own, both shown at once. Each
-    /// keeps its own values and remembers for the session whether its "Customise <preset>" row
+    /// keeps its own values and remembers for the session whether its "Customize <preset>" row
     /// is open (issues 927, 940).
     fn shores_tab(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
         self.default_roughness(ui, editor);
@@ -447,7 +448,14 @@ impl PropertiesPanel {
             let customise = egui::Id::unique(("map panel customise shore", title));
             // The Lake default is also the Rivers', but Lakes draw its glow.
             ui.push_id(title, |ui| {
-                self.shore_fields(ui, editor, kind, true, &group, (customise, Some(title)));
+                self.shore_fields(
+                    ui,
+                    editor,
+                    kind,
+                    true,
+                    &group,
+                    (customise, Some((title, Heading::Ruled))),
+                );
             });
         }
     }
