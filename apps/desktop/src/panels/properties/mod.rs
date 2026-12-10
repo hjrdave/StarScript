@@ -185,11 +185,23 @@ impl PropertiesPanel {
         });
     }
 
-    pub(crate) fn show(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
+    /// The panel: its header, then what the active tool or the selection shows. `show_bounds`
+    /// is the Layers panel's Show Bounds, which the Land Brush's Selected Layer section shares.
+    pub(crate) fn show(&mut self, ui: &mut egui::Ui, editor: &mut Editor, show_bounds: &mut bool) {
         // A change ends when the pointer is released, or when Escape canceled it.
         self.live.apply(editor, Edit::default(), "", || {
             unreachable!("nothing changed")
         });
+        let tool = editor.active_tool;
+        let brush = matches!(
+            tool,
+            crate::tools::ToolId::LandBrush | crate::tools::ToolId::WaterBrush
+        );
+        if brush {
+            // The brushes' sections pad themselves (prop_widgets::panel_section), from the
+            // header's rule on.
+            ui.spacing_mut().item_spacing.y = 0.0;
+        }
         self.header(ui, editor);
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
@@ -197,12 +209,19 @@ impl PropertiesPanel {
                 // A tool with settings shows only those (the Stamp's with its Asset card), so
                 // the selection's properties don't sit above them. Select, Pan, Label
                 // and Canvas have none, and show the selection's.
-                let tool = editor.active_tool;
                 let alt = ui.input(|i| i.modifiers.alt);
-                if crate::tool_section::has_settings(tool) {
-                    if tool == crate::tools::ToolId::LandBrush {
-                        self.land_brush_header(ui, editor);
+                if brush {
+                    let land = tool == crate::tools::ToolId::LandBrush;
+                    if land {
+                        self.selected_layer(ui, editor, show_bounds);
                     }
+                    prop_widgets::panel_section(ui, land, |ui| {
+                        crate::tool_section::tool_sections(ui, editor, alt);
+                    });
+                    if land {
+                        self.land_brush_land(ui, editor);
+                    }
+                } else if crate::tool_section::has_settings(tool) {
                     if tool == crate::tools::ToolId::Stamp {
                         crate::tool_section::place_on(ui, editor);
                         let art = editor
@@ -213,9 +232,6 @@ impl PropertiesPanel {
                         ui.add_space(theme::SPACING[2]);
                     }
                     crate::tool_section::tool_sections(ui, editor, alt);
-                    if tool == crate::tools::ToolId::LandBrush {
-                        self.land_brush_land(ui, editor);
-                    }
                 } else if tool == crate::tools::ToolId::Select || editor.selection().is_empty() {
                     // Other tools hide a selection but keep it for the way back; with none,
                     // the hint or a selected board still shows.
@@ -252,9 +268,7 @@ impl PropertiesPanel {
                         };
                         let title = node_name(editor.map(), id);
                         self.object_header(ui, editor, &[id], &title, "Label", |_| {});
-                        egui::Frame::NONE
-                            .inner_margin(egui::Margin::symmetric(theme::PANEL_INSET_X as i8, 0))
-                            .show(ui, |ui| self.label_properties(ui, editor, id, &label));
+                        self.label_properties(ui, editor, id, &label);
                     }
                     Some(Node::Object(object)) => {
                         self.object_properties(ui, editor, id, &object);
@@ -318,15 +332,6 @@ impl PropertiesPanel {
         self.object_tabs(ui, editor, id, false);
     }
 
-    /// Above the Land Brush's settings, the name row of the Landmass a stroke paints into
-    /// (Group › Landmass, with the pin and lock), as with Select. Nothing while there is none.
-    fn land_brush_header(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
-        if let Some(id) = editor.land_brush_target() {
-            let title = node_name(editor.map(), id);
-            self.object_header(ui, editor, &[id], &title, "Landmass", |_| {});
-        }
-    }
-
     /// Under the Land Brush's settings, the Fill and Shore tabs of the Landmass a stroke paints
     /// into, each edit one Undo step as with Select. With no Landmass selected, the same tabs
     /// edit the session's "new Landmass" settings, which the next new Landmass takes, with no
@@ -335,15 +340,13 @@ impl PropertiesPanel {
         let id = editor
             .land_brush_target()
             .unwrap_or(editor.new_landmass().id());
-        // The one rule between the brush's section and this one (docs/design/standards.md).
-        ui.add_space(theme::SPACING[2]);
-        theme::panel_rule(ui, ui.cursor().top());
-        self.object_tabs(ui, editor, id, true);
+        // The last section: the tabs and their page, with no rule under it.
+        prop_widgets::panel_section(ui, false, |ui| self.object_tabs(ui, editor, id, true));
     }
 
     /// The Fill and Shore tabs of Landmass or Lake `id`, or of the session's "new Landmass"
     /// settings when `id` is their draft: one section, the tabs and their contents, whose groups
-    /// are headed by plain labels (docs/design/standards.md). With Select (not `brush`) a
+    /// are headed by plain labels (docs/design/design-system.md, A tab's page). With Select (not `brush`) a
     /// Landmass's Shore tab ends with Combine; under the Land Brush it has none, since Combine
     /// is for the Selection.
     fn object_tabs(&mut self, ui: &mut egui::Ui, editor: &mut Editor, id: Id, brush: bool) {
@@ -362,15 +365,16 @@ impl PropertiesPanel {
         }
     }
 
-    /// The Fill tab, under a plain "Fill" heading: for a Landmass the finish thumbnails and the
-    /// Customize row, whose dropdown starts with the Color; for a Lake, which has no finish,
-    /// the Color alone.
+    /// The Fill tab: for a Landmass, under a plain "Finish" heading, the finish thumbnails and
+    /// the Customize row, whose dropdown starts with the Color; for a Lake, which has no finish,
+    /// the Color alone with no heading. No heading repeats the tab's name
+    /// (docs/design/design-system.md, A tab's page).
     fn fill_tab(&mut self, ui: &mut egui::Ui, editor: &mut Editor, id: Id, target: TabTarget) {
         let Some(fill) = target.fill else {
             return;
         };
-        prop_widgets::plain_section(ui, "Fill", |ui| {
-            if target.landmass {
+        if target.landmass {
+            prop_widgets::plain_section(ui, "Finish", |ui| {
                 let customize = object_style::object_fill_customize();
                 let style = target.fill_style;
                 let color = (id, fill, target.fill_provenance);
@@ -381,10 +385,10 @@ impl PropertiesPanel {
                     style,
                     (customize, Some(color)),
                 );
-            } else {
-                self.fill(ui, editor, id, fill, target.fill_provenance);
-            }
-        });
+            });
+        } else {
+            self.fill(ui, editor, id, fill, target.fill_provenance);
+        }
     }
 
     /// The fill swatch, whose popover changes the fill live. Everything picked until the
@@ -425,7 +429,6 @@ impl PropertiesPanel {
         };
         let body = |ui: &mut egui::Ui| {
             ui.horizontal(|ui| {
-                ui.add_space(theme::SPACING[1]);
                 let combine = editor.can_combine();
                 if prop_widgets::icon_action_enabled(
                     ui,
@@ -578,14 +581,11 @@ fn breadcrumb(ui: &mut egui::Ui, map: &Map, id: Id) {
 
 fn heading(ui: &mut egui::Ui, text: &str) {
     let palette = theme::palette(ui.ctx());
-    ui.horizontal(|ui| {
-        ui.add_space(theme::SPACING[3]);
-        ui.label(
-            egui::RichText::new(text)
-                .size(theme::BODY)
-                .color(palette.text_secondary),
-        );
-    });
+    ui.label(
+        egui::RichText::new(text)
+            .size(theme::BODY)
+            .color(palette.text_secondary),
+    );
 }
 
 fn caption(ui: &mut egui::Ui, text: &str) {
@@ -646,7 +646,7 @@ fn align_row(ui: &mut egui::Ui, editor: &mut Editor) {
     let between = theme::SPACING[2];
     let button = prop_widgets::ICON_BUTTON.x;
     let buttons = (Alignment::ALL.len() + Distribute::ALL.len()) as f32;
-    let one_row = theme::PANEL_INSET_X * 2.0 + buttons * button + (buttons - 2.0) * gap + between;
+    let one_row = buttons * button + (buttons - 2.0) * gap + between;
     let wide = ui.available_width() >= one_row;
     let aligned = |ui: &mut egui::Ui, editor: &mut Editor| {
         for align in Alignment::ALL {
@@ -675,7 +675,6 @@ fn align_row(ui: &mut egui::Ui, editor: &mut Editor) {
         }
     };
     ui.horizontal(|ui| {
-        ui.add_space(theme::PANEL_INSET_X);
         ui.spacing_mut().item_spacing.x = gap;
         aligned(ui, editor);
         if wide {
@@ -685,7 +684,6 @@ fn align_row(ui: &mut egui::Ui, editor: &mut Editor) {
     });
     if !wide {
         ui.horizontal(|ui| {
-            ui.add_space(theme::PANEL_INSET_X);
             ui.spacing_mut().item_spacing.x = gap;
             distributed(ui, editor);
         });

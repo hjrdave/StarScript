@@ -1,7 +1,8 @@
 //! The header of a selected Object: "Group › Name" with the lock at the right end, or only the
 //! name for an Object at the top level (ADR 0018). The name appears here once, so no section
 //! under it repeats it. Under it, only while a selected Object is off the boards, a warning
-//! that Export leaves it out.
+//! that Export leaves it out. The Land Brush has the Selected Layer section instead: the name
+//! row, then the Layers panel's Layer actions.
 
 use eframe::egui;
 use starscript_core::{Command, Id, Membership, Node};
@@ -59,7 +60,6 @@ impl PropertiesPanel {
         let mut toggled = false;
         let mut pin_toggled = false;
         ui.horizontal(|ui| {
-            ui.add_space(theme::SPACING[3]);
             ui.spacing_mut().item_spacing.x = theme::SPACING[1];
             if let Some((group, node)) = group.and_then(|id| Some((id, map.node(id)?))) {
                 // The icon of the Group's row in the Layers panel says the first part is the
@@ -129,6 +129,187 @@ impl PropertiesPanel {
                 .apply_all(editor, Edit::instant(), pin_label, || commands);
         }
     }
+}
+
+impl PropertiesPanel {
+    /// The Land Brush's Selected Layer section (docs/design/design-system.md, Selected Layer):
+    /// the name row of the Landmass a stroke paints into, or with none yet how to make one, then
+    /// the Layers panel's Layer actions for it, and a rule.
+    pub(super) fn selected_layer(
+        &mut self,
+        ui: &mut egui::Ui,
+        editor: &mut Editor,
+        show_bounds: &mut bool,
+    ) {
+        let target = editor.land_brush_target();
+        crate::prop_widgets::panel_section(ui, true, |ui| {
+            match target {
+                Some(id) => {
+                    name_row(ui, editor.map(), id);
+                    let off = matches!(
+                        editor.map().node(id),
+                        Some(Node::Object(object)) if object.membership == Membership::OffCanvas
+                    );
+                    if off {
+                        off_the_boards(ui, 1, 1);
+                    }
+                }
+                None => no_layer_row(ui),
+            }
+            let ids: Vec<Id> = target.into_iter().collect();
+            crate::layer_tree::layer_actions(
+                ui,
+                editor,
+                &ids,
+                show_bounds,
+                &mut self.live,
+                true,
+                |_| {},
+            );
+        });
+    }
+}
+
+/// What the name row says when there is no Layer yet.
+pub(super) const NO_LAYER: &str = "Click the Canvas to create a Layer.";
+
+/// The height of the Selected Layer's name row.
+const NAME_ROW: f32 = 20.0;
+
+/// The widths the name row gives the Group's and the Object's names when the row is `rest`
+/// wide after its icon and separators, and the names want `group` and `object`. The Group
+/// gives up its room first, down to `group_min` (about 4 letters); then the Object's name
+/// truncates. The Object keeps up to about 72% of the row while the Group needs room.
+fn name_widths(rest: f32, group: f32, group_min: f32, object: f32) -> (f32, f32) {
+    let rest = rest.max(0.0);
+    if group + object <= rest {
+        return (group, object);
+    }
+    let group_floor = group.min(group_min);
+    let object_width = object
+        .min((rest - group).max(rest * 0.72))
+        .min((rest - group_floor).max(0.0));
+    ((rest - object_width).max(0.0), object_width)
+}
+
+/// "Group › Object" for `id`, as the Layers panel names them: the parent Group's icon and name
+/// in `text_tertiary`, the Object's in `text_secondary`, and "… ›" before the Group when there
+/// are Groups above it. An Object at the top level shows only its own name. The row never runs
+/// past the panel's inset; the full path is its tooltip.
+fn name_row(ui: &mut egui::Ui, map: &starscript_core::Map, id: Id) {
+    let palette = theme::palette(ui.ctx());
+    let gap = theme::SPACING[1];
+    let font = egui::FontId::proportional(theme::CAPTION);
+    let mut path = vec![node_name(map, id)];
+    let mut above = map.parent(id);
+    while let Some(group) = above {
+        path.push(node_name(map, group));
+        above = map.parent(group);
+    }
+    path.reverse();
+    let full = path.join(" › ");
+    let parent = map.parent(id);
+    let nested = parent.is_some_and(|group| map.parent(group).is_some());
+    let object = node_name(map, id);
+    let shown = match parent {
+        Some(group) if nested => format!("… › {} › {object}", node_name(map, group)),
+        Some(group) => format!("{} › {object}", node_name(map, group)),
+        None => object.clone(),
+    };
+    let (rect, response) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), NAME_ROW),
+        egui::Sense::hover(),
+    );
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &shown));
+    let width_of = |text: &str| {
+        ui.painter()
+            .layout_no_wrap(text.to_owned(), font.clone(), palette.text_tertiary)
+            .size()
+            .x
+    };
+    let paint = |left: f32, text: &str, width: f32, color: egui::Color32| {
+        let mut job =
+            egui::text::LayoutJob::simple_singleline(text.to_owned(), font.clone(), color);
+        job.wrap = egui::text::TextWrapping::truncate_at_width(width.max(0.0));
+        let galley = ui.painter().layout_job(job);
+        let at = egui::pos2(left, rect.center().y - galley.size().y / 2.0);
+        let right = at.x + galley.size().x;
+        ui.painter().galley(at, galley, color);
+        right
+    };
+    let Some(group) = parent else {
+        paint(rect.left(), &object, rect.width(), palette.text_secondary);
+        response.on_hover_text(full);
+        return;
+    };
+    let separator = width_of("›");
+    let mut fixed = icons::GRID + gap + 2.0 * gap + separator;
+    if nested {
+        fixed += width_of("…") + 2.0 * gap + separator;
+    }
+    let group_name = node_name(map, group);
+    let short: String = group_name.chars().take(4).collect();
+    let group_min = width_of(&format!("{short}…"));
+    let (group_width, object_width) = name_widths(
+        rect.width() - fixed,
+        width_of(&group_name),
+        group_min,
+        width_of(&object),
+    );
+    let icon = egui::Rect::from_min_size(
+        egui::pos2(rect.left(), rect.center().y - icons::GRID / 2.0),
+        egui::Vec2::splat(icons::GRID),
+    );
+    if let Some(node) = map.node(group) {
+        icons::paint(
+            ui,
+            icon,
+            kind_icon(node),
+            icons::GRID,
+            palette.text_tertiary,
+        );
+    }
+    let mut left = icon.right() + gap;
+    if nested {
+        left = paint(left, "…", f32::INFINITY, palette.text_tertiary) + gap;
+        left = paint(left, "›", f32::INFINITY, palette.text_tertiary) + gap;
+    }
+    left = paint(left, &group_name, group_width, palette.text_tertiary) + gap;
+    left = paint(left, "›", f32::INFINITY, palette.text_tertiary) + gap;
+    paint(left, &object, object_width, palette.text_secondary);
+    response.on_hover_text(full);
+}
+
+/// The name row with no Layer yet: the info icon and how to make one.
+fn no_layer_row(ui: &mut egui::Ui) {
+    let palette = theme::palette(ui.ctx());
+    let (rect, response) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), NAME_ROW),
+        egui::Sense::hover(),
+    );
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, NO_LAYER));
+    let icon = egui::Rect::from_min_size(
+        egui::pos2(rect.left(), rect.center().y - icons::GRID / 2.0),
+        egui::Vec2::splat(icons::GRID),
+    );
+    icons::paint(ui, icon, Icon::Info, icons::GRID, palette.text_tertiary);
+    let mut job = egui::text::LayoutJob::simple_singleline(
+        NO_LAYER.to_owned(),
+        egui::FontId::proportional(theme::CAPTION),
+        palette.text_tertiary,
+    );
+    job.wrap = egui::text::TextWrapping::truncate_at_width(
+        (rect.right() - icon.right() - theme::SPACING[2]).max(0.0),
+    );
+    let galley = ui.painter().layout_job(job);
+    ui.painter().galley(
+        egui::pos2(
+            icon.right() + theme::SPACING[2],
+            rect.center().y - galley.size().y / 2.0,
+        ),
+        galley,
+        palette.text_tertiary,
+    );
 }
 
 /// What the warning says when `off` of the `total` selected Objects are off the boards.

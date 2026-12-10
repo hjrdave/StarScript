@@ -1,6 +1,7 @@
-//! The settings row above the list: Opacity, Hide, Lock and Pin of what is selected (or of the
-//! active Group when nothing is). Opacity and Hide are for Groups; Lock and Pin also take
-//! Objects. A row that holds a mix shows "Mixed" or the on state of all of them.
+//! The settings row above the list: Opacity, Hide, Lock, Pin and Show Bounds of what is
+//! selected (or of the active Group when nothing is). Opacity and Hide are for Groups; Lock and
+//! Pin also take Objects. A row that holds a mix shows "Mixed" or the on state of all of them.
+//! The same row is [`layer_actions`], which the Land Brush's Selected Layer section shares.
 
 use starscript_core::{Command, Id, Node};
 
@@ -38,124 +39,155 @@ impl LayerTree {
     ) {
         let palette = theme::palette(ui.ctx());
         let ids = targets(editor);
-        let map = editor.map();
-        let groups: Vec<Id> = ids
-            .iter()
-            .copied()
-            .filter(|&id| map.node(id).is_some_and(Node::is_group))
-            .collect();
-        // A lock from a Group above cannot be changed on the node; it is left out.
-        let writable: Vec<Id> = ids
-            .iter()
-            .copied()
-            .filter(|&id| map.locked_ancestor(id).is_none())
-            .collect();
-        let opacities: Vec<f32> = groups
-            .iter()
-            .filter_map(|&id| match map.node(id) {
-                Some(Node::Group(group)) => Some(group.opacity),
-                _ => None,
-            })
-            .collect();
-        let hidden = ToggleState::of(
-            groups.iter().filter(|&&id| !visible(map, id)).count(),
-            groups.len(),
-        );
-        let locked = ToggleState::of(
-            writable.iter().filter(|&&id| node_locked(map, id)).count(),
-            writable.len(),
-        );
-        let pinned = ToggleState::of(
-            writable.iter().filter(|&&id| pin_on(map, id)).count(),
-            writable.len(),
-        );
-        let any_locked = writable.iter().any(|&id| node_locked(map, id));
-
-        let mut percent = opacities.first().map_or(100.0, |&o| f64::from(o) * 100.0);
-        let mixed = opacities
-            .iter()
-            .any(|&o| (o - opacities[0]).abs() > f32::EPSILON);
-        let mut opacity_edit = Edit::default();
-        let (mut hide_clicked, mut lock_clicked, mut pin_clicked) = (false, false, false);
+        let count = ids.len();
         ui.add_space(theme::SPACING[2]);
-        ui.horizontal(|ui| {
-            ui.add_space(theme::SPACING[3]);
-            ui.spacing_mut().item_spacing.x = theme::SPACING[1];
-            ui.add_enabled_ui(!groups.is_empty(), |ui| {
-                ui.allocate_ui(egui::vec2(96.0, metrics::FIELD[0]), |ui| {
-                    opacity_edit = prop_widgets::scrub_field(
-                        ui,
-                        &mut percent,
-                        &ScrubSpec::new("Opacity")
-                            .handle(Handle::Text("O"))
-                            .unit("%")
-                            .range(0.0, 100.0)
-                            .mixed(mixed),
-                    );
-                });
-                // Mixed looks on but a click turns the state on for all, so it keeps the "on" name.
-                hide_clicked =
-                    state_button(ui, hidden, [Icon::Visible, Icon::Hidden], ["Hide", "Show"]);
-            });
-            ui.add_enabled_ui(!writable.is_empty(), |ui| {
-                lock_clicked = state_button(
-                    ui,
-                    locked,
-                    [Icon::Lock, Icon::LockFilled],
-                    ["Lock", "Unlock"],
-                );
-            });
-            ui.add_enabled_ui(!writable.is_empty() && !any_locked, |ui| {
-                pin_clicked = state_button(
-                    ui,
-                    pinned,
-                    [Icon::Pin, Icon::PinFilled],
-                    ["Pin to Canvas", "Unpin from Canvas"],
-                );
-            });
-            ui.add_space(theme::SPACING[1]);
-            let (rule, _) = ui.allocate_exact_size(egui::vec2(1.0, 16.0), egui::Sense::hover());
-            ui.painter().line_segment(
-                [rule.center_top(), rule.center_bottom()],
-                egui::Stroke::new(1.0, palette.border_subtle),
-            );
-            ui.add_space(theme::SPACING[1]);
-            if prop_widgets::icon_toggle(
-                ui,
-                Icon::ShowBounds,
-                "Show bounds of the selected Layer",
-                *show_bounds,
-            ) {
-                *show_bounds = !*show_bounds;
-            }
-            if ids.len() > 1 {
+        layer_actions(ui, editor, &ids, show_bounds, &mut self.live, false, |ui| {
+            if count > 1 {
                 ui.label(
-                    egui::RichText::new(format!("{} selected", ids.len()))
-                        .color(palette.text_secondary),
+                    egui::RichText::new(format!("{count} selected")).color(palette.text_secondary),
                 );
             }
         });
         ui.add_space(theme::SPACING[2]);
         theme::panel_rule(ui, ui.cursor().top());
+    }
+}
 
-        // Opacity is a drag: live updates, one Undo step.
-        let opacity = (percent / 100.0).clamp(0.0, 1.0) as f32;
-        self.live
-            .apply_all(editor, opacity_edit, "Change Opacity", || {
-                groups
-                    .iter()
-                    .map(|&id| Command::SetOpacity { id, opacity })
-                    .collect()
+/// The width of the Opacity field in [`layer_actions`].
+const OPACITY_WIDTH: f32 = 96.0;
+
+/// The Layer actions of `ids`: Opacity, Hide, Lock, Pin and Show Bounds, 4 pt apart with no
+/// divider (docs/design/design-system.md, Selected Layer). The Layers panel's settings row and
+/// the Land Brush's Selected Layer section both draw it, so they act the same: Opacity and Hide
+/// are for Groups and disabled for Objects, a lock from a Group above is left out, and a lock
+/// disables Pin. Each change is one Undo step; a drag on Opacity goes through `live`. With
+/// `stretch` the four buttons share the row's width after Opacity; else they keep their size
+/// and `trailing` follows them.
+pub(crate) fn layer_actions(
+    ui: &mut egui::Ui,
+    editor: &mut Editor,
+    ids: &[Id],
+    show_bounds: &mut bool,
+    live: &mut LiveEdit,
+    stretch: bool,
+    trailing: impl FnOnce(&mut egui::Ui),
+) {
+    let map = editor.map();
+    let groups: Vec<Id> = ids
+        .iter()
+        .copied()
+        .filter(|&id| map.node(id).is_some_and(Node::is_group))
+        .collect();
+    // A lock from a Group above cannot be changed on the node; it is left out.
+    let writable: Vec<Id> = ids
+        .iter()
+        .copied()
+        .filter(|&id| map.locked_ancestor(id).is_none())
+        .collect();
+    let opacities: Vec<f32> = groups
+        .iter()
+        .filter_map(|&id| match map.node(id) {
+            Some(Node::Group(group)) => Some(group.opacity),
+            _ => None,
+        })
+        .collect();
+    let hidden = ToggleState::of(
+        groups.iter().filter(|&&id| !visible(map, id)).count(),
+        groups.len(),
+    );
+    let locked = ToggleState::of(
+        writable.iter().filter(|&&id| node_locked(map, id)).count(),
+        writable.len(),
+    );
+    let pinned = ToggleState::of(
+        writable.iter().filter(|&&id| pin_on(map, id)).count(),
+        writable.len(),
+    );
+    let any_locked = writable.iter().any(|&id| node_locked(map, id));
+
+    let mut percent = opacities.first().map_or(100.0, |&o| f64::from(o) * 100.0);
+    let mixed = opacities
+        .iter()
+        .any(|&o| (o - opacities[0]).abs() > f32::EPSILON);
+    let mut opacity_edit = Edit::default();
+    let (mut hide_clicked, mut lock_clicked, mut pin_clicked) = (false, false, false);
+    ui.horizontal(|ui| {
+        let gap = theme::SPACING[1];
+        ui.spacing_mut().item_spacing.x = gap;
+        let button = if stretch {
+            (ui.available_width() - OPACITY_WIDTH - 4.0 * gap) / 4.0
+        } else {
+            prop_widgets::ICON_BUTTON.x
+        };
+        ui.add_enabled_ui(!groups.is_empty(), |ui| {
+            ui.allocate_ui(egui::vec2(OPACITY_WIDTH, metrics::FIELD[0]), |ui| {
+                opacity_edit = prop_widgets::scrub_field(
+                    ui,
+                    &mut percent,
+                    &ScrubSpec::new("Opacity")
+                        .handle(Handle::Text("O"))
+                        .unit("%")
+                        .range(0.0, 100.0)
+                        .mixed(mixed),
+                );
             });
-        if hide_clicked {
-            apply_toggle(editor, &ids, Toggle::Hide);
-        }
-        if lock_clicked {
-            apply_toggle(editor, &ids, Toggle::Lock);
-        }
-        if pin_clicked {
-            apply_toggle(editor, &ids, Toggle::Pin);
-        }
+            // Mixed looks on but a click turns the state on for all, so it keeps the "on" name.
+            hide_clicked = state_button(
+                ui,
+                hidden,
+                [Icon::Visible, Icon::Hidden],
+                ["Hide", "Show"],
+                button,
+            );
+        });
+        ui.add_enabled_ui(!writable.is_empty(), |ui| {
+            lock_clicked = state_button(
+                ui,
+                locked,
+                [Icon::Lock, Icon::LockFilled],
+                ["Lock", "Unlock"],
+                button,
+            );
+        });
+        ui.add_enabled_ui(!writable.is_empty() && !any_locked, |ui| {
+            pin_clicked = state_button(
+                ui,
+                pinned,
+                [Icon::Pin, Icon::PinFilled],
+                ["Pin to Canvas", "Unpin from Canvas"],
+                button,
+            );
+        });
+        ui.add_enabled_ui(!ids.is_empty(), |ui| {
+            if prop_widgets::icon_toggle_wide(
+                ui,
+                Icon::ShowBounds,
+                "Show bounds of the selected Layer",
+                *show_bounds,
+                button,
+            ) {
+                *show_bounds = !*show_bounds;
+            }
+        });
+        trailing(ui);
+    });
+
+    // Opacity is a drag: live updates, one Undo step.
+    let opacity = (percent / 100.0).clamp(0.0, 1.0) as f32;
+    live.apply_all(editor, opacity_edit, "Change Opacity", || {
+        groups
+            .iter()
+            .map(|&id| Command::SetOpacity { id, opacity })
+            .collect()
+    });
+    if hide_clicked {
+        apply_toggle(editor, ids, Toggle::Hide);
+    }
+    if lock_clicked {
+        apply_toggle(editor, ids, Toggle::Lock);
+    }
+    if pin_clicked {
+        apply_toggle(editor, ids, Toggle::Pin);
     }
 }
 
@@ -262,7 +294,13 @@ pub(crate) fn apply_toggle(editor: &mut Editor, ids: &[Id], toggle: Toggle) {
 
 /// One of Hide, Lock or Pin. `icons` and `names` are [off, on]; Mixed has the on look and is
 /// named for the click that turns the state on for all.
-fn state_button(ui: &mut egui::Ui, state: ToggleState, icons: [Icon; 2], names: [&str; 2]) -> bool {
+fn state_button(
+    ui: &mut egui::Ui,
+    state: ToggleState,
+    icons: [Icon; 2],
+    names: [&str; 2],
+    width: f32,
+) -> bool {
     let icon = if state == ToggleState::Off {
         icons[0]
     } else {
@@ -273,7 +311,7 @@ fn state_button(ui: &mut egui::Ui, state: ToggleState, icons: [Icon; 2], names: 
     } else {
         names[0]
     };
-    prop_widgets::icon_tristate(ui, icon, name, state)
+    prop_widgets::icon_tristate_wide(ui, icon, name, state, width)
 }
 
 /// Whether the Group itself is shown (its own eye, not one above it).

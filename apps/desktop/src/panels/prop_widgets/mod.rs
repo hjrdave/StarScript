@@ -392,7 +392,7 @@ pub fn section(
         right -= 28.0;
     }
     let title = ui.painter().text(
-        egui::pos2(rect.left() + theme::SPACING[3], rect.center().y),
+        egui::pos2(rect.left(), rect.center().y),
         egui::Align2::LEFT_CENTER,
         header.title,
         egui::FontId::proportional(theme::HEADING),
@@ -475,8 +475,9 @@ pub fn tab_bar(ui: &mut egui::Ui, tabs: &[&str], selected: &mut usize) -> bool {
     changed
 }
 
-/// The padding around a [`segmented_tabs`] track: across, from the panel's edges, and down.
-const SEGMENTED_PAD: Vec2 = Vec2::new(theme::SPACING[4], 10.0);
+/// The space above and below a [`segmented_tabs`] track that has a rule under it. Tabs without
+/// one sit in a [`panel_section`], which pads them.
+const SEGMENTED_PAD_Y: f32 = theme::SPACING[4];
 /// The height of a [`segmented_tabs`] track, its border included.
 const SEGMENTED_TRACK: f32 = 36.0;
 /// The gap between a [`segmented_tabs`] track's edge and its thumb.
@@ -485,9 +486,9 @@ const SEGMENTED_INSET: f32 = 3.0;
 const SEGMENTED_SLIDE: f32 = 0.2;
 
 /// A sliding segmented control at the top of a panel, with an icon on each tab: a track the
-/// panel's width less 12 pt each side, and a raised thumb behind the selected tab that slides to
+/// content's width (the panel less its 12 pt insets), and a raised thumb behind the selected tab that slides to
 /// a clicked one. With `rule_below`, a panel rule runs under the row; tabs that share a section
-/// with their contents have none (docs/design/standards.md). Each tab is a button named for its
+/// with their contents have none (docs/design/design-system.md, Sections). Each tab is a button named for its
 /// label that reports whether it is selected. Returns whether the selection changed.
 pub fn segmented_tabs(
     ui: &mut egui::Ui,
@@ -498,13 +499,11 @@ pub fn segmented_tabs(
     let palette = theme::palette(ui.ctx());
     let mut changed = false;
     let width = ui.available_width();
-    let height = SEGMENTED_TRACK + 2.0 * SEGMENTED_PAD.y;
+    let pad = if rule_below { SEGMENTED_PAD_Y } else { 0.0 };
+    let height = SEGMENTED_TRACK + 2.0 * pad;
     let (row, _) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
-    let edges = theme::rule_range(ui);
-    let track = egui::Rect::from_x_y_ranges(
-        (edges.min + SEGMENTED_PAD.x)..=(edges.max - SEGMENTED_PAD.x),
-        (row.top() + SEGMENTED_PAD.y)..=(row.bottom() - SEGMENTED_PAD.y),
-    );
+    // The track spans the content width, between the panel's insets.
+    let track = row.shrink2(Vec2::new(0.0, pad));
     ui.painter().rect(
         track,
         theme::RADIUS_POPOVER,
@@ -636,18 +635,41 @@ pub fn divider_section(
 }
 
 /// A group inside a section, headed by `title` as a plain label with no rule: the label is the
-/// divider, and the 12 pt above it separates it from the group before (docs/design/standards.md).
+/// divider, and the 12 pt above it separates it from the row before
+/// (docs/design/design-system.md, A tab's page).
 pub fn plain_section(ui: &mut egui::Ui, title: &str, body: impl FnOnce(&mut egui::Ui)) {
     let palette = theme::palette(ui.ctx());
-    ui.add_space(theme::SPACING[4]);
+    // The row before already left `item_spacing.y` under it.
+    ui.add_space((theme::SPACING[4] - ui.spacing().item_spacing.y).max(0.0));
     ui.label(
         egui::RichText::new(title)
             .size(theme::HEADING)
             .strong()
             .color(palette.text_primary),
     );
-    ui.add_space(theme::SPACING[2]);
     body(ui);
+}
+
+/// One section of a Panel (docs/design/design-system.md, Panels): 12 pt above its first row and
+/// below its last, its rows 8 pt apart, then, with `rule_below`, a full-width rule. The `ui` it
+/// is added to should space its items 0 pt apart, so the section's own padding is all there is.
+pub fn panel_section<R>(
+    ui: &mut egui::Ui,
+    rule_below: bool,
+    body: impl FnOnce(&mut egui::Ui) -> R,
+) -> R {
+    ui.add_space(theme::SPACING[4]);
+    let inner = ui
+        .scope(|ui| {
+            ui.spacing_mut().item_spacing.y = theme::SPACING[3];
+            body(ui)
+        })
+        .inner;
+    ui.add_space(theme::SPACING[4]);
+    if rule_below {
+        theme::panel_rule(ui, ui.cursor().top());
+    }
+    inner
 }
 
 /// How a group that several panels share is headed.
@@ -737,7 +759,8 @@ pub fn customize_row(ui: &mut egui::Ui, id: egui::Id, name: &str, modified: bool
     } else {
         Icon::ChevronRight
     };
-    let left = rect.left() + theme::SPACING[1];
+    // The chevron lines up with the thumbnails and heading above it, at the inset.
+    let left = rect.left();
     icons::paint(ui, icon_at(left), chevron, icons::GRID, tint);
     let sliders = left + icons::GRID + theme::SPACING[1];
     icons::paint(ui, icon_at(sliders), Icon::Sliders, icons::GRID, tint);
@@ -1143,9 +1166,26 @@ pub fn icon_toggle(ui: &mut egui::Ui, icon: Icon, label: &str, on: bool) -> bool
     outlined_icon(ui, icon, label, Some(on), label, false).clicked()
 }
 
+/// [`icon_toggle`] `width` wide, for a row of buttons that share its width.
+pub fn icon_toggle_wide(ui: &mut egui::Ui, icon: Icon, label: &str, on: bool, width: f32) -> bool {
+    let size = Vec2::new(width.max(ICON_BUTTON.x), ICON_BUTTON.y);
+    outlined_icon_sized(ui, icon, label, Some(on), label, false, size).clicked()
+}
+
 /// [`icon_toggle`] for a state that can hold across only some of a selection. `Mixed` looks
 /// like on with a dashed outline; its accessible name and tooltip end in "(Mixed)".
 pub fn icon_tristate(ui: &mut egui::Ui, icon: Icon, label: &str, state: ToggleState) -> bool {
+    icon_tristate_wide(ui, icon, label, state, ICON_BUTTON.x)
+}
+
+/// [`icon_tristate`] `width` wide, for a row of buttons that share its width.
+pub fn icon_tristate_wide(
+    ui: &mut egui::Ui,
+    icon: Icon,
+    label: &str,
+    state: ToggleState,
+    width: f32,
+) -> bool {
     let mixed = state == ToggleState::Mixed;
     let name = if mixed {
         format!("{label} (Mixed)")
@@ -1153,7 +1193,8 @@ pub fn icon_tristate(ui: &mut egui::Ui, icon: Icon, label: &str, state: ToggleSt
         label.to_owned()
     };
     let on = state != ToggleState::Off;
-    outlined_icon(ui, icon, &name, Some(on), &name, mixed).clicked()
+    let size = Vec2::new(width.max(ICON_BUTTON.x), ICON_BUTTON.y);
+    outlined_icon_sized(ui, icon, &name, Some(on), &name, mixed, size).clicked()
 }
 
 /// How much of a selection has a state on.
@@ -1209,9 +1250,22 @@ fn outlined_icon(
     hint: &str,
     mixed: bool,
 ) -> egui::Response {
+    outlined_icon_sized(ui, icon, label, on, hint, mixed, ICON_BUTTON)
+}
+
+/// [`outlined_icon`] at `size`.
+fn outlined_icon_sized(
+    ui: &mut egui::Ui,
+    icon: Icon,
+    label: &str,
+    on: Option<bool>,
+    hint: &str,
+    mixed: bool,
+    size: Vec2,
+) -> egui::Response {
     let palette = theme::palette(ui.ctx());
     let enabled = ui.is_enabled();
-    let (rect, response) = ui.allocate_exact_size(ICON_BUTTON, Sense::click());
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     response.widget_info(|| match on {
         Some(on) => egui::WidgetInfo::selected(egui::Role::CheckBox, enabled, on, label),
         None => egui::WidgetInfo::labeled(egui::Role::Button, enabled, label),
@@ -1666,24 +1720,24 @@ mod tests {
         assert_eq!(toggled(&harness, "Fills"), Some(Toggled::True));
         assert_eq!(toggled(&harness, "Shores"), Some(Toggled::False));
 
-        // The track is 12 pt in from the panel's edges, 10 pt down and 36 pt tall; each tab is
-        // half of it inside the 3 pt inset.
+        // The track spans the content width, 12 pt down and 36 pt tall; each tab is half of it
+        // inside the 3 pt inset.
         let panel = harness.state().1;
         let fills = harness.get_by_label("Fills").rect();
         let shores = harness.get_by_label("Shores").rect();
         let near = |a: f32, b: f32| (a - b).abs() < 0.5;
         assert!(
-            near(fills.left(), panel.left() + 15.0),
+            near(fills.left(), panel.left() + 3.0),
             "{fills:?} {panel:?}"
         );
         assert!(
-            near(shores.right(), panel.right() - 15.0),
+            near(shores.right(), panel.right() - 3.0),
             "{shores:?} {panel:?}"
         );
-        assert!(near(fills.top(), panel.top() + 13.0), "{fills:?} {panel:?}");
+        assert!(near(fills.top(), panel.top() + 15.0), "{fills:?} {panel:?}");
         assert!(near(fills.height(), 30.0), "{fills:?}");
         assert!(
-            near(fills.width(), (panel.width() - 30.0) / 2.0),
+            near(fills.width(), (panel.width() - 6.0) / 2.0),
             "{fills:?}"
         );
         assert!(near(shores.left(), fills.right()), "{fills:?} {shores:?}");

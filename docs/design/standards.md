@@ -1,20 +1,12 @@
 # Design standards
 
-General rules for StarScript Desktop's UI. Each rule records a decision made in an issue, so a later change doesn't undo it. A feature's own spec, such as `presets.md` or the folders beside this file, adds to these rules and doesn't override them. The visual handoff is `ui-handoff/HANDOFF.md`.
+General rules for StarScript Desktop's UI. The specs components are built from, starting with Panels, are in [`design-system.md`](design-system.md); this file keeps the one-off decisions. Each rule records a decision made in an issue, so a later change doesn't undo it. A feature's own spec, such as `presets.md` or the folders beside this file, adds to these rules and doesn't override them. The visual handoff is `ui-handoff/HANDOFF.md`.
 
 When an issue settles a general rule, add it here.
 
-## Panel headers
+## Panels
 
-A panel header's icon and title are never tinted by state or mode. They are always `text_primary`. State goes in the mode chip at the header's right edge (`shell::mode_chip`): gold for a mode, danger for an erase mode. `shell::icon_header` takes no tint, so a header can't break this rule (issue 976).
-
-## Sections
-
-A tool's own controls (its modes, the hint under them and its brush settings) form one bordered section with no heading. A tabbed group, the tabs and their contents, forms one bordered section, so there is no rule between the tabs and what they show (`prop_widgets::segmented_tabs` with `rule_below` off). The Land Brush panel has two rules below its header: none inside the brush section, one between it and the Fill / Shore section (issue 977).
-
-## Headings inside a section
-
-A heading inside a section, such as "Fill", "Roughness" or "Shore style" on a Landmass's tabs, is a plain label with no rule under it (`prop_widgets::plain_section`). The label is the divider, and about 12 pt of space separates one group from the next (issue 977).
+Panel headers, sections and the headings inside a section are specified in the Panel spec in [`design-system.md`](design-system.md#panels) (issues 976, 977, 995).
 
 ## Fill Color
 

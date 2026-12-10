@@ -37,7 +37,7 @@ A section is a group inside Customize with its own heading row: a checkbox group
 | --- | --- |
 | Map panel: Background templates | `properties/map.rs` (`background_section`) |
 | Map panel: Roughness | `properties/map.rs` (`default_roughness`), `roughness_presets.rs` |
-| Map panel: Landmass fill (Flat / Aged) | `properties/map.rs` (`default_fill`), `object_style.rs` (`fill_style`) |
-| Map panel: Landmass shore and Lake shore | `properties/shore.rs` (`shore_fields`) |
+| Map panel: Fills tab, Landmass (Flat / Aged) | `properties/map.rs` (`default_fill`), `object_style.rs` (`fill_style`) |
+| Map panel: Shores tab, Landmass and Lake | `properties/shore.rs` (`shore_fields`) |
 | A Landmass's Fill tab | `properties/object_style.rs` (`fill_style`) |
 | A Landmass's or Lake's Shore tab, and several selected | `properties/shore.rs` (`shore_fields`) |

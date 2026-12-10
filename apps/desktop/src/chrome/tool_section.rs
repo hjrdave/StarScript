@@ -161,7 +161,7 @@ pub(crate) fn tool_sections(ui: &mut egui::Ui, editor: &mut Editor, alt: bool) {
     match editor.active_tool {
         ToolId::LandBrush | ToolId::WaterBrush => {
             // The mode comes first, under the header. The brush's own settings follow it in the
-            // same section, with no heading or rule (docs/design/standards.md).
+            // same section, with no heading or rule (docs/design/design-system.md, Modes).
             let land = editor.active_tool == ToolId::LandBrush;
             mode_control(ui, editor, land);
             let erase = alt != editor.erase_default;
@@ -217,7 +217,6 @@ fn size(ui: &mut egui::Ui, editor: &mut Editor, erase: bool) {
 /// Paint Lasso, Erase, Raise, Lower), or the Lake Brush's as two (Paint, Erase), with a hint:
 /// what Select does, or how to get the other mode.
 fn mode_control(ui: &mut egui::Ui, editor: &mut Editor, land: bool) {
-    ui.add_space(theme::SPACING[2]);
     let hint = if land && editor.land_mode() == LandMode::Select {
         "Drag the box to move this Landmass, or a handle to resize it.".to_string()
     } else if land && editor.sculpting() {
@@ -229,7 +228,6 @@ fn mode_control(ui: &mut egui::Ui, editor: &mut Editor, land: bool) {
         format!("Hold {} to get the other mode.", tools::ERASE_MODIFIER)
     };
     ui.horizontal(|ui| {
-        ui.add_space(theme::SPACING[3]);
         if land {
             const MODES: [LandMode; 6] = [
                 LandMode::Select,
@@ -262,20 +260,15 @@ fn mode_control(ui: &mut egui::Ui, editor: &mut Editor, land: bool) {
             }
         }
     });
-    // The hint wraps: in a horizontal row a label would keep to one line and push the
-    // panel wider than its fixed width.
-    ui.horizontal(|ui| {
-        ui.add_space(theme::SPACING[3]);
-        ui.add(
-            egui::Label::new(
-                egui::RichText::new(hint)
-                    .size(theme::CAPTION)
-                    .color(theme::palette(ui.ctx()).text_tertiary),
-            )
-            .wrap(),
-        );
-    });
-    ui.add_space(theme::SPACING[2]);
+    // The hint wraps, so it never pushes the panel wider than its fixed width.
+    ui.add(
+        egui::Label::new(
+            egui::RichText::new(hint)
+                .size(theme::CAPTION)
+                .color(theme::palette(ui.ctx()).text_tertiary),
+        )
+        .wrap(),
+    );
 }
 
 /// Which Asset of the Variant group each scattered Stamp gets: Random, Cycle or Fixed.

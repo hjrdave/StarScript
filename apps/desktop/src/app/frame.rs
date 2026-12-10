@@ -63,6 +63,7 @@ impl DesktopApp {
         }
         if let shell::PanelMode::Full(width) = layout.layers {
             let panel = egui::Panel::left("layers")
+                .frame(theme::side_panel_frame(&ctx.global_style()))
                 .resizable(false)
                 .exact_size(width)
                 .show(ui, |ui| {
@@ -85,15 +86,18 @@ impl DesktopApp {
                 properties_rail = Some(panel.response.rect);
             }
             shell::PanelMode::Full(width) => {
+                let mut show_bounds = self.win.shell.show_bounds();
                 let panel = egui::Panel::right("properties")
+                    .frame(theme::side_panel_frame(&ctx.global_style()))
                     .resizable(false)
                     .exact_size(width)
                     .show(ui, |ui| {
                         let edges = ui.clip_rect().x_range();
                         theme::panel_scope(ui, edges, |ui| {
-                            tab.properties.show(ui, &mut tab.editor)
+                            tab.properties.show(ui, &mut tab.editor, &mut show_bounds)
                         });
                     });
+                self.win.shell.set_show_bounds(show_bounds);
                 if tab.properties.take_manage_label_styles() {
                     tab.label_styles.open = true;
                 }
@@ -266,6 +270,7 @@ impl DesktopApp {
         } else if self.win.shell.properties_overlay() {
             const MARGIN: f32 = 8.0;
             let width = self.win.shell.width(shell::Side::Right);
+            let mut show_bounds = self.win.shell.show_bounds();
             let height = (canvas_rect.height() - 2.0 * MARGIN).max(0.0);
             let area = egui::Area::new(egui::Id::unique("properties inspector"))
                 .order(egui::Order::Foreground)
@@ -276,10 +281,11 @@ impl DesktopApp {
                         ui.set_height(height - margin.sum().y);
                         let edges = edges(ui);
                         theme::panel_scope(ui, edges, |ui| {
-                            tab.properties.show(ui, &mut tab.editor)
+                            tab.properties.show(ui, &mut tab.editor, &mut show_bounds)
                         });
                     });
                 });
+            self.win.shell.set_show_bounds(show_bounds);
             if tab.properties.take_manage_label_styles() {
                 tab.label_styles.open = true;
             }
@@ -303,12 +309,12 @@ impl DesktopApp {
 }
 
 /// The frame of a sidebar panel opened over the Canvas, with a border and shadow to lift it off
-/// the Canvas. Border and inner margin together match a docked panel's inner margin (egui's
-/// side panel frame), so the content sits where it does docked (issue #699).
+/// the Canvas. Border and inner margin together match a docked panel's inner margin
+/// ([`theme::side_panel_frame`]), so the content sits where it does docked (issue #699).
 fn overlay_frame(ctx: &egui::Context) -> egui::Frame {
     const BORDER: i8 = 1;
     let palette = theme::palette(ctx);
-    let docked = egui::Frame::side_top_panel(&ctx.global_style()).inner_margin;
+    let docked = theme::side_panel_frame(&ctx.global_style()).inner_margin;
     egui::Frame::new()
         .inner_margin(egui::Margin {
             left: (docked.left - BORDER).max(0),

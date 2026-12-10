@@ -175,8 +175,18 @@ pub const MIN_TEXT: f32 = CAPTION;
 /// Spacing scale (px).
 pub const SPACING: [f32; 9] = [2.0, 4.0, 6.0, 8.0, 12.0, 16.0, 20.0, 24.0, 32.0];
 
-/// The left and right inset of a properties section's content from the panel's edges.
-pub const PANEL_INSET_X: f32 = SPACING[3];
+/// The left and right inset of every Panel's content from its edges (docs/design/design-system.md,
+/// Panels). [`side_panel_frame`] applies it once; rows add no left or right space of their own.
+pub const PANEL_INSET_X: f32 = SPACING[4];
+
+/// The frame of a sidebar Panel (Layers, Map, Artboards, History, Properties): egui's side panel
+/// frame with [`PANEL_INSET_X`] at the left and right, so every row starts at the inset.
+pub(crate) fn side_panel_frame(style: &egui::Style) -> egui::Frame {
+    let mut frame = egui::Frame::side_top_panel(style);
+    frame.inner_margin.left = PANEL_INSET_X as i8;
+    frame.inner_margin.right = PANEL_INSET_X as i8;
+    frame
+}
 
 // Corner radii (px).
 pub const RADIUS_CHIP: u8 = 3;

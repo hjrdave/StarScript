@@ -136,8 +136,11 @@ fn assert_land_brush_for(harness: &Harness<'static, DesktopApp>, id: Id, name: &
     for tab in ["Fill", "Shore"] {
         harness.get_by_role_and_label(egui::accesskit::Role::Button, tab);
     }
-    // The Layers row and the panel's name row.
-    assert!(harness.get_all_by_label(name).count() >= 2, "{name}");
+    // The Layers row and the Selected Layer's name row ("Group › Landmass").
+    assert!(
+        harness.query_all_by_label_contains(name).count() >= 2,
+        "{name}"
+    );
 }
 
 #[test]

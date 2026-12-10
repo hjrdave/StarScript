@@ -60,7 +60,8 @@ fn header(
         egui::vec2(width, metrics::PANEL_HEADER),
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
-            ui.add_space(theme::SPACING[3]);
+            // The panel's frame puts the icon (or the title) at the inset; 6 pt between them.
+            ui.spacing_mut().item_spacing.x = theme::SPACING[2];
             if let Some(icon) = lead {
                 let (rect, _) =
                     ui.allocate_exact_size(egui::Vec2::splat(icons::GRID), egui::Sense::hover());
@@ -73,7 +74,8 @@ fn header(
                     .color(palette.text_primary),
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.add_space(theme::SPACING[2]);
+                // The last widget (the mode chip) ends at the inset.
+                ui.spacing_mut().item_spacing.x = theme::SPACING[1];
                 trailing(ui);
             });
         },

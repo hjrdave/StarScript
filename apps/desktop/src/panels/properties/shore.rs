@@ -469,7 +469,8 @@ fn wave_marks() -> Group {
 
 impl PropertiesPanel {
     /// The Shore style section of a Landmass or Lake (or the "new Landmass" settings): its own
-    /// settings, or the Map default. On a tab it sits under a "Shore style" divider heading.
+    /// settings, or the Map default. On the Shore tab it sits under a plain "Style" heading: the
+    /// tab already says it is the shore (docs/design/design-system.md, A tab's page).
     pub(super) fn object_shore(
         &mut self,
         ui: &mut egui::Ui,
@@ -543,7 +544,7 @@ impl PropertiesPanel {
         let mut body = |ui: &mut egui::Ui| {
             ui.push_id(("shore", &shored), |ui| {
                 let customize = object_shore_customize();
-                let title = (frame == Frame::Tab).then_some(("Shore style", Heading::Plain));
+                let title = (frame == Frame::Tab).then_some(("Style", Heading::Plain));
                 self.shore_fields(ui, editor, shore_kind, glow, &group, (customize, title));
             });
         };
