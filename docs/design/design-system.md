@@ -274,8 +274,12 @@ buttons (owner's reference):
   14 pt icon in a row of actions. Buttons in a row are 4 pt apart.
 - Widgets: `prop_widgets::mode_buttons` (one of several), `mode_toggles` (independent on/off),
   `icon_toggle` and `icon_tristate` (and their `_wide` forms for a row that shares its width).
-  `icon_toggle`, `icon_tristate`, `icon_group` and `chip_toggle` don't match this yet
-  (issue 997).
+  All of them, and `icon_action` beside them, paint with `prop_widgets::toggle_colors`; a new
+  toggle uses it too (issue 997).
+- In an `icon_group` track (Label Align and Format) an off button is the track itself; the
+  selected and hovered buttons have the on and hover looks above.
+- `chip_toggle` (the Stamp tool's Random: Flip) keeps its pill shape, because it carries a word
+  rather than an icon, and uses the same colors.
 - Each reads as a radio button or a checkbox with its name and on state, for assistive tools.
 
 ### Search fields
@@ -567,7 +571,7 @@ is kept as history; this file wins (issue 994).
 | Land Brush modes | Draw mode plus Paint / Erase | Six mode buttons | The app |
 | Inherited value | Italic and the link glyph | Dotted underline and the link glyph (no italic face bundled) | The app |
 | Panel inset | 8 pt rows, some padded again | 12 pt everywhere | Issue 995 |
-| Toggle buttons | Varied | `icon_toggle`, `icon_tristate` (off: `border_strong` outline), `icon_group` (on: raised, `border_strong`) and `chip_toggle` differ from the owner's reference | The reference; issue 997 |
+| Toggle buttons | Varied | `icon_toggle`, `icon_tristate` (off: `border_strong` outline), `icon_group` (on: raised, `border_strong`) and `chip_toggle` differed from the owner's reference | The reference: all paint with `toggle_colors` (issue 997) |
 | Search fields | A search field | `SearchBox` everywhere | The app already matches the reference |
 
 ## Decision history
