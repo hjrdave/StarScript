@@ -1224,20 +1224,29 @@ fn shuffle_variant_in_properties_stays_within_the_variant_group() {
 /// The test pack installed in the Editor, optionally flagged `attribution_required`.
 #[test]
 fn stamp_shows_its_asset_and_scatter_settings_and_select_shows_no_tool_section() {
-    let (mut fixture, _, _) = fixture();
+    let (mut fixture, group, _) = fixture();
     install_test_pack(&mut fixture.editor, false);
     fixture.editor.active_tool = ToolId::Stamp;
+    let group_name = crate::layer_tree::node_name(fixture.editor.map(), group);
     let mut harness = harness(fixture);
+    // The layer row names the Group new Stamps go into.
+    assert!(
+        harness
+            .query_all_by_label_contains(&group_name)
+            .next()
+            .is_some()
+    );
     for label in [
+        "Stamp",
         "Scatter",
-        "Randomise",
+        "Randomize",
         "None chosen",
         "Choose Asset",
         "Scale",
-        "Scatter size",
+        "Size",
         "Tilt jitter",
         "Place on",
-        "Flip",
+        "Direction",
         "Variant",
         "Cycle",
         "Fixed",
@@ -1245,13 +1254,28 @@ fn stamp_shows_its_asset_and_scatter_settings_and_select_shows_no_tool_section()
         "Spacing",
         "Size jitter",
     ] {
-        assert!(harness.query_by_label(label).is_some(), "{label}");
+        assert!(
+            harness.query_all_by_label(label).next().is_some(),
+            "{label}"
+        );
     }
-    // The Stamp tool's brush size is Scatter size; only the Eraser and the other brushes say
-    // "Size".
-    assert!(harness.query_by_label("Size").is_none());
-    // "Random" labels the Flip row and is one of the Variant modes.
-    assert_eq!(harness.query_all_by_label("Random").count(), 2);
+    // US spelling, and Direction replaces the random Flip (#1007).
+    for label in ["Randomise", "Scatter size", "Flip", "Any"] {
+        assert!(harness.query_by_label(label).is_none(), "{label}");
+    }
+    // "Random" is only a Variant mode now.
+    assert_eq!(harness.query_all_by_label("Random").count(), 1);
+    // Top to bottom: the modes, the Asset card, then the Stamp, Scatter and Randomize groups.
+    let top = |label: &str| harness.get_by_label(label).rect().top();
+    let erase = harness
+        .get_by_role_and_label(egui::accesskit::Role::RadioButton, "Erase")
+        .rect()
+        .top();
+    assert!(erase < top("Choose Asset"));
+    assert!(top("Choose Asset") < top("Place on"));
+    assert!(top("Place on") < top("Direction"));
+    assert!(top("Direction") < top("Density"));
+    assert!(top("Density") < top("Tilt jitter"));
     // The picker itself is the Assets section of the sidebar.
     assert!(harness.query_by_label("Tree (test-pack/tree)").is_none());
 
@@ -1272,10 +1296,13 @@ fn stamp_shows_its_asset_and_scatter_settings_and_select_shows_no_tool_section()
 
 #[test]
 fn a_tool_with_settings_hides_the_selection_s_properties() {
-    // With the Stamp Eraser active, a selected Landmass's properties stay out of the way.
+    // With the Stamp tool erasing, a selected Landmass's properties stay out of the way.
     let (mut fixture, _, island) = fixture();
     fixture.editor.select(vec![island]);
-    fixture.editor.active_tool = ToolId::StampEraser;
+    fixture.editor.active_tool = ToolId::Stamp;
+    fixture
+        .editor
+        .set_stamp_mode(crate::editor::StampMode::Erase);
     let mut harness = harness(fixture);
     harness.get_by_label("Size");
     for label in ["Fill", "Shore", "Outline width"] {
@@ -1564,7 +1591,7 @@ fn the_land_brush_s_select_mode_comes_first_with_its_own_badge_and_hint() {
 }
 
 #[test]
-fn the_water_brush_has_lake_erase_and_river_and_the_stamp_places_from_the_top() {
+fn the_water_brush_has_lake_erase_and_river_and_the_stamp_shows_its_asset_first() {
     use crate::editor::WaterMode;
     let (mut fixture, _, _) = fixture();
     fixture.editor.active_tool = ToolId::WaterBrush;
@@ -1593,15 +1620,12 @@ fn the_water_brush_has_lake_erase_and_river_and_the_stamp_places_from_the_top() 
     harness.run();
     assert_eq!(harness.state().editor.water_mode(), WaterMode::Lake);
 
+    // The Stamp tool's Asset card comes first, then Place on in the Stamp group (#1007).
     harness.state_mut().editor.active_tool = ToolId::Stamp;
     harness.run();
-    for label in ["Place on", "Choose Asset"] {
-        harness.get_by_label(label);
-    }
-    // Place on is above the Asset card.
     let place = harness.get_by_label("Place on").rect().top();
     let asset = harness.get_by_label("Choose Asset").rect().top();
-    assert!(place < asset);
+    assert!(asset < place);
 }
 
 #[test]
@@ -1674,13 +1698,24 @@ fn the_lake_brush_s_irregularity_and_detail_write_its_brush_settings() {
 }
 
 #[test]
-fn tools_without_settings_have_no_section_and_the_eraser_has_only_size() {
+fn tools_without_settings_have_no_section_and_stamp_erase_has_only_size() {
     let (mut fixture, _, _) = fixture();
-    fixture.editor.active_tool = ToolId::StampEraser;
+    fixture.editor.active_tool = ToolId::Stamp;
+    fixture
+        .editor
+        .set_stamp_mode(crate::editor::StampMode::Erase);
     let mut harness = harness(fixture);
-    assert!(harness.query_by_label("Eraser").is_some());
     assert!(harness.query_by_label("Size").is_some());
-    assert!(harness.query_by_label("Density").is_none());
+    // Erase hides the Asset card and the Stamp, Scatter and Randomize groups.
+    for label in [
+        "Density",
+        "Choose Asset",
+        "Scatter",
+        "Randomize",
+        "Direction",
+    ] {
+        assert!(harness.query_by_label(label).is_none(), "{label}");
+    }
     for tool in [
         ToolId::Select,
         ToolId::Pan,
@@ -1731,26 +1766,33 @@ fn the_header_names_the_tool_and_a_chip_names_its_mode() {
         .set_water_mode(crate::editor::WaterMode::River);
     harness.run();
     harness.get_by_label("Mode: River");
+    // The Stamp tool's chip is its mode, Stamp or Erase (#1007).
     harness.state_mut().editor.active_tool = ToolId::Stamp;
     harness.run();
-    harness.get_by_label("Mode: Land");
-
-    // The Stamp Eraser and the River have no modes, so no chip.
-    harness.state_mut().editor.active_tool = ToolId::StampEraser;
+    harness.get_by_label("Mode: Stamp");
+    harness
+        .state_mut()
+        .editor
+        .set_stamp_mode(crate::editor::StampMode::Erase);
     harness.run();
-    harness.get_by_label("Stamp Eraser");
+    harness.get_by_label("Mode: Erase");
+
+    // Pan has no modes, so no chip.
+    harness.state_mut().editor.active_tool = ToolId::Pan;
+    harness.run();
+    harness.get_by_label("Pan");
     assert!(harness.query_by_label_contains("Mode: ").is_none());
 }
 
 #[test]
 fn sections_do_not_collapse() {
     let (mut fixture, _, _) = fixture();
-    fixture.editor.active_tool = ToolId::StampEraser;
+    fixture.editor.active_tool = ToolId::Stamp;
     let mut harness = harness(fixture);
-    // Clicking the heading changes nothing: the section's body stays.
-    harness.get_by_label("Eraser").click();
+    // Clicking a heading changes nothing: the group's rows stay.
+    harness.get_by_label("Scatter").click();
     harness.run();
-    assert!(harness.query_by_label("Size").is_some());
+    assert!(harness.query_by_label("Density").is_some());
 }
 
 #[test]
@@ -3434,8 +3476,9 @@ fn properties_states() -> Vec<(&'static str, fn(&mut Fixture, Id, Id, Id))> {
             install_test_pack(&mut f.editor, false);
             f.editor.active_tool = ToolId::Stamp;
         }),
-        ("the Stamp eraser", |f, _, _, _| {
-            f.editor.active_tool = ToolId::StampEraser;
+        ("the Stamp tool erasing", |f, _, _, _| {
+            f.editor.active_tool = ToolId::Stamp;
+            f.editor.set_stamp_mode(crate::editor::StampMode::Erase);
         }),
         ("a River", |f, group, _, _| {
             let id = Id::new();
@@ -5041,4 +5084,41 @@ fn with_nothing_selected_the_water_brush_tabs_set_the_next_lake_and_river() {
     harness.get_by_label("Fill").click();
     harness.run();
     harness.get_by_label("Fill color");
+}
+
+#[test]
+fn the_stamp_layer_row_waits_for_the_first_stamp_then_names_where_they_went() {
+    let mut editor = Editor::new(Map::new(Canvas::new(
+        100,
+        100,
+        Scale::new(1.0, DistanceUnit::Miles),
+    )));
+    install_test_pack(&mut editor, false);
+    editor.active_tool = ToolId::Stamp;
+    let fixture = Fixture {
+        editor,
+        panel: PropertiesPanel::default(),
+        show_bounds: false,
+    };
+    let mut harness = docked_harness(fixture);
+    // No Group to place into and nothing placed yet.
+    harness.get_by_label("Click the Canvas to place Stamps.");
+    assert!(
+        harness
+            .get_by_label_contains("Hide")
+            .accesskit_node()
+            .is_disabled()
+    );
+    // A Stamp placed at the top level is the Layer the row shows.
+    let editor = &mut harness.state_mut().0.editor;
+    editor.selected_asset = Some("test-pack/tree".parse().unwrap());
+    let id = editor.place_stamp([50.0, 50.0]).unwrap();
+    let name = crate::layer_tree::node_name(editor.map(), id);
+    harness.run();
+    assert!(
+        harness
+            .query_by_label("Click the Canvas to place Stamps.")
+            .is_none()
+    );
+    assert!(harness.query_all_by_label_contains(&name).next().is_some());
 }

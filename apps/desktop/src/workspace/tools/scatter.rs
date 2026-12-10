@@ -1,14 +1,15 @@
-//! The Stamp tool and the Stamp eraser.
+//! The Stamp tool, in its Stamp and Erase modes (#1007).
 
 use eframe::egui;
 use starscript_render::View;
 
 use super::brush::{Stroke, brush_ring};
-use super::{CanvasFrame, ToolId, ToolState};
+use super::{CanvasFrame, ToolState};
 use crate::editor::Editor;
 
-/// The Stamp tool and the Stamp eraser. Stamp: a click places one Stamp, and a drag scatters
-/// Stamps along the path. Eraser: a click or drag removes Stamps. On release one Command applies
+/// The Stamp tool. Stamp mode: a click places one Stamp, and a drag scatters Stamps along the
+/// path. Erase mode (or Stamp with the erase modifier held): a click or drag removes Stamps.
+/// A stroke keeps the mode it started in. On release one Command applies
 /// ([`Editor::place_stamp`], [`Editor::scatter_stamps`], [`Editor::erase_stamps`]). Nothing
 /// changes in the Map while dragging; Escape drops the stroke. egui's drag threshold separates
 /// a slightly shaky click from a drag.
@@ -62,7 +63,7 @@ pub(super) fn scatter_tool(
     if (input.drag_stopped || input.clicked)
         && let Some(stroke) = state.stroke.take()
     {
-        if erase {
+        if stroke.erase {
             editor.erase_stamps(&stroke.points);
         } else {
             editor.scatter_stamps(&stroke.points);
@@ -71,8 +72,8 @@ pub(super) fn scatter_tool(
     cursor
 }
 
-/// The scatter brush's and Stamp eraser's cursor: the brush circle, and the path of a stroke
-/// in progress.
+/// The Stamp tool's cursor in either mode: the brush circle, and the path of a stroke in
+/// progress, red while it erases.
 pub(super) fn paint_scatter_cursor(
     painter: &egui::Painter,
     editor: &Editor,
@@ -82,7 +83,12 @@ pub(super) fn paint_scatter_cursor(
     hover: Option<egui::Pos2>,
     ppp: f64,
 ) {
-    let line = if editor.active_tool == ToolId::StampEraser {
+    let alt = painter.ctx().input(|i| i.modifiers.alt);
+    let erasing = state
+        .stroke
+        .as_ref()
+        .map_or(editor.stamp_erasing(alt), |stroke| stroke.erase);
+    let line = if erasing {
         egui::Color32::from_rgb(200, 60, 50)
     } else {
         egui::Color32::from_rgb(60, 110, 70)
@@ -107,6 +113,7 @@ pub(super) fn paint_scatter_cursor(
 #[cfg(test)]
 mod tests {
     use super::super::test_util::*;
+    use super::super::{CanvasFrame, ToolId};
     use super::*;
 
     #[test]
@@ -160,6 +167,36 @@ mod tests {
         assert!(state.stroke.as_ref().is_some_and(|s| s.erase));
         scatter_tool(&mut editor, &view, &mut state, &release(100.0, 100.0), true);
         assert!(state.stroke.is_none());
+    }
+
+    #[test]
+    fn the_erase_modifier_swaps_the_stamp_tool_s_mode_through_frame_input() {
+        use crate::editor::StampMode;
+        let (mut editor, mut view, mut state) = (editor(), view(), ToolState::default());
+        editor.active_tool = ToolId::Stamp;
+        let alt = |frame: CanvasFrame| CanvasFrame { alt: true, ..frame };
+        // Stamp mode with the modifier held erases...
+        super::super::frame_input(
+            &mut editor,
+            &mut view,
+            &mut state,
+            &alt(press(100.0, 100.0)),
+        );
+        assert!(state.stroke.as_ref().is_some_and(|s| s.erase));
+        super::super::frame_input(&mut editor, &mut view, &mut state, &release(100.0, 100.0));
+        // ...and Erase mode with it held stamps.
+        editor.set_stamp_mode(StampMode::Erase);
+        super::super::frame_input(
+            &mut editor,
+            &mut view,
+            &mut state,
+            &alt(press(100.0, 100.0)),
+        );
+        assert!(state.stroke.as_ref().is_some_and(|s| !s.erase));
+        // Without it, Erase mode erases.
+        state.stroke = None;
+        super::super::frame_input(&mut editor, &mut view, &mut state, &press(100.0, 100.0));
+        assert!(state.stroke.as_ref().is_some_and(|s| s.erase));
     }
 
     #[test]

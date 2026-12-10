@@ -6,8 +6,8 @@
 )]
 
 use starscript_core::scatter::{
-    Placement, ScatterBrush, ScatterStroke, Terrain, VariantMode, erase_command, scatter_command,
-    shuffle_commands,
+    Direction, Placement, ScatterBrush, ScatterStroke, Terrain, VariantMode, erase_command,
+    scatter_command, shuffle_commands,
 };
 use starscript_core::{
     AssetRef, Canvas, Command, DistanceUnit, Id, Map, MultiPolygon, Node, ObjectKind, Point,
@@ -224,7 +224,8 @@ fn a_stroke_is_one_command_with_varied_stamps() {
     let (map, _, _, mountains) = island();
     let stamps = placed(&scatter(&map, mountains, Placement::Land, 1).unwrap());
     assert!(stamps.len() > 10);
-    assert!(stamps.iter().any(|s| s.flip) && stamps.iter().any(|s| !s.flip));
+    // Every Stamp faces the default way, Right: none is mirrored (#1007).
+    assert!(stamps.iter().all(|s| !s.flip));
     assert!(stamps.iter().any(|s| s.asset == asset("peak-2")));
     assert!(stamps.iter().any(|s| s.asset == asset("peak-3")));
     assert!(stamps.iter().all(|s| (0.8..=1.2).contains(&s.scale)));
@@ -639,4 +640,48 @@ fn shuffle_variant_rerolls_within_the_group() {
     );
     assert!(assets.contains(&asset("peak-2")) && assets.contains(&asset("peak-3")));
     assert_eq!(assets.last(), Some(&asset("tower")));
+}
+
+#[test]
+fn every_scattered_stamp_faces_the_brush_s_direction() {
+    let (map, _, _, mountains) = island();
+    let terrain = Terrain::of(&map, &mut RoughnessCache::new());
+    let base = Stamp::new(asset("peak-1"), [0.0, 0.0]);
+    let points = [[50.0, 150.0], [250.0, 150.0], [450.0, 150.0]];
+    for (direction, flip, turn) in [
+        (Direction::Right, false, 0.0),
+        (Direction::Left, true, 0.0),
+        (Direction::Up, false, -90.0),
+        (Direction::Down, false, 90.0),
+    ] {
+        let brush = ScatterBrush {
+            direction,
+            ..brush(Placement::Land)
+        };
+        let command = scatter_command(
+            &brush,
+            ScatterStroke {
+                points: &points,
+                radius: 80.0,
+                parent: Some(mountains),
+                base: &base,
+                variants: &[],
+            },
+            &terrain,
+            3,
+            sequential_ids(),
+        )
+        .unwrap();
+        let stamps = placed(&command);
+        assert!(!stamps.is_empty());
+        for stamp in stamps {
+            assert_eq!(stamp.flip, flip, "{direction:?}");
+            // The Tilt jitter of 15° either way turns it around the direction's turn.
+            assert!(
+                (stamp.rotation - turn).abs() <= 15.0,
+                "{direction:?}: {}",
+                stamp.rotation
+            );
+        }
+    }
 }

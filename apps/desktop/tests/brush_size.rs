@@ -1,4 +1,4 @@
-//! The Size slider of the Land Brush, Water Brush and Stamp Eraser: a logarithmic slider over
+//! The Size slider of the Land Brush, Water Brush and Stamp tool: a logarithmic slider over
 //! 2–200 with a number box that types up to 2000. Tool settings are not part of the Map, so
 //! none of this makes an Undo step.
 
@@ -10,7 +10,7 @@ use starscript_core::{Canvas, DistanceUnit, Scale};
 use starscript_desktop::DesktopApp;
 use starscript_desktop::tools::ToolId;
 
-const TOOLS: [ToolId; 3] = [ToolId::LandBrush, ToolId::WaterBrush, ToolId::StampEraser];
+const TOOLS: [ToolId; 3] = [ToolId::LandBrush, ToolId::WaterBrush, ToolId::Stamp];
 
 fn app(tool: ToolId) -> Harness<'static, DesktopApp> {
     let mut harness = Harness::builder()

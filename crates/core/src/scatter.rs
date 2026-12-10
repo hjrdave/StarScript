@@ -28,6 +28,44 @@ pub enum Placement {
     Anywhere,
 }
 
+/// Which way every Stamp the Stamp tool places faces (#1007). The Asset's art faces right as
+/// drawn.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Direction {
+    /// As drawn. The default.
+    #[default]
+    Right,
+    /// Mirrored left to right.
+    Left,
+    /// Turned a quarter anticlockwise, so what faced right faces up.
+    Up,
+    /// Turned a quarter clockwise, so what faced right faces down.
+    Down,
+}
+
+impl Direction {
+    /// Every direction, in the order the Stamp tool shows them.
+    pub const ALL: [Direction; 4] = [
+        Direction::Right,
+        Direction::Left,
+        Direction::Up,
+        Direction::Down,
+    ];
+
+    /// `stamp` facing this way: its flip and its rotation (degrees clockwise, y down) on top of
+    /// `rotation`.
+    pub fn apply(self, stamp: &mut Stamp, rotation: f64) {
+        let (flip, turn) = match self {
+            Direction::Right => (false, 0.0),
+            Direction::Left => (true, 0.0),
+            Direction::Up => (false, -90.0),
+            Direction::Down => (false, 90.0),
+        };
+        stamp.flip = flip;
+        stamp.rotation = rotation + turn;
+    }
+}
+
 /// Which Asset of the Variant group each Stamp of a scatter stroke gets.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum VariantMode {
@@ -50,8 +88,8 @@ pub struct ScatterBrush {
     pub spacing: f64,
     /// How far a Stamp's scale may stray from the base Stamp's, as a share from 0 to 0.9.
     pub size_jitter: f64,
-    /// Mirrors each Stamp or not at random.
-    pub random_flip: bool,
+    /// Which way every Stamp faces.
+    pub direction: Direction,
     /// Which Asset of the Variant group each Stamp gets.
     pub variant: VariantMode,
     /// How far a Stamp's rotation may stray from the base Stamp's, in degrees either way.
@@ -66,7 +104,7 @@ impl Default for ScatterBrush {
             density: 8.0,
             spacing: 10.0,
             size_jitter: 0.2,
-            random_flip: true,
+            direction: Direction::Right,
             variant: VariantMode::Random,
             rotation_jitter: 0.0,
             placement: Placement::Land,
@@ -189,7 +227,8 @@ pub struct ScatterStroke<'a> {
     pub radius: f64,
     /// The Group that receives the Stamps, or `None` for the top level.
     pub parent: Option<Id>,
-    /// Supplies the Asset, scale, rotation, flip, tint, fill and opacity the jitter varies.
+    /// Supplies the Asset, scale, rotation, tint, fill and opacity the jitter varies. The
+    /// brush's [`Direction`] sets each Stamp's flip and turns its rotation.
     pub base: &'a Stamp,
     /// The Variant group the brush's [`VariantMode`] picks from, in the group's order; empty
     /// means only the base Asset.
@@ -252,11 +291,6 @@ pub fn scatter_command(
         ];
         let size = 1.0 + size_jitter * rng.signed();
         let turn = rotation_jitter * rng.signed();
-        let flip = if brush.random_flip {
-            rng.unit() < 0.5
-        } else {
-            base.flip
-        };
         let asset = if brush.variant == VariantMode::Random && !variants.is_empty() {
             variants[rng.below(variants.len())].clone()
         } else {
@@ -272,17 +306,14 @@ pub fn scatter_command(
         {
             continue;
         }
-        placed.push((
-            along,
-            Stamp {
-                asset,
-                position,
-                scale: base.scale * size,
-                rotation: base.rotation + turn,
-                flip,
-                ..base.clone()
-            },
-        ));
+        let mut stamp = Stamp {
+            asset,
+            position,
+            scale: base.scale * size,
+            ..base.clone()
+        };
+        brush.direction.apply(&mut stamp, base.rotation + turn);
+        placed.push((along, stamp));
     }
     if placed.is_empty() {
         return None;

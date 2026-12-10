@@ -134,6 +134,12 @@ Erase, River), then the Fill and Shore tabs (issue 1005). Its layer row follows 
 shows the selected Lake, River the selected River, and Erase whichever of the two was selected
 last.
 
+The Stamp tool follows the same layout (issue 1007): header (chip Stamp or Erase), the layer row
+for the Group new Stamps go into, then one section with no rules inside it: the Stamp and Erase
+mode buttons, the hint, the Asset card, then the Stamp (Scale, Place on, Direction), Scatter
+(Size, Density, Spacing) and Randomize (Variant, Size jitter, Tilt jitter) groups under plain
+headings. Erase shows only Size. It has no tabs and no header reset.
+
 #### Padding
 
 - Every row in a Panel starts **12 pt** (`SPACING[4]`) from the panel's left edge and ends
@@ -187,7 +193,8 @@ its name, then the Layer actions.
   Layer, the name row shows the info icon (16 pt, `text_tertiary`) and "Click the Canvas to create
   a Layer." in `CAPTION`, `text_tertiary`. The Water Brush names what a click makes: "Click the
   Canvas to create a Lake." or "… a River.", and in Erase "Erase cuts every Lake and River it
-  touches." (issue 1005). The Layer actions stay in place, all disabled. The section keeps its
+  touches." (issue 1005). The Stamp tool says "Click the Canvas to place Stamps." (issue 1007).
+  The Layer actions stay in place, all disabled. The section keeps its
   rule.
 - **With no Layer, the tabs set the next one.** The Fill and Shore tabs then edit what the next
   Landmass, Lake or River is made with, with no Undo step. Erase makes nothing, so it shows no
@@ -299,8 +306,11 @@ buttons (owner's reference):
   toggle uses it too (issue 997).
 - In an `icon_group` track (Label Align and Format) an off button is the track itself; the
   selected and hovered buttons have the on and hover looks above.
-- `chip_toggle` (the Stamp tool's Random: Flip) keeps its pill shape, because it carries a word
-  rather than an icon, and uses the same colors.
+- `chip_toggle` keeps its pill shape, because it carries a word rather than an icon, and uses
+  the same colors.
+- A one-of-several choice with icons in a field row, such as the Stamp tool's Direction
+  (Right, Left, Up, Down), is `mode_buttons` beside the row's label, one on at a time
+  (issue 1007).
 - Each reads as a radio button or a checkbox with its name and on state, for assistive tools.
 
 ### Search fields
@@ -361,8 +371,9 @@ the picker; a drag in the picker is one gesture. With `optional`, the popover al
 
 ### Segmented control and segmented tabs
 
-- `prop_widgets::segmented`: two to four short text choices in a field-height track ("Land /
-  Water / Any").
+- `prop_widgets::segmented`: two to four short text choices in a field-height track: the
+  Stamp tool's Place on ("Land / Water / Both") and Variant ("Random / Cycle / Fixed")
+  (issue 1007).
 - `prop_widgets::segmented_tabs`: a Panel's pages, with an icon on each tab. The track spans the
   content width; the selected tab is a raised thumb that slides (see [Tabs](#tabs)).
 
@@ -622,6 +633,7 @@ is kept as history; this file wins (issue 994).
 | Property sections | Collapsible | Never collapse; advanced fields in Customize | The app (issue 977) |
 | Land Brush modes | Draw mode plus Paint / Erase | Six mode buttons | The app |
 | Lakes and Rivers | A Lake Brush and a River tool | One Water Brush with Lake, Erase and River modes | Issue 1005 |
+| Erasing Stamps | A Stamp Eraser tool | The Stamp tool's Erase mode (E) | Issue 1007 |
 | Inherited value | Italic and the link glyph | Dotted underline and the link glyph (no italic face bundled) | The app |
 | Panel inset | 8 pt rows, some padded again | 12 pt everywhere | Issue 995 |
 | Toggle buttons | Varied | `icon_toggle`, `icon_tristate` (off: `border_strong` outline), `icon_group` (on: raised, `border_strong`) and `chip_toggle` differed from the owner's reference | The reference: all paint with `toggle_colors` (issue 997) |

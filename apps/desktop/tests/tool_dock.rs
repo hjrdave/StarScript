@@ -175,3 +175,22 @@ fn r_is_the_water_brush_drawing_rivers_and_w_goes_back_to_lakes() {
     assert_eq!(editor.active_tool, ToolId::WaterBrush);
     assert_eq!(editor.water_mode(), WaterMode::Lake);
 }
+
+#[test]
+fn e_is_the_stamp_tool_erasing_and_s_goes_back_to_stamping() {
+    use starscript_desktop::editor::StampMode;
+    let mut harness = app(egui::vec2(WIDTH, 800.0));
+    // There is no Stamp Eraser in the dock: it is the Stamp tool's Erase mode (#1007).
+    assert!(harness.query_by_label_contains("Stamp Eraser").is_none());
+    harness.key_press(egui::Key::E);
+    harness.run();
+    let editor = harness.state().editor();
+    assert_eq!(editor.active_tool, ToolId::Stamp);
+    assert_eq!(editor.stamp_mode(), StampMode::Erase);
+
+    harness.key_press(egui::Key::S);
+    harness.run();
+    let editor = harness.state().editor();
+    assert_eq!(editor.active_tool, ToolId::Stamp);
+    assert_eq!(editor.stamp_mode(), StampMode::Stamp);
+}

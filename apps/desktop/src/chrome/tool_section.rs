@@ -1,15 +1,16 @@
 //! The active tool's settings, as sections of Properties laid out like a selected Object's:
 //! the Land Brush's size, mode and shape, the Water Brush's mode with its Lake shape or River
-//! width and bending, the Stamp's scatter settings and the Stamp Eraser's size. Tools without settings get no section.
+//! width and bending, and the Stamp tool's modes, scatter settings and erase size. Tools
+//! without settings get no section.
 //! [`tool_sections`] lays them out; the Stamp's chosen Asset is [`ToolSection::stamp_asset`].
 
 use eframe::egui;
-use starscript_core::scatter::{Placement, ScatterBrush, VariantMode};
+use starscript_core::scatter::{Direction, Placement, ScatterBrush, VariantMode};
 
 use crate::asset_browser::{self, ThumbArt};
-use crate::editor::{DrawMode, Editor, LandMode, WaterMode};
+use crate::editor::{DrawMode, Editor, LandMode, StampMode, WaterMode};
 use crate::icons::{self, Icon};
-use crate::prop_widgets::{self, Provenance, ScrubSpec, SectionHeader};
+use crate::prop_widgets::{self, Provenance, ScrubSpec};
 use crate::theme;
 use crate::tools::{self, ToolId};
 
@@ -28,7 +29,6 @@ pub(crate) fn icon(tool: ToolId) -> Icon {
         ToolId::WaterBrush => Icon::WaterBrush,
         ToolId::Label => Icon::Label,
         ToolId::Stamp => Icon::Stamp,
-        ToolId::StampEraser => Icon::StampEraser,
         ToolId::Canvas | ToolId::ExportRegion => Icon::ExportRegion,
     }
 }
@@ -61,14 +61,11 @@ pub(crate) fn tool_header(editor: &Editor, alt: bool) -> ToolHeader {
             _ if erasing => ("Erase", true),
             _ => ("Lake", false),
         }),
-        ToolId::Stamp => Some((
-            match editor.scatter.placement {
-                Placement::Land => "Land",
-                Placement::Water => "Water",
-                Placement::Anywhere => "Anywhere",
-            },
-            false,
-        )),
+        ToolId::Stamp => Some(if editor.stamp_erasing(alt) {
+            ("Erase", true)
+        } else {
+            ("Stamp", false)
+        }),
         _ => None,
     };
     ToolHeader {
@@ -79,10 +76,7 @@ pub(crate) fn tool_header(editor: &Editor, alt: bool) -> ToolHeader {
 
 /// Whether the tool has settings in Properties.
 pub(crate) fn has_settings(tool: ToolId) -> bool {
-    matches!(
-        tool,
-        ToolId::LandBrush | ToolId::WaterBrush | ToolId::Stamp | ToolId::StampEraser
-    )
+    matches!(tool, ToolId::LandBrush | ToolId::WaterBrush | ToolId::Stamp)
 }
 
 impl ToolSection {
@@ -127,32 +121,10 @@ impl ToolSection {
     }
 }
 
-/// The actions at the right end of the active tool's header: the Stamp tool's Reset, which
-/// puts all of its settings back to their defaults ([`Editor::reset_stamp_settings`]).
-pub(crate) fn header_actions(ui: &mut egui::Ui, editor: &mut Editor) {
-    if editor.active_tool != ToolId::Stamp {
-        return;
-    }
-    let reset = ui
-        .add_enabled_ui(!editor.stamp_settings_are_default(), |ui| {
-            icons::icon_button(ui, Icon::Reset, "Reset Stamp tool settings")
-        })
-        .inner
-        .clicked();
-    if reset {
-        editor.reset_stamp_settings();
-    }
-}
-
 /// The settings of the active tool, as sections that group them by what they do, like the
-/// Map section's. The Stamp's are the Scatter and Randomise sections.
+/// Map section's. The Stamp tool's are laid out by the Properties panel around its Asset card
+/// ([`stamp_modes`], [`stamp_groups`]).
 pub(crate) fn tool_sections(ui: &mut egui::Ui, editor: &mut Editor, alt: bool) {
-    let header = |kind, title| SectionHeader {
-        kind,
-        title,
-        badge: None,
-        action: None,
-    };
     match editor.active_tool {
         ToolId::LandBrush | ToolId::WaterBrush => {
             // The mode comes first, under the header. The brush's own settings follow it in the
@@ -176,23 +148,15 @@ pub(crate) fn tool_sections(ui: &mut egui::Ui, editor: &mut Editor, alt: bool) {
                 }
             }
         }
-        ToolId::StampEraser => {
-            prop_widgets::section(ui, header("eraser", "Eraser"), |ui| size(ui, editor, false));
-        }
-        ToolId::Stamp => scatter_sections(ui, editor),
         _ => {}
     }
 }
 
-/// The brush size of the Land Brush, Water Brush and Stamp Eraser: a logarithmic slider,
-/// where dragging along the track is the point. The Stamp tool calls it Scatter size, so it
-/// isn't read as the size of its Stamps.
+/// The brush size of the Land Brush, Water Brush and Stamp tool: a logarithmic slider, where
+/// dragging along the track is the point. The Stamp tool's is under its Scatter heading (or
+/// alone in Erase), so it isn't read as the size of its Stamps.
 fn size(ui: &mut egui::Ui, editor: &mut Editor, erase: bool) {
-    let label = if editor.active_tool == ToolId::Stamp {
-        "Scatter size"
-    } else {
-        "Size"
-    };
+    let label = "Size";
     let tool = editor.active_tool;
     let default = if tool == ToolId::LandBrush && editor.sculpting() {
         crate::editor::SculptSettings::default().size
@@ -280,6 +244,40 @@ fn mode_control(ui: &mut egui::Ui, editor: &mut Editor, land: bool) {
     );
 }
 
+/// The Stamp tool's mode buttons (Stamp, and Erase in the danger color) and the hint under
+/// them (#1007). The erase modifier gives the other mode while held.
+pub(crate) fn stamp_modes(ui: &mut egui::Ui, editor: &mut Editor) {
+    const MODES: [StampMode; 2] = [StampMode::Stamp, StampMode::Erase];
+    let options = [
+        (Icon::Stamp, "Stamp", false),
+        (Icon::StampEraser, "Erase", true),
+    ];
+    let selected = usize::from(editor.stamp_mode() == StampMode::Erase);
+    if let Some(index) = prop_widgets::mode_buttons(ui, &options, selected) {
+        editor.set_stamp_mode(MODES[index]);
+    }
+    let modifier = tools::ERASE_MODIFIER;
+    let hint = match editor.stamp_mode() {
+        StampMode::Stamp => format!("Click to place · drag to scatter. Hold {modifier} to erase."),
+        StampMode::Erase => {
+            format!("Drag over Stamps to erase them. Hold {modifier} to stamp instead.")
+        }
+    };
+    ui.add(
+        egui::Label::new(
+            egui::RichText::new(hint)
+                .size(theme::CAPTION)
+                .color(theme::palette(ui.ctx()).text_tertiary),
+        )
+        .wrap(),
+    );
+}
+
+/// The Stamp tool's Erase mode: its brush Size, the only setting it has.
+pub(crate) fn stamp_erase_size(ui: &mut egui::Ui, editor: &mut Editor) {
+    size(ui, editor, true);
+}
+
 /// Which Asset of the Variant group each scattered Stamp gets: Random, Cycle or Fixed.
 fn variant_mode(ui: &mut egui::Ui, brush: &mut ScatterBrush) {
     const MODES: [VariantMode; 3] = [VariantMode::Random, VariantMode::Cycle, VariantMode::Fixed];
@@ -291,9 +289,9 @@ fn variant_mode(ui: &mut egui::Ui, brush: &mut ScatterBrush) {
     });
 }
 
-/// Where the Stamp tool places: on Land, on Water or Anywhere. It sits under the header, above
-/// the Asset card, because it changes what a click does.
-pub(crate) fn place_on(ui: &mut egui::Ui, editor: &mut Editor) {
+/// Where the Stamp tool places: on Land, on Water or Both (anywhere), as a segmented control
+/// like Variant's.
+fn place_on(ui: &mut egui::Ui, editor: &mut Editor) {
     let brush = &mut editor.scatter;
     let mut place = match brush.placement {
         Placement::Land => 0,
@@ -301,7 +299,7 @@ pub(crate) fn place_on(ui: &mut egui::Ui, editor: &mut Editor) {
         Placement::Anywhere => 2,
     };
     prop_widgets::field_row(ui, "Place on", Provenance::Plain, |ui| {
-        if prop_widgets::segmented(ui, &["Land", "Water", "Any"], &mut place) {
+        if prop_widgets::segmented(ui, &["Land", "Water", "Both"], &mut place) {
             brush.placement = [Placement::Land, Placement::Water, Placement::Anywhere][place];
         }
     });
@@ -403,18 +401,17 @@ fn river(ui: &mut egui::Ui, editor: &mut Editor) {
     }
 }
 
-/// The Stamp tool's settings as the sections Properties uses for a selected Stamp: where and
-/// how densely it scatters, then what it randomises.
-pub(crate) fn scatter_sections(ui: &mut egui::Ui, editor: &mut Editor) {
-    let header = |kind, title| SectionHeader {
-        kind,
-        title,
-        badge: None,
-        action: None,
-    };
+/// The Stamp tool's settings under its Asset card (#1007), as groups under plain headings
+/// with no rules: Stamp (Scale, Place on, Direction), Scatter (Size, Density, Spacing) and
+/// Randomize (Variant, Size jitter, Tilt jitter).
+pub(crate) fn stamp_groups(ui: &mut egui::Ui, editor: &mut Editor) {
     let defaults = ScatterBrush::default();
-    prop_widgets::section(ui, header("scatter", "Scatter"), |ui| {
+    prop_widgets::plain_section(ui, "Stamp", |ui| {
         stamp_scale(ui, editor);
+        place_on(ui, editor);
+        direction(ui, editor);
+    });
+    prop_widgets::plain_section(ui, "Scatter", |ui| {
         size(ui, editor, false);
         let brush = &mut editor.scatter;
         let density = ScrubSpec::new("Density")
@@ -429,17 +426,9 @@ pub(crate) fn scatter_sections(ui: &mut egui::Ui, editor: &mut Editor) {
             .slider_max(200.0)
             .default_value(defaults.spacing);
         prop_widgets::slider(ui, &mut brush.spacing, &spacing);
-        ui.label(
-            egui::RichText::new("Click to place · drag to scatter")
-                .size(theme::CAPTION)
-                .color(theme::palette(ui.ctx()).text_tertiary),
-        );
     });
-    prop_widgets::section(ui, header("randomise", "Randomise"), |ui| {
+    prop_widgets::plain_section(ui, "Randomize", |ui| {
         let brush = &mut editor.scatter;
-        prop_widgets::field_row(ui, "Random", Provenance::Plain, |ui| {
-            prop_widgets::chip_toggle(ui, "Flip", &mut brush.random_flip);
-        });
         variant_mode(ui, brush);
         let mut jitter = brush.size_jitter * 100.0;
         let spec = ScrubSpec::new("Size jitter")
@@ -454,6 +443,26 @@ pub(crate) fn scatter_sections(ui: &mut egui::Ui, editor: &mut Editor) {
             .unit("°")
             .default_value(defaults.rotation_jitter);
         prop_widgets::slider(ui, &mut brush.rotation_jitter, &tilt);
+    });
+}
+
+/// Which way every Stamp the tool places faces: Right (as drawn), Left, Up or Down, as four
+/// icon buttons with one on at a time.
+fn direction(ui: &mut egui::Ui, editor: &mut Editor) {
+    let options = [
+        (Icon::DirectionRight, "Right", false),
+        (Icon::DirectionLeft, "Left", false),
+        (Icon::DirectionUp, "Up", false),
+        (Icon::DirectionDown, "Down", false),
+    ];
+    let selected = Direction::ALL
+        .iter()
+        .position(|&d| d == editor.scatter.direction)
+        .unwrap_or(0);
+    prop_widgets::field_row(ui, "Direction", Provenance::Plain, |ui| {
+        if let Some(index) = prop_widgets::mode_buttons(ui, &options, selected) {
+            editor.scatter.direction = Direction::ALL[index];
+        }
     });
 }
 

@@ -1,7 +1,7 @@
 //! The menu bar, menu commands and keyboard shortcuts.
 
 use super::*;
-use crate::editor::{Arrange, WaterMode};
+use crate::editor::{Arrange, StampMode, WaterMode};
 use crate::{tools, zoom};
 
 /// How much `[` and `]` shrink or grow the land brush.
@@ -638,7 +638,16 @@ fn edit_shortcuts(
                 };
                 editor.set_water_mode(mode);
             }
+            // S is the Stamp tool placing Stamps; E erases them.
+            if tool == ToolId::Stamp {
+                editor.set_stamp_mode(StampMode::Stamp);
+            }
         }
+    }
+    // E is the Stamp tool in Erase mode.
+    if input.consume_key(Modifiers::NONE, Key::E) {
+        editor.choose_tool(ToolId::Stamp);
+        editor.set_stamp_mode(StampMode::Erase);
     }
     // L is the Land Brush in Paint Lasso mode.
     if input.consume_key(Modifiers::NONE, Key::L) {
