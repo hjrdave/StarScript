@@ -37,10 +37,6 @@ pub(crate) struct CanvasFrame {
     /// Enter went down this frame.
     pub enter: bool,
     /// The Show Bounds toggle is on, so the selection's box and its handles are shown.
-    #[expect(
-        dead_code,
-        reason = "the Select tool reads it in the next step of #1002"
-    )]
     pub show_bounds: bool,
 }
 

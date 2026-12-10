@@ -501,7 +501,10 @@ fn select_move_and_resize_landmasses_and_lakes() {
     assert_eq!(harness.state().editor().selection(), [island]);
     assert_eq!(harness.state().editor().undo_label(), Some("Move"));
 
-    // Dragging the bottom-right handle out doubles the island from its top-left corner.
+    // Dragging the bottom-right handle out doubles the island from its top-left corner. The
+    // handles are there only while Show Bounds is on.
+    harness.state_mut().shell_mut().set_show_bounds(true);
+    harness.run();
     let corner = screen(&harness, [500.0, 450.0]);
     let far = screen(&harness, [900.0, 850.0]);
     drag(&mut harness, corner, far, true);

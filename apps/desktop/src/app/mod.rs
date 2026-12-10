@@ -342,6 +342,11 @@ impl DesktopApp {
         &self.win.shell
     }
 
+    /// The panels' widths, collapse state and Show Bounds, to change them.
+    pub fn shell_mut(&mut self) -> &mut shell::Shell {
+        &mut self.win.shell
+    }
+
     /// The active tab's Document.
     ///
     /// # Panics

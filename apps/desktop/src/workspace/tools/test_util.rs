@@ -50,6 +50,14 @@ pub(super) fn input() -> CanvasFrame {
     }
 }
 
+/// `frame` with the Show Bounds toggle on, so the selection's handles can be grabbed.
+pub(super) fn bounds_on(frame: CanvasFrame) -> CanvasFrame {
+    CanvasFrame {
+        show_bounds: true,
+        ..frame
+    }
+}
+
 pub(super) fn press(x: f32, y: f32) -> CanvasFrame {
     CanvasFrame {
         drag_started: true,

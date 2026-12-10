@@ -25,7 +25,7 @@ pub(super) fn select_tool(
 ) -> Option<egui::CursorIcon> {
     let shift = input.shift;
     let bounds = Bounds::of_selection(editor);
-    let knobs = selection_knobs(editor);
+    let knobs = shown_knobs(editor, input.show_bounds);
     let grip_at = |pos: egui::Pos2| grip_under(bounds, knobs, view, input, pos);
     let mut cursor = grip_cursor(state, input, &grip_at);
     if input.drag_started
@@ -101,7 +101,7 @@ pub(super) fn landmass_select_tool(
     input: &CanvasFrame,
 ) -> Option<egui::CursorIcon> {
     let bounds = Bounds::of_selection(editor);
-    let knobs = selection_knobs(editor);
+    let knobs = shown_knobs(editor, input.show_bounds);
     let grip_at = |pos: egui::Pos2| grip_under(bounds, knobs, view, input, pos);
     let cursor = grip_cursor(state, input, &grip_at);
     if input.drag_started
@@ -118,10 +118,10 @@ pub(super) fn landmass_select_tool(
     cursor
 }
 
-/// The handle of the selection's box under `pos`, if any.
+/// The handle of the selection's box under `pos`, if any. With no knobs shown there is none.
 fn grip_under(
     bounds: Option<Bounds>,
-    knobs: handles::Knobs,
+    knobs: Option<handles::Knobs>,
     view: &View,
     input: &CanvasFrame,
     pos: egui::Pos2,
@@ -132,7 +132,7 @@ fn grip_under(
         input.rect_min,
         input.pixels_per_point,
         pos,
-        knobs,
+        knobs?,
     )
 }
 
@@ -267,6 +267,12 @@ fn click_select(editor: &mut Editor, hit: Option<Id>, shift: bool) {
         (None, true) => {}
         (None, false) => editor.pick_selection(Vec::new()),
     }
+}
+
+/// The knobs the selection shows and offers to drag: none while Show Bounds is off, whatever
+/// the tool; otherwise [`selection_knobs`], so a Pinned or Locked box has no resize handles.
+pub(crate) fn shown_knobs(editor: &Editor, show_bounds: bool) -> Option<handles::Knobs> {
+    show_bounds.then(|| selection_knobs(editor))
 }
 
 /// The knobs the selection offers: rotate for a Label or Stamp, and arch for a single Label.
@@ -775,11 +781,92 @@ mod tests {
         };
         let (x, y) = (bounds.max[0] as f32, bounds.max[1] as f32);
         let ids = editor.selection().to_vec();
-        select_tool(&mut editor, &view, &mut state, &press(x, y));
-        select_tool(&mut editor, &view, &mut state, &drag_to(x + 40.0, y + 40.0));
-        select_tool(&mut editor, &view, &mut state, &release(x + 40.0, y + 40.0));
+        select_tool(&mut editor, &view, &mut state, &bounds_on(press(x, y)));
+        let to = (x + 40.0, y + 40.0);
+        select_tool(
+            &mut editor,
+            &view,
+            &mut state,
+            &bounds_on(drag_to(to.0, to.1)),
+        );
+        select_tool(
+            &mut editor,
+            &view,
+            &mut state,
+            &bounds_on(release(to.0, to.1)),
+        );
         let after = Bounds::of_ids(&mut editor, &ids).map(|b| (b.min, b.max));
         assert_eq!(after, Some((bounds.min, bounds.max)), "not resized");
+    }
+
+    type Tool = fn(&mut Editor, &View, &mut ToolState, &CanvasFrame) -> Option<egui::CursorIcon>;
+    type Setup = fn() -> (Editor, View, ToolState);
+
+    /// The Select tool on [`with_land`]'s island, selected and free to move.
+    fn selecting() -> (Editor, View, ToolState) {
+        let (mut editor, view, mut state) = with_land();
+        select_tool(&mut editor, &view, &mut state, &click(150.0, 125.0));
+        unlock_selection(&mut editor);
+        (editor, view, state)
+    }
+
+    /// The Select tool and the Land Brush's Select mode, each with its island selected.
+    const SELECTING: [(Setup, Tool); 2] = [
+        (selecting, select_tool),
+        (land_selecting, landmass_select_tool),
+    ];
+
+    /// Drags the selection's bottom-right handle 40 points out with `tool`, Show Bounds as
+    /// given, and says whether the selection's size changed, then selects it again.
+    fn corner_drag_resizes(
+        (editor, view, state): &mut (Editor, View, ToolState),
+        tool: Tool,
+        show_bounds: bool,
+    ) -> bool {
+        let Some(bounds) = Bounds::of_selection(editor) else {
+            panic!("no bounds");
+        };
+        let ids = editor.selection().to_vec();
+        let (x, y) = (bounds.max[0] as f32, bounds.max[1] as f32);
+        let shown = |frame: CanvasFrame| CanvasFrame {
+            show_bounds,
+            ..frame
+        };
+        tool(editor, view, state, &shown(press(x, y)));
+        tool(editor, view, state, &shown(drag_to(x + 40.0, y + 40.0)));
+        tool(editor, view, state, &shown(release(x + 40.0, y + 40.0)));
+        let size = |b: Bounds| [b.max[0] - b.min[0], b.max[1] - b.min[1]];
+        let resized = Bounds::of_ids(editor, &ids).map(size) != Some(size(bounds));
+        // Away from a handle the Select tool box-selects, which may drop the selection.
+        editor.select(ids);
+        resized
+    }
+
+    #[test]
+    fn handles_resize_only_with_show_bounds_on_and_neither_pin_nor_lock() {
+        for (setup, tool) in SELECTING {
+            let mut fixture = setup();
+            assert!(!corner_drag_resizes(&mut fixture, tool, false), "off");
+            assert!(corner_drag_resizes(&mut fixture, tool, true), "on");
+            fixture.0.set_selection_pinned(true);
+            assert!(!corner_drag_resizes(&mut fixture, tool, true), "pinned");
+            fixture.0.set_selection_pinned(false);
+            fixture.0.set_selection_locked(true);
+            assert!(!corner_drag_resizes(&mut fixture, tool, true), "locked");
+        }
+    }
+
+    #[test]
+    fn with_show_bounds_off_a_drag_inside_the_box_still_moves() {
+        for (setup, tool) in SELECTING {
+            let (mut editor, view, mut state) = setup();
+            let start = Bounds::of_selection(&mut editor).map(|b| b.min);
+            tool(&mut editor, &view, &mut state, &press(150.0, 125.0));
+            tool(&mut editor, &view, &mut state, &drag_to(190.0, 165.0));
+            tool(&mut editor, &view, &mut state, &release(190.0, 165.0));
+            assert_ne!(Bounds::of_selection(&mut editor).map(|b| b.min), start);
+            assert_eq!(editor.undo_label(), Some("Move"));
+        }
     }
 
     #[test]
@@ -828,11 +915,26 @@ mod tests {
         let [min, max] = layout.bounds();
         let (x, y) = (bounds.center()[0] as f32, bounds.max[1] as f32 + 20.0);
         let before = editor.history_steps().1;
-        select_tool(&mut editor, &view, &mut state, &press(x, y));
+        select_tool(&mut editor, &view, &mut state, &bounds_on(press(x, y)));
         assert!(state.drag.is_some());
-        select_tool(&mut editor, &view, &mut state, &drag_to(x, y - 10.0));
-        select_tool(&mut editor, &view, &mut state, &drag_to(x, y - 20.0));
-        select_tool(&mut editor, &view, &mut state, &release(x, y - 20.0));
+        select_tool(
+            &mut editor,
+            &view,
+            &mut state,
+            &bounds_on(drag_to(x, y - 10.0)),
+        );
+        select_tool(
+            &mut editor,
+            &view,
+            &mut state,
+            &bounds_on(drag_to(x, y - 20.0)),
+        );
+        select_tool(
+            &mut editor,
+            &view,
+            &mut state,
+            &bounds_on(release(x, y - 20.0)),
+        );
         let arch = editor.label(id).and_then(|l| l.arch);
         let expected = handles::arched_by(0.0, [0.0, -20.0], 0.0, max[0] - min[0]);
         assert!(arch.is_some_and(|a| a > 0.0 && (a - expected).abs() < 1e-9));
@@ -855,26 +957,41 @@ mod tests {
         let size = |editor: &mut Editor| editor.label_layout(id).map(|(l, _)| l.size);
         let start = size(&mut editor);
         let (x, y) = (bounds.max[0] as f32, bounds.max[1] as f32);
-        select_tool(&mut editor, &view, &mut state, &press(x, y));
-        select_tool(&mut editor, &view, &mut state, &drag_to(x + 40.0, y + 20.0));
-        select_tool(&mut editor, &view, &mut state, &release(x + 40.0, y + 20.0));
-        assert!(size(&mut editor) > start);
-        let Some(bounds) = Bounds::of_selection(&mut editor) else {
-            panic!("no bounds");
-        };
-        let knob = (bounds.center()[0] as f32, bounds.min[1] as f32 - 20.0);
-        select_tool(&mut editor, &view, &mut state, &press(knob.0, knob.1));
+        select_tool(&mut editor, &view, &mut state, &bounds_on(press(x, y)));
         select_tool(
             &mut editor,
             &view,
             &mut state,
-            &drag_to(knob.0 + 60.0, knob.1 + 40.0),
+            &bounds_on(drag_to(x + 40.0, y + 20.0)),
         );
         select_tool(
             &mut editor,
             &view,
             &mut state,
-            &release(knob.0 + 60.0, knob.1 + 40.0),
+            &bounds_on(release(x + 40.0, y + 20.0)),
+        );
+        assert!(size(&mut editor) > start);
+        let Some(bounds) = Bounds::of_selection(&mut editor) else {
+            panic!("no bounds");
+        };
+        let knob = (bounds.center()[0] as f32, bounds.min[1] as f32 - 20.0);
+        select_tool(
+            &mut editor,
+            &view,
+            &mut state,
+            &bounds_on(press(knob.0, knob.1)),
+        );
+        select_tool(
+            &mut editor,
+            &view,
+            &mut state,
+            &bounds_on(drag_to(knob.0 + 60.0, knob.1 + 40.0)),
+        );
+        select_tool(
+            &mut editor,
+            &view,
+            &mut state,
+            &bounds_on(release(knob.0 + 60.0, knob.1 + 40.0)),
         );
         assert!(editor.label(id).is_some_and(|l| l.rotation != 0.0));
     }
