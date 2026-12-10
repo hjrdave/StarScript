@@ -181,6 +181,7 @@ few GB of memory and about 15 to 60 seconds to index this workspace.
 - Read the relevant entry in `docs/adr/` before changing architecture. Record a new architectural decision as a new ADR instead of quietly departing from an old one.
 - A new preset row follows `docs/design/presets.md` and uses its shared widgets in `prop_widgets` (`preset_pencil`, `customize_row`, `section_heading`).
 - UI work follows the general rules in `docs/design/standards.md`. When an issue settles a new general UI rule, add it there.
+- Panels follow the Panel spec in `docs/design/design-system.md`.
 
 ## Rules
 

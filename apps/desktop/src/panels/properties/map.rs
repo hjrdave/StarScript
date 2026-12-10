@@ -404,7 +404,7 @@ impl PropertiesPanel {
         let style = editor.map().defaults().fill_style.clone();
         prop_widgets::divider_section(
             ui,
-            "Landmass fill",
+            "Landmass",
             |_| {},
             |ui| {
                 ui.push_id("default fill style", |ui| {
@@ -425,14 +425,10 @@ impl PropertiesPanel {
         for (kind, title, label) in [
             (
                 ShoreKind::Landmass,
-                "Landmass shore",
+                "Landmass",
                 "Change Default Shore Style",
             ),
-            (
-                ShoreKind::Lake,
-                "Lake shore",
-                "Change Default Lake Shore Style",
-            ),
+            (ShoreKind::Lake, "Lake", "Change Default Lake Shore Style"),
         ] {
             ui.add_space(crate::theme::SPACING[3]);
             let current = [editor.map().defaults().shore_for(kind).clone()];

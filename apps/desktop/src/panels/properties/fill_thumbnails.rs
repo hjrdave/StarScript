@@ -135,16 +135,20 @@ fn caption(ui: &mut egui::Ui, text: &str) {
     );
 }
 
-/// The "Finish" caption, then a thumbnail button for each of [`FINISHES`] on land of color
-/// `land`, with `current` ringed, and with the pencil when `modified`. Returns the finish
+/// With `captioned` the "Finish" caption, then a thumbnail button for each of [`FINISHES`] on
+/// land of color `land`, with `current` ringed, and with the pencil when `modified`. A Fill
+/// tab's "Finish" heading already names the row, so it has no caption. Returns the finish
 /// clicked.
 pub(super) fn finish_row(
     ui: &mut egui::Ui,
     current: usize,
     land: Color,
     modified: bool,
+    captioned: bool,
 ) -> Option<usize> {
-    caption(ui, "Finish");
+    if captioned {
+        caption(ui, "Finish");
+    }
     let size = thumbnail_size(ui, FILL_THUMBNAIL_PIXELS);
     let mut picked = None;
     thumbnail_grid(ui, |ui| {

@@ -1450,3 +1450,35 @@ fn right_clicking_a_row_opens_the_row_menu_not_new_group() {
     harness.get_by_label("Rename");
     assert!(harness.query_by_label_contains("New Group").is_none());
 }
+
+#[test]
+fn the_settings_row_has_no_divider_and_show_bounds_sits_4_pt_after_pin() {
+    let (mut editor, a, _) = editor_with_two_groups();
+    editor.select(vec![a]);
+    let harness = harness(editor);
+    let pin = harness.get_by_label("Pin to Canvas").rect();
+    let bounds = harness
+        .get_by_label("Show bounds of the selected Layer")
+        .rect();
+    assert!(
+        (bounds.left() - pin.right() - theme::SPACING[1]).abs() < 0.5,
+        "{pin:?} {bounds:?}"
+    );
+    // No short vertical rule between them.
+    let line = theme::palette(&harness.ctx).border_subtle;
+    let dividers = harness
+        .output()
+        .shapes
+        .iter()
+        .filter(|clipped| match &clipped.shape {
+            egui::epaint::Shape::LineSegment { points, stroke } => {
+                stroke.color == line
+                    && points[0].x == points[1].x
+                    && points[0].x > pin.right()
+                    && points[0].x < bounds.left()
+            }
+            _ => false,
+        })
+        .count();
+    assert_eq!(dividers, 0);
+}

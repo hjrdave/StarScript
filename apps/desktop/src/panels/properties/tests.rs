@@ -11,6 +11,8 @@ use starscript_core::{
 struct Fixture {
     editor: Editor,
     panel: PropertiesPanel,
+    /// The Layers panel's Show Bounds, which the Land Brush's Selected Layer section shares.
+    show_bounds: bool,
 }
 
 /// A Map with one Group holding one Landmass, in the Waves Shore look with a flat fill
@@ -47,7 +49,15 @@ fn fixture() -> (Fixture, Id, Id) {
     );
     editor.select(Vec::new());
     let panel = PropertiesPanel::default();
-    (Fixture { editor, panel }, group, island)
+    (
+        Fixture {
+            editor,
+            panel,
+            show_bounds: false,
+        },
+        group,
+        island,
+    )
 }
 
 fn square(min: f64, size: f64) -> MultiPolygon {
@@ -120,7 +130,9 @@ fn closed_harness(fixture: Fixture) -> Harness<'static, Fixture> {
         .build_ui_state(
             |ui, fixture: &mut Fixture| {
                 theme::install(&ui.ctx().clone());
-                fixture.panel.show(ui, &mut fixture.editor);
+                fixture
+                    .panel
+                    .show(ui, &mut fixture.editor, &mut fixture.show_bounds);
             },
             fixture,
         );
@@ -753,7 +765,11 @@ fn a_new_maps_landmasses_are_inked_with_its_thumbnail_ringed() {
     );
     editor.select(vec![island]);
     let panel = PropertiesPanel::default();
-    let harness = harness(Fixture { editor, panel });
+    let harness = harness(Fixture {
+        editor,
+        panel,
+        show_bounds: false,
+    });
     assert!(preset_picked(&harness, "Inked"));
     assert!(!preset_picked(&harness, "Waves"));
     assert!(harness.query_by_label("Custom").is_none());
@@ -1099,7 +1115,9 @@ fn the_label_panel_fits_at_its_narrowest_width() {
         .build_ui_state(
             |ui, fixture: &mut Fixture| {
                 theme::install(&ui.ctx().clone());
-                fixture.panel.show(ui, &mut fixture.editor);
+                fixture
+                    .panel
+                    .show(ui, &mut fixture.editor, &mut fixture.show_bounds);
             },
             fixture,
         );
@@ -1130,7 +1148,9 @@ fn the_land_brush_s_select_mode_fits_the_panel() {
         .build_ui_state(
             |ui, fixture: &mut Fixture| {
                 theme::install(&ui.ctx().clone());
-                fixture.panel.show(ui, &mut fixture.editor);
+                fixture
+                    .panel
+                    .show(ui, &mut fixture.editor, &mut fixture.show_bounds);
             },
             fixture,
         );
@@ -1286,7 +1306,7 @@ fn the_land_brush_edits_the_landmass_it_paints_into() {
     // The Landmass's name row, then the brush's settings, then the land's tabs, with no
     // preview.
     let name = node_name(harness.state().editor.map(), island);
-    let header = harness.get_by_label(&name).rect();
+    let header = harness.get_by_label_contains(&name).rect();
     let size = harness.get_by_label("Irregularity").rect();
     let tabs = harness
         .get_by_role_and_label(egui::accesskit::Role::Button, "Fill")
@@ -1865,7 +1885,7 @@ fn select_and_the_land_brush_show_the_same_tabs_and_shore_sections_for_one_landm
             assert!(has_button(&harness, tab), "{tool:?} {tab}");
         }
         open_tab(&mut harness, "Shore");
-        for label in ["Roughness", "Shore style"] {
+        for label in ["Roughness", "Style"] {
             harness.get_by_label(label);
         }
         shown.push(harness.query_by_label("Union").is_some());
@@ -1875,13 +1895,13 @@ fn select_and_the_land_brush_show_the_same_tabs_and_shore_sections_for_one_landm
 }
 
 #[test]
-fn the_shore_tab_has_roughness_above_shore_style_and_combine_below_it() {
+fn the_shore_tab_has_roughness_above_style_and_combine_below_it() {
     let (mut fixture, _, island) = fixture();
     fixture.editor.select(vec![island]);
     let mut harness = harness(fixture);
     open_tab(&mut harness, "Shore");
     let roughness = harness.get_by_label("Roughness").rect();
-    let shore = harness.get_by_label("Shore style").rect();
+    let shore = harness.get_by_label("Style").rect();
     let combine = harness.get_by_label("Combine").rect();
     assert!(roughness.bottom() <= shore.top(), "{roughness:?} {shore:?}");
     assert!(shore.bottom() <= combine.top(), "{shore:?} {combine:?}");
@@ -1899,7 +1919,7 @@ fn a_lake_s_shore_tab_has_roughness_and_no_combine() {
     }
     harness.get_by_label("Outline width");
     open_tab(&mut harness, "Shore");
-    for label in ["Roughness", "Amount", "Shore style"] {
+    for label in ["Roughness", "Amount", "Style"] {
         harness.get_by_label(label);
     }
     assert_no_board_row(&harness);
@@ -1948,7 +1968,7 @@ fn the_land_brush_names_its_landmass_above_the_brush_settings() {
     fixture.editor.active_tool = ToolId::LandBrush;
     let harness = harness(fixture);
     let name = node_name(harness.state().editor.map(), island);
-    let header = harness.get_by_label(&name).rect();
+    let header = harness.get_by_label_contains(&name).rect();
     let irregularity = harness.get_by_label("Irregularity").rect();
     assert!(header.bottom() <= irregularity.top());
     let mode = harness
@@ -2961,15 +2981,15 @@ fn the_shores_tab_shows_roughness_then_both_shores_with_no_switch() {
         );
     }
     let top = |label: &str| harness.get_by_label(label).rect().top();
-    assert!(top("Roughness") < top("Landmass shore"));
-    assert!(top("Landmass shore") < top("Lake shore"));
+    assert!(top("Roughness") < top("Landmass"));
+    assert!(top("Landmass") < top("Lake"));
     // No "Preset" caption: the section heading names the row.
     assert!(harness.query_by_label("Preset").is_none());
     // Each section has its own presets and its own Customize row.
     for preset in ["Waves", "Inked", "Classic"] {
         harness.get_by_role_and_label(egui::accesskit::Role::RadioButton, preset);
     }
-    assert!(top("Inked") < top("Lake shore") && top("Lake shore") < top("Classic"));
+    assert!(top("Inked") < top("Lake") && top("Lake") < top("Classic"));
     open_customize(&mut harness);
     for label in SHORE_FIELDS {
         assert!(harness.get_all_by_label(label).count() >= 1, "{label}");
@@ -3110,7 +3130,7 @@ fn the_shores_tab_lines_up_its_colors_and_pairs_its_numbers_at_every_width() {
         }
         // The Lake shore section follows the Landmass shore's fields.
         assert!(
-            first("Lake shore").top() > first("Shade color").top(),
+            first("Lake").top() > first("Shade color").top(),
             "at {width}"
         );
     }
@@ -3470,7 +3490,7 @@ fn no_properties_state_reaches_outside_the_panel() {
             // A Landmass or Lake on each of its tabs.
             let harness = narrow_harness(fixture, width, move |ui, f| {
                 ui.ctx().data_mut(|d| d.insert_temp(object_tab_id(), tab));
-                f.panel.show(ui, &mut f.editor);
+                f.panel.show(ui, &mut f.editor, &mut f.show_bounds);
             });
             let out = outside(&harness, width);
             assert!(out.is_empty(), "{name} on tab {tab} at {width}: {out:?}");
@@ -3585,7 +3605,11 @@ fn new_map_harness() -> Harness<'static, Fixture> {
     canvas.template = Some("Parchment".to_owned());
     editor.map_mut().set_canvas(canvas);
     let panel = PropertiesPanel::default();
-    map_harness(Fixture { editor, panel })
+    map_harness(Fixture {
+        editor,
+        panel,
+        show_bounds: false,
+    })
 }
 
 /// Whether the "Customize <preset>" row named `label` is open.
@@ -3626,8 +3650,8 @@ fn a_new_map_s_shores_tab_starts_with_roughness_above_the_shores() {
     assert!(!customize_open(&harness, "Customize Smooth"));
     assert!(harness.query_by_label("Amount").is_none());
     let top = |label: &str| harness.get_by_label(label).rect().top();
-    assert!(top("Roughness") < top("Landmass shore"));
-    assert!(top("Smooth") < top("Landmass shore"));
+    assert!(top("Roughness") < top("Landmass"));
+    assert!(top("Smooth") < top("Landmass"));
 }
 
 #[test]
@@ -4351,9 +4375,9 @@ fn painted_text(harness: &Harness<'_, Fixture>, text: &str) -> bool {
 }
 
 #[test]
-fn the_land_brush_panel_has_two_rules_in_every_mode_and_on_both_tabs() {
-    // Two sections: the modes and brush settings, then the Fill / Shore tabs and their
-    // contents. The only rules are under the header and between the two.
+fn the_land_brush_panel_has_three_rules_in_every_mode_and_on_both_tabs() {
+    // Three sections: the Selected Layer, the modes and brush settings, then the Fill / Shore
+    // tabs and their contents. The only rules are under the header and between the sections.
     use crate::editor::LandMode;
     let (mut fixture, _, island) = fixture();
     fixture.editor.active_tool = ToolId::LandBrush;
@@ -4375,7 +4399,7 @@ fn the_land_brush_panel_has_two_rules_in_every_mode_and_on_both_tabs() {
                 let rules = panel_rules(&harness);
                 assert_eq!(
                     rules.len(),
-                    2,
+                    3,
                     "{mode:?} on {tab} (target {target}): {rules:?}"
                 );
                 assert!(harness.query_by_label("Brush").is_none(), "{mode:?}");
@@ -4417,4 +4441,336 @@ fn the_land_brush_fill_color_is_inside_the_customize_row() {
     let color = harness.get_by_label("Fill color").rect();
     let scale = harness.get_by_label("Mottle scale").rect();
     assert!(color.bottom() <= scale.top(), "{color:?} above {scale:?}");
+}
+
+/// The Properties panel as the window shows it: in a 288 pt right-hand panel with the sidebar
+/// frame and its rules' edges. The state carries the panel's rect, drawn last frame.
+fn docked_harness(fixture: Fixture) -> Harness<'static, (Fixture, egui::Rect)> {
+    const WIDTH: f32 = theme::metrics::PROPERTIES_PANEL_WIDTH;
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(WIDTH + 200.0, 1500.0))
+        .build_ui_state(
+            |ui, (fixture, panel): &mut (Fixture, egui::Rect)| {
+                theme::install(&ui.ctx().clone());
+                let shown = egui::Panel::right("properties")
+                    .frame(theme::side_panel_frame(ui.style()))
+                    .resizable(false)
+                    .exact_size(WIDTH)
+                    .show(ui, |ui| {
+                        let edges = ui.clip_rect().x_range();
+                        theme::panel_scope(ui, edges, |ui| {
+                            fixture
+                                .panel
+                                .show(ui, &mut fixture.editor, &mut fixture.show_bounds);
+                        });
+                    });
+                *panel = shown.response.rect;
+            },
+            (fixture, egui::Rect::NOTHING),
+        );
+    harness.run();
+    harness.run();
+    harness
+}
+
+/// The horizontal rules painted last frame that span the whole of `panel`.
+fn rules_across(harness: &Harness<'_, (Fixture, egui::Rect)>, panel: egui::Rect) -> Vec<f32> {
+    let line = theme::palette(&harness.ctx).border_subtle;
+    let mut ys: Vec<f32> = harness
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::epaint::Shape::LineSegment { points, stroke }
+                if stroke.color == line
+                    && points[0].y == points[1].y
+                    && (points[0].x - panel.left()).abs() < 0.5
+                    && (points[1].x - panel.right()).abs() < 0.5 =>
+            {
+                Some(points[0].y)
+            }
+            _ => None,
+        })
+        .collect();
+    ys.sort_by(f32::total_cmp);
+    ys.dedup();
+    ys
+}
+
+/// The left edge of the text painted last frame that reads exactly `text`.
+fn painted_left(harness: &Harness<'_, (Fixture, egui::Rect)>, text: &str) -> Option<f32> {
+    harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::epaint::Shape::Text(shape) if shape.galley.text() == text => Some(shape.pos.x),
+            _ => None,
+        })
+}
+
+/// The width of the divider egui keeps at a side panel's inner edge.
+const DIVIDER: f32 = 1.0;
+
+fn near(a: f32, b: f32) -> bool {
+    (a - b).abs() < 0.75
+}
+
+#[test]
+fn every_land_brush_row_starts_and_ends_at_the_panel_inset() {
+    let (mut fixture, _, island) = fixture();
+    fixture.editor.select(vec![island]);
+    fixture.editor.active_tool = ToolId::LandBrush;
+    let mut harness = docked_harness(fixture);
+    for tab in ["Fill", "Shore"] {
+        harness
+            .get_by_role_and_label(egui::accesskit::Role::Button, tab)
+            .click();
+        harness.run();
+        let panel = harness.state().1;
+        // egui keeps the panel's 1 pt divider at its inner (left) edge; the inset starts after it.
+        let (left, right) = (
+            panel.left() + DIVIDER + theme::PANEL_INSET_X,
+            panel.right() - theme::PANEL_INSET_X,
+        );
+        let rect = |label: &str| harness.get_by_label_contains(label).rect();
+        // The header: the icon at the inset, then 6 pt to the title; the chip ends at the inset.
+        let title = harness.get_by_label("Land Brush").rect();
+        assert!(near(title.left(), left + 16.0 + 6.0), "title {title:?}");
+        assert!(near(rect("Mode: ").right(), right), "chip");
+        // Rows that start at the inset.
+        let name = rect("Group 001 › ");
+        assert!(near(name.left(), left), "name row {name:?}");
+        let opacity = harness.get_by_label("Opacity").rect();
+        assert!(near(opacity.left(), left), "Opacity {opacity:?}");
+        // A slider's label is painted at its row's left edge.
+        for label in ["Size", "Irregularity"] {
+            let x = painted_left(&harness, label).expect(label);
+            assert!(near(x, left), "{label}: {x}");
+        }
+        let select = harness
+            .get_by_role_and_label(egui::accesskit::Role::RadioButton, "Select")
+            .rect();
+        assert!(near(select.left(), left), "mode buttons {select:?}");
+        let hint = rect("Hold ");
+        assert!(near(hint.left(), left), "hint {hint:?}");
+        // Rows that fill the width end at the inset too.
+        let fill = harness
+            .get_by_role_and_label(egui::accesskit::Role::Button, "Fill")
+            .rect();
+        let shore = harness
+            .get_by_role_and_label(egui::accesskit::Role::Button, "Shore")
+            .rect();
+        // Each tab sits 3 pt inside the track.
+        assert!(near(fill.left(), left + 3.0), "tabs {fill:?}");
+        assert!(near(shore.right(), right - 3.0), "tabs {shore:?}");
+        let bounds = rect("Show bounds of the selected Layer");
+        assert!(near(bounds.right(), right), "Layer actions {bounds:?}");
+        let heading = if tab == "Fill" { "Finish" } else { "Roughness" };
+        let heading_rect = harness
+            .get_by_role_and_label(egui::accesskit::Role::Label, heading)
+            .rect();
+        assert!(
+            near(heading_rect.left(), left),
+            "{heading} {heading_rect:?}"
+        );
+        let customize: Vec<egui::Rect> = harness
+            .query_all_by_label_contains("Customize ")
+            .map(|node| node.rect())
+            .collect();
+        assert!(!customize.is_empty(), "a Customize row on {tab}");
+        for row in customize {
+            assert!(near(row.left(), left), "customize {row:?}");
+            assert!(row.right() <= right + 0.5, "customize {row:?}");
+        }
+        if tab == "Fill" {
+            // The first finish thumbnail.
+            let flat = harness.get_by_label("Flat").rect();
+            assert!(near(flat.left(), left), "thumbnail {flat:?}");
+        }
+        // Nothing runs past the panel's fixed width.
+        assert!(near(harness.state().1.width(), 288.0));
+    }
+}
+
+#[test]
+fn each_land_brush_section_is_padded_12_pt_above_and_below() {
+    let (mut fixture, _, island) = fixture();
+    fixture.editor.select(vec![island]);
+    fixture.editor.active_tool = ToolId::LandBrush;
+    let harness = docked_harness(fixture);
+    let panel = harness.state().1;
+    let rules = rules_across(&harness, panel);
+    // Under the header, under the Selected Layer section, under the mode section.
+    assert_eq!(rules.len(), 3, "{rules:?}");
+    let pad = theme::SPACING[4];
+    let name = harness.get_by_label_contains("Group 001 › ").rect();
+    assert!(near(name.top(), rules[0] + pad), "{name:?} {rules:?}");
+    let bounds = harness
+        .get_by_label("Show bounds of the selected Layer")
+        .rect();
+    assert!(
+        near(bounds.bottom(), rules[1] - pad),
+        "{bounds:?} {rules:?}"
+    );
+    let select = harness
+        .get_by_role_and_label(egui::accesskit::Role::RadioButton, "Select")
+        .rect();
+    assert!(near(select.top(), rules[1] + pad), "{select:?} {rules:?}");
+    let last = harness.get_by_label("Irregularity").rect();
+    assert!(near(last.bottom(), rules[2] - pad), "{last:?} {rules:?}");
+    let fill = harness
+        .get_by_role_and_label(egui::accesskit::Role::Button, "Fill")
+        .rect();
+    // The tab sits 3 pt inside its track, which starts 12 pt under the rule.
+    assert!(near(fill.top(), rules[2] + pad + 3.0), "{fill:?} {rules:?}");
+}
+
+#[test]
+fn a_long_group_and_object_name_truncate_inside_the_land_brush_panel() {
+    let (mut fixture, group, island) = fixture();
+    for command in [
+        Command::RenameGroup {
+            id: group,
+            name: "The Northern Reaches of the Shattered Coast".into(),
+        },
+        Command::RenameObject {
+            id: island,
+            name: "The Very Long Isle of Fen and Its Many Marshes".into(),
+        },
+    ] {
+        assert!(fixture.editor.run(command).is_ok());
+    }
+    fixture.editor.select(vec![island]);
+    fixture.editor.active_tool = ToolId::LandBrush;
+    let harness = docked_harness(fixture);
+    let panel = harness.state().1;
+    let right = panel.right() - theme::PANEL_INSET_X;
+    let row = harness.get_by_label_contains("The Very Long Isle").rect();
+    assert!(row.right() <= right + 0.5, "{row:?}");
+    // Both names are cut short, and every painted piece of the row stays inside the inset.
+    let pieces: Vec<egui::Rect> = harness
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::epaint::Shape::Text(text)
+                if (text.pos.y - row.top()).abs() < NAME_ROW_SLACK && text.galley.elided =>
+            {
+                Some(text.visual_bounding_rect())
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(pieces.len(), 2, "both names truncate: {pieces:?}");
+    for piece in pieces {
+        assert!(piece.right() <= right + 0.5, "{piece:?}");
+    }
+    for label in ["Lock", "Pin to Canvas", "Show bounds of the selected Layer"] {
+        let button = harness.get_by_label(label).rect();
+        assert!(button.right() <= right + 0.5, "{label} {button:?}");
+    }
+    assert!(near(panel.width(), 288.0));
+}
+
+/// How far a painted piece of the name row may sit from the row's top.
+const NAME_ROW_SLACK: f32 = 12.0;
+
+#[test]
+fn a_nested_landmass_names_only_its_parent_group_after_an_ellipsis() {
+    let (mut fixture, group, island) = fixture();
+    let outer = Id::new();
+    assert!(
+        fixture
+            .editor
+            .run(Command::CreateGroup {
+                id: outer,
+                ids: vec![group],
+                name: "World".into(),
+            })
+            .is_ok()
+    );
+    fixture.editor.select(vec![island]);
+    fixture.editor.active_tool = ToolId::LandBrush;
+    let harness = docked_harness(fixture);
+    let name = node_name(harness.state().0.editor.map(), island);
+    harness.get_by_label(&format!("… › Group 001 › {name}"));
+    assert!(harness.query_by_label_contains("World").is_none());
+}
+
+#[test]
+fn the_land_brush_layer_actions_lock_pin_and_show_bounds_like_the_layers_panel() {
+    let (mut fixture, _, island) = fixture();
+    fixture.editor.select(vec![island]);
+    fixture.editor.active_tool = ToolId::LandBrush;
+    let mut harness = docked_harness(fixture);
+    let disabled = |harness: &Harness<'_, (Fixture, egui::Rect)>, label: &str| {
+        harness
+            .get_by_label_contains(label)
+            .accesskit_node()
+            .is_disabled()
+    };
+    // Opacity and Hide are for Groups.
+    assert!(disabled(&harness, "Opacity"));
+    assert!(disabled(&harness, "Hide"));
+    let object = |harness: &Harness<'_, (Fixture, egui::Rect)>| match harness
+        .state()
+        .0
+        .editor
+        .map()
+        .node(island)
+    {
+        Some(Node::Object(object)) => (object.locked, object.move_locked),
+        _ => panic!("the Landmass"),
+    };
+
+    let steps = harness.state().0.editor.history_steps().1;
+    harness.get_by_label("Pin to Canvas").click();
+    harness.run();
+    assert_eq!(object(&harness), (false, true));
+    // One Undo step, as in the Layers panel.
+    assert_eq!(harness.state().0.editor.history_steps().1, steps + 1);
+    harness.get_by_label("Unpin from Canvas").click();
+    harness.run();
+    assert_eq!(object(&harness), (false, false));
+
+    harness.get_by_label("Lock").click();
+    harness.run();
+    assert_eq!(object(&harness), (true, false));
+    // A lock disables Pin.
+    assert!(disabled(&harness, "Pin to Canvas"));
+    harness.get_by_label("Unlock").click();
+    harness.run();
+    assert_eq!(object(&harness), (false, false));
+
+    assert!(!harness.state().0.show_bounds);
+    harness
+        .get_by_label("Show bounds of the selected Layer")
+        .click();
+    harness.run();
+    assert!(harness.state().0.show_bounds);
+}
+
+#[test]
+fn with_no_layer_the_land_brush_says_how_to_make_one_and_disables_the_actions() {
+    let (mut fixture, _, _) = fixture();
+    fixture.editor.select(Vec::new());
+    fixture.editor.active_tool = ToolId::LandBrush;
+    let harness = docked_harness(fixture);
+    harness.get_by_label("Click the Canvas to create a Layer.");
+    for label in [
+        "Opacity",
+        "Hide",
+        "Lock",
+        "Pin to Canvas",
+        "Show bounds of the selected Layer",
+    ] {
+        assert!(
+            harness
+                .get_by_label_contains(label)
+                .accesskit_node()
+                .is_disabled(),
+            "{label}"
+        );
+    }
 }

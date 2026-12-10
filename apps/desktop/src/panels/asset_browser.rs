@@ -516,7 +516,6 @@ pub(crate) fn asset_card(
 ) -> egui::Response {
     let palette = theme::palette(ui.ctx());
     egui::Frame::NONE
-        .outer_margin(egui::Margin::symmetric(theme::PANEL_INSET_X as i8, 0))
         .inner_margin(egui::Margin::same(6))
         .fill(palette.bg_raised)
         .stroke(egui::Stroke::new(1.0, palette.border_subtle))

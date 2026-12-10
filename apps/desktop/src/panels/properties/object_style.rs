@@ -137,7 +137,9 @@ impl PropertiesPanel {
         let land = target.land(editor);
         let current = fill_thumbnails::finish_of(&style);
         let modified = fill_thumbnails::fill_modified(&style);
-        match fill_thumbnails::finish_row(ui, current, land, modified) {
+        // A Landmass's Fill tab heads the row "Finish"; the Map panel's has only "Landmass".
+        let captioned = !matches!(target, FillTarget::Landmass(_));
+        match fill_thumbnails::finish_row(ui, current, land, modified, captioned) {
             Some(finish) if finish != current => {
                 let next = fill_thumbnails::finish_sample(finish);
                 self.live
