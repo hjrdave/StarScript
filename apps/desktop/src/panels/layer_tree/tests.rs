@@ -1482,3 +1482,137 @@ fn the_settings_row_has_no_divider_and_show_bounds_sits_4_pt_after_pin() {
         .count();
     assert_eq!(dividers, 0);
 }
+
+/// Two Groups and a Landmass `island` at the top level beside them.
+fn editor_with_two_groups_and_a_landmass() -> (Editor, Id, Id, Id) {
+    let (mut editor, a, b) = editor_with_two_groups();
+    let island = Id::new();
+    editor
+        .run(Command::CreateLandmass {
+            id: island,
+            parent: None,
+            index: None,
+            geometry: starscript_core::MultiPolygon(vec![starscript_core::Polygon {
+                exterior: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]],
+                holes: Vec::new(),
+            }]),
+            fill: None,
+        })
+        .unwrap();
+    (editor, a, b, island)
+}
+
+fn object_data(editor: &Editor, id: Id) -> Object {
+    let Some(Node::Object(object)) = editor.map().node(id) else {
+        panic!("an Object")
+    };
+    object.clone()
+}
+
+/// Drags the settings row's Opacity field 32 pt to the left.
+fn drag_opacity(harness: &mut Harness<'static, Fixture>) {
+    let from = harness.get_by_label("Opacity").rect().center();
+    pointer(harness, from, Some(true));
+    for step in 1..=4 {
+        pointer(harness, from - egui::vec2(step as f32 * 8.0, 0.0), None);
+    }
+    pointer(harness, from - egui::vec2(32.0, 0.0), Some(false));
+}
+
+#[test]
+fn opacity_and_hide_act_on_a_selected_object_one_undo_step_each() {
+    let (mut editor, _, _, island) = editor_with_two_groups_and_a_landmass();
+    editor.select(vec![island]);
+    let mut harness = harness(editor);
+    let disabled = |harness: &Harness<'_, Fixture>, label: &str| {
+        harness
+            .get_by_label_contains(label)
+            .accesskit_node()
+            .is_disabled()
+    };
+    assert!(!disabled(&harness, "Opacity"));
+    assert!(!disabled(&harness, "Hide"));
+
+    let steps = harness.state().editor.history_steps().1;
+    drag_opacity(&mut harness);
+    let state = harness.state_mut();
+    assert!(object_data(&state.editor, island).opacity < 1.0);
+    assert_eq!(state.editor.undo_label(), Some("Change Opacity"));
+    assert_eq!(state.editor.history_steps().1, steps + 1);
+    state.editor.undo();
+    assert_eq!(object_data(&state.editor, island).opacity, 1.0);
+    harness.run();
+
+    harness.get_by_label("Hide").click();
+    harness.run();
+    let editor = &harness.state().editor;
+    assert!(!object_data(editor, island).visible);
+    assert_eq!(editor.undo_label(), Some("Hide"));
+    // The Object's row agrees: the slashed eye and an italic name.
+    assert!(RowState::of(editor.map(), island).italic());
+    harness.get_by_label("Hidden");
+    harness
+        .get_all_by_label("Show")
+        .next()
+        .expect("the settings row")
+        .click();
+    harness.run();
+    assert!(object_data(&harness.state().editor, island).visible);
+    assert!(harness.query_by_label("Hidden").is_none());
+
+    harness.get_by_label("Hide").click();
+    harness.run();
+    harness.state_mut().editor.undo();
+    harness.run();
+    assert!(object_data(&harness.state().editor, island).visible);
+}
+
+#[test]
+fn opacity_and_hide_on_a_group_and_an_object_together() {
+    let (mut editor, a, _, island) = editor_with_two_groups_and_a_landmass();
+    editor
+        .run(Command::SetVisible {
+            id: a,
+            visible: false,
+        })
+        .unwrap();
+    editor
+        .run(Command::SetOpacity {
+            id: island,
+            opacity: 0.5,
+        })
+        .unwrap();
+    editor.select(vec![a, island]);
+    let mut harness = harness(editor);
+    // Only the Group is hidden, and the opacities differ: both show Mixed.
+    harness.get_by_label("Hide (Mixed)");
+    harness.get_by_label_contains("Mixed");
+
+    // A click on mixed Hide hides both, as one Undo step.
+    harness.get_by_label("Hide (Mixed)").click();
+    harness.run();
+    let editor = &harness.state().editor;
+    assert!(!group_data(editor, a).visible && !object_data(editor, island).visible);
+    assert_eq!(editor.undo_label(), Some("Hide"));
+    harness
+        .get_all_by_label("Show")
+        .next()
+        .expect("the settings row")
+        .click();
+    harness.run();
+    let editor = &harness.state().editor;
+    assert!(group_data(editor, a).visible && object_data(editor, island).visible);
+
+    // One Opacity drag sets both to the same value, as one Undo step.
+    drag_opacity(&mut harness);
+    let state = harness.state_mut();
+    let (group, object) = (
+        group_data(&state.editor, a).opacity,
+        object_data(&state.editor, island).opacity,
+    );
+    assert!((group - object).abs() < f32::EPSILON, "{group} {object}");
+    assert_eq!(state.editor.undo_label(), Some("Change Opacity"));
+    state.editor.undo();
+    assert_eq!(group_data(&state.editor, a).opacity, 1.0);
+    assert_eq!(object_data(&state.editor, island).opacity, 0.5);
+}

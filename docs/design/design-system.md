@@ -170,7 +170,7 @@ its name, then the Layer actions.
 - **Layer actions.** Under the name row, across the content width: Opacity (96 pt), then Hide,
   Lock, Pin and Show Bounds sharing the rest of the row, 4 pt apart, with no divider. They are the
   Layers panel's settings-row controls and behave the same: Lock disables Pin, and Opacity and
-  Hide are for Groups, so they are disabled when the selection is an Object. The Layers panel's
+  Hide apply to every selected Layer, Group or Object (#1003). The Layers panel's
   settings row is the same row: no divider before Show Bounds there either.
 - **No Layer yet.** When the tool is picked and nothing has been painted, so there is no
   Layer, the name row shows the info icon (16 pt, `text_tertiary`) and "Click the Canvas to create

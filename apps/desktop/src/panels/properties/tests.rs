@@ -4699,7 +4699,7 @@ fn a_nested_landmass_names_only_its_parent_group_after_an_ellipsis() {
 }
 
 #[test]
-fn the_land_brush_layer_actions_lock_pin_and_show_bounds_like_the_layers_panel() {
+fn the_land_brush_layer_actions_act_on_its_landmass_like_the_layers_panel() {
     let (mut fixture, _, island) = fixture();
     fixture.editor.select(vec![island]);
     fixture.editor.active_tool = ToolId::LandBrush;
@@ -4710,9 +4710,9 @@ fn the_land_brush_layer_actions_lock_pin_and_show_bounds_like_the_layers_panel()
             .accesskit_node()
             .is_disabled()
     };
-    // Opacity and Hide are for Groups.
-    assert!(disabled(&harness, "Opacity"));
-    assert!(disabled(&harness, "Hide"));
+    // Opacity and Hide work on the Landmass too (#1003).
+    assert!(!disabled(&harness, "Opacity"));
+    assert!(!disabled(&harness, "Hide"));
     let object = |harness: &Harness<'_, (Fixture, egui::Rect)>| match harness
         .state()
         .0
@@ -4749,6 +4749,31 @@ fn the_land_brush_layer_actions_lock_pin_and_show_bounds_like_the_layers_panel()
         .click();
     harness.run();
     assert!(harness.state().0.show_bounds);
+
+    harness.get_by_label("Hide").click();
+    harness.run();
+    let hidden = |harness: &Harness<'_, (Fixture, egui::Rect)>| matches!(harness.state().0.editor.map().node(island), Some(Node::Object(o)) if !o.visible);
+    assert!(hidden(&harness));
+    harness.state_mut().0.editor.undo();
+    harness.run();
+    assert!(!hidden(&harness));
+
+    let steps = harness.state().0.editor.history_steps().1;
+    let from = harness.get_by_label("Opacity").rect().center();
+    harness.drag_at(from);
+    harness.run();
+    for step in 1..=4 {
+        harness.hover_at(from - egui::vec2(step as f32 * 8.0, 0.0));
+        harness.run();
+    }
+    harness.drop_at(from - egui::vec2(32.0, 0.0));
+    harness.run();
+    let opacity = match harness.state().0.editor.map().node(island) {
+        Some(Node::Object(object)) => object.opacity,
+        _ => panic!("the Landmass"),
+    };
+    assert!(opacity < 1.0, "{opacity}");
+    assert_eq!(harness.state().0.editor.history_steps().1, steps + 1);
 }
 
 #[test]

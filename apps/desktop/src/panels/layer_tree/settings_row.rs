@@ -1,6 +1,6 @@
 //! The settings row above the list: Opacity, Hide, Lock, Pin and Show Bounds of what is
-//! selected (or of the active Group when nothing is). Opacity and Hide are for Groups; Lock and
-//! Pin also take Objects. A row that holds a mix shows "Mixed" or the on state of all of them.
+//! selected (or of the active Group when nothing is), Group or Object. A row that holds a mix
+//! shows "Mixed" or the on state of all of them.
 //! The same row is [`layer_actions`], which the Land Brush's Selected Layer section shares.
 
 use starscript_core::{Command, Id, Node};
@@ -58,9 +58,8 @@ const OPACITY_WIDTH: f32 = 96.0;
 
 /// The Layer actions of `ids`: Opacity, Hide, Lock, Pin and Show Bounds, 4 pt apart with no
 /// divider (docs/design/design-system.md, Selected Layer). The Layers panel's settings row and
-/// the Land Brush's Selected Layer section both draw it, so they act the same: Opacity and Hide
-/// are for Groups and disabled for Objects, a lock from a Group above is left out, and a lock
-/// disables Pin. Each change is one Undo step; a drag on Opacity goes through `live`. With
+/// the Land Brush's Selected Layer section both draw it, so they act the same: every action
+/// takes Groups and Objects, a lock from a Group above is left out, and a lock disables Pin. Each change is one Undo step; a drag on Opacity goes through `live`. With
 /// `stretch` the four buttons share the row's width after Opacity; else they keep their size
 /// and `trailing` follows them.
 pub(crate) fn layer_actions(
@@ -73,27 +72,17 @@ pub(crate) fn layer_actions(
     trailing: impl FnOnce(&mut egui::Ui),
 ) {
     let map = editor.map();
-    let groups: Vec<Id> = ids
-        .iter()
-        .copied()
-        .filter(|&id| map.node(id).is_some_and(Node::is_group))
-        .collect();
+    let layers: Vec<Id> = ids.iter().copied().filter(|&id| map.contains(id)).collect();
     // A lock from a Group above cannot be changed on the node; it is left out.
     let writable: Vec<Id> = ids
         .iter()
         .copied()
         .filter(|&id| map.locked_ancestor(id).is_none())
         .collect();
-    let opacities: Vec<f32> = groups
-        .iter()
-        .filter_map(|&id| match map.node(id) {
-            Some(Node::Group(group)) => Some(group.opacity),
-            _ => None,
-        })
-        .collect();
+    let opacities: Vec<f32> = layers.iter().filter_map(|&id| opacity(map, id)).collect();
     let hidden = ToggleState::of(
-        groups.iter().filter(|&&id| !visible(map, id)).count(),
-        groups.len(),
+        layers.iter().filter(|&&id| !visible(map, id)).count(),
+        layers.len(),
     );
     let locked = ToggleState::of(
         writable.iter().filter(|&&id| node_locked(map, id)).count(),
@@ -119,7 +108,7 @@ pub(crate) fn layer_actions(
         } else {
             prop_widgets::ICON_BUTTON.x
         };
-        ui.add_enabled_ui(!groups.is_empty(), |ui| {
+        ui.add_enabled_ui(!layers.is_empty(), |ui| {
             ui.allocate_ui(egui::vec2(OPACITY_WIDTH, metrics::FIELD[0]), |ui| {
                 opacity_edit = prop_widgets::scrub_field(
                     ui,
@@ -175,13 +164,17 @@ pub(crate) fn layer_actions(
     // Opacity is a drag: live updates, one Undo step.
     let opacity = (percent / 100.0).clamp(0.0, 1.0) as f32;
     live.apply_all(editor, opacity_edit, "Change Opacity", || {
-        groups
+        layers
             .iter()
             .map(|&id| Command::SetOpacity { id, opacity })
             .collect()
     });
+    // Unlike the menus' Hide, which takes Groups only, the row hides Objects too.
     if hide_clicked {
-        apply_toggle(editor, ids, Toggle::Hide);
+        let show = hidden == ToggleState::On;
+        run_all(editor, Toggle::Hide.verb(show), &layers, |id| {
+            Command::SetVisible { id, visible: show }
+        });
     }
     if lock_clicked {
         apply_toggle(editor, ids, Toggle::Lock);
@@ -314,9 +307,22 @@ fn state_button(
     prop_widgets::icon_tristate_wide(ui, icon, name, state, width)
 }
 
-/// Whether the Group itself is shown (its own eye, not one above it).
+/// Whether the Group or Object itself is shown (its own eye, not one above it).
 fn visible(map: &starscript_core::Map, id: Id) -> bool {
-    matches!(map.node(id), Some(Node::Group(group)) if group.visible)
+    match map.node(id) {
+        Some(Node::Group(group)) => group.visible,
+        Some(Node::Object(object)) => object.visible,
+        None => false,
+    }
+}
+
+/// A Group's or Object's own opacity (not multiplied by the Groups above).
+fn opacity(map: &starscript_core::Map, id: Id) -> Option<f32> {
+    match map.node(id) {
+        Some(Node::Group(group)) => Some(group.opacity),
+        Some(Node::Object(object)) => Some(object.opacity),
+        None => None,
+    }
 }
 
 fn node_locked(map: &starscript_core::Map, id: Id) -> bool {
@@ -338,6 +344,7 @@ pub(super) fn show_only_targets(map: &starscript_core::Map, id: Id) -> Vec<Id> {
     map.children(map.parent(id))
         .iter()
         .copied()
+        .filter(|&other| map.node(other).is_some_and(Node::is_group))
         .filter(|&other| other != id && visible(map, other) && !map.is_locked(other))
         .collect()
 }
