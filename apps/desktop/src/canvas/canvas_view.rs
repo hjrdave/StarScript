@@ -348,7 +348,7 @@ impl CanvasView {
             zoom::apply(view, requested, ppp, canvas, bounds);
         }
 
-        tools::canvas_input(editor, view, &mut self.tools, &response, ppp);
+        tools::canvas_input(editor, view, &mut self.tools, &response, ppp, show_bounds);
         Self::context_menu(&mut self.menu_point, &response, editor, view, rect, ppp);
         if !Self::river_wheel(&mut self.tools, ui, &response, editor)
             && let Some(pointer) = response.hover_pos()

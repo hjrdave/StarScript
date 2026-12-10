@@ -364,8 +364,12 @@ pub fn canvas_input(
     state: &mut ToolState,
     response: &egui::Response,
     pixels_per_point: f64,
+    show_bounds: bool,
 ) {
-    let frame = CanvasFrame::from_response(response, pixels_per_point);
+    let frame = CanvasFrame {
+        show_bounds,
+        ..CanvasFrame::from_response(response, pixels_per_point)
+    };
     if let Some(icon) = frame_input(editor, view, state, &frame) {
         response.ctx.set_cursor_icon(icon);
     }
