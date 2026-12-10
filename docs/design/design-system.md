@@ -248,8 +248,8 @@ like the Land Brush's Fill and Shore.
 ## Components
 
 Each component lists when to use it, its states and the function that draws it. Build a new
-control from these; if none fits, settle the new one in an issue and add it here. Pictures of
-each component's states are being added to `design-system/` (issue 998).
+control from these; if none fits, settle the new one in an issue and add it here. Each has a
+picture of its states, captured from the app in the dark theme at 2x (issue 998).
 
 States every control has: **hover** (`hover_fill`, `hover_stroke` or `text_primary`),
 **selected/on** (the accent), **disabled** (`text_tertiary` ink, `bg_field` or no fill, and
@@ -304,6 +304,9 @@ Every search control looks like the Layers search (owner's reference), and is dr
 
 `prop_widgets::scrub_field`: a number box whose label is the scrub handle.
 
+![Numeric field: plain, hover, typing, Mixed, inherited, overridden](design-system/numeric-field.png)
+
+- Hovering the label shows the scrub cursor; the box itself doesn't change.
 - Drag the label to change the value (Shift ×10, Option/Alt ×0.1). Click the value to type one;
   arithmetic works; Enter commits, Escape cancels.
 - Values are in `MONO`, the unit at the box's right edge. With a `Handle` the handle sits
@@ -317,9 +320,13 @@ Every search control looks like the Layers search (owner's reference), and is dr
 
 `prop_widgets::slider`: a track and a small number box, for settings with a useful range.
 
+![Slider: plain and dragging](design-system/slider.png)
+
 - Dragging is one gesture; clicking the track is one step. Arrow keys nudge (Shift ×10,
   Option/Alt ×0.1); a double-click resets to the default.
 - `ScrubSpec::logarithmic` for sizes, where small values need more of the track.
+- `slider` can show Mixed, but no slider in the app is shared by several selected Objects yet,
+  so the picture has no Mixed state.
 - The label is painted at the row's left edge, at the Panel's inset.
 
 ### Color swatch and picker
@@ -329,6 +336,8 @@ Every search control looks like the Layers search (owner's reference), and is dr
 the picker; a drag in the picker is one gesture. With `optional`, the popover also offers
 "None".
 
+![Color swatches and the picker popover](design-system/color-swatch.png)
+
 ### Segmented control and segmented tabs
 
 - `prop_widgets::segmented`: two to four short text choices in a field-height track ("Land /
@@ -336,11 +345,15 @@ the picker; a drag in the picker is one gesture. With `optional`, the popover al
 - `prop_widgets::segmented_tabs`: a Panel's pages, with an icon on each tab. The track spans the
   content width; the selected tab is a raised thumb that slides (see [Tabs](#tabs)).
 
+![Segmented control and segmented tabs](design-system/segmented.png)
+
 ### Mode chip
 
 `shell::mode_chip`: a small rounded label at the right of a Panel header naming the tool's
 mode. `CAPTION`, `RADIUS_CHIP`, `gold_subtle` fill with `gold_text`, or `danger` for an erase
 mode. Named "Mode: <mode>" for assistive tools (issue 976).
+
+![Mode chip: a mode and an erase mode](design-system/mode-chip.png)
 
 ### Preset rows
 
@@ -352,12 +365,16 @@ uses.
 - Thumbnails (`shore_presets::thumbnail_button`, `thumbnail_grid`): the image with its name
   under it, ringed in `gold` when chosen.
 
+![Preset row: chosen, and customized with the pencil](design-system/preset-row.png)
+
 ### Customize dropdown
 
 `prop_widgets::customize_row`: a chevron, the sliders icon and "Customize <name>", which shows
 or hides the advanced fields under it. Closed until opened, then remembered for the session. The
 reset icon at its right end puts every value back to the preset (see
 [Customize dropdowns](#customize-dropdowns)).
+
+![Customize dropdown: closed, open, and with reset](design-system/customize-dropdown.png)
 
 ### Dropdowns and menus
 
@@ -369,6 +386,8 @@ reset icon at its right end puts every value back to the preset (see
 - A right-click menu (the Layers rows) lists actions with the same names and verbs as the menu
   bar.
 
+![A dropdown, and the Layers row's right-click menu](design-system/dropdown-menu.png)
+
 ### Tooltips
 
 - Every icon-only button has one: its name, and its shortcut where it has one ("Land Brush
@@ -378,12 +397,16 @@ reset icon at its right end puts every value back to the preset (see
 - A label or name that truncates shows in full as a tooltip; the Selected Layer's name row
   shows the full path.
 
+![Tooltips: with a shortcut, on an icon button, and on a disabled control](design-system/tooltip.png)
+
 ### Toast
 
 `chrome/toast.rs`: a notice floating at the top of the Canvas, 420 pt wide. A notice stays
 5 seconds, an error 10, and the time stops while the pointer is over it. It may carry one
 action. Use a toast for something that happened and needs no answer (see
 [Toasts or dialogs](#toasts-or-dialogs)).
+
+![Toasts: a notice, an error, and one with an action](design-system/toast.png)
 
 ### Dialog
 
@@ -392,11 +415,15 @@ action. Use a toast for something that happened and needs no answer (see
 title is in the title style; the button row has the primary action on the right in the accent.
 Escape or a click on the scrim cancels.
 
+![The unsaved changes dialog](design-system/dialog.png)
+
 ### Asset card and thumbnail
 
 - `asset_browser::asset_card`: the chosen Asset in a Panel. A 40 pt thumbnail on `thumb_bg`,
   the name and a subtitle, and trailing controls, in a `bg_raised` card with `RADIUS_BUTTON`.
 - Asset thumbnails in a grid sit on `thumb_bg` (`thumb_bg_light_art` for light art).
+
+![An Asset card and Asset thumbnails](design-system/asset-card.png)
 
 ### Layer row
 
@@ -405,11 +432,15 @@ kind icon, the name, then trailing indicators. Selected rows get the accent fill
 a slashed eye; a lock from a Group above shows a dashed padlock and can't be changed on the row.
 Groups indent 14 pt a level.
 
+![Layer rows: plain; hover; hidden, selected, locked, and locked from a Group above](design-system/layer-row.png)
+
 ### Layer actions
 
 `layer_tree::layer_actions`: Opacity, Hide, Lock, Pin and Show Bounds of the selected Layers,
 shared by the Layers panel's settings row and the Land Brush's Selected Layer section, so both
 act the same (issue 995).
+
+![Layer actions in the Layers panel and in the Selected Layer section](design-system/layer-actions.png)
 
 ## Patterns
 
