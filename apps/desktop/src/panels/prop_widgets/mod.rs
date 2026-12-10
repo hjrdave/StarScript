@@ -672,28 +672,6 @@ pub fn panel_section<R>(
     inner
 }
 
-/// How a group that several panels share is headed.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Heading {
-    /// A heading with a rule under it ([`divider_section`]), as the Map panel still has.
-    Ruled,
-    /// A plain label ([`plain_section`]), as inside a Landmass's or Lake's Fill / Shore tabs.
-    Plain,
-}
-
-/// `body` under `title`, headed as `heading` says.
-pub fn headed_section(
-    ui: &mut egui::Ui,
-    heading: Heading,
-    title: &str,
-    body: impl FnOnce(&mut egui::Ui),
-) {
-    match heading {
-        Heading::Ruled => divider_section(ui, title, |_| {}, body),
-        Heading::Plain => plain_section(ui, title, body),
-    }
-}
-
 /// Whether the section remembered under `id` shows its fields: closed until the user opens
 /// it, then as they left it for the rest of the session (egui temp data).
 pub fn disclosure_open(ui: &egui::Ui, id: egui::Id) -> bool {

@@ -219,6 +219,9 @@ like the Land Brush's Fill and Shore.
 - A heading under a tab doesn't repeat the tab's name: the tab already says what the page is
   about. On the Shore tab the group is "Style", not "Shore style". On the Map panel's Shores tab
   the groups are "Landmass" and "Lake", not "Landmass shore" and "Lake shore".
+- A preset row under a heading has no caption: the heading names it. The thumbnails sit straight
+  under the heading, then the Customize row, each 8 pt apart (issue 1004). Captions inside an
+  open Customize dropdown, such as the Background's field groups, stay.
 
 #### Customize dropdowns
 
@@ -226,6 +229,8 @@ like the Land Brush's Fill and Shore.
 - Advanced and customizable properties are always hidden in a "Customize <name>" dropdown
   (`prop_widgets::customize_row`) under that choice, closed until it is opened. Preset rows
   follow `presets.md`.
+- The row always names a preset. A look that matches none (a template's own Lake shore) is named
+  for the first preset offered, e.g. "Customize Classic", never "Customize shore" (issue 1004).
 - The Customize row's chevron lines up with the thumbnails and heading above it, at the 12 pt
   inset.
 

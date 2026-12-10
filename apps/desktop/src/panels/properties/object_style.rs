@@ -137,9 +137,7 @@ impl PropertiesPanel {
         let land = target.land(editor);
         let current = fill_thumbnails::finish_of(&style);
         let modified = fill_thumbnails::fill_modified(&style);
-        // A Landmass's Fill tab heads the row "Finish"; the Map panel's has only "Landmass".
-        let captioned = !matches!(target, FillTarget::Landmass(_));
-        match fill_thumbnails::finish_row(ui, current, land, modified, captioned) {
+        match fill_thumbnails::finish_row(ui, current, land, modified) {
             Some(finish) if finish != current => {
                 let next = fill_thumbnails::finish_sample(finish);
                 self.live
@@ -366,7 +364,6 @@ impl PropertiesPanel {
                     base_id: egui::Id::unique(("object roughness base", &ids)),
                     customize: object_roughness_customize(),
                     apply: &apply,
-                    heading: prop_widgets::Heading::Plain,
                 };
                 self.roughness_row(ui, editor, &row, ("roughness", &ids));
             }

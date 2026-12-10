@@ -14,7 +14,6 @@ use starscript_render::{
 };
 
 use super::shore_presets::{thumbnail_button, thumbnail_grid, thumbnail_size};
-use crate::theme;
 
 /// The finishes of a Landmass's fill, in the order of the row.
 pub(super) const FINISHES: [&str; 2] = ["Flat", "Aged"];
@@ -125,30 +124,15 @@ pub(super) fn fill_modified(style: &FillStyle) -> bool {
     *style != finish_sample(finish_of(style))
 }
 
-/// A caption over a row of thumbnails.
-fn caption(ui: &mut egui::Ui, text: &str) {
-    let palette = theme::palette(ui.ctx());
-    ui.label(
-        egui::RichText::new(text)
-            .size(theme::CAPTION)
-            .color(palette.text_secondary),
-    );
-}
-
-/// With `captioned` the "Finish" caption, then a thumbnail button for each of [`FINISHES`] on
-/// land of color `land`, with `current` ringed, and with the pencil when `modified`. A Fill
-/// tab's "Finish" heading already names the row, so it has no caption. Returns the finish
-/// clicked.
+/// A thumbnail button for each of [`FINISHES`] on land of color `land`, with `current`
+/// ringed, and with the pencil when `modified`. The heading above names the row, so it has no
+/// caption (issue 1004). Returns the finish clicked.
 pub(super) fn finish_row(
     ui: &mut egui::Ui,
     current: usize,
     land: Color,
     modified: bool,
-    captioned: bool,
 ) -> Option<usize> {
-    if captioned {
-        caption(ui, "Finish");
-    }
     let size = thumbnail_size(ui, FILL_THUMBNAIL_PIXELS);
     let mut picked = None;
     thumbnail_grid(ui, |ui| {

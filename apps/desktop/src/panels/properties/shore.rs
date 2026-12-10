@@ -15,7 +15,7 @@ use super::object_style::Frame;
 use super::shore_presets::{self, PresetClick};
 use super::{Defaults, Inherit, PropertiesPanel};
 use crate::editor::Editor;
-use crate::prop_widgets::{self, Edit, Heading, ScrubSpec, SectionHeader};
+use crate::prop_widgets::{self, Edit, ScrubSpec, SectionHeader};
 use crate::theme;
 use starscript_render::ShoreSample;
 
@@ -544,7 +544,7 @@ impl PropertiesPanel {
         let mut body = |ui: &mut egui::Ui| {
             ui.push_id(("shore", &shored), |ui| {
                 let customize = object_shore_customize();
-                let title = (frame == Frame::Tab).then_some(("Style", Heading::Plain));
+                let title = (frame == Frame::Tab).then_some("Style");
                 self.shore_fields(ui, editor, shore_kind, glow, &group, (customize, title));
             });
         };
@@ -560,9 +560,9 @@ impl PropertiesPanel {
     /// (docs/design/presets.md). The pencil marks the preset the styles came from while any of
     /// them differs from it; the Customize row's reset puts every member back to it, and each
     /// group's reset only that group. On the Map panel (issues 927 and 940) and the Shore tab
-    /// of a Landmass or Lake the rows sit in a section under `title`, headed as its `Heading`
-    /// says; a multi-selection has a
-    /// "Preset" caption above them instead.
+    /// of a Landmass or Lake the rows sit under the plain heading `title`; a multi-selection
+    /// has a "Preset" caption above them instead. The Customize row names the preset, or with
+    /// none matched the first one offered for `kind` (issue 1004).
     /// The row remembered under `id` says whether the groups show, and clicking the preset
     /// already chosen opens or closes them too. `glow` says whether the styles draw an outer
     /// glow (see [`groups`]).
@@ -573,7 +573,7 @@ impl PropertiesPanel {
         kind: ShoreKind,
         glow: bool,
         group: &Inherit<'_, ShoreStyle>,
-        (id, title): (egui::Id, Option<(&str, Heading)>),
+        (id, title): (egui::Id, Option<&str>),
     ) {
         let bases: Vec<Option<&'static str>> =
             group.members.iter().map(|s| came_from(kind, s)).collect();
@@ -599,7 +599,8 @@ impl PropertiesPanel {
         let mut clicked = None;
         let mut body = |ui: &mut egui::Ui| {
             clicked = shore_presets::preset_row(ui, kind, &sample, &marked);
-            let row = prop_widgets::customize_row(ui, id, name.unwrap_or("shore"), modified);
+            let row =
+                prop_widgets::customize_row(ui, id, customize_name(kind, name, mixed), modified);
             if row.reset {
                 clicked = Some(PresetClick::Reset);
             }
@@ -611,7 +612,7 @@ impl PropertiesPanel {
             }
         };
         match title {
-            Some((title, heading)) => prop_widgets::headed_section(ui, heading, title, body),
+            Some(title) => prop_widgets::plain_section(ui, title, body),
             None => body(ui),
         }
         match clicked {
@@ -853,6 +854,15 @@ pub(super) fn object_shore_customize() -> egui::Id {
 /// The preset `style` came from, if it is one still offered for `kind`: the preset last
 /// picked, or for a style that never had one, the preset it looks like, as a new Map's Lake
 /// shore does.
+/// The preset the "Customize <preset>" row names: the one the styles came from, else, when
+/// they match none (a template's own Lake shore), the first offered for `kind`, so the row
+/// still names a preset (issue 1004). Members from different presets give "shore".
+fn customize_name(kind: ShoreKind, name: Option<&'static str>, mixed: bool) -> &'static str {
+    let first = || ShoreStyle::presets(kind).first().map(|(name, _)| *name);
+    name.or_else(|| (!mixed).then(first).flatten())
+        .unwrap_or("shore")
+}
+
 fn came_from(kind: ShoreKind, style: &ShoreStyle) -> Option<&'static str> {
     let mut offered = ShoreStyle::presets(kind).into_iter().map(|(name, _)| name);
     match style.last_preset(kind) {
