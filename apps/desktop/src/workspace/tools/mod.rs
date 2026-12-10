@@ -34,7 +34,7 @@ use self::select::SelectBox;
 
 pub use self::export_region::custom_region;
 pub use self::label::TextEditing;
-pub(crate) use self::select::{selection_knobs, selection_mode};
+pub(crate) use self::select::{selection_knobs, selection_mode, shown_knobs};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ToolId {
@@ -362,8 +362,12 @@ pub fn canvas_input(
     state: &mut ToolState,
     response: &egui::Response,
     pixels_per_point: f64,
+    show_bounds: bool,
 ) {
-    let frame = CanvasFrame::from_response(response, pixels_per_point);
+    let frame = CanvasFrame {
+        show_bounds,
+        ..CanvasFrame::from_response(response, pixels_per_point)
+    };
     if let Some(icon) = frame_input(editor, view, state, &frame) {
         response.ctx.set_cursor_icon(icon);
     }

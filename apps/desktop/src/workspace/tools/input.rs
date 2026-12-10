@@ -36,6 +36,8 @@ pub(crate) struct CanvasFrame {
     pub alt: bool,
     /// Enter went down this frame.
     pub enter: bool,
+    /// The Show Bounds toggle is on, so the selection's box and its handles are shown.
+    pub show_bounds: bool,
 }
 
 impl CanvasFrame {
@@ -69,6 +71,7 @@ impl CanvasFrame {
             shift,
             alt,
             enter,
+            show_bounds: false,
         }
     }
 
