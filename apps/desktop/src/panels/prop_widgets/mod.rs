@@ -860,8 +860,8 @@ pub fn preset_pencil(ui: &egui::Ui, image: egui::Rect) {
 }
 
 /// A group of icon buttons on one track, the height of a field (Align, Format): a `bg_field`
-/// track with a subtle border and 28 pt buttons with 16 pt icons. A selected button is raised
-/// with a strong border and a gold icon. `options` are the icon, the name (tooltip and
+/// track with a subtle border and 28 pt buttons with 16 pt icons. A selected button has the
+/// toggle button's on look (gold ring, tinted fill, gold icon) and a hovered one its hover look. `options` are the icon, the name (tooltip and
 /// accessible label) and whether it is selected; each reads as `role` (a radio button for one
 /// choice, a checkbox for independent toggles). Returns the index clicked, if any.
 pub fn icon_group(
@@ -897,20 +897,18 @@ pub fn icon_group(
             Sense::click(),
         );
         response.widget_info(|| egui::WidgetInfo::selected(role, ui.is_enabled(), on, name));
-        let tint = if on {
+        let hovered = response.hovered();
+        let (fill, ring, tint) = toggle_colors(palette, on, hovered, palette.gold);
+        // An off button is the track itself; only on and hover draw a button.
+        if on || hovered {
             ui.painter().rect(
                 rect,
                 theme::RADIUS_FIELD,
-                palette.bg_raised,
-                Stroke::new(1.0, palette.border_strong),
+                fill,
+                Stroke::new(1.0, ring),
                 StrokeKind::Inside,
             );
-            palette.gold
-        } else if response.hovered() {
-            palette.text_primary
-        } else {
-            palette.text_secondary
-        };
+        }
         icons::paint(ui, rect, icon, icons::GRID, tint);
         if response.on_hover_text(name).clicked() {
             clicked = Some(index);
@@ -959,6 +957,32 @@ pub fn mode_toggles(ui: &mut egui::Ui, options: &[(Icon, &str, bool)]) -> Option
     clicked
 }
 
+/// The fill, ring and icon color of a toggle button (`design-system.md`, Toggle buttons): on is
+/// `accent` with its 18% tint on the fill, hover is `hover_fill` with a strong ring, and off is
+/// a `bg_raised` square whose subtle ring barely shows. Every on/off button paints with these.
+pub(crate) fn toggle_colors(
+    palette: &theme::Palette,
+    on: bool,
+    hovered: bool,
+    accent: Color32,
+) -> (Color32, Color32, Color32) {
+    if on {
+        (accent.gamma_multiply(0.18), accent, accent)
+    } else if hovered {
+        (
+            palette.hover_fill,
+            palette.border_strong,
+            palette.text_primary,
+        )
+    } else {
+        (
+            palette.bg_raised,
+            palette.border_subtle,
+            palette.text_secondary,
+        )
+    }
+}
+
 /// One 40 x 32 mode button, gold (or `danger`) while `on`. Returns whether it was clicked.
 fn mode_button(
     ui: &mut egui::Ui,
@@ -972,21 +996,7 @@ fn mode_button(
     let (rect, response) = ui.allocate_exact_size(Vec2::new(40.0, 32.0), Sense::click());
     response.widget_info(|| egui::WidgetInfo::selected(kind, ui.is_enabled(), on, name));
     let accent = if danger { palette.danger } else { palette.gold };
-    let (fill, ring, glyph) = if on {
-        (accent.gamma_multiply(0.18), accent, accent)
-    } else if response.hovered() {
-        (
-            palette.hover_fill,
-            palette.border_strong,
-            palette.text_primary,
-        )
-    } else {
-        (
-            palette.bg_raised,
-            palette.border_subtle,
-            palette.text_secondary,
-        )
-    };
+    let (fill, ring, glyph) = toggle_colors(palette, on, response.hovered(), accent);
     ui.painter().rect(
         rect,
         theme::RADIUS_FIELD,
@@ -1160,7 +1170,8 @@ pub fn named_above<R>(
 /// The side of an icon toggle or icon action: 26 × 24.
 pub(crate) const ICON_BUTTON: Vec2 = Vec2::new(26.0, 24.0);
 
-/// An outlined icon button that stays pressed while `on` (Flip horizontal). Its accessible
+/// An icon button that stays pressed while `on` (Flip horizontal), in the toggle button's
+/// colors ([`toggle_colors`]). Its accessible
 /// name is `label` and it reads as checked or not. Returns whether it was clicked.
 pub fn icon_toggle(ui: &mut egui::Ui, icon: Icon, label: &str, on: bool) -> bool {
     outlined_icon(ui, icon, label, Some(on), label, false).clicked()
@@ -1277,20 +1288,8 @@ fn outlined_icon_sized(
             palette.border_subtle,
             palette.text_tertiary,
         )
-    } else if pressed {
-        (palette.gold_subtle, palette.gold, palette.gold_text)
-    } else if response.hovered() {
-        (
-            palette.hover_fill,
-            palette.border_strong,
-            palette.text_primary,
-        )
     } else {
-        (
-            palette.bg_raised,
-            palette.border_strong,
-            palette.text_secondary,
-        )
+        toggle_colors(palette, pressed, response.hovered(), palette.gold)
     };
     ui.painter().rect(
         rect,
@@ -1322,7 +1321,8 @@ fn outlined_icon_sized(
     response.on_hover_text(hint)
 }
 
-/// A rounded chip that is on or off ("Randomise: Flip · Variant"). Flips `on` and returns
+/// A rounded chip that is on or off ("Randomise: Flip · Variant"). It keeps its pill shape, for
+/// a text label, with the toggle button's colors ([`toggle_colors`]). Flips `on` and returns
 /// whether it was clicked.
 pub fn chip_toggle(ui: &mut egui::Ui, label: &str, on: &mut bool) -> bool {
     let palette = theme::palette(ui.ctx());
@@ -1342,20 +1342,8 @@ pub fn chip_toggle(ui: &mut egui::Ui, label: &str, on: &mut bool) -> bool {
             palette.border_subtle,
             palette.text_tertiary,
         )
-    } else if *on {
-        (palette.gold_subtle, palette.gold, palette.gold_text)
-    } else if response.hovered() {
-        (
-            palette.hover_fill,
-            palette.border_strong,
-            palette.text_primary,
-        )
     } else {
-        (
-            Color32::TRANSPARENT,
-            palette.border_strong,
-            palette.text_secondary,
-        )
+        toggle_colors(palette, *on, response.hovered(), palette.gold)
     };
     ui.painter().rect(
         rect,
@@ -1747,5 +1735,138 @@ mod tests {
         assert_eq!(harness.state().0, 1);
         assert_eq!(toggled(&harness, "Shores"), Some(Toggled::True));
         assert_eq!(toggled(&harness, "Fills"), Some(Toggled::False));
+    }
+
+    /// The fill, ring and icon color painted for the button named `label`: the rounded rect
+    /// that covers it and the icon (a textured mesh) at its center.
+    fn painted_toggle(
+        harness: &egui_kittest::Harness<'_>,
+        label: &str,
+    ) -> (Color32, Color32, Color32) {
+        use egui::accesskit::Role;
+        use egui::epaint::Shape;
+        use egui_kittest::kittest::{NodeT as _, Queryable};
+
+        // The tooltip has the same name once it's hovered; the button is the one with a role.
+        let rect = harness
+            .get_all_by_label(label)
+            .find(|node| {
+                matches!(
+                    node.accesskit_node().role(),
+                    Role::RadioButton | Role::CheckBox | Role::Button
+                )
+            })
+            .expect("the button")
+            .rect();
+        let shapes = &harness.output().shapes;
+        let (fill, ring) = shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                Shape::Rect(shape) if shape.rect.contains_rect(rect.shrink(0.5)) => {
+                    Some((shape.rect.area(), shape.fill, shape.stroke.color))
+                }
+                _ => None,
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, fill, ring)| (fill, ring))
+            .unwrap_or((Color32::TRANSPARENT, Color32::TRANSPARENT));
+        let icon = shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                Shape::Mesh(mesh)
+                    if mesh.texture_id != egui::TextureId::default()
+                        && !mesh.vertices.is_empty()
+                        && rect.contains(mesh.calc_bounds().center()) =>
+                {
+                    Some(mesh.vertices[0].color)
+                }
+                _ => None,
+            })
+            .expect("the button's icon");
+        (fill, ring, icon)
+    }
+
+    /// Paints `ui` with "Off" and "On" buttons, hovers "Off", and checks each against the
+    /// toggle button colors: off as a subtle square, on in gold, hover with a strong ring.
+    fn assert_toggle_states(off_draws_a_button: bool, ui: impl FnMut(&mut egui::Ui) + 'static) {
+        use egui_kittest::Harness;
+        use egui_kittest::kittest::Queryable;
+
+        let mut harness = Harness::new_ui(ui);
+        harness.run();
+        let palette = *theme::palette(&harness.ctx);
+        let gold = palette.gold;
+        assert_eq!(
+            painted_toggle(&harness, "On"),
+            (gold.gamma_multiply(0.18), gold, gold),
+            "on: gold ring, gold tint on the fill, gold icon"
+        );
+        let off = painted_toggle(&harness, "Off");
+        if off_draws_a_button {
+            assert_eq!(
+                off,
+                (
+                    palette.bg_raised,
+                    palette.border_subtle,
+                    palette.text_secondary
+                ),
+                "off: a raised square with a subtle ring"
+            );
+        } else {
+            assert_eq!(off.2, palette.text_secondary, "off: a secondary icon");
+        }
+        harness.get_by_label("Off").hover();
+        harness.run();
+        assert_eq!(
+            painted_toggle(&harness, "Off"),
+            (
+                palette.hover_fill,
+                palette.border_strong,
+                palette.text_primary
+            ),
+            "hover: hover fill, strong ring, primary icon"
+        );
+    }
+
+    #[test]
+    fn mode_buttons_are_off_on_and_hovered_in_the_toggle_colors() {
+        assert_toggle_states(true, |ui| {
+            let options = [(Icon::LandBrush, "On", false), (Icon::Lasso, "Off", false)];
+            mode_buttons(ui, &options, 0);
+        });
+    }
+
+    #[test]
+    fn icon_toggles_are_off_on_and_hovered_like_the_mode_buttons() {
+        assert_toggle_states(true, |ui| {
+            ui.horizontal(|ui| {
+                icon_toggle(ui, Icon::FlipHorizontal, "On", true);
+                icon_toggle(ui, Icon::FlipVertical, "Off", false);
+            });
+        });
+    }
+
+    #[test]
+    fn a_mixed_icon_tristate_has_the_on_colors() {
+        use egui_kittest::Harness;
+
+        let mut harness = Harness::new_ui(|ui| {
+            icon_tristate(ui, Icon::Lock, "Lock", ToggleState::Mixed);
+        });
+        harness.run();
+        let gold = theme::palette(&harness.ctx).gold;
+        let (_, _, icon) = painted_toggle(&harness, "Lock (Mixed)");
+        assert_eq!(icon, gold);
+    }
+
+    #[test]
+    fn an_icon_group_selects_and_hovers_like_the_mode_buttons() {
+        assert_toggle_states(false, |ui| {
+            let options = [
+                (Icon::AlignLeft, "On", true),
+                (Icon::AlignCenter, "Off", false),
+            ];
+            icon_group(ui, &options, egui::Role::RadioButton);
+        });
     }
 }
