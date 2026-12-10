@@ -171,8 +171,6 @@ pub(super) struct RoughnessRow<'a> {
     pub(super) customize: egui::Id,
     /// The Command that sets the whole Roughness, for a picked or reset preset.
     pub(super) apply: &'a dyn Fn(Roughness) -> Command,
-    /// How the "Roughness" heading is drawn.
-    pub(super) heading: prop_widgets::Heading,
 }
 
 impl PropertiesPanel {
@@ -205,7 +203,7 @@ impl PropertiesPanel {
         let land = editor.map().defaults().land_fill;
         let mut picked = None;
         let mut reset = false;
-        prop_widgets::headed_section(ui, row.heading, "Roughness", |ui| {
+        prop_widgets::plain_section(ui, "Roughness", |ui| {
             match preset_row(ui, base, modified, &roughness, water, land) {
                 Some(index) if index == base && !modified => {
                     prop_widgets::toggle_disclosure(ui, row.customize);

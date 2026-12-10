@@ -3621,6 +3621,87 @@ fn customize_open(harness: &Harness<'static, Fixture>, label: &str) -> bool {
         == Some(egui::accesskit::Toggled::True)
 }
 
+/// The gaps, top to bottom, between the widgets named `labels` on the Map panel.
+fn gaps(harness: &Harness<'static, Fixture>, labels: &[&str]) -> Vec<f32> {
+    let rects: Vec<egui::Rect> = labels
+        .iter()
+        .map(|label| harness.get_by_label(label).rect())
+        .collect();
+    rects
+        .windows(2)
+        .map(|w| w[1].top() - w[0].bottom())
+        .collect()
+}
+
+/// Each group's heading, thumbnails and Customize row are 8 pt apart, and the groups 12 pt
+/// apart, with no caption between a heading and its thumbnails (issue 1004).
+#[test]
+fn the_map_panel_s_groups_are_evenly_spaced() {
+    let mut harness = new_map_harness();
+    click(&mut harness, "Fills");
+    let [background, fill] = customize_rows(&harness);
+    let fills = gaps(&harness, &["Background", "Parchment look"]);
+    assert_eq!(fills, [8.0]);
+    let fills = gaps(&harness, &[&background, "Landmass", "Flat", &fill]);
+    assert_eq!(fills, [12.0, 8.0, 8.0]);
+    // The Landmass fill row has no "Finish" caption: the heading names it.
+    assert!(harness.query_by_label("Finish").is_none());
+    click(&mut harness, "Shores");
+    let [roughness, landmass, lake] = customize_rows(&harness);
+    let shores = gaps(
+        &harness,
+        &[
+            "Roughness",
+            "Smooth",
+            &roughness,
+            "Landmass",
+            "Inked",
+            &landmass,
+            "Lake",
+            "Classic",
+            &lake,
+        ],
+    );
+    assert_eq!(shores, [8.0, 8.0, 12.0, 8.0, 8.0, 12.0, 8.0, 8.0]);
+}
+
+/// The labels of the `N` "Customize <preset>" rows shown, top to bottom.
+fn customize_rows<const N: usize>(harness: &Harness<'static, Fixture>) -> [String; N] {
+    let mut rows: Vec<(f32, String)> = harness
+        .get_all_by_label_contains("Customize ")
+        .filter_map(|node| Some((node.rect().top(), node.accesskit_node().label()?)))
+        .collect();
+    rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let labels: Vec<String> = rows.into_iter().map(|(_, label)| label).collect();
+    labels
+        .clone()
+        .try_into()
+        .unwrap_or_else(|_| panic!("{labels:?}"))
+}
+
+/// A Lake shore that matches no preset, as the Flat Color template gives, still has its
+/// Customize row name a preset, not "Customize shore" (issue 1004).
+#[test]
+fn the_lake_customize_row_names_a_preset() {
+    let templates = MapTemplate::load_all().0;
+    let template = templates.iter().find(|t| t.id() == "flat-color").unwrap();
+    let map = template.new_map(Canvas::new(100, 100, Scale::new(1.0, DistanceUnit::Miles)));
+    assert_eq!(
+        map.defaults()
+            .lake_shore
+            .preset_name(starscript_core::ShoreKind::Lake),
+        None
+    );
+    let mut harness = map_harness(Fixture {
+        editor: Editor::new(map),
+        panel: PropertiesPanel::default(),
+        show_bounds: false,
+    });
+    click(&mut harness, "Shores");
+    harness.get_by_role_and_label(egui::accesskit::Role::Button, "Customize Classic");
+    assert!(harness.query_by_label("Customize shore").is_none());
+}
+
 #[test]
 fn a_new_map_s_fills_tab_shows_the_thumbnails_and_hides_the_controls() {
     let harness = new_map_harness();

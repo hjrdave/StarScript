@@ -16,7 +16,7 @@ use super::{
     Inherit, PropertiesPanel, caption, group_caption, group_caption_with_reset, roughness_presets,
 };
 use crate::editor::Editor;
-use crate::prop_widgets::{self, Edit, Handle, Heading, Provenance, ScrubSpec};
+use crate::prop_widgets::{self, Edit, Handle, Provenance, ScrubSpec};
 
 impl PropertiesPanel {
     /// Width, height and the anchor they grow or shrink from, of the board `id` whose box is
@@ -213,34 +213,28 @@ impl PropertiesPanel {
         let customize = egui::Id::unique(("map panel customize background", board));
         let mut picked = None;
         let mut reset = false;
-        prop_widgets::divider_section(
-            ui,
-            "Background",
-            |_| {},
-            |ui| {
-                group_caption(ui, "Template");
-                let size = thumbnail_size(ui, BACKGROUND_THUMBNAIL_PIXELS);
-                thumbnail_grid(ui, |ui| {
-                    for (index, (name, look)) in looks.iter().enumerate() {
-                        let on = base == Some(index);
-                        let clicked = template_look(ui, name, look, size, on, on && modified);
-                        if clicked {
-                            if on && !modified {
-                                prop_widgets::toggle_disclosure(ui, customize);
-                            } else {
-                                picked = Some(index);
-                            }
+        prop_widgets::plain_section(ui, "Background", |ui| {
+            let size = thumbnail_size(ui, BACKGROUND_THUMBNAIL_PIXELS);
+            thumbnail_grid(ui, |ui| {
+                for (index, (name, look)) in looks.iter().enumerate() {
+                    let on = base == Some(index);
+                    let clicked = template_look(ui, name, look, size, on, on && modified);
+                    if clicked {
+                        if on && !modified {
+                            prop_widgets::toggle_disclosure(ui, customize);
+                        } else {
+                            picked = Some(index);
                         }
                     }
-                });
-                let row = prop_widgets::customize_row(ui, customize, base_name, modified);
-                reset = row.reset;
-                if row.open {
-                    let preset = base.map(|i| (base_name, &looks[i].1));
-                    self.background_fields(ui, editor, canvas, preset, &set);
                 }
-            },
-        );
+            });
+            let row = prop_widgets::customize_row(ui, customize, base_name, modified);
+            reset = row.reset;
+            if row.open {
+                let preset = base.map(|i| (base_name, &looks[i].1));
+                self.background_fields(ui, editor, canvas, preset, &set);
+            }
+        });
         if let Some(index) = picked.or(base.filter(|_| reset)) {
             let (name, look) = looks[index].clone();
             ui.ctx().data_mut(|d| d.insert_temp(base_id, name));
@@ -348,7 +342,12 @@ impl PropertiesPanel {
         });
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
-            .show(ui, |ui| self.map_fields(ui, editor));
+            .show(ui, |ui| {
+                // One section, the tabs and their page, as the Land Brush's (issue 1004): it pads
+                // itself and puts its rows 8 pt apart.
+                ui.spacing_mut().item_spacing.y = 0.0;
+                prop_widgets::panel_section(ui, false, |ui| self.map_fields(ui, editor));
+            });
     }
 
     /// Two tabs: Fills (the Background and the Landmass fill), and Shores (the Roughness and the
@@ -360,13 +359,12 @@ impl PropertiesPanel {
         let tab_id = egui::Id::unique("map panel tab");
         let mut tab = ui.ctx().data(|d| d.get_temp::<usize>(tab_id)).unwrap_or(0);
         let tabs = [(Icon::PaintBucket, "Fills"), (Icon::Waves, "Shores")];
-        if prop_widgets::segmented_tabs(ui, &tabs, &mut tab, true) {
+        if prop_widgets::segmented_tabs(ui, &tabs, &mut tab, false) {
             ui.ctx().data_mut(|d| d.insert_temp(tab_id, tab));
         }
         match tab {
             0 => {
                 self.background_section(ui, editor, primary, &canvas);
-                ui.add_space(crate::theme::SPACING[3]);
                 self.default_fill(ui, editor);
             }
             _ => self.shores_tab(ui, editor),
@@ -391,7 +389,6 @@ impl PropertiesPanel {
             base_id: egui::Id::unique("map panel roughness base"),
             customize: egui::Id::unique("map panel customize roughness"),
             apply: &apply,
-            heading: Heading::Ruled,
         };
         self.roughness_row(ui, editor, &row, "default roughness");
     }
@@ -402,18 +399,13 @@ impl PropertiesPanel {
     /// reset (docs/design/presets.md).
     fn default_fill(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
         let style = editor.map().defaults().fill_style.clone();
-        prop_widgets::divider_section(
-            ui,
-            "Landmass",
-            |_| {},
-            |ui| {
-                ui.push_id("default fill style", |ui| {
-                    let customize = egui::Id::unique("map panel customize fill");
-                    let target = FillTarget::MapDefault;
-                    self.fill_style(ui, editor, target, style, (customize, None));
-                });
-            },
-        );
+        prop_widgets::plain_section(ui, "Landmass", |ui| {
+            ui.push_id("default fill style", |ui| {
+                let customize = egui::Id::unique("map panel customize fill");
+                let target = FillTarget::MapDefault;
+                self.fill_style(ui, editor, target, style, (customize, None));
+            });
+        });
     }
 
     /// The Map's default Roughness, which applies to Landmasses and Lakes alike, then the
@@ -430,7 +422,6 @@ impl PropertiesPanel {
             ),
             (ShoreKind::Lake, "Lake", "Change Default Lake Shore Style"),
         ] {
-            ui.add_space(crate::theme::SPACING[3]);
             let current = [editor.map().defaults().shore_for(kind).clone()];
             let set = move |_, shore| Command::SetDefaultShore { kind, shore };
             let group = Inherit {
@@ -444,14 +435,7 @@ impl PropertiesPanel {
             let customize = egui::Id::unique(("map panel customize shore", title));
             // The Lake default is also the Rivers', but Lakes draw its glow.
             ui.push_id(title, |ui| {
-                self.shore_fields(
-                    ui,
-                    editor,
-                    kind,
-                    true,
-                    &group,
-                    (customize, Some((title, Heading::Ruled))),
-                );
+                self.shore_fields(ui, editor, kind, true, &group, (customize, Some(title)));
             });
         }
     }
