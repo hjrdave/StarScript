@@ -172,6 +172,10 @@ its name, then the Layer actions.
   Layers panel's settings-row controls and behave the same: Lock disables Pin, and Opacity and
   Hide are for Groups, so they are disabled when the selection is an Object. The Layers panel's
   settings row is the same row: no divider before Show Bounds there either.
+- **Show Bounds.** The bounding box is drawn only while Show Bounds is on. Selecting a Layer,
+  the active tool and the other toggles never draw it. Resize handles are drawn, and scaling
+  works, only while Show Bounds is on and Pin and Lock are both off. The rotate and arch knobs
+  hang off the box, so with Show Bounds off they are hidden too (issue 1002).
 - **No Layer yet.** When the tool is picked and nothing has been painted, so there is no
   Layer, the name row shows the info icon (16 pt, `text_tertiary`) and "Click the Canvas to create
   a Layer." in `CAPTION`, `text_tertiary`. The Layer actions stay in place, all disabled. The
