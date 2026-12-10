@@ -23,6 +23,12 @@ implementer can't grade its own work.
       visibility, lint policy, module layout, `CONTEXT.md` terms, no edits to `.github/`.
    4. **Scope.** Unrelated refactors, renames or dependency changes.
    5. **Tests.** Core changes have tests; the tests check behavior; nothing was weakened.
+   6. **Design standard.** For a diff that touches the UI (`apps/desktop/src`, `docs/design/`),
+      check it against `docs/design/design-system.md`: tokens and shared widgets from
+      `theme.rs` and `prop_widgets` rather than hand-picked colors, sizes or `add_space`, the
+      Panel spec, component states, copy and accessibility. A mismatch is a should-fix, so it
+      fails the review, unless the issue settles a new rule and the diff adds it to the
+      standard.
 4. For every finding, give the file and line and a concrete failure: this input or action gives
    this wrong result.
 
