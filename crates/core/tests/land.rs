@@ -1,8 +1,8 @@
 //! Landmasses and Lakes: draw order, picking, and transforms that undo exactly.
 
 use starscript_core::{
-    Affine, Canvas, Color, Command, DistanceUnit, History, Id, Map, MultiPolygon, Node, PickIndex,
-    Point, Polygon, Rect, Roughness, RoughnessCache, Scale,
+    Affine, Canvas, Color, Command, DistanceUnit, History, Id, Map, MultiPolygon, Node, ObjectKind,
+    PickIndex, Point, Polygon, Rect, Roughness, RoughnessCache, Scale,
 };
 
 fn square(min: [f64; 2], size: f64) -> Vec<Point> {
@@ -271,8 +271,8 @@ fn the_water_brush_creates_a_lake_then_merges_and_erases() {
         Some(water),
         water_stroke(river, [10.0, 10.0], false),
         new_id,
-    )
-    .expect("a stroke on bare ground makes a Lake");
+    );
+    let command = only(command);
     assert!(
         matches!(&command, Command::CreateLake { id, parent, .. } if *id == new_id && *parent == Some(water))
     );
@@ -287,8 +287,8 @@ fn the_water_brush_creates_a_lake_then_merges_and_erases() {
         Some(water),
         water_stroke(more, [18.0, 10.0], false),
         Id::new(),
-    )
-    .unwrap();
+    );
+    let command = only(command);
     assert!(matches!(&command, Command::AddRegion { id, .. } if *id == new_id));
     run(&mut map, command);
 
@@ -301,8 +301,8 @@ fn the_water_brush_creates_a_lake_then_merges_and_erases() {
         None,
         water_stroke(cut, [0.0, 0.0], true),
         Id::new(),
-    )
-    .unwrap();
+    );
+    let command = only(command);
     assert!(matches!(&command, Command::SubtractRegion { ids, .. } if ids == &vec![new_id]));
 
     // Erasing away from every Lake does nothing, and painting with no Group makes a top-level
@@ -316,7 +316,7 @@ fn the_water_brush_creates_a_lake_then_merges_and_erases() {
         water_stroke(far.clone(), [505.0, 505.0], true),
         Id::new(),
     );
-    assert_eq!(erased, None);
+    assert_eq!(erased, vec![]);
     let top = Id::new();
     let painted = water_command(
         &map,
@@ -326,11 +326,17 @@ fn the_water_brush_creates_a_lake_then_merges_and_erases() {
         water_stroke(far, [505.0, 505.0], false),
         top,
     );
-    assert!(matches!(&painted, Some(Command::CreateLake { id, parent: None, .. }) if *id == top));
+    assert!(matches!(&painted[..], [Command::CreateLake { id, parent: None, .. }] if *id == top));
+}
+
+/// The one Command a Water Brush stroke planned.
+fn only(mut commands: Vec<Command>) -> Command {
+    assert_eq!(commands.len(), 1, "one Command: {commands:?}");
+    commands.remove(0)
 }
 
 #[test]
-fn a_water_stroke_merges_into_the_selected_lake_only_where_it_overlaps_it() {
+fn a_water_stroke_adds_to_the_selected_lake_wherever_it_is() {
     use starscript_core::land::water_command;
 
     let mut map = empty_map();
@@ -347,9 +353,8 @@ fn a_water_stroke_merges_into_the_selected_lake_only_where_it_overlaps_it() {
             false,
         ),
         lake,
-    )
-    .unwrap();
-    run(&mut map, first);
+    );
+    run(&mut map, only(first));
 
     // Overlapping the selected Lake merges into it.
     let overlapping = water_command(
@@ -364,10 +369,9 @@ fn a_water_stroke_merges_into_the_selected_lake_only_where_it_overlaps_it() {
         ),
         Id::new(),
     );
-    assert!(matches!(&overlapping, Some(Command::AddRegion { id, .. }) if *id == lake));
+    assert!(matches!(&overlapping[..], [Command::AddRegion { id, .. }] if *id == lake));
 
-    // Away from it, the stroke makes another Lake.
-    let other = Id::new();
+    // Away from it, the stroke still adds to it, as the Land Brush does with its Landmass.
     let away = water_command(
         &map,
         &mut cache,
@@ -378,9 +382,30 @@ fn a_water_stroke_merges_into_the_selected_lake_only_where_it_overlaps_it() {
             [210.0, 10.0],
             false,
         ),
+        Id::new(),
+    );
+    assert!(matches!(&away[..], [Command::AddRegion { id, .. }] if *id == lake));
+    run(&mut map, only(away));
+    let Some(Node::Object(object)) = map.node(lake) else {
+        panic!("the Lake is still there");
+    };
+    assert_eq!(object.kind.geometry().map(|g| g.0.len()), Some(2));
+
+    // With nothing selected, a stroke away from every Lake makes a new one.
+    let other = Id::new();
+    let fresh = water_command(
+        &map,
+        &mut cache,
+        &[],
+        None,
+        water_stroke(
+            region(square([500.0, 0.0], 20.0), vec![]),
+            [510.0, 10.0],
+            false,
+        ),
         other,
     );
-    assert!(matches!(&away, Some(Command::CreateLake { id, .. }) if *id == other));
+    assert!(matches!(&fresh[..], [Command::CreateLake { id, .. }] if *id == other));
 
     // Erasing still cuts the selected Lake, as before.
     let erased = water_command(
@@ -391,7 +416,135 @@ fn a_water_stroke_merges_into_the_selected_lake_only_where_it_overlaps_it() {
         water_stroke(region(square([5.0, 5.0], 5.0), vec![]), [7.0, 7.0], true),
         Id::new(),
     );
-    assert!(matches!(&erased, Some(Command::SubtractRegion { ids, .. }) if ids == &vec![lake]));
+    assert!(matches!(&erased[..], [Command::SubtractRegion { ids, .. }] if ids == &vec![lake]));
+}
+
+/// A straight River from `from` to `to`, 4 wide, on `map`, and its id.
+fn add_river(map: &mut Map, from: [f64; 2], to: [f64; 2]) -> Id {
+    use starscript_core::{River, RiverPoint};
+    let id = Id::new();
+    let path = vec![RiverPoint::new(from, 4.0), RiverPoint::new(to, 4.0)];
+    run(
+        map,
+        Command::CreateRiver {
+            id,
+            parent: None,
+            index: None,
+            river: Box::new(River::new(path).with_meander(0.0)),
+        },
+    );
+    id
+}
+
+/// The path of River `id`, as positions.
+fn river_path(map: &Map, id: Id) -> Vec<[f64; 2]> {
+    match map.node(id) {
+        Some(Node::Object(object)) => match &object.kind {
+            ObjectKind::River(river) => river.path().iter().map(|p| p.position).collect(),
+            _ => panic!("not a River"),
+        },
+        _ => panic!("no River"),
+    }
+}
+
+#[test]
+fn erasing_water_cuts_a_river_in_two_and_lakes_with_it() {
+    use starscript_core::land::water_command;
+
+    let mut map = empty_map();
+    let mut cache = RoughnessCache::default();
+    let river = add_river(&mut map, [0.0, 50.0], [200.0, 50.0]);
+    let lake = Id::new();
+    run(
+        &mut map,
+        Command::CreateLake {
+            id: lake,
+            parent: None,
+            index: None,
+            geometry: region(square([90.0, 80.0], 20.0), vec![]),
+            fill: None,
+        },
+    );
+
+    // A stroke across the middle of the River and into the Lake, with nothing selected.
+    let cut = region(
+        vec![[90.0, 30.0], [110.0, 30.0], [110.0, 90.0], [90.0, 90.0]],
+        vec![],
+    );
+    let commands = water_command(
+        &map,
+        &mut cache,
+        &[],
+        None,
+        water_stroke(cut.clone(), [100.0, 50.0], true),
+        Id::new(),
+    );
+    assert!(
+        starscript_core::land::water_preview(&map, &mut cache, &commands).is_some(),
+        "the preview shows what goes"
+    );
+    let [
+        Command::SubtractRegion { ids, .. },
+        Command::SetRiver { id, .. },
+        Command::CreateRiver { id: piece, .. },
+    ] = &commands[..]
+    else {
+        panic!("cuts the Lake, then the River in two: {commands:?}");
+    };
+    assert_eq!(ids, &vec![lake]);
+    assert_eq!(*id, river);
+    let piece = *piece;
+    for command in commands {
+        run(&mut map, command);
+    }
+
+    // The River runs from its source to the stroke, and the new one from the stroke on, just
+    // above it.
+    let source = river_path(&map, river);
+    let mouth = river_path(&map, piece);
+    assert_eq!(source[0], [0.0, 50.0]);
+    assert!(
+        (source[source.len() - 1][0] - 90.0).abs() < 0.01,
+        "{source:?}"
+    );
+    assert!((mouth[0][0] - 110.0).abs() < 0.01, "{mouth:?}");
+    assert_eq!(mouth[mouth.len() - 1], [200.0, 50.0]);
+    let children = map.children(None);
+    let below = children.iter().position(|&c| c == river).unwrap();
+    assert_eq!(children.get(below + 1), Some(&piece));
+}
+
+#[test]
+fn erasing_a_whole_river_deletes_it_and_a_stroke_off_its_path_leaves_it() {
+    use starscript_core::land::water_command;
+
+    let mut map = empty_map();
+    let mut cache = RoughnessCache::default();
+    let river = add_river(&mut map, [0.0, 50.0], [40.0, 50.0]);
+
+    // A stroke that crosses neither the River's path nor any other water changes nothing.
+    let beside = region(square([100.0, 100.0], 10.0), vec![]);
+    let untouched = water_command(
+        &map,
+        &mut cache,
+        &[river],
+        None,
+        water_stroke(beside, [105.0, 105.0], true),
+        Id::new(),
+    );
+    assert_eq!(untouched, vec![]);
+
+    // One that covers it all deletes the selected River.
+    let all = region(square([-10.0, 0.0], 100.0), vec![]);
+    let commands = water_command(
+        &map,
+        &mut cache,
+        &[river],
+        None,
+        water_stroke(all, [20.0, 50.0], true),
+        Id::new(),
+    );
+    assert!(matches!(&commands[..], [Command::Delete { ids }] if ids == &vec![river]));
 }
 
 #[test]

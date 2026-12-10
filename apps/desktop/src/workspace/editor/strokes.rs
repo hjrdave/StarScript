@@ -20,6 +20,23 @@ impl Editor {
         })
     }
 
+    /// The Layer the Water Brush's layer row shows and its Fill and Shore tabs edit (#1005): in
+    /// Lake mode the last selected Lake, which strokes add to; in River mode the last selected
+    /// River; in Erase whichever Lake or River was selected last. `None` when there is none.
+    pub fn water_brush_target(&self) -> Option<Id> {
+        let mode = self.water_mode();
+        self.selection.iter().rev().copied().find(|&id| {
+            let Some(Node::Object(o)) = self.map.node(id) else {
+                return false;
+            };
+            match mode {
+                WaterMode::Lake => matches!(o.kind, ObjectKind::Lake(_)),
+                WaterMode::River => matches!(o.kind, ObjectKind::River(_)),
+                WaterMode::Erase => o.kind.is_water(),
+            }
+        })
+    }
+
     /// Finishes the land brush stroke whose gesture `id` opened: runs the one Command the brush
     /// rules choose ([`land::brush_command`]) and commits it as the gesture's Undo step. A new
     /// Landmass becomes the Selection, so the next stroke merges into it. A stroke that changes
@@ -35,31 +52,43 @@ impl Editor {
             stroke,
             new_id,
         );
-        self.commit_stroke(id, planned, new_id);
+        self.commit_stroke(id, planned.into_iter().collect(), new_id);
     }
 
-    /// Runs a brush stroke's planned Command as the gesture `id`'s Undo step, and selects the
+    /// Runs a brush stroke's planned Commands as the gesture `id`'s Undo step, and selects the
     /// Object it creates, if any, so the next stroke extends it. Nothing planned, or a refused
     /// Command, leaves no Undo step. Whether the stroke made one.
-    /// A new Landmass takes the session's "new Landmass" settings, in the same Undo step.
-    fn commit_stroke(&mut self, id: GestureId, planned: Option<Command>, new_id: Id) -> bool {
-        let Some(mut command) = planned else {
+    /// A new Landmass or Lake takes the session's settings for its kind, in the same Undo step.
+    fn commit_stroke(&mut self, id: GestureId, planned: Vec<Command>, new_id: Id) -> bool {
+        if planned.is_empty() {
             self.cancel_gesture(id);
             return false;
-        };
-        let creates = matches!(
-            command,
-            Command::CreateLandmass { .. } | Command::CreateLake { .. }
-        );
-        let mut settings = Vec::new();
-        if let Command::CreateLandmass { fill, .. } = &mut command {
-            let draft = &self.new_landmass;
-            if draft.fill.is_some() {
+        }
+        let mut creates = false;
+        let mut commands = Vec::with_capacity(planned.len());
+        for mut command in planned {
+            let kind = match &command {
+                Command::CreateLandmass { .. } => Some(DraftKind::Landmass),
+                Command::CreateLake { .. } => Some(DraftKind::Lake),
+                _ => None,
+            };
+            let Some(kind) = kind else {
+                commands.push(command);
+                continue;
+            };
+            creates = true;
+            let draft = self.new_object(kind);
+            if let Command::CreateLandmass { fill, .. } | Command::CreateLake { fill, .. } =
+                &mut command
+                && draft.fill.is_some()
+            {
                 *fill = draft.fill;
             }
-            settings = draft_settings(draft, new_id);
+            let settings = draft.settings_for(new_id);
+            commands.push(command);
+            commands.extend(settings);
         }
-        if self.gesture(&id, command) && settings.into_iter().all(|c| self.gesture(&id, c)) {
+        if commands.into_iter().all(|c| self.gesture(&id, c)) {
             if creates {
                 self.select(vec![new_id]);
             }
@@ -78,37 +107,50 @@ impl Editor {
     pub fn brush_preview(&mut self, stroke: BrushStroke, water: bool) -> Option<MultiPolygon> {
         let new_id = Id::new();
         let group = self.placement_parent(Placing::Land);
-        let planned = if water {
-            land::water_command(
+        if water {
+            let planned = land::water_command(
                 &self.map,
                 self.caches.roughness(),
                 &self.selection,
                 group,
                 stroke,
                 new_id,
-            )
-        } else {
-            land::brush_command(
-                &self.map,
-                self.caches.roughness(),
-                &self.selection,
-                group,
-                stroke,
-                new_id,
-            )
-        }?;
+            );
+            if let [planned] = &planned[..] {
+                return self.planned_preview(planned);
+            }
+            return land::water_preview(&self.map, self.caches.roughness(), &planned);
+        }
+        let planned = land::brush_command(
+            &self.map,
+            self.caches.roughness(),
+            &self.selection,
+            group,
+            stroke,
+            new_id,
+        )?;
         self.planned_preview(&planned)
     }
 
-    /// The live preview of `planned`. A new Landmass is roughened with the "new Landmass"
+    /// The live preview of `planned`. A new Landmass or Lake is roughened with its draft's
     /// Roughness when one is set, as the finished stroke will be.
     fn planned_preview(&mut self, planned: &Command) -> Option<MultiPolygon> {
-        if let (Command::CreateLandmass { geometry, .. }, Some(roughness)) =
-            (planned, &self.new_landmass.roughness)
+        let draft = match planned {
+            Command::CreateLandmass { geometry, .. } => Some((geometry, DraftKind::Landmass)),
+            Command::CreateLake { geometry, .. } => Some((geometry, DraftKind::Lake)),
+            _ => None,
+        };
+        if let Some((geometry, kind)) = draft
+            && let Some(roughness) = &self.new_object(kind).roughness
         {
             return Some(starscript_core::roughen(geometry, roughness));
         }
-        land::preview_area(&self.map, self.caches.roughness(), planned)
+        // The water preview covers every brush Command, River cuts included.
+        land::water_preview(
+            &self.map,
+            self.caches.roughness(),
+            std::slice::from_ref(planned),
+        )
     }
 
     /// What a Raise or Lower stroke would be called in the undo history.
@@ -164,7 +206,7 @@ impl Editor {
     pub fn finish_sculpt_stroke(&mut self, id: GestureId, sculpt: &land::Sculpt) {
         let new_id = Id::new();
         let planned = self.plan_sculpt(sculpt, new_id);
-        self.commit_stroke(id, planned, new_id);
+        self.commit_stroke(id, planned.into_iter().collect(), new_id);
     }
 
     /// What a water brush stroke would be called in the undo history.
@@ -173,11 +215,11 @@ impl Editor {
     }
 
     /// Finishes the water brush stroke whose gesture `id` opened, as [`Self::finish_brush_stroke`]
-    /// does for land: one Command ([`land::water_command`]) as the gesture's Undo step. With no
-    /// Group active, a new Lake goes at the top level. A new Lake becomes the Selection, so the
-    /// next stroke extends it. A committed paint stroke moves the Lake Brush on to its next
-    /// seed, so the next Lake has a shape of its own; an erase, or a stroke that changes
-    /// nothing, keeps it.
+    /// does for land: the Commands [`land::water_command`] plans as the gesture's Undo step.
+    /// With no Group active, a new Lake goes at the top level. A new Lake becomes the
+    /// Selection, so the next stroke extends it, and takes the "new Lake" settings. A
+    /// committed paint stroke moves the brush on to its next seed, so the next Lake has a
+    /// shape of its own; an erase, or a stroke that changes nothing, keeps it.
     pub fn finish_water_stroke(&mut self, id: GestureId, stroke: BrushStroke) {
         let erase = stroke.erase;
         let new_id = Id::new();
@@ -194,29 +236,4 @@ impl Editor {
             self.brush_settings_mut().roll_lake_seed();
         }
     }
-}
-
-/// The Commands that give the new Landmass `id` the draft's Fill style, Roughness and Shore
-/// style: one for each that is set.
-fn draft_settings(draft: &NewLandmass, id: Id) -> Vec<Command> {
-    let mut settings = Vec::new();
-    if let Some(style) = &draft.fill_style {
-        settings.push(Command::SetFillStyle {
-            ids: vec![id],
-            style: Some(style.clone()),
-        });
-    }
-    if let Some(roughness) = &draft.roughness {
-        settings.push(Command::SetRoughness {
-            ids: vec![id],
-            roughness: Some(roughness.clone()),
-        });
-    }
-    if let Some(shore) = &draft.shore {
-        settings.push(Command::SetShore {
-            ids: vec![id],
-            shore: Some(shore.clone()),
-        });
-    }
-    settings
 }

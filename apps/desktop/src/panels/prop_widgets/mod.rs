@@ -161,7 +161,7 @@ impl LiveEdit {
         // An edit of the "new Landmass" settings changes no Map: no gesture, no Undo step. A
         // gesture a drag's first frame opened has done nothing, so closing it adds no step.
         if let Some(commands) = &commands
-            && editor.edit_new_landmass(commands)
+            && editor.edit_draft(commands)
         {
             if let Some(id) = self.owns_gesture.take() {
                 editor.end_gesture(id);
@@ -207,7 +207,7 @@ impl LiveEdit {
 /// Runs `command` as a step of its own, or takes it into the "new Landmass" settings when it
 /// is aimed at their draft id, with no Undo step.
 pub(crate) fn run_or_draft(editor: &mut Editor, command: Command) {
-    if !editor.edit_new_landmass(std::slice::from_ref(&command)) {
+    if !editor.edit_draft(std::slice::from_ref(&command)) {
         let _ = editor.run(command);
     }
 }

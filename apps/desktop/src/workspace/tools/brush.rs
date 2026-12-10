@@ -19,7 +19,7 @@ pub(super) struct Stroke {
     /// The pointer's path in Canvas units, from where the button went down.
     pub(super) points: Vec<Point>,
     pub(super) erase: bool,
-    /// The Lake Brush's shape, seed and all, as the stroke started, for a water stroke that
+    /// The Water Brush's Lake shape, seed and all, as the stroke started, for a water stroke that
     /// paints: the preview and the commit trace the same Lake. `None` for land and erasing.
     pub(super) lake: Option<land::LakeShape>,
     /// The overlay as last computed, and how many points it covers.
@@ -37,7 +37,7 @@ pub(super) struct SculptDrag {
     pub(super) preview: Option<(usize, MultiPolygon)>,
 }
 
-/// The Lake the next Lake Brush click would paint, centered on the Canvas origin, and what it
+/// The Lake the next Water Brush click would paint, centered on the Canvas origin, and what it
 /// was traced with: the cursor shows it until the brush, its settings or the seed change.
 pub(super) struct LakeCursor {
     radius: f64,
@@ -52,7 +52,7 @@ fn stroke_tolerance(radius: f64, view: &View) -> f64 {
     land::simplify_tolerance(radius, 1.0 / view.zoom)
 }
 
-/// The Lake a Lake Brush click at the Canvas origin would paint, traced again only when the
+/// The Lake a Water Brush click at the Canvas origin would paint, traced again only when the
 /// brush size, zoom, Irregularity, Detail or seed has changed since `cache` was filled.
 pub(super) fn next_lake<'a>(
     cache: &'a mut Option<LakeCursor>,
@@ -141,7 +141,7 @@ pub(super) fn land_brush(
     }
 
     let tolerance = stroke_tolerance(radius, view);
-    // Irregularity is the Land Brush's; the Lake Brush erases round strokes.
+    // Irregularity is the Land Brush's; the Water Brush erases round strokes.
     let irregularity = if water {
         0.0
     } else {
@@ -259,7 +259,7 @@ fn seed_at(start: Point) -> u32 {
 }
 
 /// Draws the brush's outline under the pointer, and the area a stroke in progress covers. The
-/// Lake Brush, painting, shows the Lake its next click makes instead of a ring.
+/// Water Brush, painting Lakes, shows the Lake its next click makes instead of a ring.
 pub(super) fn paint_brush(
     painter: &egui::Painter,
     editor: &Editor,
@@ -882,7 +882,7 @@ mod tests {
     }
 
     #[test]
-    fn a_lake_brush_stroke_away_from_the_selected_lake_makes_another() {
+    fn a_water_brush_stroke_away_from_the_selected_lake_adds_to_it() {
         let (mut editor, mut state) = (editor(), ToolState::default());
         editor.active_tool = ToolId::WaterBrush;
         water_click(&mut editor, &mut state, 100.0, 100.0, false);
@@ -890,10 +890,62 @@ mod tests {
         // The new Lake is selected; a click overlapping it merges into it.
         water_click(&mut editor, &mut state, 110.0, 100.0, false);
         assert_eq!(lakes(&editor).len(), 1);
-        // A click far from it makes a second Lake.
+        // A click far from it adds a second part to the same Lake (#1005).
         water_click(&mut editor, &mut state, 400.0, 400.0, false);
-        assert_eq!(lakes(&editor).len(), 2);
+        let lakes = lakes(&editor);
+        assert_eq!(lakes.len(), 1);
+        // Its parts reach out to the far click (droplets may add more parts).
+        let bounds = lakes[0].bounds().unwrap();
+        assert!(bounds.min[0] < 150.0 && bounds.max[0] > 350.0, "{bounds:?}");
         assert_eq!(editor.history_steps().1, 3);
+        // With nothing selected, a click away from it makes a new Lake, which is selected.
+        editor.select(Vec::new());
+        water_click(&mut editor, &mut state, 250.0, 100.0, false);
+        assert_eq!(self::lakes(&editor).len(), 2);
+        assert_eq!(
+            editor.water_brush_target(),
+            editor.selection().first().copied()
+        );
+        assert!(editor.water_brush_target().is_some());
+    }
+
+    #[test]
+    fn a_water_brush_erase_cuts_a_river_in_one_undo_step() {
+        use starscript_core::{Command, Id, Node, ObjectKind, River, RiverPoint};
+        let (mut editor, mut state) = (editor(), ToolState::default());
+        let river = Id::new();
+        editor
+            .run(Command::CreateRiver {
+                id: river,
+                parent: None,
+                index: None,
+                river: Box::new(
+                    River::new(vec![
+                        RiverPoint::new([50.0, 250.0], 6.0),
+                        RiverPoint::new([450.0, 250.0], 6.0),
+                    ])
+                    .with_meander(0.0),
+                ),
+            })
+            .unwrap();
+        editor.select(Vec::new());
+        editor.active_tool = ToolId::WaterBrush;
+        editor.set_water_mode(crate::editor::WaterMode::Erase);
+        let steps = editor.history_steps().1;
+        water_click(&mut editor, &mut state, 250.0, 250.0, false);
+        assert_eq!(editor.history_steps().1, steps + 1);
+        assert_eq!(editor.undo_label(), Some("Erase Water"));
+        let rivers = editor
+            .map()
+            .draw_order()
+            .into_iter()
+            .filter(|&id| {
+                matches!(editor.map().node(id), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::River(_)))
+            })
+            .count();
+        assert_eq!(rivers, 2, "the click cuts the River in two");
+        editor.undo();
+        assert!(editor.map().node(river).is_some());
     }
 
     #[test]

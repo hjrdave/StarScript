@@ -278,7 +278,7 @@ impl CanvasView {
         self.view.map(|view| view.zoom / pixels_per_point)
     }
 
-    /// Shift and the wheel over the Canvas with the River tool: other bends instead of a zoom.
+    /// Shift and the wheel over the Canvas with the Water Brush in River mode: other bends instead of a zoom.
     /// Some platforms turn a shifted wheel sideways, so either direction counts, one seed per
     /// notch. Returns whether the wheel was the River's.
     fn river_wheel(
@@ -287,10 +287,7 @@ impl CanvasView {
         response: &egui::Response,
         editor: &mut Editor,
     ) -> bool {
-        if editor.active_tool != ToolId::River
-            || !response.hovered()
-            || !ui.input(|i| i.modifiers.shift)
-        {
+        if !editor.drawing_river() || !response.hovered() || !ui.input(|i| i.modifiers.shift) {
             return false;
         }
         let notches: f32 = ui.input(|i| {

@@ -1272,22 +1272,27 @@ fn stamp_shows_its_asset_and_scatter_settings_and_select_shows_no_tool_section()
 
 #[test]
 fn a_tool_with_settings_hides_the_selection_s_properties() {
-    // With the Water brush active, a selected Landmass's properties stay out of the way.
+    // With the Stamp Eraser active, a selected Landmass's properties stay out of the way.
     let (mut fixture, _, island) = fixture();
     fixture.editor.select(vec![island]);
-    fixture.editor.active_tool = ToolId::WaterBrush;
+    fixture.editor.active_tool = ToolId::StampEraser;
     let mut harness = harness(fixture);
-    for label in ["Size", "Paint", "Erase"] {
+    harness.get_by_label("Size");
+    for label in ["Fill", "Shore", "Outline width"] {
+        assert!(harness.query_by_label(label).is_none(), "{label}");
+    }
+    // The Water Brush shows its own settings, with no "Brush" heading, and its tabs are for
+    // the next Lake: the Landmass has no Fill style, so no "Finish".
+    harness.state_mut().editor.active_tool = ToolId::WaterBrush;
+    harness.run();
+    for label in ["Size", "Lake", "Erase", "River"] {
         assert!(
             harness.query_all_by_label(label).next().is_some(),
             "{label}"
         );
     }
-    // The brush's settings share the mode's section, with no "Brush" heading.
     assert!(harness.query_by_label("Brush").is_none());
-    for label in ["Fill", "Shore", "Outline width"] {
-        assert!(harness.query_by_label(label).is_none(), "{label}");
-    }
+    assert!(harness.query_by_label("Finish").is_none());
     // The Select tool shows the selection's, and not the brush's.
     harness.state_mut().editor.active_tool = ToolId::Select;
     harness.run();
@@ -1559,16 +1564,34 @@ fn the_land_brush_s_select_mode_comes_first_with_its_own_badge_and_hint() {
 }
 
 #[test]
-fn the_lake_brush_has_paint_and_erase_only_and_the_stamp_places_from_the_top() {
+fn the_water_brush_has_lake_erase_and_river_and_the_stamp_places_from_the_top() {
+    use crate::editor::WaterMode;
     let (mut fixture, _, _) = fixture();
     fixture.editor.active_tool = ToolId::WaterBrush;
     let mut harness = harness(fixture);
-    harness.get_by_label("Paint");
+    harness.get_by_label("Lake");
     harness.get_by_label("Erase");
+    harness.get_by_label("River");
     assert!(harness.query_by_label("Paint Lasso").is_none());
     harness.get_by_label("Erase").click();
     harness.run();
+    assert_eq!(harness.state().editor.water_mode(), WaterMode::Erase);
     assert!(harness.state().editor.erase_default);
+    // River mode has the River's Width and Bends, and no Lake shape.
+    harness.get_by_label("River").click();
+    harness.run();
+    assert_eq!(harness.state().editor.water_mode(), WaterMode::River);
+    assert!(harness.state().editor.drawing_river());
+    harness.get_by_label("Width");
+    harness.get_by_label("Bends");
+    for label in ["Size", "Irregularity", "Detail"] {
+        assert!(harness.query_by_label(label).is_none(), "{label}");
+    }
+    // The River tool's old "Shape" section is gone.
+    assert!(harness.query_by_label("Shape").is_none());
+    harness.get_by_label("Lake").click();
+    harness.run();
+    assert_eq!(harness.state().editor.water_mode(), WaterMode::Lake);
 
     harness.state_mut().editor.active_tool = ToolId::Stamp;
     harness.run();
@@ -1587,7 +1610,7 @@ fn the_land_brush_and_the_lake_brush_s_paint_mode_have_irregularity() {
     fixture.editor.active_tool = ToolId::LandBrush;
     let mut harness = harness(fixture);
     assert!(harness.query_by_label("Irregularity").is_some());
-    // Only the Lake Brush has Detail.
+    // Only the Water Brush has Detail.
     assert!(harness.query_by_label("Detail").is_none());
     harness.state_mut().editor.active_tool = ToolId::WaterBrush;
     harness.run();
@@ -1693,11 +1716,21 @@ fn the_header_names_the_tool_and_a_chip_names_its_mode() {
     harness.run();
     harness.get_by_label("Mode: Erase Lasso");
 
-    // The Lake Brush has no lasso; the Stamp's chip is where it places.
+    // The Water Brush has no lasso: its chip is Lake, Erase or River. The Stamp's chip is
+    // where it places.
     harness.state_mut().editor.active_tool = ToolId::WaterBrush;
     harness.run();
-    harness.get_by_label("Lake Brush");
+    harness.get_by_label("Water Brush");
     harness.get_by_label("Mode: Erase");
+    harness.state_mut().editor.erase_default = false;
+    harness.run();
+    harness.get_by_label("Mode: Lake");
+    harness
+        .state_mut()
+        .editor
+        .set_water_mode(crate::editor::WaterMode::River);
+    harness.run();
+    harness.get_by_label("Mode: River");
     harness.state_mut().editor.active_tool = ToolId::Stamp;
     harness.run();
     harness.get_by_label("Mode: Land");
@@ -3332,13 +3365,9 @@ fn properties_follow_the_select_tool_and_its_selection() {
     harness.run();
 
     // Other tools hide the selection's properties and title, and keep the selection.
-    // The Land Brush shows the Landmass it paints into (issue 756), so it is not here.
-    for tool in [
-        ToolId::WaterBrush,
-        ToolId::Stamp,
-        ToolId::Pan,
-        ToolId::Label,
-    ] {
+    // The Land Brush shows the Landmass it paints into (issue 756), and the Water Brush the
+    // Fill and Shore tabs of the next Lake (#1005), so they are not here.
+    for tool in [ToolId::Stamp, ToolId::Pan, ToolId::Label] {
         harness.state_mut().editor.active_tool = tool;
         harness.run();
         assert!(harness.query_by_label(&name).is_none(), "{tool:?}");
@@ -3389,8 +3418,17 @@ fn properties_states() -> Vec<(&'static str, fn(&mut Fixture, Id, Id, Id))> {
         ("the Water brush", |f, _, _, _| {
             f.editor.active_tool = ToolId::WaterBrush;
         }),
-        ("the River tool", |f, _, _, _| {
-            f.editor.active_tool = ToolId::River;
+        ("the Water brush on a Lake", |f, _, _, lake| {
+            f.editor.select(vec![lake]);
+            f.editor.active_tool = ToolId::WaterBrush;
+        }),
+        ("the Water brush erasing", |f, _, _, _| {
+            f.editor.active_tool = ToolId::WaterBrush;
+            f.editor.set_water_mode(crate::editor::WaterMode::Erase);
+        }),
+        ("the Water brush drawing Rivers", |f, _, _, _| {
+            f.editor.active_tool = ToolId::WaterBrush;
+            f.editor.set_water_mode(crate::editor::WaterMode::River);
         }),
         ("the Stamp tool", |f, _, _, _| {
             install_test_pack(&mut f.editor, false);
@@ -4879,4 +4917,128 @@ fn with_no_layer_the_land_brush_says_how_to_make_one_and_disables_the_actions() 
             "{label}"
         );
     }
+}
+
+/// The fixture with a Lake and a River in its Group, and their ids.
+fn water_fixture() -> (Fixture, Id, Id) {
+    let (mut fixture, group, _) = fixture();
+    let lake = Id::new();
+    let river = Id::new();
+    for command in [
+        Command::CreateLake {
+            id: lake,
+            parent: Some(group),
+            index: None,
+            geometry: square(50.0, 10.0),
+            fill: None,
+        },
+        Command::CreateRiver {
+            id: river,
+            parent: Some(group),
+            index: None,
+            river: Box::new(starscript_core::River::new(vec![
+                starscript_core::RiverPoint::new([0.0, 80.0], 4.0),
+                starscript_core::RiverPoint::new([90.0, 80.0], 4.0),
+            ])),
+        },
+    ] {
+        fixture.editor.run(command).unwrap();
+    }
+    fixture.editor.select(Vec::new());
+    fixture.editor.active_tool = ToolId::WaterBrush;
+    (fixture, lake, river)
+}
+
+#[test]
+fn the_water_brush_layer_row_follows_its_mode() {
+    use crate::editor::WaterMode;
+    let (fixture, lake, river) = water_fixture();
+    let lake_name = crate::layer_tree::node_name(fixture.editor.map(), lake);
+    let river_name = crate::layer_tree::node_name(fixture.editor.map(), river);
+    let mut harness = docked_harness(fixture);
+    let set = |harness: &mut Harness<'static, (Fixture, egui::Rect)>,
+               mode: WaterMode,
+               selection: Vec<Id>| {
+        let editor = &mut harness.state_mut().0.editor;
+        editor.set_water_mode(mode);
+        editor.select(selection);
+        harness.run();
+    };
+    let shows = |harness: &Harness<'static, (Fixture, egui::Rect)>, text: &str| {
+        harness.query_all_by_label_contains(text).next().is_some()
+    };
+
+    // With nothing selected, each mode says what a click does, and the actions are off.
+    for (mode, text) in [
+        (WaterMode::Lake, "Click the Canvas to create a Lake."),
+        (WaterMode::River, "Click the Canvas to create a River."),
+        (
+            WaterMode::Erase,
+            "Erase cuts every Lake and River it touches.",
+        ),
+    ] {
+        set(&mut harness, mode, Vec::new());
+        harness.get_by_label(text);
+        assert!(
+            harness
+                .get_by_label_contains("Hide")
+                .accesskit_node()
+                .is_disabled(),
+            "{mode:?}"
+        );
+    }
+
+    // Lake mode shows the selected Lake, not the River; River mode the other way round.
+    set(&mut harness, WaterMode::Lake, vec![river, lake]);
+    assert!(shows(&harness, &lake_name));
+    assert!(!shows(&harness, &river_name));
+    set(&mut harness, WaterMode::River, vec![lake, river]);
+    assert!(shows(&harness, &river_name));
+    assert!(!shows(&harness, &lake_name));
+    // A River's tabs have Fill and Shore, and no Roughness.
+    harness.get_by_label("Fill");
+    harness.get_by_label("Shore");
+    // Erase shows whichever was selected last.
+    set(&mut harness, WaterMode::Erase, vec![river, lake]);
+    assert!(shows(&harness, &lake_name));
+    set(&mut harness, WaterMode::Erase, vec![lake, river]);
+    assert!(shows(&harness, &river_name));
+    // A Lake selected in River mode isn't the River's Layer.
+    set(&mut harness, WaterMode::River, vec![lake]);
+    harness.get_by_label("Click the Canvas to create a River.");
+}
+
+#[test]
+fn with_nothing_selected_the_water_brush_tabs_set_the_next_lake_and_river() {
+    use crate::editor::{DraftKind, WaterMode};
+    let (mut fixture, _, _) = water_fixture();
+    let blue = starscript_core::Color::rgb(10, 20, 200);
+    for kind in [DraftKind::Lake, DraftKind::River] {
+        let id = fixture.editor.new_object(kind).id();
+        // What the Fill tab's swatch runs: a draft edit, not a Map edit.
+        let revision = fixture.editor.map().revision();
+        assert!(fixture.editor.edit_draft(&[Command::SetFill {
+            ids: vec![id],
+            fill: blue,
+        }]));
+        assert_eq!(fixture.editor.map().revision(), revision);
+        assert_eq!(fixture.editor.new_object(kind).fill, Some(blue));
+    }
+    // The Landmass draft is untouched.
+    assert_eq!(fixture.editor.new_landmass().fill, None);
+
+    // A new River takes the "new River" fill.
+    fixture.editor.set_water_mode(WaterMode::River);
+    let path = [
+        starscript_core::RiverPoint::new([0.0, 20.0], 4.0),
+        starscript_core::RiverPoint::new([40.0, 20.0], 4.0),
+    ];
+    let river = fixture.editor.planned_river(&path, 0);
+    assert_eq!(river.fill(), blue);
+
+    // The panel shows the draft's tabs, Fill first when picked.
+    let mut harness = docked_harness(fixture);
+    harness.get_by_label("Fill").click();
+    harness.run();
+    harness.get_by_label("Fill color");
 }

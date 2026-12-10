@@ -8,7 +8,7 @@ mod caches;
 mod clipboard;
 mod gesture;
 mod history;
-mod new_landmass;
+mod new_object;
 mod nudge;
 mod paste;
 mod placement;
@@ -51,7 +51,7 @@ use caches::Caches;
 use clipboard::ClipboardSlot;
 use gesture::OpenGesture;
 pub use gesture::{Gesture, GestureId};
-pub use new_landmass::NewLandmass;
+pub use new_object::{DraftKind, NewObject};
 pub use rivers::DEFAULT_RIVER_WIDTH;
 
 pub use starscript_core::{DEFAULT_BRUSH_IRREGULARITY, DEFAULT_BRUSH_SIZE};
@@ -96,6 +96,17 @@ pub enum LandMode {
     Lower,
 }
 
+/// What the Water Brush does, as the Properties mode control names it (#1005).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum WaterMode {
+    /// Paints Lakes.
+    Lake,
+    /// Removes Lake and River water with a stroke.
+    Erase,
+    /// Places a River point by point, from source to mouth.
+    River,
+}
+
 pub struct Editor {
     /// Read through [`Editor::map`]. Only Commands change it, through History (ADR 0004).
     map: Map,
@@ -127,9 +138,12 @@ pub struct Editor {
     /// Whether strokes erased the last time the Land Brush was in a stroke mode, which `B`
     /// goes back to after the lasso.
     stroke_erase: bool,
-    /// The width the River tool gives the next point it places, in Canvas units.
+    /// Whether the Water Brush draws Rivers rather than painting or erasing (with
+    /// `erase_default`) Lake water.
+    water_river: bool,
+    /// The width the Water Brush gives the next River point it places, in Canvas units.
     pub river_width: f64,
-    /// How much the River tool's new Rivers bend, from 0 to 1.
+    /// How much the Water Brush's new Rivers bend, from 0 to 1.
     pub river_meander: f64,
     node_edit: Option<NodeEdit>,
     /// Whether the Canvas is what's selected, rather than groups or Objects.
@@ -158,9 +172,10 @@ pub struct Editor {
     clipboard: ClipboardSlot,
     /// A node the Canvas menu asked the Layers panel to start renaming.
     rename_request: Option<Id>,
-    /// What the Land Brush gives each Landmass it creates while nothing is selected. Kept for
-    /// the session only: not in the Map, not saved, no Undo step.
-    new_landmass: NewLandmass,
+    /// What the Land Brush gives each Landmass it creates while nothing is selected, and the
+    /// Water Brush each Lake and River. Kept for the session only: not in the Map, not saved,
+    /// no Undo step.
+    drafts: new_object::Drafts,
 }
 
 /// What a new Object is, for choosing the Group it goes into.
@@ -374,6 +389,29 @@ impl Editor {
         }
     }
 
+    /// The Water Brush's mode: River, or else Lake or Erase as the erase default says.
+    pub fn water_mode(&self) -> WaterMode {
+        match (self.water_river, self.erase_default) {
+            (true, _) => WaterMode::River,
+            (false, true) => WaterMode::Erase,
+            (false, false) => WaterMode::Lake,
+        }
+    }
+
+    /// Sets the Water Brush's mode. In Lake, holding the erase modifier erases, and in Erase
+    /// it paints; in River it places a straight stretch instead.
+    pub fn set_water_mode(&mut self, mode: WaterMode) {
+        self.water_river = mode == WaterMode::River;
+        if mode != WaterMode::River {
+            self.erase_default = mode == WaterMode::Erase;
+        }
+    }
+
+    /// Whether the active tool is the Water Brush in River mode, placing River points.
+    pub fn drawing_river(&self) -> bool {
+        self.active_tool == ToolId::WaterBrush && self.water_river
+    }
+
     /// The Land Brush back in the stroke mode it was last used in (`B` after the lasso or
     /// Select).
     pub fn use_stroke_mode(&mut self) {
@@ -402,11 +440,12 @@ impl Editor {
             stamp_scale: DEFAULT_STAMP_SCALE,
             clipboard: ClipboardSlot::default(),
             rename_request: None,
-            new_landmass: NewLandmass::default(),
+            drafts: new_object::Drafts::default(),
             brush_size: DEFAULT_BRUSH_SIZE,
             draw_mode: DrawMode::default(),
             erase_default: false,
             stroke_erase: false,
+            water_river: false,
             river_width: DEFAULT_RIVER_WIDTH,
             river_meander: starscript_core::River::DEFAULT_MEANDER,
             node_edit: None,

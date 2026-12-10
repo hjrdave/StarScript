@@ -332,18 +332,20 @@ pub(super) fn group_on(map: &Map, group: Option<Id>) -> Option<Id> {
     group.filter(|&id| matches!(map.node(id), Some(Node::Group(_))))
 }
 
-/// What a water brush stroke does, given the editor's Selection:
+/// What a Water Brush stroke does, given the editor's Selection (#1005):
 ///
-/// - **Add** merges into the selected Lake it overlaps (the last selected, if several). A
-///   stroke that overlaps no selected Lake merges into the topmost Lake under the stroke's
-///   start, or creates a Lake with id `new_id` in `group` (`None`, or anything but a Group,
-///   for the top level) if the stroke starts anywhere else, so painting away from the selected
-///   Lake makes another. Narrow strokes make rivers and wide ones lakes; both are Lakes, drawn
-///   above land.
-/// - **Erase** cuts the stroke out of the selected Lakes, or with none selected, out of every
-///   Lake it touches.
+/// - **Add** merges into the selected Lake (the last selected, if several), wherever the
+///   stroke is, as the Land Brush does with the selected Landmass. With no Lake selected, it
+///   merges into the topmost Lake under the stroke's start, or creates a Lake with id `new_id`
+///   in `group` (`None`, or anything but a Group, for the top level). Narrow strokes make
+///   rivers and wide ones lakes; both are Lakes, drawn above land.
+/// - **Erase** cuts the stroke out of the selected Lakes and Rivers, or with none selected,
+///   out of every Lake and River it touches. A River's path is cut where the stroke crosses
+///   it ([`crate::River::cut_by`]): what is left of it stays that River, each further piece becomes
+///   a River of its own just above it, and a River with nothing left is deleted.
 ///
-/// Returns `None` when an erase touches nothing. Locked targets are kept, so the Command fails
+/// Returns the Commands to run in order, as one Undo step: none when an erase touches
+/// nothing, else a single Command for an add. Locked targets are kept, so the Command fails
 /// and says why.
 pub fn water_command(
     map: &Map,
@@ -352,8 +354,12 @@ pub fn water_command(
     group: Option<Id>,
     stroke: BrushStroke,
     new_id: Id,
-) -> Option<Command> {
-    let is_lake = |id: Id| matches!(map.node(id), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Lake(_)));
+) -> Vec<Command> {
+    let kind_of = |id: Id| match map.node(id) {
+        Some(Node::Object(o)) => Some(&o.kind),
+        _ => None,
+    };
+    let is_lake = |id: Id| matches!(kind_of(id), Some(ObjectKind::Lake(_)));
     let BrushStroke {
         region,
         start,
@@ -361,34 +367,43 @@ pub fn water_command(
     } = stroke;
 
     if erase {
+        let is_water = |id: Id| matches!(kind_of(id), Some(kind) if kind.is_water());
         let mut ids: Vec<Id> = selection
             .iter()
             .copied()
-            .filter(|&id| is_lake(id))
+            .filter(|&id| is_water(id))
             .collect();
         if ids.is_empty() {
             ids = map
                 .draw_order()
                 .into_iter()
                 .filter(|&id| {
-                    matches!(map.node(id), Some(Node::Object(o))
-                        if matches!(o.kind, ObjectKind::Lake(_))
-                            && o.kind.geometry().is_some_and(|geometry| intersects(geometry, &region)))
+                    is_water(id)
+                        && kind_of(id)
+                            .and_then(ObjectKind::geometry)
+                            .is_some_and(|geometry| intersects(geometry, &region))
                 })
                 .collect();
         }
-        return (!ids.is_empty()).then_some(Command::SubtractRegion { ids, region });
+        let (lakes, rivers): (Vec<Id>, Vec<Id>) = ids.into_iter().partition(|&id| is_lake(id));
+        let mut commands = Vec::new();
+        if !lakes.is_empty() {
+            commands.push(Command::SubtractRegion {
+                ids: lakes,
+                region: region.clone(),
+            });
+        }
+        for id in rivers {
+            commands.extend(cut_river(map, id, &region));
+        }
+        return commands;
     }
 
-    let overlaps = |id: Id| {
-        matches!(map.node(id), Some(Node::Object(o))
-            if o.kind.geometry().is_some_and(|geometry| intersects(geometry, &region)))
-    };
     let target = selection
         .iter()
         .rev()
         .copied()
-        .find(|&id| is_lake(id) && overlaps(id))
+        .find(|&id| is_lake(id))
         .or_else(|| {
             map.draw_order().into_iter().rev().find(|&id| {
                 is_lake(id)
@@ -397,7 +412,7 @@ pub fn water_command(
                         .is_some_and(|outline| outline.contains(start))
             })
         });
-    Some(match target {
+    vec![match target {
         Some(id) => Command::AddRegion { id, region },
         None => Command::CreateLake {
             id: new_id,
@@ -406,7 +421,92 @@ pub fn water_command(
             geometry: region,
             fill: None,
         },
-    })
+    }]
+}
+
+/// The Commands that cut `region` out of River `id`'s path: none when the path doesn't enter
+/// it, a Delete when nothing is left, else a SetRiver with the first piece and a CreateRiver
+/// for each further piece, stacked just above the River in its Group.
+fn cut_river(map: &Map, id: Id, region: &MultiPolygon) -> Vec<Command> {
+    let Some(Node::Object(object)) = map.node(id) else {
+        return Vec::new();
+    };
+    let ObjectKind::River(river) = &object.kind else {
+        return Vec::new();
+    };
+    let Some(pieces) = river.cut_by(region) else {
+        return Vec::new();
+    };
+    let mut pieces = pieces.into_iter();
+    let Some(first) = pieces.next() else {
+        return vec![Command::Delete { ids: vec![id] }];
+    };
+    let mut commands = vec![Command::SetRiver {
+        id,
+        river: Box::new((**river).clone().with_path(first)),
+    }];
+    let parent = map.parent(id);
+    let index = map
+        .children(parent)
+        .iter()
+        .position(|&child| child == id)
+        .map(|index| index + 1);
+    // Each further piece goes just above the last, so they keep the order of the path.
+    for (offset, piece) in pieces.enumerate() {
+        commands.push(Command::CreateRiver {
+            id: Id::new(),
+            parent,
+            index: index.map(|index| index + offset),
+            river: Box::new((**river).clone().with_path(piece).with_open_source(false)),
+        });
+    }
+    commands
+}
+
+/// The live preview of a Water Brush stroke's `commands` (from [`water_command`]): the area
+/// it adds, or what it takes away from Lakes and Rivers. A River's part is what its outline
+/// loses: the old outline less the outlines of the pieces it is cut into. `None` when
+/// nothing changes.
+pub fn water_preview(
+    map: &Map,
+    roughness: &mut RoughnessCache,
+    commands: &[Command],
+) -> Option<MultiPolygon> {
+    let mut area = MultiPolygon::default();
+    let mut before = MultiPolygon::default();
+    let mut after = MultiPolygon::default();
+    for command in commands {
+        match command {
+            Command::SetRiver { id, river } => {
+                before = union(&before, river_outline(map, *id)?);
+                after = union(&after, river.outline());
+            }
+            Command::Delete { ids } => {
+                for &id in ids {
+                    before = union(&before, river_outline(map, id)?);
+                }
+            }
+            Command::CreateRiver { river, .. } => after = union(&after, river.outline()),
+            command => {
+                if let Some(part) = preview_area(map, roughness, command) {
+                    area = union(&area, &part);
+                }
+            }
+        }
+    }
+    area = union(&area, &difference(&before, &after));
+    (!area.is_empty()).then_some(area)
+}
+
+/// The outline of River `id`, if it is one.
+fn river_outline(map: &Map, id: Id) -> Option<&MultiPolygon> {
+    match map.node(id) {
+        Some(Node::Object(o)) => match &o.kind {
+            ObjectKind::River(river) => Some(river.outline()),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// The live preview of a brush stroke: the area, with its rough shoreline, that `command` (from

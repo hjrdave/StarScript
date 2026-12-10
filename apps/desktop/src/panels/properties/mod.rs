@@ -211,16 +211,14 @@ impl PropertiesPanel {
                 // and Canvas have none, and show the selection's.
                 let alt = ui.input(|i| i.modifiers.alt);
                 if brush {
-                    let land = tool == crate::tools::ToolId::LandBrush;
-                    if land {
-                        self.selected_layer(ui, editor, show_bounds);
-                    }
-                    prop_widgets::panel_section(ui, land, |ui| {
+                    // The Land and Water Brushes share one layout: the layer row, the mode
+                    // section, then the Fill and Shore tabs of the Layer in the row
+                    // (docs/design/design-system.md, Panels).
+                    self.selected_layer(ui, editor, show_bounds);
+                    prop_widgets::panel_section(ui, true, |ui| {
                         crate::tool_section::tool_sections(ui, editor, alt);
                     });
-                    if land {
-                        self.land_brush_land(ui, editor);
-                    }
+                    self.brush_tabs(ui, editor);
                 } else if crate::tool_section::has_settings(tool) {
                     if tool == crate::tools::ToolId::Stamp {
                         crate::tool_section::place_on(ui, editor);
@@ -332,14 +330,18 @@ impl PropertiesPanel {
         self.object_tabs(ui, editor, id, false);
     }
 
-    /// Under the Land Brush's settings, the Fill and Shore tabs of the Landmass a stroke paints
-    /// into, each edit one Undo step as with Select. With no Landmass selected, the same tabs
-    /// edit the session's "new Landmass" settings, which the next new Landmass takes, with no
-    /// Undo step.
-    fn land_brush_land(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
-        let id = editor
-            .land_brush_target()
-            .unwrap_or(editor.new_landmass().id());
+    /// Under a brush's settings, the Fill and Shore tabs of the Layer in its layer row
+    /// ([`brush_layer`]), each edit one Undo step as with Select. With none, the same tabs
+    /// edit the session's settings for the next new Landmass, Lake or River, with no Undo
+    /// step. The Water Brush's Erase makes nothing, so with no Layer it has no tabs.
+    fn brush_tabs(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
+        let layer = brush_layer(editor);
+        let Some(id) = layer
+            .target
+            .or_else(|| layer.draft.map(|kind| editor.new_object(kind).id()))
+        else {
+            return;
+        };
         // The last section: the tabs and their page, with no rule under it.
         prop_widgets::panel_section(ui, false, |ui| self.object_tabs(ui, editor, id, true));
     }
@@ -406,8 +408,8 @@ impl PropertiesPanel {
         let response =
             prop_widgets::swatch_shown_as(ui, "Fill color", "Color", &mut color, false, provenance);
         if response.edit.reset {
-            if editor.new_landmass().id() == id {
-                editor.new_landmass_mut().fill = None;
+            if let Some(kind) = editor.draft(id).map(|draft| draft.kind()) {
+                editor.new_object_mut(kind).fill = None;
             }
             return;
         }
@@ -472,11 +474,50 @@ impl PropertiesPanel {
     }
 }
 
-/// What the Fill and Shore tabs show for a Landmass, a Lake or the "new Landmass" settings.
+/// The Layer a brush's layer row shows and its tabs edit, and when there is none, the kind
+/// of Object whose draft the tabs edit instead.
+pub(super) struct BrushLayer {
+    /// The Landmass, Lake or River in the row.
+    pub(super) target: Option<Id>,
+    /// What the next stroke makes when there is no target: `None` for the Water Brush's
+    /// Erase, which makes nothing.
+    pub(super) draft: Option<crate::editor::DraftKind>,
+    /// What the row says with no target.
+    pub(super) empty: &'static str,
+}
+
+/// The layer row of the active brush: the Land Brush's Landmass, or the Water Brush's Lake or
+/// River as its mode picks ([`Editor::water_brush_target`]).
+pub(super) fn brush_layer(editor: &Editor) -> BrushLayer {
+    use crate::editor::{DraftKind, WaterMode};
+    if editor.active_tool == crate::tools::ToolId::LandBrush {
+        return BrushLayer {
+            target: editor.land_brush_target(),
+            draft: Some(DraftKind::Landmass),
+            empty: header::NO_LAYER,
+        };
+    }
+    let (draft, empty) = match editor.water_mode() {
+        WaterMode::Lake => (Some(DraftKind::Lake), "Click the Canvas to create a Lake."),
+        WaterMode::River => (
+            Some(DraftKind::River),
+            "Click the Canvas to create a River.",
+        ),
+        WaterMode::Erase => (None, "Erase cuts every Lake and River it touches."),
+    };
+    BrushLayer {
+        target: editor.water_brush_target(),
+        draft,
+        empty,
+    }
+}
+
+/// What the Fill and Shore tabs show for a Landmass, a Lake, a River, or the settings for the
+/// next new one.
 struct TabTarget {
-    /// A Landmass (or the "new Landmass" settings), with a Fill style; else a Lake.
+    /// A Landmass (or the "new Landmass" settings), with a Fill style; else a Lake or River.
     landmass: bool,
-    /// The "new Landmass" settings, not an Object on the Map.
+    /// A draft's settings, not an Object on the Map.
     draft: bool,
     /// The fill color shown.
     fill: Option<Color>,
@@ -488,16 +529,16 @@ struct TabTarget {
 }
 
 impl TabTarget {
-    /// The tabs' values for `id`: a Landmass or Lake on the Map, or the draft id of the "new
-    /// Landmass" settings. `None` for anything else.
+    /// The tabs' values for `id`: a Landmass, Lake or River on the Map, or the id of a draft.
+    /// `None` for anything else.
     fn of(editor: &Editor, id: Id) -> Option<Self> {
         let map = editor.map();
         if let Some(draft) = object_style::draft(editor, id) {
             let defaults = map.defaults();
             return Some(TabTarget {
-                landmass: true,
+                landmass: draft.kind() == crate::editor::DraftKind::Landmass,
                 draft: true,
-                fill: Some(draft.fill.unwrap_or(defaults.land_fill)),
+                fill: Some(draft.fill.unwrap_or(draft.kind().default_fill(map))),
                 fill_provenance: if draft.fill.is_some() {
                     Provenance::Overridden
                 } else {
@@ -514,7 +555,7 @@ impl TabTarget {
         };
         let landmass = match object.kind {
             ObjectKind::Landmass(_) => true,
-            ObjectKind::Lake(_) => false,
+            ObjectKind::Lake(_) | ObjectKind::River(_) => false,
             _ => return None,
         };
         Some(TabTarget {

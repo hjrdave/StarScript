@@ -10,7 +10,7 @@ use starscript_core::{
 use super::fill_thumbnails;
 use super::roughness_presets::RoughnessRow;
 use super::{Inherit, PropertiesPanel};
-use crate::editor::{Editor, NewLandmass};
+use crate::editor::{Editor, NewObject};
 use crate::icons::{self, Icon};
 use crate::prop_widgets::{self, Edit, Provenance, ScrubSpec, SectionHeader};
 
@@ -49,11 +49,11 @@ impl FillTarget {
     }
 }
 
-/// The session's "new Landmass" settings when `id` is their draft id, which is never on the
-/// Map: what the Land Brush shows while no Landmass is selected.
-pub(super) fn draft(editor: &Editor, id: Id) -> Option<&NewLandmass> {
-    let draft = editor.new_landmass();
-    (draft.id() == id).then_some(draft)
+/// The session's settings for a new Landmass, Lake or River when `id` is that draft's id,
+/// which is never on the Map: what the Land and Water Brushes show while nothing of their kind
+/// is selected.
+pub(super) fn draft(editor: &Editor, id: Id) -> Option<&NewObject> {
+    editor.draft(id)
 }
 
 /// How a group of settings is framed: as a section of its own, or on a tab of the Landmass
@@ -286,7 +286,10 @@ impl PropertiesPanel {
         ids: &[Id],
         frame: Frame,
     ) {
-        let river = |id: Id| matches!(editor.map().node(id), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::River(_)));
+        let river = |id: Id| {
+            matches!(editor.map().node(id), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::River(_)))
+                || draft(editor, id).is_some_and(|d| d.kind() == crate::editor::DraftKind::River)
+        };
         if ids.iter().any(|&id| river(id)) {
             return;
         }
