@@ -44,22 +44,21 @@ pub enum ToolId {
     /// Lakes and Rivers, by its mode ([`crate::editor::WaterMode`]).
     WaterBrush,
     Label,
+    /// Places Stamps, or erases them, by its mode ([`crate::editor::StampMode`]).
     Stamp,
-    StampEraser,
     Canvas,
     /// Drawing the custom export region; started from the Export dialog, not the dock.
     ExportRegion,
 }
 
 impl ToolId {
-    pub const ALL: [ToolId; 8] = [
+    pub const ALL: [ToolId; 7] = [
         ToolId::Select,
         ToolId::Pan,
         ToolId::LandBrush,
         ToolId::WaterBrush,
         ToolId::Label,
         ToolId::Stamp,
-        ToolId::StampEraser,
         ToolId::Canvas,
     ];
 
@@ -71,7 +70,6 @@ impl ToolId {
             ToolId::WaterBrush => "Water Brush",
             ToolId::Label => "Label",
             ToolId::Stamp => "Stamp",
-            ToolId::StampEraser => "Stamp Eraser",
             ToolId::Canvas => "Canvas",
             ToolId::ExportRegion => "Export Region",
         }
@@ -87,7 +85,6 @@ impl ToolId {
             ToolId::WaterBrush => (none, egui::Key::W),
             ToolId::Label => (none, egui::Key::T),
             ToolId::Stamp => (none, egui::Key::S),
-            ToolId::StampEraser => (none, egui::Key::E),
             ToolId::Canvas => (none, egui::Key::A),
             ToolId::ExportRegion => return None,
         })
@@ -145,8 +142,12 @@ pub fn drawing_keys() -> Vec<(String, &'static str)> {
         ("Ctrl+Tab, Ctrl+Shift+Tab".into(), "Next or previous tab"),
         ("L".into(), "Paint Lasso (Land Brush)"),
         ("R".into(), "River (Water Brush)"),
+        ("E".into(), "Erase Stamps (Stamp tool)"),
         ("[  ]".into(), "Smaller or larger brush or River width"),
-        (format!("{erase}-draw"), "Erase with the Land Brush"),
+        (
+            format!("{erase}-draw"),
+            "The other mode: erase with a brush or the Stamp tool",
+        ),
         (
             "Shift+wheel".into(),
             "Other bends for the River seed (Water Brush River)",
@@ -174,10 +175,7 @@ fn lassoing(editor: &Editor) -> bool {
 
 /// Whether the tool paints with a brush size.
 pub fn uses_brush_size(tool: ToolId) -> bool {
-    matches!(
-        tool,
-        ToolId::LandBrush | ToolId::WaterBrush | ToolId::Stamp | ToolId::StampEraser
-    )
+    matches!(tool, ToolId::LandBrush | ToolId::WaterBrush | ToolId::Stamp)
 }
 
 /// How close, in egui points, the pointer must be to grab a node or an edge.
@@ -439,8 +437,8 @@ fn frame_input(
             brush::land_brush(editor, view, state, frame, water)
         }
         ToolId::Pan => None,
-        ToolId::Stamp | ToolId::StampEraser => {
-            let erase = editor.active_tool == ToolId::StampEraser;
+        ToolId::Stamp => {
+            let erase = editor.stamp_erasing(frame.alt);
             scatter::scatter_tool(editor, view, state, frame, erase)
         }
         ToolId::ExportRegion => export_region::export_region_tool(editor, view, state, frame),
@@ -459,7 +457,7 @@ fn frame_input(
     if !editor.drawing_river() {
         state.river = None;
     }
-    let scattering = matches!(editor.active_tool, ToolId::Stamp | ToolId::StampEraser);
+    let scattering = editor.active_tool == ToolId::Stamp;
     let painting = matches!(editor.active_tool, ToolId::LandBrush | ToolId::WaterBrush)
         && !editor.drawing_river();
     if !scattering && !painting {
@@ -503,7 +501,7 @@ pub fn paint_overlay(
         river::paint_river(painter, editor, view, state, origin, hover, ppp);
         return;
     }
-    if matches!(editor.active_tool, ToolId::Stamp | ToolId::StampEraser) {
+    if editor.active_tool == ToolId::Stamp {
         scatter::paint_scatter_cursor(painter, editor, view, state, origin, hover, ppp);
         return;
     }

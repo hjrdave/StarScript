@@ -115,7 +115,11 @@ icons! {
     Eraser, "Eraser", "eraser";
     Label, "Label", "label";
     Stamp, "Stamp", "stamp";
-    StampEraser, "Stamp Eraser", "stamp-eraser";
+    StampEraser, "Erase Stamps", "stamp-eraser";
+    DirectionRight, "Right", "direction-right";
+    DirectionLeft, "Left", "direction-left";
+    DirectionUp, "Up", "direction-up";
+    DirectionDown, "Down", "direction-down";
     ExportRegion, "Export Region", "export-region";
     Landmass, "Landmass", "landmass";
     Lake, "Lake", "lake";

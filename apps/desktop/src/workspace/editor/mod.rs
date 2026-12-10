@@ -107,6 +107,15 @@ pub enum WaterMode {
     River,
 }
 
+/// What the Stamp tool does, as the Properties mode control names it (#1007).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum StampMode {
+    /// Places Stamps: a click places one, a drag scatters them.
+    Stamp,
+    /// Removes the Stamps a drag passes over.
+    Erase,
+}
+
 pub struct Editor {
     /// Read through [`Editor::map`]. Only Commands change it, through History (ADR 0004).
     map: Map,
@@ -141,6 +150,11 @@ pub struct Editor {
     /// Whether the Water Brush draws Rivers rather than painting or erasing (with
     /// `erase_default`) Lake water.
     water_river: bool,
+    /// Whether the Stamp tool erases by default; holding the erase modifier gives the other.
+    stamp_erase: bool,
+    /// What the Stamp tool last placed into: the Group a scatter stroke made, or a Stamp
+    /// placed at the top level. Its layer row falls back to it with no Group to place into.
+    last_stamp_layer: Option<Id>,
     /// The width the Water Brush gives the next River point it places, in Canvas units.
     pub river_width: f64,
     /// How much the Water Brush's new Rivers bend, from 0 to 1.
@@ -327,28 +341,6 @@ impl Editor {
         }
     }
 
-    /// The Stamp tool's settings with every one of them at its default: the scatter size, the
-    /// Stamp scale and the scatter brush's. Where it places Stamps (Place on) is kept.
-    fn default_stamp_settings(&self) -> (f64, f64, ScatterBrush) {
-        let scatter = ScatterBrush {
-            placement: self.scatter.placement,
-            ..ScatterBrush::default()
-        };
-        (DEFAULT_BRUSH_SIZE, DEFAULT_STAMP_SCALE, scatter)
-    }
-
-    /// Whether every Stamp tool setting is at its default.
-    pub fn stamp_settings_are_default(&self) -> bool {
-        let (size, scale, scatter) = self.default_stamp_settings();
-        self.brush_size == size && self.stamp_scale == scale && self.scatter == scatter
-    }
-
-    /// Puts every Stamp tool setting back to its default. Tool settings are not Map edits, so
-    /// this makes no Undo step; the selected Asset and Place on stay as they are.
-    pub fn reset_stamp_settings(&mut self) {
-        (self.brush_size, self.stamp_scale, self.scatter) = self.default_stamp_settings();
-    }
-
     /// The Land Brush's mode: the draw mode and the erase default as one of six.
     pub fn land_mode(&self) -> LandMode {
         match (self.draw_mode, self.erase_default) {
@@ -407,6 +399,26 @@ impl Editor {
         }
     }
 
+    /// The Stamp tool's mode, as chosen with its mode buttons (or E and S).
+    pub fn stamp_mode(&self) -> StampMode {
+        if self.stamp_erase {
+            StampMode::Erase
+        } else {
+            StampMode::Stamp
+        }
+    }
+
+    /// Sets the Stamp tool's mode.
+    pub fn set_stamp_mode(&mut self, mode: StampMode) {
+        self.stamp_erase = mode == StampMode::Erase;
+    }
+
+    /// Whether a Stamp tool stroke erases now: the mode, swapped while `alt` (the erase
+    /// modifier) is held.
+    pub fn stamp_erasing(&self, alt: bool) -> bool {
+        alt != self.stamp_erase
+    }
+
     /// Whether the active tool is the Water Brush in River mode, placing River points.
     pub fn drawing_river(&self) -> bool {
         self.active_tool == ToolId::WaterBrush && self.water_river
@@ -446,6 +458,8 @@ impl Editor {
             erase_default: false,
             stroke_erase: false,
             water_river: false,
+            stamp_erase: false,
+            last_stamp_layer: None,
             river_width: DEFAULT_RIVER_WIDTH,
             river_meander: starscript_core::River::DEFAULT_MEANDER,
             node_edit: None,

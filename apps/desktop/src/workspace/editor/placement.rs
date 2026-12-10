@@ -159,13 +159,15 @@ impl Editor {
         self.end_open_gesture();
         self.in_gesture("Add Stamp", |g| {
             let parent = g.editor.placement_parent(Placing::Stamp);
+            let mut stamp = Stamp {
+                scale,
+                ..Stamp::new(asset, position)
+            };
+            g.editor.scatter.direction.apply(&mut stamp, 0.0);
             let mut stamps = vec![PlacedStamp {
                 id,
                 name: None,
-                stamp: Stamp {
-                    scale,
-                    ..Stamp::new(asset, position)
-                },
+                stamp,
             }];
             g.editor.stamp_names(&name, &mut stamps);
             let created = g.run(Command::PlaceStamps { parent, stamps });
@@ -173,10 +175,19 @@ impl Editor {
                 return Err(());
             }
             g.editor.select(vec![id]);
+            g.editor.last_stamp_layer = Some(parent.unwrap_or(id));
             Ok(())
         })?
         .ok()?;
         Some(id)
+    }
+
+    /// The Layer the Stamp tool's layer row shows (#1007): the Group new Stamps go into
+    /// ([`Self::placement_parent`]), or with none, what the tool last placed into (the Group
+    /// a scatter stroke made, or a Stamp at the top level). `None` before anything is placed.
+    pub fn stamp_layer(&self) -> Option<Id> {
+        self.placement_parent(Placing::Stamp)
+            .or(self.last_stamp_layer.filter(|&id| self.map.contains(id)))
     }
 
     /// Finishes a scatter brush stroke: scatters Stamps of the selected Asset, at the Stamp tool's
@@ -236,7 +247,11 @@ impl Editor {
             if let Command::PlaceStamps { stamps, .. } = &mut command {
                 g.editor.stamp_names(&name, stamps);
             }
-            if g.run(command) { Ok(()) } else { Err(()) }
+            if !g.run(command) {
+                return Err(());
+            }
+            g.editor.last_stamp_layer = Some(group);
+            Ok(())
         });
         matches!(placed, Some(Ok(())))
     }

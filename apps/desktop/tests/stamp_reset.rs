@@ -1,6 +1,6 @@
-//! The Reset buttons for Stamps: the one in the selected Stamps' header puts their Transform and
-//! Appearance back to the defaults as one Undo step; the one in the Stamp tool's header puts the
-//! tool's settings back, with no Undo step.
+//! The Reset button in the selected Stamps' header puts their Transform and Appearance back to
+//! the defaults as one Undo step. The Stamp tool's own settings (Place on, Direction, Variant)
+//! change with no Undo step, and its header has no reset (#1007).
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -14,12 +14,10 @@ use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use starscript_core::asset::{PackLibrary, PackRoots};
-use starscript_core::scatter::{Placement, ScatterBrush, VariantMode};
-use starscript_core::{
-    Canvas, Color, Command, DEFAULT_BRUSH_SIZE, DistanceUnit, Id, Node, ObjectKind, Scale, Stamp,
-};
+use starscript_core::scatter::{Direction, Placement, VariantMode};
+use starscript_core::{Canvas, Color, Command, DistanceUnit, Id, Node, ObjectKind, Scale, Stamp};
 use starscript_desktop::DesktopApp;
-use starscript_desktop::editor::{DEFAULT_STAMP_SCALE, Editor};
+use starscript_desktop::editor::Editor;
 use starscript_desktop::tools::ToolId;
 use starscript_render::SpriteStore;
 
@@ -169,58 +167,61 @@ fn the_stamp_reset_is_disabled_at_the_defaults_and_while_locked() {
     assert!(is_disabled(&harness, "Reset Stamp"));
 }
 
-const TOOL_RESET: &str = "Reset Stamp tool settings";
-
 fn stamp_tool(harness: &mut Harness<'static, DesktopApp>) {
     editor(harness).active_tool = ToolId::Stamp;
     harness.run();
 }
 
 #[test]
-fn the_tool_reset_restores_every_stamp_tool_setting_and_keeps_the_asset() {
+fn place_on_and_direction_set_the_stamp_tool_with_no_undo_step_and_no_header_reset() {
     let mut harness = app();
     stamp_tool(&mut harness);
-    assert!(is_disabled(&harness, TOOL_RESET));
-
-    let editor_ref = editor(&mut harness);
-    editor_ref.brush_size = DEFAULT_BRUSH_SIZE * 3.0;
-    editor_ref.stamp_scale = 2.0;
-    editor_ref.scatter = ScatterBrush {
-        density: 40.0,
-        spacing: 90.0,
-        size_jitter: 0.6,
-        random_flip: false,
-        variant: VariantMode::Cycle,
-        rotation_jitter: 45.0,
-        placement: Placement::Water,
-    };
-    let undo = editor_ref.undo_label().map(str::to_owned);
-    harness.run();
-    assert!(!is_disabled(&harness, TOOL_RESET));
-
-    harness.get_by_label(TOOL_RESET).click();
-    harness.run();
-    let editor = harness.state().editor();
-    assert_eq!(editor.brush_size, DEFAULT_BRUSH_SIZE);
-    assert_eq!(editor.stamp_scale, DEFAULT_STAMP_SCALE);
-    assert_eq!(
-        editor.scatter,
-        ScatterBrush {
-            placement: Placement::Water,
-            ..ScatterBrush::default()
-        }
+    // The Stamp tool's header has no reset any more (#1007).
+    assert!(
+        harness
+            .query_by_label("Reset Stamp tool settings")
+            .is_none()
     );
+    let undo = editor(&mut harness).undo_label().map(str::to_owned);
+    for (label, placement) in [
+        ("Water", Placement::Water),
+        ("Both", Placement::Anywhere),
+        ("Land", Placement::Land),
+    ] {
+        harness.get_by_label(label).click();
+        harness.run();
+        assert_eq!(harness.state().editor().scatter.placement, placement);
+    }
+    for (label, direction) in [
+        ("Left", Direction::Left),
+        ("Up", Direction::Up),
+        ("Down", Direction::Down),
+        ("Right", Direction::Right),
+        ("Up", Direction::Up),
+    ] {
+        harness
+            .get_by_role_and_label(egui::accesskit::Role::RadioButton, label)
+            .click();
+        harness.run();
+        assert_eq!(harness.state().editor().scatter.direction, direction);
+    }
     assert_eq!(
-        editor.selected_asset,
-        Some("test-pack/mountain-1".parse().unwrap())
+        harness.state().editor().undo_label().map(str::to_owned),
+        undo
     );
-    assert_eq!(editor.undo_label().map(str::to_owned), undo);
-    harness.run();
-    assert!(is_disabled(&harness, TOOL_RESET));
+
+    // A Stamp placed now faces up: a quarter turn anticlockwise, unmirrored.
+    let id = editor(&mut harness).place_stamp([200.0, 200.0]).unwrap();
+    let placed = stamp(&harness, id);
+    assert_eq!((placed.rotation, placed.flip), (-90.0, false));
+    editor(&mut harness).scatter.direction = Direction::Left;
+    let id = editor(&mut harness).place_stamp([250.0, 200.0]).unwrap();
+    let placed = stamp(&harness, id);
+    assert_eq!((placed.rotation, placed.flip), (0.0, true));
 }
 
 #[test]
-fn the_variant_control_switches_modes_with_no_undo_step_and_reset_returns_it_to_random() {
+fn the_variant_control_switches_modes_with_no_undo_step() {
     let mut harness = app();
     stamp_tool(&mut harness);
     let undo = editor(&mut harness).undo_label().map(str::to_owned);
@@ -241,10 +242,4 @@ fn the_variant_control_switches_modes_with_no_undo_step_and_reset_returns_it_to_
             undo
         );
     }
-    harness.get_by_label(TOOL_RESET).click();
-    harness.run();
-    assert_eq!(
-        harness.state().editor().scatter.variant,
-        VariantMode::Random
-    );
 }

@@ -178,7 +178,6 @@ impl PropertiesPanel {
         let header = crate::tool_section::tool_header(editor, alt);
         // Only the chip carries the mode's color; the icon and title stay plain.
         crate::shell::icon_header(ui, crate::tool_section::icon(tool), header.name, |ui| {
-            crate::tool_section::header_actions(ui, editor);
             if let Some((text, danger)) = header.chip {
                 crate::shell::mode_chip(ui, text, danger);
             }
@@ -193,10 +192,8 @@ impl PropertiesPanel {
             unreachable!("nothing changed")
         });
         let tool = editor.active_tool;
-        let brush = matches!(
-            tool,
-            crate::tools::ToolId::LandBrush | crate::tools::ToolId::WaterBrush
-        );
+        // Every tool with settings is laid out like the Land Brush.
+        let brush = crate::tool_section::has_settings(tool);
         if brush {
             // The brushes' sections pad themselves (prop_widgets::panel_section), from the
             // header's rule on.
@@ -206,30 +203,25 @@ impl PropertiesPanel {
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                // A tool with settings shows only those (the Stamp's with its Asset card), so
-                // the selection's properties don't sit above them. Select, Pan, Label
-                // and Canvas have none, and show the selection's.
+                // A tool with settings shows only those, so the selection's properties don't
+                // sit above them. Select, Pan, Label and Canvas have none, and show the
+                // selection's.
                 let alt = ui.input(|i| i.modifiers.alt);
                 if brush {
-                    // The Land and Water Brushes share one layout: the layer row, the mode
-                    // section, then the Fill and Shore tabs of the Layer in the row
-                    // (docs/design/design-system.md, Panels).
+                    // The Land Brush, Water Brush and Stamp tool share one layout: the layer
+                    // row, then the mode section, then for the brushes the Fill and Shore tabs
+                    // of the Layer in the row (docs/design/design-system.md, Panels).
                     self.selected_layer(ui, editor, show_bounds);
-                    prop_widgets::panel_section(ui, true, |ui| {
-                        crate::tool_section::tool_sections(ui, editor, alt);
-                    });
-                    self.brush_tabs(ui, editor);
-                } else if crate::tool_section::has_settings(tool) {
                     if tool == crate::tools::ToolId::Stamp {
-                        crate::tool_section::place_on(ui, editor);
-                        let art = editor
-                            .selected_asset
-                            .clone()
-                            .and_then(|asset| self.thumb_art(ui, editor, &asset));
-                        self.tool_section.stamp_asset(ui, editor, art);
-                        ui.add_space(theme::SPACING[2]);
+                        prop_widgets::panel_section(ui, false, |ui| {
+                            self.stamp_settings(ui, editor, alt);
+                        });
+                    } else {
+                        prop_widgets::panel_section(ui, true, |ui| {
+                            crate::tool_section::tool_sections(ui, editor, alt);
+                        });
+                        self.brush_tabs(ui, editor);
                     }
-                    crate::tool_section::tool_sections(ui, editor, alt);
                 } else if tool == crate::tools::ToolId::Select || editor.selection().is_empty() {
                     // Other tools hide a selection but keep it for the way back; with none,
                     // the hint or a selected board still shows.
@@ -328,6 +320,23 @@ impl PropertiesPanel {
             return;
         }
         self.object_tabs(ui, editor, id, false);
+    }
+
+    /// The Stamp tool's one section under its layer row (#1007): the modes and hint, then in
+    /// Stamp mode the Asset card (which opens Assets) and the Stamp, Scatter and Randomize
+    /// groups; in Erase, or with the erase modifier held, only the Size.
+    fn stamp_settings(&mut self, ui: &mut egui::Ui, editor: &mut Editor, alt: bool) {
+        crate::tool_section::stamp_modes(ui, editor);
+        if editor.stamp_erasing(alt) {
+            crate::tool_section::stamp_erase_size(ui, editor);
+            return;
+        }
+        let art = editor
+            .selected_asset
+            .clone()
+            .and_then(|asset| self.thumb_art(ui, editor, &asset));
+        self.tool_section.stamp_asset(ui, editor, art);
+        crate::tool_section::stamp_groups(ui, editor);
     }
 
     /// Under a brush's settings, the Fill and Shore tabs of the Layer in its layer row
@@ -486,16 +495,27 @@ pub(super) struct BrushLayer {
     pub(super) empty: &'static str,
 }
 
-/// The layer row of the active brush: the Land Brush's Landmass, or the Water Brush's Lake or
-/// River as its mode picks ([`Editor::water_brush_target`]).
+/// The layer row of the active tool: the Land Brush's Landmass, the Water Brush's Lake or
+/// River as its mode picks ([`Editor::water_brush_target`]), or the Group the Stamp tool
+/// places into ([`Editor::stamp_layer`]).
 pub(super) fn brush_layer(editor: &Editor) -> BrushLayer {
     use crate::editor::{DraftKind, WaterMode};
-    if editor.active_tool == crate::tools::ToolId::LandBrush {
-        return BrushLayer {
-            target: editor.land_brush_target(),
-            draft: Some(DraftKind::Landmass),
-            empty: header::NO_LAYER,
-        };
+    match editor.active_tool {
+        crate::tools::ToolId::LandBrush => {
+            return BrushLayer {
+                target: editor.land_brush_target(),
+                draft: Some(DraftKind::Landmass),
+                empty: header::NO_LAYER,
+            };
+        }
+        crate::tools::ToolId::Stamp => {
+            return BrushLayer {
+                target: editor.stamp_layer(),
+                draft: None,
+                empty: "Click the Canvas to place Stamps.",
+            };
+        }
+        _ => {}
     }
     let (draft, empty) = match editor.water_mode() {
         WaterMode::Lake => (Some(DraftKind::Lake), "Click the Canvas to create a Lake."),
