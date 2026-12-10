@@ -265,11 +265,11 @@ fn trailing_indicators(ui: &mut egui::Ui, editor: &Editor, paint: &RowPaint<'_>)
         indicator(&mut trailing, Icon::Link, palette.text_secondary, "Linked");
         trailing_left = trailing.min_rect().left();
     }
+    if state.hidden {
+        indicator(&mut trailing, Icon::Hidden, palette.text_primary, "Hidden");
+        trailing_left = trailing.min_rect().left();
+    }
     if let Some(group) = group {
-        if state.hidden {
-            indicator(&mut trailing, Icon::Hidden, palette.text_primary, "Hidden");
-            trailing_left = trailing.min_rect().left();
-        }
         if editor.active_group() == Some(row.id) {
             indicator(
                 &mut trailing,

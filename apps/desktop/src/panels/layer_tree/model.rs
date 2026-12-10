@@ -180,7 +180,7 @@ fn is_attached_to(map: &Map, id: Id) -> bool {
 /// How a row looks, apart from selection and hover.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct RowState {
-    /// A hidden Group: slashed eye, name italic and dim.
+    /// A hidden Group or Object: slashed eye, name italic and dim.
     pub hidden: bool,
     /// Locked itself: filled padlock.
     pub locked: bool,
@@ -215,7 +215,10 @@ impl RowState {
             Node::Object(object) => object.move_locked,
         };
         Self {
-            hidden: matches!(node, Node::Group(group) if !group.visible),
+            hidden: match node {
+                Node::Group(group) => !group.visible,
+                Node::Object(object) => !object.visible,
+            },
             locked,
             locked_by_parent: !locked && map.is_locked(id),
             pinned,
