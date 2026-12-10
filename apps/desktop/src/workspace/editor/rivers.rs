@@ -2,12 +2,13 @@ use starscript_core::{River, RiverPoint, ending_at_shore, starting_at_shore};
 
 use super::*;
 
-/// The River tool's starting width, in Canvas units.
+/// The Water Brush's starting River width, in Canvas units.
 pub const DEFAULT_RIVER_WIDTH: f64 = 8.0;
 
 impl Editor {
-    /// The River that finishing the River tool's `path` now would make: cut where it first
-    /// leaves land, with the tool's bending and `seed`. A path that starts in water (a Lake)
+    /// The River that finishing the Water Brush's River `path` now would make: cut where it first
+    /// leaves land, with the tool's bending and `seed`, and the "new River" settings' fill and
+    /// Shore style. A path that starts in water (a Lake)
     /// is cut where it first reaches land and gets an open source that joins the water. Its
     /// problem, if it has one, is why it can't be made.
     pub fn planned_river(&mut self, path: &[RiverPoint], seed: u32) -> River {
@@ -17,10 +18,16 @@ impl Editor {
             Some(cut) => (cut, true),
             None => (path, false),
         };
-        River::new(path)
+        let draft = self.new_object(DraftKind::River);
+        let mut river = River::new(path)
             .with_meander(self.river_meander)
             .with_seed(seed)
             .with_open_source(open_source)
+            .with_shore(draft.shore.clone());
+        if let Some(fill) = draft.fill {
+            river = river.with_fill(fill);
+        }
+        river
     }
 
     /// Adds the River the tool's `path` makes ([`Self::planned_river`]) where new Objects go

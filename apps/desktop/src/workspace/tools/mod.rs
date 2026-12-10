@@ -41,8 +41,8 @@ pub enum ToolId {
     Select,
     Pan,
     LandBrush,
+    /// Lakes and Rivers, by its mode ([`crate::editor::WaterMode`]).
     WaterBrush,
-    River,
     Label,
     Stamp,
     StampEraser,
@@ -52,12 +52,11 @@ pub enum ToolId {
 }
 
 impl ToolId {
-    pub const ALL: [ToolId; 9] = [
+    pub const ALL: [ToolId; 8] = [
         ToolId::Select,
         ToolId::Pan,
         ToolId::LandBrush,
         ToolId::WaterBrush,
-        ToolId::River,
         ToolId::Label,
         ToolId::Stamp,
         ToolId::StampEraser,
@@ -69,8 +68,7 @@ impl ToolId {
             ToolId::Select => "Select",
             ToolId::Pan => "Pan",
             ToolId::LandBrush => "Land Brush",
-            ToolId::WaterBrush => "Lake Brush",
-            ToolId::River => "River",
+            ToolId::WaterBrush => "Water Brush",
             ToolId::Label => "Label",
             ToolId::Stamp => "Stamp",
             ToolId::StampEraser => "Stamp Eraser",
@@ -87,7 +85,6 @@ impl ToolId {
             ToolId::Pan => (none, egui::Key::H),
             ToolId::LandBrush => (none, egui::Key::B),
             ToolId::WaterBrush => (none, egui::Key::W),
-            ToolId::River => (none, egui::Key::R),
             ToolId::Label => (none, egui::Key::T),
             ToolId::Stamp => (none, egui::Key::S),
             ToolId::StampEraser => (none, egui::Key::E),
@@ -147,11 +144,12 @@ pub fn drawing_keys() -> Vec<(String, &'static str)> {
         (format!("{command}Y"), "Redo"),
         ("Ctrl+Tab, Ctrl+Shift+Tab".into(), "Next or previous tab"),
         ("L".into(), "Paint Lasso (Land Brush)"),
+        ("R".into(), "River (Water Brush)"),
         ("[  ]".into(), "Smaller or larger brush or River width"),
         (format!("{erase}-draw"), "Erase with the Land Brush"),
         (
             "Shift+wheel".into(),
-            "Other bends for the River seed (River tool)",
+            "Other bends for the River seed (Water Brush River)",
         ),
         ("Shift".into(), "Snap the next River point to 45°"),
         (
@@ -191,11 +189,11 @@ const EDGE_GRAB: f64 = 6.0;
 pub struct ToolState {
     drag: Option<Drag>,
     stroke: Option<Stroke>,
-    /// The Lake Brush cursor's Lake, kept until the brush or its seed changes.
+    /// The Water Brush cursor's Lake, kept until the brush or its seed changes.
     lake_cursor: Option<brush::LakeCursor>,
     /// A Raise or Lower stroke in progress with the Land Brush.
     sculpt: Option<brush::SculptDrag>,
-    /// A River being placed with the River tool.
+    /// A River being placed with the Water Brush in River mode.
     river: Option<RiverDraft>,
     /// Wheel notches turned with Shift held that have not yet made a whole one.
     river_wheel: f32,
@@ -316,7 +314,7 @@ impl ToolState {
         }
     }
 
-    /// Shift and the mouse wheel with the River tool: the bends of another seed for each whole
+    /// Shift and the mouse wheel with the Water Brush in River mode: the bends of another seed for each whole
     /// notch turned, for the River being placed, or else for the selected Rivers. Turning the
     /// wheel down goes forward. A trackpad's small steps add up to notches.
     pub fn wheel_river_seed(&mut self, editor: &mut Editor, notches: f32) {
@@ -429,11 +427,13 @@ fn frame_input(
             lasso::lasso_tool(editor, view, state, frame);
             frame.hovered.then_some(egui::CursorIcon::Crosshair)
         }
+        ToolId::WaterBrush if editor.drawing_river() => {
+            river::river_tool(editor, view, state, frame)
+        }
         ToolId::LandBrush | ToolId::WaterBrush => {
             let water = editor.active_tool == ToolId::WaterBrush;
             brush::land_brush(editor, view, state, frame, water)
         }
-        ToolId::River => river::river_tool(editor, view, state, frame),
         ToolId::Pan => None,
         ToolId::Stamp | ToolId::StampEraser => {
             let erase = editor.active_tool == ToolId::StampEraser;
@@ -452,11 +452,13 @@ fn frame_input(
     if !lassoing(editor) {
         state.lasso = None;
     }
-    if editor.active_tool != ToolId::River {
+    if !editor.drawing_river() {
         state.river = None;
     }
     let scattering = matches!(editor.active_tool, ToolId::Stamp | ToolId::StampEraser);
-    if !scattering && !matches!(editor.active_tool, ToolId::LandBrush | ToolId::WaterBrush) {
+    let painting = matches!(editor.active_tool, ToolId::LandBrush | ToolId::WaterBrush)
+        && !editor.drawing_river();
+    if !scattering && !painting {
         state.stroke = None;
     }
     // A Raise or Lower stroke ends with the mode: its gesture is rolled back.
@@ -493,7 +495,7 @@ pub fn paint_overlay(
     if lassoing(editor) {
         lasso::paint_lasso(painter, view, state, origin, hover, ppp);
     }
-    if editor.active_tool == ToolId::River {
+    if editor.drawing_river() {
         river::paint_river(painter, editor, view, state, origin, hover, ppp);
         return;
     }

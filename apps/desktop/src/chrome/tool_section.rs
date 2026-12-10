@@ -1,13 +1,13 @@
 //! The active tool's settings, as sections of Properties laid out like a selected Object's:
-//! the Land and Lake Brush's size, mode and shape, the River's width and bending, the Stamp's
-//! scatter settings and the Stamp Eraser's size. Tools without settings get no section.
+//! the Land Brush's size, mode and shape, the Water Brush's mode with its Lake shape or River
+//! width and bending, the Stamp's scatter settings and the Stamp Eraser's size. Tools without settings get no section.
 //! [`tool_sections`] lays them out; the Stamp's chosen Asset is [`ToolSection::stamp_asset`].
 
 use eframe::egui;
 use starscript_core::scatter::{Placement, ScatterBrush, VariantMode};
 
 use crate::asset_browser::{self, ThumbArt};
-use crate::editor::{DrawMode, Editor, LandMode};
+use crate::editor::{DrawMode, Editor, LandMode, WaterMode};
 use crate::icons::{self, Icon};
 use crate::prop_widgets::{self, Provenance, ScrubSpec, SectionHeader};
 use crate::theme;
@@ -25,8 +25,7 @@ pub(crate) fn icon(tool: ToolId) -> Icon {
         ToolId::Select => Icon::Select,
         ToolId::Pan => Icon::Pan,
         ToolId::LandBrush => Icon::LandBrush,
-        ToolId::WaterBrush => Icon::LakeBrush,
-        ToolId::River => Icon::River,
+        ToolId::WaterBrush => Icon::WaterBrush,
         ToolId::Label => Icon::Label,
         ToolId::Stamp => Icon::Stamp,
         ToolId::StampEraser => Icon::StampEraser,
@@ -57,10 +56,10 @@ pub(crate) fn tool_header(editor: &Editor, alt: bool) -> ToolHeader {
             (DrawMode::Sculpt, false) => ("Raise", false),
             (DrawMode::Sculpt, true) => ("Lower", true),
         }),
-        ToolId::WaterBrush => Some(if erasing {
-            ("Erase", true)
-        } else {
-            ("Paint", false)
+        ToolId::WaterBrush => Some(match editor.water_mode() {
+            WaterMode::River => ("River", false),
+            _ if erasing => ("Erase", true),
+            _ => ("Lake", false),
         }),
         ToolId::Stamp => Some((
             match editor.scatter.placement {
@@ -82,11 +81,7 @@ pub(crate) fn tool_header(editor: &Editor, alt: bool) -> ToolHeader {
 pub(crate) fn has_settings(tool: ToolId) -> bool {
     matches!(
         tool,
-        ToolId::LandBrush
-            | ToolId::WaterBrush
-            | ToolId::River
-            | ToolId::Stamp
-            | ToolId::StampEraser
+        ToolId::LandBrush | ToolId::WaterBrush | ToolId::Stamp | ToolId::StampEraser
     )
 }
 
@@ -165,7 +160,9 @@ pub(crate) fn tool_sections(ui: &mut egui::Ui, editor: &mut Editor, alt: bool) {
             let land = editor.active_tool == ToolId::LandBrush;
             mode_control(ui, editor, land);
             let erase = alt != editor.erase_default;
-            if land && editor.sculpting() {
+            if !land && editor.water_mode() == WaterMode::River {
+                river(ui, editor);
+            } else if land && editor.sculpting() {
                 size(ui, editor, erase);
                 sculpt(ui, editor, erase);
             } else if !(land
@@ -179,9 +176,6 @@ pub(crate) fn tool_sections(ui: &mut egui::Ui, editor: &mut Editor, alt: bool) {
                 }
             }
         }
-        ToolId::River => {
-            prop_widgets::section(ui, header("river", "Shape"), |ui| river(ui, editor));
-        }
         ToolId::StampEraser => {
             prop_widgets::section(ui, header("eraser", "Eraser"), |ui| size(ui, editor, false));
         }
@@ -190,7 +184,7 @@ pub(crate) fn tool_sections(ui: &mut egui::Ui, editor: &mut Editor, alt: bool) {
     }
 }
 
-/// The brush size of the Land Brush, Lake Brush and Stamp Eraser: a logarithmic slider,
+/// The brush size of the Land Brush, Water Brush and Stamp Eraser: a logarithmic slider,
 /// where dragging along the track is the point. The Stamp tool calls it Scatter size, so it
 /// isn't read as the size of its Stamps.
 fn size(ui: &mut egui::Ui, editor: &mut Editor, erase: bool) {
@@ -214,18 +208,25 @@ fn size(ui: &mut egui::Ui, editor: &mut Editor, erase: bool) {
 }
 
 /// The Land Brush's mode as six evenly spaced icon buttons (Select, Paint,
-/// Paint Lasso, Erase, Raise, Lower), or the Lake Brush's as two (Paint, Erase), with a hint:
-/// what Select does, or how to get the other mode.
+/// Paint Lasso, Erase, Raise, Lower), or the Water Brush's as three (Lake, Erase, River), with
+/// a hint: what Select or River does, or how to get the other mode.
 fn mode_control(ui: &mut egui::Ui, editor: &mut Editor, land: bool) {
-    let hint = if land && editor.land_mode() == LandMode::Select {
+    let modifier = tools::ERASE_MODIFIER;
+    let hint = if !land {
+        match editor.water_mode() {
+            WaterMode::Lake => format!("Hold {modifier} to erase."),
+            WaterMode::Erase => format!("Hold {modifier} to paint a Lake."),
+            WaterMode::River => format!(
+                "Click from source to mouth; double-click or Enter to finish. Hold \
+                 {modifier} for a straight stretch."
+            ),
+        }
+    } else if editor.land_mode() == LandMode::Select {
         "Drag the box to move this Landmass, or a handle to resize it.".to_string()
-    } else if land && editor.sculpting() {
-        format!(
-            "Hold {} to switch between Raise and Lower.",
-            tools::ERASE_MODIFIER
-        )
+    } else if editor.sculpting() {
+        format!("Hold {modifier} to switch between Raise and Lower.")
     } else {
-        format!("Hold {} to get the other mode.", tools::ERASE_MODIFIER)
+        format!("Hold {modifier} to get the other mode.")
     };
     ui.horizontal(|ui| {
         if land {
@@ -253,10 +254,18 @@ fn mode_control(ui: &mut egui::Ui, editor: &mut Editor, land: bool) {
                 editor.set_land_mode(MODES[index]);
             }
         } else {
-            let options = [(Icon::Paint, "Paint", false), (Icon::Eraser, "Erase", true)];
-            let selected = usize::from(editor.erase_default);
+            const MODES: [WaterMode; 3] = [WaterMode::Lake, WaterMode::Erase, WaterMode::River];
+            let options = [
+                (Icon::Lake, "Lake", false),
+                (Icon::Eraser, "Erase", true),
+                (Icon::River, "River", false),
+            ];
+            let selected = MODES
+                .iter()
+                .position(|&mode| mode == editor.water_mode())
+                .unwrap_or(0);
             if let Some(index) = prop_widgets::mode_buttons(ui, &options, selected) {
-                editor.erase_default = index == 1;
+                editor.set_water_mode(MODES[index]);
             }
         }
     });
@@ -312,7 +321,7 @@ fn irregularity(ui: &mut egui::Ui, editor: &mut Editor, erase: bool) {
     }
 }
 
-/// The Lake Brush's Irregularity (how far the noise pushes a Lake's outline out and in, as a
+/// The Water Brush's Lake Irregularity (how far the noise pushes a Lake's outline out and in, as a
 /// percentage: 0 paints round Lakes) and Detail (how fine the noise goes, 1 to 3). Erasing is
 /// always round, so it has neither.
 fn lake_shape(ui: &mut egui::Ui, editor: &mut Editor) {
@@ -372,7 +381,8 @@ fn sculpt(ui: &mut egui::Ui, editor: &mut Editor, lower: bool) {
     );
 }
 
-/// The width the next point gets, which `[` and `]` also change, and how much new Rivers bend.
+/// The width the next River point gets, which `[` and `]` also change, and how much new Rivers
+/// bend. How to draw one is the mode's hint ([`mode_control`]).
 fn river(ui: &mut egui::Ui, editor: &mut Editor) {
     let spec = ScrubSpec::new("Width")
         .range(
@@ -391,15 +401,6 @@ fn river(ui: &mut egui::Ui, editor: &mut Editor) {
     if prop_widgets::slider(ui, &mut bends, &spec).changed {
         editor.river_meander = bends / 100.0;
     }
-    ui.label(
-        egui::RichText::new(format!(
-            "Click from source to mouth · double-click or Enter to finish. Widen with ] as \
-             you go. Shift snaps to 45°, {} runs straight. Shift + wheel changes the bends.",
-            tools::ERASE_MODIFIER
-        ))
-        .size(theme::CAPTION)
-        .color(theme::palette(ui.ctx()).text_tertiary),
-    );
 }
 
 /// The Stamp tool's settings as the sections Properties uses for a selected Stamp: where and

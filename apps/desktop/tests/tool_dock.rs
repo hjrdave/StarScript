@@ -153,3 +153,25 @@ fn l_is_paint_lasso_and_b_goes_back_to_the_last_stroke_mode() {
     assert_eq!(editor.active_tool, ToolId::LandBrush);
     assert_eq!(editor.land_mode(), LandMode::Erase);
 }
+
+#[test]
+fn r_is_the_water_brush_drawing_rivers_and_w_goes_back_to_lakes() {
+    use starscript_desktop::editor::WaterMode;
+    let mut harness = app(egui::vec2(WIDTH, 800.0));
+    // There is no River tool in the dock: the Water Brush draws them (#1005).
+    assert!(harness.query_by_label_contains("River (").is_none());
+    harness.get_by_label("Water Brush (W)");
+
+    harness.key_press(egui::Key::R);
+    harness.run();
+    let editor = harness.state().editor();
+    assert_eq!(editor.active_tool, ToolId::WaterBrush);
+    assert_eq!(editor.water_mode(), WaterMode::River);
+    assert!(editor.drawing_river());
+
+    harness.key_press(egui::Key::W);
+    harness.run();
+    let editor = harness.state().editor();
+    assert_eq!(editor.active_tool, ToolId::WaterBrush);
+    assert_eq!(editor.water_mode(), WaterMode::Lake);
+}

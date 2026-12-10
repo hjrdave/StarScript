@@ -1,4 +1,4 @@
-//! The River tool: place a River's points from source to mouth.
+//! The Water Brush's River mode: place a River's points from source to mouth.
 
 use eframe::egui;
 use starscript_core::{Point, River, RiverPoint};

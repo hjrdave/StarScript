@@ -23,7 +23,7 @@ mod wave_marks;
 
 pub use brush::{
     BrushStroke, MAX_IRREGULARITY, brush_command, brush_region, irregular_region, lasso_region,
-    preview_area, simplify_tolerance, stroke_region, water_command,
+    preview_area, simplify_tolerance, stroke_region, water_command, water_preview,
 };
 pub use hugging_lines::{InkLine, InkPoint, MAX_INK_POINTS, hugging_lines};
 pub use lake::{LakeShape, MAX_LAKE_DETAIL, MAX_LAKE_IRREGULARITY, MIN_LAKE_DETAIL, lake_region};

@@ -1,7 +1,7 @@
 //! The menu bar, menu commands and keyboard shortcuts.
 
 use super::*;
-use crate::editor::Arrange;
+use crate::editor::{Arrange, WaterMode};
 use crate::{tools, zoom};
 
 /// How much `[` and `]` shrink or grow the land brush.
@@ -629,6 +629,15 @@ fn edit_shortcuts(
             if tool == ToolId::LandBrush {
                 editor.use_stroke_mode();
             }
+            // W is the Water Brush painting or erasing Lakes, as last used; R draws Rivers.
+            if tool == ToolId::WaterBrush && editor.water_mode() == WaterMode::River {
+                let mode = if editor.erase_default {
+                    WaterMode::Erase
+                } else {
+                    WaterMode::Lake
+                };
+                editor.set_water_mode(mode);
+            }
         }
     }
     // L is the Land Brush in Paint Lasso mode.
@@ -636,11 +645,13 @@ fn edit_shortcuts(
         editor.active_tool = ToolId::LandBrush;
         editor.set_land_mode(crate::editor::LandMode::PaintLasso);
     }
+    // R is the Water Brush in River mode.
+    if input.consume_key(Modifiers::NONE, Key::R) {
+        editor.choose_tool(ToolId::WaterBrush);
+        editor.set_water_mode(WaterMode::River);
+    }
     let river_points = editor.node_edit().is_some() && editor.edited_is_path();
-    if tools::uses_brush_size(editor.active_tool)
-        || editor.active_tool == ToolId::River
-        || river_points
-    {
+    if tools::uses_brush_size(editor.active_tool) || river_points {
         let step = if input.consume_key(Modifiers::NONE, Key::OpenBracket) {
             1.0 / BRUSH_SIZE_STEP
         } else if input.consume_key(Modifiers::NONE, Key::CloseBracket) {
@@ -648,7 +659,7 @@ fn edit_shortcuts(
         } else {
             1.0
         };
-        if editor.active_tool == ToolId::River {
+        if editor.drawing_river() {
             editor.river_width = (editor.river_width * step).clamp(
                 starscript_core::MIN_RIVER_WIDTH,
                 starscript_core::MAX_RIVER_WIDTH,

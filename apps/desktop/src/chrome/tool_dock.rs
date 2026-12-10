@@ -16,12 +16,7 @@ const TOOLTIP_GAP: f32 = 6.0;
 /// The tool groups, split by dividers.
 const GROUPS: [&[ToolId]; 4] = [
     &[ToolId::Select, ToolId::Pan],
-    &[
-        ToolId::LandBrush,
-        ToolId::WaterBrush,
-        ToolId::River,
-        ToolId::Label,
-    ],
+    &[ToolId::LandBrush, ToolId::WaterBrush, ToolId::Label],
     &[ToolId::Stamp, ToolId::StampEraser],
     &[ToolId::Canvas],
 ];

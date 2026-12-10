@@ -109,7 +109,7 @@ icons! {
     LandBrush, "Land Brush", "land-brush";
     LandRaise, "Raise", "land-raise";
     LandLower, "Lower", "land-lower";
-    LakeBrush, "Lake Brush", "lake-brush";
+    WaterBrush, "Water Brush", "water-brush";
     Lasso, "Lasso", "lasso";
     Paint, "Paint", "paint";
     Eraser, "Eraser", "eraser";
@@ -591,14 +591,8 @@ mod tests {
 
     #[test]
     fn the_lake_icons_waves_are_a_finer_stroke_than_their_outline() {
-        for icon in [Icon::Lake, Icon::LakeBrush] {
-            let svg = icon.svg();
-            assert!(
-                svg.contains(&format!("stroke-width=\"{FINE_STROKE}\"")),
-                "{}",
-                icon.name()
-            );
-        }
+        let svg = Icon::Lake.svg();
+        assert!(svg.contains(&format!("stroke-width=\"{FINE_STROKE}\"")));
     }
 
     #[test]

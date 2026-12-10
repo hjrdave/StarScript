@@ -2071,7 +2071,7 @@ fn new_landmass_edits_change_the_draft_and_not_the_map() {
     let fill = Color::rgb(1, 2, 3);
     let roughness = Roughness::default();
     let shore = ShoreStyle::landmass_waves();
-    assert!(editor.edit_new_landmass(&[
+    assert!(editor.edit_draft(&[
         Command::SetFill {
             ids: vec![draft],
             fill,
@@ -2098,7 +2098,7 @@ fn new_landmass_edits_change_the_draft_and_not_the_map() {
     assert_eq!(editor.undo_label().map(str::to_owned), label);
 
     // `None` returns a field to the Map default.
-    assert!(editor.edit_new_landmass(&[Command::SetShore {
+    assert!(editor.edit_draft(&[Command::SetShore {
         ids: vec![draft],
         shore: None,
     }]));
@@ -2130,7 +2130,7 @@ fn new_landmass_edits_change_the_draft_and_not_the_map() {
         }],
         vec![],
     ] {
-        assert!(!editor.edit_new_landmass(&commands));
+        assert!(!editor.edit_draft(&commands));
         assert_eq!(editor.new_landmass(), &before);
     }
     assert_eq!(editor.map.revision(), revision);

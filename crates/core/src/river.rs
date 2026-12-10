@@ -69,6 +69,16 @@ const SOURCE_TAPER: f64 = 6.0;
 /// How wide a River is at its very source, as a share of its first point's width.
 const SOURCE_NARROWEST: f64 = 0.3;
 
+/// [`River::cut_by`] looks for where the path crosses an erased region about this share of the
+/// local width apart.
+const CUT_STEP_PER_WIDTH: f64 = 0.25;
+
+/// But never in more than this many steps between two points.
+const MAX_CUT_SAMPLES: usize = 512;
+
+/// How many halvings place a crossing between two steps.
+const CUT_BISECTIONS: usize = 20;
+
 /// One point of a River's path.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct RiverPoint {
@@ -279,6 +289,89 @@ impl River {
             })
             .collect();
         self.clone().with_path(path)
+    }
+
+    /// The pieces of the path left once `region` is cut out of it, from source to mouth:
+    /// the Water Brush's Erase (#1005). Each stretch of the path between two points is
+    /// sampled at a fraction of its width, and where it crosses into or out of `region` it
+    /// ends at the crossing, with the width there; the points outside are kept as they are.
+    /// A piece too short to be a River (fewer than two points, or all in one place) is
+    /// dropped, so an empty list means nothing is left. `None` when the path never enters
+    /// `region`, so the River is unchanged.
+    pub fn cut_by(&self, region: &MultiPolygon) -> Option<Vec<Vec<RiverPoint>>> {
+        let path = &self.data.path;
+        let bounds = region.bounds()?;
+        let inside = |p: Point| bounds.contains(p) && region.contains(p);
+        let mut pieces: Vec<Vec<RiverPoint>> = Vec::new();
+        let mut piece: Vec<RiverPoint> = Vec::new();
+        let mut cut = false;
+        let first = path.first()?;
+        let mut was_inside = inside(first.position);
+        if was_inside {
+            cut = true;
+        } else {
+            piece.push(*first);
+        }
+        for pair in path.windows(2) {
+            let (from, to) = (pair[0], pair[1]);
+            let at = |t: f64| RiverPoint {
+                position: [
+                    from.position[0] + (to.position[0] - from.position[0]) * t,
+                    from.position[1] + (to.position[1] - from.position[1]) * t,
+                ],
+                width: from.width + (to.width - from.width) * t,
+                straight: to.straight,
+            };
+            let length =
+                (to.position[0] - from.position[0]).hypot(to.position[1] - from.position[1]);
+            let step = (from.width.min(to.width) * CUT_STEP_PER_WIDTH).max(MIN_STEP);
+            let samples = ((length / step).ceil() as usize).clamp(1, MAX_CUT_SAMPLES);
+            let mut t0 = 0.0;
+            for i in 1..=samples {
+                let t1 = i as f64 / samples as f64;
+                let now_inside = inside(at(t1).position);
+                if now_inside != was_inside {
+                    cut = true;
+                    // Bisect for where the path crosses the region's edge.
+                    let (mut lo, mut hi) = (t0, t1);
+                    for _ in 0..CUT_BISECTIONS {
+                        let mid = (lo + hi) / 2.0;
+                        if inside(at(mid).position) == was_inside {
+                            lo = mid;
+                        } else {
+                            hi = mid;
+                        }
+                    }
+                    if was_inside {
+                        // Coming out: a new piece starts at the crossing, with bends.
+                        piece.push(RiverPoint {
+                            straight: false,
+                            ..at(hi)
+                        });
+                    } else {
+                        piece.push(at(lo));
+                        pieces.push(std::mem::take(&mut piece));
+                    }
+                    was_inside = now_inside;
+                }
+                t0 = t1;
+            }
+            if !was_inside {
+                piece.push(to);
+            }
+        }
+        if !cut {
+            return None;
+        }
+        pieces.push(piece);
+        Some(
+            pieces
+                .into_iter()
+                .filter(|piece| {
+                    piece.len() >= 2 && self.clone().with_path(piece.clone()).problem().is_none()
+                })
+                .collect(),
+        )
     }
 
     pub(crate) fn fill_mut(&mut self) -> &mut Color {

@@ -132,16 +132,17 @@ impl PropertiesPanel {
 }
 
 impl PropertiesPanel {
-    /// The Land Brush's Selected Layer section (docs/design/design-system.md, Selected Layer):
-    /// the name row of the Landmass a stroke paints into, or with none yet how to make one, then
-    /// the Layers panel's Layer actions for it, and a rule.
+    /// The Land or Water Brush's Selected Layer section (docs/design/design-system.md,
+    /// Selected Layer): the name row of the Layer the brush works on ([`super::brush_layer`]),
+    /// or with none yet what a click does, then the Layers panel's Layer actions for it, and a
+    /// rule.
     pub(super) fn selected_layer(
         &mut self,
         ui: &mut egui::Ui,
         editor: &mut Editor,
         show_bounds: &mut bool,
     ) {
-        let target = editor.land_brush_target();
+        let super::BrushLayer { target, empty, .. } = super::brush_layer(editor);
         crate::prop_widgets::panel_section(ui, true, |ui| {
             match target {
                 Some(id) => {
@@ -154,7 +155,7 @@ impl PropertiesPanel {
                         off_the_boards(ui, 1, 1);
                     }
                 }
-                None => no_layer_row(ui),
+                None => no_layer_row(ui, empty),
             }
             let ids: Vec<Id> = target.into_iter().collect();
             crate::layer_tree::layer_actions(
@@ -281,20 +282,20 @@ fn name_row(ui: &mut egui::Ui, map: &starscript_core::Map, id: Id) {
 }
 
 /// The name row with no Layer yet: the info icon and how to make one.
-fn no_layer_row(ui: &mut egui::Ui) {
+fn no_layer_row(ui: &mut egui::Ui, text: &str) {
     let palette = theme::palette(ui.ctx());
     let (rect, response) = ui.allocate_exact_size(
         egui::vec2(ui.available_width(), NAME_ROW),
         egui::Sense::hover(),
     );
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, NO_LAYER));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
     let icon = egui::Rect::from_min_size(
         egui::pos2(rect.left(), rect.center().y - icons::GRID / 2.0),
         egui::Vec2::splat(icons::GRID),
     );
     icons::paint(ui, icon, Icon::Info, icons::GRID, palette.text_tertiary);
     let mut job = egui::text::LayoutJob::simple_singleline(
-        NO_LAYER.to_owned(),
+        text.to_owned(),
         egui::FontId::proportional(theme::CAPTION),
         palette.text_tertiary,
     );

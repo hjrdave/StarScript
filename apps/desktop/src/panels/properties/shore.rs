@@ -494,7 +494,11 @@ impl PropertiesPanel {
                     (kind, object.kind.shore().cloned(), river)
                 }
                 _ => match super::object_style::draft(editor, id) {
-                    Some(draft) => (ShoreKind::Landmass, draft.shore.clone(), false),
+                    Some(draft) => (
+                        draft.kind().shore_kind(),
+                        draft.shore.clone(),
+                        draft.kind() == crate::editor::DraftKind::River,
+                    ),
                     None => continue,
                 },
             };

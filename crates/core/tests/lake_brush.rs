@@ -33,7 +33,7 @@ fn a_click_with_droplets_makes_one_lake_in_one_undo_step() {
     let parts = region.0.len();
 
     let new_id = Id::new();
-    let command = water_command(
+    let commands = water_command(
         &map,
         &mut RoughnessCache::default(),
         &[],
@@ -44,12 +44,14 @@ fn a_click_with_droplets_makes_one_lake_in_one_undo_step() {
             erase: false,
         },
         new_id,
-    )
-    .unwrap();
-    assert!(matches!(&command, Command::CreateLake { id, .. } if *id == new_id));
+    );
+    let [command] = &commands[..] else {
+        panic!("one Command: {commands:?}");
+    };
+    assert!(matches!(command, Command::CreateLake { id, .. } if *id == new_id));
 
     let mut history = History::new(1 << 20);
-    history.execute_step(&mut map, &command, vec![]).unwrap();
+    history.execute_step(&mut map, command, vec![]).unwrap();
     assert_eq!(history.undo_len(), 1);
     let lakes: Vec<usize> = map
         .draw_order()

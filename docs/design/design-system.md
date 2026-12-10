@@ -105,6 +105,9 @@ Panels are flat: a Panel opened over the Canvas gets a border and its own shadow
   buttons, `TOOL_GRID` (20 pt) in the tool dock, `RAIL_GRID` (24 pt) in the sidebar rails.
 - A new icon is drawn on the same grid, added to the `icons!` table in `icons.rs`, and gets
   an accessible name there.
+- A brush's dock icon is a shape on the Land Brush icon's base bar. The Water Brush's
+  (`water-brush.svg`) is a water drop on that bar, so it doesn't look like the Lake or River
+  icon its mode buttons use (issue 1005).
 - Every icon-only button has an accessible name and a tooltip saying what it does.
 
 ## Layout
@@ -125,7 +128,11 @@ then the left sidebar, the Canvas and the Properties panel, then the status bar
 ### Panels
 
 The Land Brush panel is the reference: every Panel (the Properties panel for each tool and
-Object, the Map panel, the Layers panel) is laid out the way it is.
+Object, the Map panel, the Layers panel) is laid out the way it is. The Water Brush panel is
+the second reference tool panel, with the same layout: header, layer row, mode section (Lake,
+Erase, River), then the Fill and Shore tabs (issue 1005). Its layer row follows the mode: Lake
+shows the selected Lake, River the selected River, and Erase whichever of the two was selected
+last.
 
 #### Padding
 
@@ -174,8 +181,13 @@ its name, then the Layer actions.
   settings row is the same row: no divider before Show Bounds there either.
 - **No Layer yet.** When the tool is picked and nothing has been painted, so there is no
   Layer, the name row shows the info icon (16 pt, `text_tertiary`) and "Click the Canvas to create
-  a Layer." in `CAPTION`, `text_tertiary`. The Layer actions stay in place, all disabled. The
-  section keeps its rule.
+  a Layer." in `CAPTION`, `text_tertiary`. The Water Brush names what a click makes: "Click the
+  Canvas to create a Lake." or "… a River.", and in Erase "Erase cuts every Lake and River it
+  touches." (issue 1005). The Layer actions stay in place, all disabled. The section keeps its
+  rule.
+- **With no Layer, the tabs set the next one.** The Fill and Shore tabs then edit what the next
+  Landmass, Lake or River is made with, with no Undo step. Erase makes nothing, so it shows no
+  tabs.
 - A full-width rule under the section separates it from the modes.
 
 #### Modes
@@ -437,8 +449,8 @@ Groups indent 14 pt a level.
 ### Layer actions
 
 `layer_tree::layer_actions`: Opacity, Hide, Lock, Pin and Show Bounds of the selected Layers,
-shared by the Layers panel's settings row and the Land Brush's Selected Layer section, so both
-act the same (issue 995).
+shared by the Layers panel's settings row and the Land and Water Brushes' Selected Layer
+sections, so they act the same (issue 995).
 
 ![Layer actions in the Layers panel and in the Selected Layer section](design-system/layer-actions.png)
 
@@ -600,6 +612,7 @@ is kept as history; this file wins (issue 994).
 | Tool dock | 40 pt from the bottom | Centered on the zoom control's line | The app (issue 974) |
 | Property sections | Collapsible | Never collapse; advanced fields in Customize | The app (issue 977) |
 | Land Brush modes | Draw mode plus Paint / Erase | Six mode buttons | The app |
+| Lakes and Rivers | A Lake Brush and a River tool | One Water Brush with Lake, Erase and River modes | Issue 1005 |
 | Inherited value | Italic and the link glyph | Dotted underline and the link glyph (no italic face bundled) | The app |
 | Panel inset | 8 pt rows, some padded again | 12 pt everywhere | Issue 995 |
 | Toggle buttons | Varied | `icon_toggle`, `icon_tristate` (off: `border_strong` outline), `icon_group` (on: raised, `border_strong`) and `chip_toggle` differed from the owner's reference | The reference: all paint with `toggle_colors` (issue 997) |
