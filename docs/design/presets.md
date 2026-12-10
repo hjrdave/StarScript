@@ -41,3 +41,4 @@ A section is a group inside Customize with its own heading row: a checkbox group
 | Map panel: Shores tab, Landmass and Lake | `properties/shore.rs` (`shore_fields`) |
 | A Landmass's Fill tab | `properties/object_style.rs` (`fill_style`) |
 | A Landmass's or Lake's Shore tab, and several selected | `properties/shore.rs` (`shore_fields`) |
+| A Label's Style (issue 1006) | `properties/label.rs` (`label_style_thumbnails`, `label_customize`) |

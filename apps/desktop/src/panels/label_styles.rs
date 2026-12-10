@@ -47,17 +47,16 @@ pub(crate) struct StylePreviews {
     /// Loaded on first use: parsing the bundled fonts is not free.
     fonts: Option<Fonts>,
     previews: HashMap<Id, Preview>,
-    /// The "Aa" samples of the Properties panel's Style and Font cards, by what they show.
+    /// The "Aa" samples of the Properties panel's style thumbnails and Font card, by what they
+    /// show.
     samples: HashMap<Sample, Preview>,
 }
 
-/// What an "Aa" sample on a Style or Font card shows.
+/// What an "Aa" sample on a style thumbnail or the Font card shows.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub(crate) enum Sample {
     /// A Label style.
     Style(Id),
-    /// The selected Label as it is now, overrides included.
-    Label,
     /// A font family, in the Label's ink.
     Font(String),
 }
@@ -106,7 +105,7 @@ impl StylePreviews {
         self.previews.retain(|id, _| keep(*id));
         self.samples.retain(|key, _| match key {
             Sample::Style(id) => keep(*id),
-            Sample::Label | Sample::Font(_) => true,
+            Sample::Font(_) => true,
         });
     }
 
@@ -255,7 +254,7 @@ fn tessellate_halo(path: &Path, width: f32, tolerance: f32) -> VertexBuffers<[f3
 }
 
 /// A name for a copy that no style has yet: "Name copy", then "Name copy 2", and so on.
-fn free_name(taken: &[&str], base: &str) -> String {
+pub(crate) fn free_name(taken: &[&str], base: &str) -> String {
     let first = format!("{base} copy");
     if !taken.contains(&first.as_str()) {
         return first;

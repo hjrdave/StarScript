@@ -30,6 +30,8 @@ fn label_properties_are_inset_from_both_panel_edges() {
     editor.select(vec![id]);
     harness.run();
     harness.run();
+    harness.get_by_label("Customize Default").click();
+    harness.run();
     // Properties has a fixed width at the window's right edge (issue 941).
     let panel_right = 1280.0;
     let panel_left = panel_right - metrics::PROPERTIES_PANEL_WIDTH;

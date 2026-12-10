@@ -1,8 +1,8 @@
 //! The header of a selected Object: "Group › Name" with the lock at the right end, or only the
 //! name for an Object at the top level (ADR 0018). The name appears here once, so no section
 //! under it repeats it. Under it, only while a selected Object is off the boards, a warning
-//! that Export leaves it out. The Land Brush has the Selected Layer section instead: the name
-//! row, then the Layers panel's Layer actions.
+//! that Export leaves it out. The Land Brush and a selected Label have the Selected Layer
+//! section instead: the name row, then the Layers panel's Layer actions.
 
 use eframe::egui;
 use starscript_core::{Command, Id, Membership, Node};
@@ -143,6 +143,20 @@ impl PropertiesPanel {
         show_bounds: &mut bool,
     ) {
         let super::BrushLayer { target, empty, .. } = super::brush_layer(editor);
+        self.layer_section(ui, editor, target, empty, show_bounds);
+    }
+
+    /// The Selected Layer section of `target` (a brush's Layer, a selected Label): its name
+    /// row, or with none `empty`, the off-the-boards warning when it applies, then the Layers
+    /// panel's Layer actions, and a full-width rule.
+    pub(super) fn layer_section(
+        &mut self,
+        ui: &mut egui::Ui,
+        editor: &mut Editor,
+        target: Option<Id>,
+        empty: &str,
+        show_bounds: &mut bool,
+    ) {
         crate::prop_widgets::panel_section(ui, true, |ui| {
             match target {
                 Some(id) => {
