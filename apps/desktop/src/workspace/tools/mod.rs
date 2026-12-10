@@ -34,7 +34,7 @@ use self::select::SelectBox;
 
 pub use self::export_region::custom_region;
 pub use self::label::TextEditing;
-pub(crate) use self::select::{selection_knobs, selection_mode};
+pub(crate) use self::select::{selection_knobs, selection_mode, shown_knobs};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ToolId {

@@ -143,24 +143,28 @@ pub(crate) fn step_export(
     ))
 }
 
-/// The selection's box for the handles: only under the Select tool (or the Land Brush's Select
-/// mode) and outside node editing. The selection itself survives other tools; it just isn't
-/// painted.
-fn handles_bounds(editor: &mut Editor) -> Option<Bounds> {
-    if !editor.selects() || editor.node_edit().is_some() {
-        return None;
-    }
-    Bounds::of_selection(editor)
-}
-
-/// The box the Layers panel's Show bounds toggle draws around the selection, Groups included,
-/// when the Select tool's handles are not drawn. None with the toggle off or in node editing.
-fn shown_bounds(editor: &mut Editor, show_bounds: bool) -> Option<Bounds> {
+/// The selection's box and its knobs, drawn only with the Layers panel's Show bounds toggle on
+/// and outside node editing. Under the Select tool (or the Land Brush's Select mode) the box has
+/// the selection's handles, which a Pinned or Locked selection doesn't have; under any other tool,
+/// or for a selected Group, it is a plain outline around the selection, Groups included. The selection itself survives
+/// the toggle and other tools; it just isn't painted.
+fn drawn_bounds(editor: &mut Editor, show_bounds: bool) -> Option<(Bounds, handles::Knobs)> {
     if !show_bounds || editor.node_edit().is_some() {
         return None;
     }
+    if editor.selects() {
+        let knobs = tools::selection_knobs(editor);
+        if let Some(bounds) = Bounds::of_selection(editor) {
+            return Some((bounds, knobs));
+        }
+    }
     let ids = editor.selection().to_vec();
-    Bounds::of_nodes(editor, &ids)
+    // Only where things are: no handles to grab, so the tool is unchanged.
+    let plain = handles::Knobs {
+        plain: true,
+        ..handles::Knobs::default()
+    };
+    Bounds::of_nodes(editor, &ids).map(|bounds| (bounds, plain))
 }
 
 /// Gives `view` a new target size, keeping the Canvas point at the middle of the target where
@@ -409,16 +413,8 @@ impl CanvasView {
             paint_placeholder(&painter, rect, &scene, &view, ppp);
         }
         let select = tools::selection_mode(editor).color(crate::theme::palette(ui.ctx()));
-        if let Some(bounds) = handles_bounds(editor) {
-            let knobs = tools::selection_knobs(editor);
+        if let Some((bounds, knobs)) = drawn_bounds(editor, show_bounds) {
             handles::paint(&painter, &bounds, &view, rect.min, ppp, knobs, select);
-        } else if let Some(bounds) = shown_bounds(editor, show_bounds) {
-            // Only where things are: no handles to grab, so the Select tool is unchanged.
-            let plain = handles::Knobs {
-                plain: true,
-                ..handles::Knobs::default()
-            };
-            handles::paint(&painter, &bounds, &view, rect.min, ppp, plain, select);
         }
         // The Artboard tool names the boards itself, in the color of the selection.
         if editor.active_tool != tools::ToolId::Canvas {
@@ -468,7 +464,7 @@ impl CanvasView {
                 });
         }
         self.node_banner(ui, editor, rect);
-        self.text_box(ui, editor, &view, rect.min, ppp);
+        self.text_box(ui, editor, &view, rect.min, ppp, show_bounds);
     }
 
     /// The right-click menu of the Select tool. A right-click on something not yet selected
@@ -629,7 +625,7 @@ impl CanvasView {
     /// Edits a Label's text where it is: the Label's own render shows the text, and an
     /// invisible editor takes the typing while the caret and selection are drawn over the
     /// glyphs, along the curve for a Label with an arch. Clicking away or Escape commits; emptying the text deletes the
-    /// Label. The Select tool's handles keep working throughout.
+    /// Label. The Select tool's handles keep working throughout while Show bounds is on.
     fn text_box(
         &mut self,
         ui: &mut egui::Ui,
@@ -637,6 +633,7 @@ impl CanvasView {
         view: &View,
         origin: egui::Pos2,
         ppp: f64,
+        show_bounds: bool,
     ) {
         let dragging = self.tools.dragging();
         let Some(editing) = &mut self.tools.editing else {
@@ -663,7 +660,7 @@ impl CanvasView {
             editing,
             (&shown, &layout),
             (view, origin, ppp),
-            (text_id, dragging),
+            (text_id, dragging, show_bounds),
         );
         let top_left = handles::to_screen(view, origin, ppp, bounds.min);
         let width = (bounds.max[0] - bounds.min[0]) * view.zoom / ppp;
@@ -738,8 +735,8 @@ impl CanvasView {
     }
 }
 
-/// What the pointer does while a Label's text is edited in place. A press on a handle
-/// commits the text typed so far, so the handle's drag is its own Undo step, and a press on the
+/// What the pointer does while a Label's text is edited in place. A press on a handle (only
+/// drawn, so only there, with Show bounds on) commits the text typed so far, so the handle's drag is its own Undo step, and a press on the
 /// text puts the caret there. Both, and a drag of the selection, keep the keyboard in the
 /// editor, which is what the return value says.
 fn in_place_pointer(
@@ -748,7 +745,7 @@ fn in_place_pointer(
     editing: &mut tools::TextEditing,
     (shown, layout): (&ResolvedLabel, &LabelLayout),
     (view, origin, ppp): (&View, egui::Pos2, f64),
-    (text_id, dragging): (egui::Id, bool),
+    (text_id, dragging, show_bounds): (egui::Id, bool, bool),
 ) -> bool {
     let pressed = ctx
         .input(|i| {
@@ -760,9 +757,10 @@ fn in_place_pointer(
     let Some(pos) = pressed else {
         return dragging;
     };
-    let knobs = tools::selection_knobs(editor);
-    let on_handle = Bounds::of_selection(editor)
-        .is_some_and(|b| handles::hit(&b, view, origin, ppp, pos, knobs).is_some());
+    let on_handle = tools::shown_knobs(editor, show_bounds).is_some_and(|knobs| {
+        Bounds::of_selection(editor)
+            .is_some_and(|b| handles::hit(&b, view, origin, ppp, pos, knobs).is_some())
+    });
     if on_handle {
         editing.commit(editor);
         return true;
@@ -977,6 +975,7 @@ mod tests {
         );
         assert_eq!(limits.max_texture_dimension_2d, 8192);
     }
+    use crate::editor::DrawMode;
     use starscript_core::{Canvas, DistanceUnit, Id, Map, MultiPolygon, NodeRef, Polygon, Scale};
 
     fn center(view: &View) -> [f64; 2] {
@@ -1052,12 +1051,12 @@ mod tests {
         let (mut editor, _, _, [a, _]) = nested_groups();
         editor.select(vec![a]);
         editor.active_tool = tools::ToolId::LandBrush;
-        assert!(shown_bounds(&mut editor, false).is_none());
-        let shown = shown_bounds(&mut editor, true);
-        assert_eq!(shown, Bounds::of_ids(&mut editor, &[a]));
-        assert!(shown.is_some());
+        assert!(drawn_bounds(&mut editor, false).is_none());
+        let drawn = drawn_bounds(&mut editor, true).map(|(bounds, _)| bounds);
+        assert_eq!(drawn, Bounds::of_ids(&mut editor, &[a]));
+        assert!(drawn.is_some());
         editor.select(Vec::new());
-        assert!(shown_bounds(&mut editor, true).is_none());
+        assert!(drawn_bounds(&mut editor, true).is_none());
     }
 
     #[test]
@@ -1065,49 +1064,67 @@ mod tests {
         let (mut editor, outer, empty, [a, b]) = nested_groups();
         editor.select(vec![outer]);
         let union = Bounds::of_ids(&mut editor, &[a, b]);
-        assert_eq!(shown_bounds(&mut editor, true), union);
+        let drawn = drawn_bounds(&mut editor, true).map(|(bounds, _)| bounds);
+        assert_eq!(drawn, union);
         let union = union.unwrap();
         assert_eq!((union.min, union.max), ([0.0, 0.0], [60.0, 10.0]));
         editor.select(vec![empty]);
-        assert!(shown_bounds(&mut editor, true).is_none());
+        assert!(drawn_bounds(&mut editor, true).is_none());
     }
 
+    /// The tools of the table below: the Select tool, the Land Brush in Select mode, and tools
+    /// that don't select. The flag says whether the tool selects.
+    fn set_tool(editor: &mut Editor, case: usize) -> bool {
+        let (tool, mode, selects) = match case {
+            0 => (tools::ToolId::Select, DrawMode::Brush, true),
+            1 => (tools::ToolId::LandBrush, DrawMode::Select, true),
+            2 => (tools::ToolId::LandBrush, DrawMode::Brush, false),
+            3 => (tools::ToolId::Stamp, DrawMode::Brush, false),
+            _ => (tools::ToolId::Pan, DrawMode::Brush, false),
+        };
+        editor.active_tool = tool;
+        editor.draw_mode = mode;
+        selects
+    }
+
+    /// Issue #1002: the Show bounds toggle alone draws the box. Off, nothing is drawn, whatever
+    /// the tool and the selection's Pin and Lock; on, the box has resize handles only under a
+    /// tool that selects and only while the selection is neither Pinned nor Locked.
     #[test]
-    fn the_selection_box_is_painted_only_under_the_select_tool() {
-        let mut editor = Editor::new(Map::new(Canvas::new(
-            100,
-            100,
-            Scale::new(1.0, DistanceUnit::Miles),
-        )));
-        let group = editor.new_empty_group().unwrap();
-        let island = Id::new();
-        assert!(
-            editor
-                .run(starscript_core::Command::CreateLandmass {
-                    id: island,
-                    parent: Some(group),
-                    index: None,
-                    geometry: MultiPolygon(vec![Polygon {
-                        exterior: vec![[0.0, 0.0], [40.0, 0.0], [40.0, 40.0], [0.0, 40.0]],
-                        holes: Vec::new(),
-                    }]),
-                    fill: None,
-                })
-                .is_ok()
-        );
-        editor.select(vec![island]);
-        editor.active_tool = tools::ToolId::Select;
-        assert!(handles_bounds(&mut editor).is_some());
-        for tool in [
-            tools::ToolId::LandBrush,
-            tools::ToolId::Stamp,
-            tools::ToolId::Pan,
-        ] {
-            editor.active_tool = tool;
-            assert!(handles_bounds(&mut editor).is_none(), "{tool:?}");
+    fn the_box_is_drawn_only_with_show_bounds_on() {
+        let (mut editor, outer, _, [a, _]) = nested_groups();
+        let p = &crate::theme::Palette::DARK;
+        for case in 0..5 {
+            for (pinned, locked) in [(false, false), (true, false), (false, true)] {
+                editor.select(vec![a]);
+                editor.set_selection_pinned(pinned);
+                editor.set_selection_locked(locked);
+                let selects = set_tool(&mut editor, case);
+                let at = format!("tool {case}, pinned {pinned}, locked {locked}");
+                assert!(drawn_bounds(&mut editor, false).is_none(), "{at}");
+                let Some((_, knobs)) = drawn_bounds(&mut editor, true) else {
+                    panic!("no box: {at}");
+                };
+                let free = !pinned && !locked;
+                assert_eq!(knobs.plain, !(selects && free), "{at}");
+                let color = tools::selection_mode(&editor).color(p);
+                let expected = if locked {
+                    p.locked
+                } else if pinned {
+                    p.pinned
+                } else {
+                    p.select
+                };
+                assert_eq!(color, expected, "{at}");
+                // A Group's row draws nothing while off either.
+                editor.select(vec![outer]);
+                assert!(drawn_bounds(&mut editor, false).is_none(), "{at}");
+                assert!(drawn_bounds(&mut editor, true).is_some(), "{at}");
+                editor.select(vec![a]);
+                editor.set_selection_pinned(false);
+                editor.set_selection_locked(false);
+            }
         }
-        editor.active_tool = tools::ToolId::Select;
-        assert!(handles_bounds(&mut editor).is_some());
     }
 
     /// A Canvas view and an Editor holding one square Lake in node-edit mode with its
