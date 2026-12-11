@@ -11,10 +11,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant, SystemTime};
 
+use crate::common;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-mod common;
 
 use starscript_core::file::{MapFile, recovery_path};
 use starscript_core::{Canvas, DistanceUnit, Group, Id, Map, Node, Op, Scale, Subtree};
@@ -135,7 +135,12 @@ fn set_age(path: &Path, seconds: u64) {
 /// Group names the child had.
 fn edit_and_kill(file: &Path, dir: &Path) -> String {
     let mut child = Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", "edit_child", "--ignored", "--nocapture"])
+        .args([
+            "--exact",
+            "recovery::edit_child",
+            "--ignored",
+            "--nocapture",
+        ])
         .env(CHILD_FILE, file)
         .env(CHILD_DIR, dir)
         .stdout(Stdio::piped())
