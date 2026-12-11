@@ -38,8 +38,10 @@ To work an issue:
 1. Claim it and make a worktree (above and below, details in `agents/claiming.md`).
 2. `/implement <n>`: it reads the issue, works test-first with `tdd`, commits, then runs
    `code-review` and commits the fixes.
-3. Run the checks in "Before you call work done", open the PR (its body starts with
-   `Closes #<n>`), then `scripts/claim-issue.sh done`.
+3. Run the checks in "Before you call work done". End the PR body with an "Agent run" section
+   (turns, subagent calls, `code-review` fix rounds, wall time, tokens) made by
+   `scripts/agent-run-stats.sh` from your session's transcript; `docs/agents/metrics.md` says how.
+4. Open the PR (its body starts with `Closes #<n>`), then `scripts/claim-issue.sh done`.
 
 When an issue needs to know how a reference app (usually Wonderdraft) does something, the
 discoverer agent finds out: `agents/discoverer.md` is the tool-neutral role, and
