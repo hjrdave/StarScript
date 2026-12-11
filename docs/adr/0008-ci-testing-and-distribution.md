@@ -25,6 +25,7 @@ Comparisons allow a per-pixel tolerance and a cap on the share of pixels that di
 
 - **Every PR:** `cargo fmt --check`, `clippy -D warnings`, tests on macOS arm64, `cargo deny`, and a `cargo tree` check that `core` never depends on egui or wgpu.
   - *Amended after acceptance, by the author's decision:* the Linux and Windows test jobs were removed from PR CI to save time. They were the only jobs with a software adapter (lavapipe, WARP), so golden image tests no longer run in CI; on macOS the render tests are smoke tests only. Run the golden tests locally on Linux (lavapipe) when changing rendering. Lint and `cargo deny` still run on Linux, and the nightly and release package builds still cover all three OSes.
+  - *Amended again, by the author's decision:* a `golden (Linux lavapipe)` job compares the golden images on Mesa lavapipe for PRs that change `crates/render`, `crates/core`, `crates/fonts`, `Cargo.lock` or `rust-toolchain.toml`. It runs on every PR and every push to `master`, and on a PR that changes none of those paths it passes without building, so it can be a required check. Windows (WARP) golden comparisons are still not run in CI.
 - **Nightly:** criterion benchmarks for save, open and command apply at 100k Stamps on Linux. They fail only above 2× the ADR 0005 targets and otherwise post trend numbers. Nightly also runs full release builds.
 
 ## Distribution

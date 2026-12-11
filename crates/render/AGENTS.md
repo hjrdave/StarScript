@@ -16,4 +16,7 @@ tests in `crates/render` that need an adapter return early and pass without chec
 `STARSCRIPT_REQUIRE_SOFTWARE_GPU=1 cargo test -p starscript-render --test golden`, which fails instead of
 skipping.
 
-Say which of these a change touches, so they get checked on a machine with a GPU.
+CI's `golden (Linux lavapipe)` job runs that command for any PR that changes `crates/render`,
+`crates/core`, `crates/fonts`, `Cargo.lock` or `rust-toolchain.toml`, so a changed pixel fails the
+PR. The other GPU tests (`it/tiled_export.rs`, `it/membership.rs` and the rest) still run only as
+smoke tests in CI: say which of those a change touches, so they get checked on a machine with a GPU.

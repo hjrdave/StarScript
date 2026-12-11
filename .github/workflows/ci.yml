@@ -45,9 +45,55 @@ jobs:
         with:
           command: check
 
+  golden:
+    # Compares the golden images on lavapipe (ADR 0008), but only when a PR touches what they
+    # draw. The job always runs and passes fast otherwise, so it can be a required check.
+    name: golden (Linux lavapipe)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A PR checks out its merge commit: HEAD^1 is the base, so HEAD^1..HEAD is the PR's diff.
+          fetch-depth: 2
+      - name: Did rendering change?
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" != pull_request ]; then
+            echo "render=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only HEAD^1 HEAD | grep -Eq '^(crates/(render|core|fonts)/|Cargo\.lock$|rust-toolchain\.toml$)'; then
+            echo "render=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No change to crates/render, core, fonts, Cargo.lock or rust-toolchain.toml: skipping."
+            echo "render=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install lavapipe
+        if: steps.changes.outputs.render == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
+          dpkg-query -W -f='mesa-vulkan-drivers ${Version}\n' mesa-vulkan-drivers
+      - name: Install toolchain
+        if: steps.changes.outputs.render == 'true'
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: steps.changes.outputs.render == 'true'
+      - name: Compare golden images
+        if: steps.changes.outputs.render == 'true'
+        env:
+          # Fail, rather than skip, if lavapipe is missing.
+          STARSCRIPT_REQUIRE_SOFTWARE_GPU: 1
+        run: cargo test -p starscript-render --locked --test golden
+      - name: Upload failed golden renders
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: golden-actual-lavapipe
+          path: target/tmp/*.actual.png
+          if-no-files-found: ignore
+
   test:
     # macOS only, by the author's decision (ADR 0008). macOS has no software adapter, so its
-    # render tests are smoke tests only and the golden images are not compared in CI.
+    # render tests are smoke tests only; the golden job above compares the images.
     name: test (macOS arm64)
     runs-on: macos-15
     steps:
