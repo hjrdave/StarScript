@@ -17,22 +17,10 @@ use starscript_render::{
     TiledExport, View, render_to_image,
 };
 
+use crate::common::{gpu, is, pixel};
+
 const LAND: Color = Color::rgb(0xc8, 0xb4, 0x7c);
 const WATER: Color = Color::rgb(0x20, 0x60, 0xa0);
-
-fn gpu() -> Option<Headless> {
-    Headless::new(true).or_else(|_| Headless::new(false)).ok()
-}
-
-fn pixel(image: &RgbaImage, x: u32, y: u32) -> [u8; 4] {
-    let i = ((y * image.width + x) * 4) as usize;
-    image.pixels[i..i + 4].try_into().unwrap()
-}
-
-fn is(actual: [u8; 4], expected: Color) -> bool {
-    let expected = [expected.r, expected.g, expected.b, 0xff];
-    actual.iter().zip(expected).all(|(a, e)| a.abs_diff(e) <= 2)
-}
 
 /// A flat-water 200 x 200 Canvas at `origin`, holding a block spanning workspace `x` from
 /// `left` to `right` and `y` from `top` to `bottom`.
