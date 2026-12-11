@@ -5,3 +5,7 @@
 //! crate. It must never depend on egui, eframe, wgpu or `starscript-render`; CI enforces it.
 //! Every edit is a Command run through History (ADR 0004).
 #![warn(missing_docs)]
+
+mod save_state;
+
+pub use save_state::{EXTENSION, SaveState, with_extension};

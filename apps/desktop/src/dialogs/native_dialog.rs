@@ -12,8 +12,6 @@ use std::thread;
 use eframe::egui;
 use rfd::FileDialog;
 
-use crate::document;
-
 /// What a dialog shows, run on a thread of its own.
 type Show = Box<dyn FnOnce() -> Option<PathBuf> + Send>;
 
@@ -116,7 +114,7 @@ impl Pick {
         file_name: &str,
     ) {
         let dialog = map_files(FileDialog::new().set_title("Save Map As"), directory)
-            .set_file_name(document::with_extension(file_name.into()).to_string_lossy());
+            .set_file_name(starscript_session::with_extension(file_name.into()).to_string_lossy());
         self.start(ctx, move || dialog.save_file());
     }
 
@@ -170,7 +168,7 @@ impl Pick {
 
 /// `dialog` limited to Map files, starting in `directory` when it exists.
 fn map_files(dialog: FileDialog, directory: Option<&Path>) -> FileDialog {
-    let dialog = dialog.add_filter("Map files", &[document::EXTENSION]);
+    let dialog = dialog.add_filter("Map files", &[starscript_session::EXTENSION]);
     match directory.filter(|directory| directory.is_dir()) {
         Some(directory) => dialog.set_directory(directory),
         None => dialog,

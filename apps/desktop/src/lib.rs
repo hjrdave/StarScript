@@ -23,7 +23,7 @@ use canvas::{handles, zoom};
 use chrome::{icons, logo, native_menu, search_box, tab, toast};
 use dialogs::{dialog, native_dialog, recovery};
 use export::export_region;
-use workspace::{clipboard, credits, document, home, shortcuts, update};
+use workspace::{clipboard, credits, home, shortcuts, update};
 
 use canvas::{canvas_controls, canvas_resize, canvas_view, tessellation};
 #[cfg(target_os = "macos")]

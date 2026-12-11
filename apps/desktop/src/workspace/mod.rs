@@ -1,6 +1,5 @@
 pub(crate) mod clipboard;
 pub(crate) mod credits;
-pub(crate) mod document;
 pub mod editor;
 pub(crate) mod file_actions;
 pub(crate) mod folders;

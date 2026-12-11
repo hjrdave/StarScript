@@ -4,7 +4,11 @@ use std::time::SystemTime;
 
 use super::*;
 use crate::open_tabs::OpenTabs;
-use crate::{dialog, document, new_map, recovery};
+use crate::{dialog, new_map, recovery};
+
+/// The toast shown after opening a Map saved with paint, which was left out (ADR 0026).
+const DROPPED_PAINT: &str =
+    "This Map had paint, which StarScript no longer supports. It was left out.";
 
 impl DesktopApp {
     /// Adds `folder` to Home's Folders and shows its Map files; a folder added already is
@@ -44,7 +48,7 @@ impl DesktopApp {
             self.focus_tab(index);
             return Ok(());
         }
-        match Document::open(path) {
+        match SaveState::open(path) {
             Ok((document, map)) => {
                 let mut tab = self.new_tab(map, document);
                 let ctx = self.app.egui_ctx.clone();
@@ -54,7 +58,7 @@ impl DesktopApp {
                 self.win.home.forget(path);
                 tab.editor.info(format!("Opened “{}”", tab.document.name()));
                 if tab.document.dropped_paint() {
-                    tab.editor.info(crate::document::DROPPED_PAINT);
+                    tab.editor.info(DROPPED_PAINT);
                 }
                 find_recovery(&mut tab, path);
                 self.push_tab(tab);
@@ -94,7 +98,7 @@ impl DesktopApp {
             return false;
         };
         tab.editor.end_open_gesture();
-        let (document, map) = match Document::open(&path) {
+        let (document, map) = match SaveState::open(&path) {
             Ok(opened) => opened,
             Err(err) => {
                 let name = tab.document.name();
@@ -182,7 +186,7 @@ impl DesktopApp {
     /// Opens a new Map from `template` in a new tab and shows it.
     pub fn new_map_from(&mut self, template: Result<MapTemplate, TemplateError>, canvas: Canvas) {
         let (map, groups, problem) = new_map::start_map_from(template, canvas);
-        let mut tab = self.new_tab(map, Document::default());
+        let mut tab = self.new_tab(map, SaveState::default());
         tab.editor.default_groups = groups;
         match problem {
             Some(problem) => tab.editor.error(problem),
@@ -270,7 +274,7 @@ impl DesktopApp {
             }
         };
         found.recovered.replay_lenient(&mut map);
-        let mut tab = self.new_tab(map, Document::recovered());
+        let mut tab = self.new_tab(map, SaveState::recovered());
         if let Err(err) = tab
             .recovery
             .resume(&tab.document, tab.editor.map(), &found.path, &[])
@@ -312,7 +316,7 @@ impl DesktopApp {
             let path = file.path();
             if path
                 .extension()
-                .is_some_and(|extension| extension == document::EXTENSION)
+                .is_some_and(|extension| extension == starscript_session::EXTENSION)
             {
                 self.open_path(path);
             }
@@ -348,7 +352,7 @@ impl DesktopApp {
         tab.editor.end_open_gesture();
         tab.editor.embed_used_assets();
         let preview = self.preview_png();
-        let path = document::with_extension(path.to_path_buf());
+        let path = starscript_session::with_extension(path.to_path_buf());
         let Some(tab) = self.win.tabs.get_mut(self.win.active) else {
             return false;
         };
