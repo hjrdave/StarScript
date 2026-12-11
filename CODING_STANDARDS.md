@@ -6,18 +6,16 @@ apply to a change.
 ## Every change
 
 - [`AGENTS.md`](AGENTS.md): "Rules", "Lint policy", "Conventions" and "Language and design".
-  Tooling enforces part of it (`clippy.toml`, `deny.toml`, the `scripts/check-*.sh` checks); the
-  rest is for the reviewer.
-- [`CONTEXT.md`](CONTEXT.md): the domain terms (Map, Object, Layer, Landmass, Stamp...) for code,
-  docs, UI text and commit messages.
-- [`docs/adr/README.md`](docs/adr/README.md): the architectural decisions, with the crates and
-  features each covers. A change that departs from one needs a new ADR.
+  The checks in its "Before you call work done" enforce part of it; the rest is for the reviewer.
+- [`CONTEXT.md`](CONTEXT.md): the domain terms.
+- [`docs/adr/README.md`](docs/adr/README.md): the architectural decisions, by crate and feature.
 
 ## By crate
 
 - `crates/core`: [`crates/core/AGENTS.md`](crates/core/AGENTS.md)
 - `crates/render`: [`crates/render/AGENTS.md`](crates/render/AGENTS.md)
 - `apps/desktop`: [`apps/desktop/AGENTS.md`](apps/desktop/AGENTS.md)
+- `crates/fonts`: the root rules only
 
 ## UI changes in `apps/desktop`
 
