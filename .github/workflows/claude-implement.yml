@@ -19,7 +19,7 @@ name: Claude Implement
 # (never trusts the event payload) and applies the guards:
 #   - issue author == ISSUE_OWNER (re-checked again in the implement job)
 #   - carries `agent:claude` or `ready-for-agent`
-#   - no claude-skip / needs-info / needs-human / ready-for-human / agent:in-progress /
+#   - no claude-skip / needs-info / ready-for-human / agent:in-progress /
 #     agent:pr-open label
 #   - no assignee: an assigned issue is claimed, by a person, a local agent session or
 #     this bot
@@ -81,7 +81,7 @@ jobs:
                 (.state == "OPEN")
                 and ((.author.login | ascii_downcase) == $owner)
                 and any(.labels[].name; IN($trig, "ready-for-agent"))
-                and (any(.labels[].name; IN("claude-skip","needs-info","needs-human","ready-for-human","agent:in-progress","agent:pr-open")) | not)
+                and (any(.labels[].name; IN("claude-skip","needs-info","ready-for-human","agent:in-progress","agent:pr-open")) | not)
                 and ((.assignees | length) == 0)')
           [ "$ok" = true ] || skip "#$N is not open, not by ISSUE_OWNER, not queued, blocked or already claimed"
 
@@ -136,7 +136,7 @@ jobs:
           ok=$(gh issue view "$N" --repo "$REPO" --json state,labels,author,assignees | jq -r --arg owner "${ISSUE_OWNER,,}" '
             (.state == "OPEN")
             and ((.author.login | ascii_downcase) == $owner)
-            and (any(.labels[].name; IN("claude-skip","needs-info","needs-human","ready-for-human","agent:in-progress","agent:pr-open")) | not)
+            and (any(.labels[].name; IN("claude-skip","needs-info","ready-for-human","agent:in-progress","agent:pr-open")) | not)
             and ((.assignees | length) == 0)')
           if [ -z "$ISSUE_OWNER" ] || [ "$ok" != true ]; then proceed=false; fi
           echo "proceed=$proceed" >> "$GITHUB_OUTPUT"
@@ -199,9 +199,15 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
 
       - uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        id: claude
         if: steps.gate.outputs.proceed == 'true'
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # AGENTS.md "Workflow" uses the tdd and code-review skills from this plugin; the
+          # committed .claude/settings.json enables it, but the action installs plugins only
+          # from these inputs.
+          plugin_marketplaces: https://github.com/mattpocock/skills.git
+          plugins: mattpocock-skills@mattpocock
           # No github_token: default Claude GitHub App identity (claude[bot]).
           # Dispatcher-started runs have github-actions[bot] as actor; bots are blocked unless listed.
           allowed_bots: ${{ env.DISPATCH_BOT }}
@@ -236,40 +242,68 @@ jobs:
                  - `gh issue edit ${{ needs.select.outputs.issue }} --add-label needs-info`
                  - stop.
 
-            3. Otherwise read CONTEXT.md and any relevant docs/adr entries, then create the
-               branch from the default branch: `git switch -c claude/issue-${{ needs.select.outputs.issue }}`.
+            3. Otherwise create the branch from the default branch:
+               `git switch -c claude/issue-${{ needs.select.outputs.issue }}`.
 
-            4. Implement only what the issue asks for. Add or update tests. Do not modify
-               anything under `.github/`, and do not make unrelated refactors or dependency
-               changes.
+            4. Follow `AGENTS.md`, "Workflow", steps 2 and 3, and the rules it links to.
+               You can't type `/implement`, so do what it does yourself: use the Skill tool
+               to load `tdd` and work test-first, commit, then load `code-review` with the
+               default branch as the fixed point and commit the fixes. The spec for
+               `code-review` is the issue text above: pass it in, don't fetch the issue. Run
+               `./scripts/check-fast.sh` as you go, and the full checks in "Before you call
+               work done" once at the end. Leave out the "Agent run" section: you have no
+               transcript, and a later step of this workflow adds the run's numbers.
+               Bot-only rules, which win over anything in `AGENTS.md`:
+                 - Do not modify anything under `.github/`.
+                 - You don't claim the issue or call `scripts/claim-issue.sh`; this workflow
+                   claims and updates the issue's labels for you.
+                 - If you cannot get the checks passing, do not open a PR: comment on the
+                   issue with the failing output and stop. The workflow then labels it
+                   `ready-for-human`.
 
-            5. Verify. Detect the project's tooling and run it:
-                 - Cargo.toml present: mirror .github/workflows/ci.yml:
-                   `cargo fmt --all --check`,
-                   `cargo clippy --workspace --all-targets --locked -- -D warnings`,
-                   `./scripts/check-core-deps.sh`,
-                   `./scripts/check-command-rule.sh`,
-                   `cargo build --workspace --all-targets --locked`,
-                   `cargo test --workspace --locked`,
-                   `./scripts/check-file-size.sh`.
-                 - package.json present (root or website/): run its lint, typecheck and
-                   build scripts if they exist.
-               Fix failures you caused. If you cannot get the checks passing, do not open a
-               PR: comment on the issue with the failing output, run
-               `gh issue edit ${{ needs.select.outputs.issue }} --add-label needs-human`, and stop.
-
-            6. Commit, then `git push -u origin claude/issue-${{ needs.select.outputs.issue }}`. Never force
+            5. Commit, then `git push -u origin claude/issue-${{ needs.select.outputs.issue }}`. Never force
                push and never push to any other branch.
 
-            7. Open the PR:
+            6. Open the PR:
                `gh pr create --base ${{ steps.gate.outputs.base }} --head claude/issue-${{ needs.select.outputs.issue }} --title "<concise title>" --body "<body>"`
                The body MUST start with the line `Closes #${{ needs.select.outputs.issue }}`, followed by a
                short summary of the change and the exact verification commands you ran with
                their results. State plainly anything you could not run.
           claude_args: |
-            --max-turns 80
-            --allowedTools "Read,Glob,Grep,Edit,Write,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git fetch:*),Bash(git switch:*),Bash(git checkout:*),Bash(git add:*),Bash(git mv:*),Bash(git rm:*),Bash(git commit:*),Bash(git push:*),Bash(cargo:*),Bash(./scripts/check-core-deps.sh:*),Bash(./scripts/check-command-rule.sh:*),Bash(./scripts/check-file-size.sh:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh pr create:*),Bash(gh pr list:*),Bash(curl -fsSLO https://raw.githubusercontent.com/google/fonts/66928797f271fed5ee428544e7229685e2d90127/ofl/:*)"
+            --max-turns 120
+            --allowedTools "Read,Glob,Grep,Edit,Write,Skill,Agent,Task,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git rev-parse:*),Bash(git ls-files:*),Bash(git fetch:*),Bash(git switch:*),Bash(git checkout:*),Bash(git add:*),Bash(git mv:*),Bash(git rm:*),Bash(git commit:*),Bash(git push:*),Bash(cargo:*),Bash(./scripts/check-fast.sh:*),Bash(./scripts/check-core-deps.sh:*),Bash(./scripts/check-command-rule.sh:*),Bash(./scripts/check-file-size.sh:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh pr create:*),Bash(gh pr list:*),Bash(curl -fsSLO https://raw.githubusercontent.com/google/fonts/66928797f271fed5ee428544e7229685e2d90127/ofl/:*)"
             --disallowedTools "Bash(git push --force:*),Bash(git push -f:*),Bash(git push --force-with-lease:*)"
+
+      # Local agents end the PR body with an "Agent run" section from their transcript
+      # (docs/agents/metrics.md). The bot has none, so copy the numbers from the action's
+      # result message instead, so bot and local runs can be compared.
+      - name: Add "Agent run" to the PR
+        if: always() && steps.gate.outputs.proceed == 'true' && steps.claude.outputs.execution_file != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          N: ${{ needs.select.outputs.issue }}
+          EXEC: ${{ steps.claude.outputs.execution_file }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          pr=$(gh pr list --repo "$REPO" --head "claude/issue-$N" --state open --json number --jq '.[0].number // empty')
+          [ -n "$pr" ] && [ -f "$EXEC" ] || { echo "no PR or no execution file"; exit 0; }
+          section=$(jq -r --arg run "$RUN_URL" '
+            [.[] | select(.type == "result")] | last // empty
+            | (.usage // {}) as $u
+            | "## Agent run\n\n| | |\n| --- | --- |\n"
+              + "| Turns (model responses) | \(.num_turns) |\n"
+              + "| Wall time | \((.duration_ms / 60000) | floor) min |\n"
+              + "| Cost | $\(.total_cost_usd * 100 | round / 100) |\n"
+              + "| Tokens (input, not cached) | \($u.input_tokens // "n/a") |\n"
+              + "| Tokens (cache reads) | \($u.cache_read_input_tokens // "n/a") |\n"
+              + "| Tokens (output) | \($u.output_tokens // "n/a") |\n\n"
+              + "_From the Claude Implement result message ([run](\($run)))._"' "$EXEC")
+          [ -n "$section" ] || { echo "no result message"; exit 0; }
+          body=$(gh pr view "$pr" --repo "$REPO" --json body --jq .body)
+          printf '%s\n\n%s\n' "$body" "$section" > "$RUNNER_TEMP/pr-body.md"
+          gh pr edit "$pr" --repo "$REPO" --body-file "$RUNNER_TEMP/pr-body.md"
 
       # Move the issue out of `agent:in-progress` whatever happened, so the queue never
       # holds a claim that nobody is working on. Deterministic: does not rely on the model.

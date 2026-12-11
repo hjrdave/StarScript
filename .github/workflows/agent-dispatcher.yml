@@ -85,7 +85,7 @@ jobs:
                     else 1 end;
                 map(select((.author.login | ascii_downcase) == $owner)
                     | select((.assignees | length) == 0)
-                    | select(any(.labels[].name; IN("claude-skip","needs-info","needs-human","ready-for-human","agent:in-progress","agent:pr-open","agent:claude")) | not))
+                    | select(any(.labels[].name; IN("claude-skip","needs-info","ready-for-human","agent:in-progress","agent:pr-open","agent:claude")) | not))
                 | sort_by(rank, .createdAt) | .[].number')
 
           for n in $candidates; do

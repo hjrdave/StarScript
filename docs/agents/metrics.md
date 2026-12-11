@@ -25,8 +25,10 @@ It counts turns (model responses), tool calls, subagent calls, wall time and the
 tokens (input, cache and output). Subagents keep their own transcripts, so their tokens are not
 in the total; the Agent tool's result reports each one's usage.
 
-The cloud bot (Claude Implement) has no transcript file to read from inside the run. Its action
-log on GitHub Actions shows the turns and cost of the run.
+The cloud bot (Claude Implement) has no transcript to give the script. After the run, a workflow
+step reads the action's result message and appends its own "Agent run" section to the PR: turns,
+wall time, cost and tokens. It has no subagent or fix-round counts, and its tokens are the
+result message's totals, so compare them with local runs loosely.
 
 ## Deeper numbers: OpenTelemetry
 

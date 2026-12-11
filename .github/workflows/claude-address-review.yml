@@ -1,7 +1,8 @@
 name: Claude Address Review
 
 # When the reviewer App requests changes on a Claude PR, the implementer (default Claude
-# App identity) fixes them on the same branch. Capped at 3 rounds per PR, then needs-human.
+# App identity) fixes them on the same branch. Capped at 3 rounds per PR, then needs-human
+# (the PR-only "needs a person" label; issues use ready-for-human, see docs/agents/triage-labels.md).
 #
 # OWNER-ONLY GATE (same as claude-implement.yml): the only inputs Claude treats as
 # instructions are (1) the change request from REVIEWER_LOGIN and (2) text written by the
