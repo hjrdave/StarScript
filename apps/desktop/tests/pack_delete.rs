@@ -42,7 +42,7 @@ struct Fixture {
 }
 
 fn test_packs() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/core/tests/packs")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/core/tests/it/packs")
 }
 
 /// The app on its Asset packs page. `test-pack` is in the user packs folder, or built in.
