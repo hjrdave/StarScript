@@ -23,9 +23,7 @@ use starscript_render::{
     Headless, MapScene, PngMeta, RgbaImage, SpriteStore, TiledExport,
 };
 
-fn gpu() -> Option<Headless> {
-    Headless::new(true).or_else(|_| Headless::new(false)).ok()
-}
+use crate::common::{gpu, pixel};
 
 fn library() -> Arc<PackLibrary> {
     let roots = PackRoots {
@@ -139,11 +137,6 @@ impl Setup {
             pixels,
         }
     }
-}
-
-fn pixel(image: &RgbaImage, x: u32, y: u32) -> [u8; 4] {
-    let i = ((y * image.width + x) * 4) as usize;
-    image.pixels[i..i + 4].try_into().unwrap()
 }
 
 /// A Map with rough, rippled coasts, so effects reach across tile edges.

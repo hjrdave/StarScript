@@ -16,11 +16,9 @@ use starscript_render::{
     fill_sample_map, fill_sample_size,
 };
 
-const LAND: Color = Color::rgb(0xc8, 0xb4, 0x7c);
+use crate::common::gpu;
 
-fn gpu() -> Option<Headless> {
-    Headless::new(true).or_else(|_| Headless::new(false)).ok()
-}
+const LAND: Color = Color::rgb(0xc8, 0xb4, 0x7c);
 
 /// The packs that ship with the app, which include the `textures` pack.
 fn library() -> Arc<PackLibrary> {
