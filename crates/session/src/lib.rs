@@ -8,6 +8,8 @@
 
 pub mod export;
 pub mod handle;
+mod template;
 
 pub use export::export_path;
 pub use handle::Handle;
+pub use template::save_as_template;

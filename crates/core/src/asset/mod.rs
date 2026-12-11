@@ -52,6 +52,7 @@
 //! Assets and textures are referenced as `pack-id/asset-id` ([`AssetRef`]); their ids are
 //! separate, so a texture and an Asset in one pack may share an id.
 
+mod add;
 mod credits;
 mod install;
 mod library;
@@ -66,6 +67,9 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+pub use add::{
+    AddPackError, AddStep, AddedPack, ImportError, MakeSilhouettes, StagingDir, TrashPack,
+};
 pub use credits::{AttributedAsset, PackCredit, credit_lines};
 pub(crate) use install::user_data_dir;
 pub use install::{PACK_MANIFEST, assets_dir};

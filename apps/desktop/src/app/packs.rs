@@ -74,7 +74,7 @@ impl DesktopApp {
             return;
         }
         let library = self.app.sprites.library();
-        if let Some(id) = pack_install::installed_import(&folder, &library, &self.app.pack_roots) {
+        if let Some(id) = library.installed_import(&folder, &self.app.pack_roots) {
             self.win.pack_replace_prompt = Some(ReplacePrompt {
                 folder,
                 id,

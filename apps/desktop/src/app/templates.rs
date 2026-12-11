@@ -50,12 +50,13 @@ impl DesktopApp {
             return;
         };
         let editor = &tab.editor;
-        let template = MapTemplate::from_map(name, editor.map(), editor.default_groups);
         let dialog = &mut self.win.new_map_dialog;
-        let saved = match dialog.user_dir() {
-            Some(dir) => template.save_to(dir),
-            None => Err(TemplateError::NoUserFolder),
-        };
+        let saved = starscript_session::save_as_template(
+            editor.map(),
+            editor.default_groups,
+            name,
+            dialog.user_dir(),
+        );
         match saved {
             Ok(saved) => {
                 dialog.reload();
