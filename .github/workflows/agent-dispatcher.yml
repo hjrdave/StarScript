@@ -1,7 +1,7 @@
 name: Agent Dispatcher
 
 # Keeps the cloud agent busy: every 20 minutes, hand the next `ready-for-agent` issue to
-# Claude Implement. Coordination rules and the label state machine are in AGENTS.md.
+# Claude Implement. Coordination rules and the label state machine are in agents/claiming.md.
 #
 #   1. If AGENT_MAX_ACTIVE (repo variable, default 1) Claude Implement runs are already
 #      queued or running, do nothing.

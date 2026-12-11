@@ -1,7 +1,7 @@
 name: Claude Implement
 
 # Issue -> branch -> PR, using the default Claude GitHub App identity (claude[bot]).
-# Coordination rules and the label state machine are in AGENTS.md ("Claiming an issue").
+# Coordination rules and the label state machine are in agents/claiming.md.
 #
 # OWNER-ONLY GATE: this bot acts only on issues whose AUTHOR is the repo variable
 # ISSUE_OWNER (Settings -> Secrets and variables -> Actions -> Variables). Issues by anyone
@@ -142,8 +142,8 @@ jobs:
           echo "proceed=$proceed" >> "$GITHUB_OUTPUT"
           echo "base=$(gh repo view "$REPO" --json defaultBranchRef --jq .defaultBranchRef.name)" >> "$GITHUB_OUTPUT"
 
-      # Claim the issue before any work, so local agent sessions (AGENTS.md, "Claiming an
-      # issue"), the dispatcher and later runs see it is taken. A GitHub App can't be an
+      # Claim the issue before any work, so local agent sessions (agents/claiming.md), the
+      # dispatcher and later runs see it is taken. A GitHub App can't be an
       # assignee, so the issue is assigned to ISSUE_OWNER, `agent:claude` says the bot owns
       # it, and the comment says which run took it.
       - name: Claim the issue
