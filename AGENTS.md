@@ -19,23 +19,8 @@ setup lives in that agent's own file (`CLAUDE.md` for Claude Code).
 - `apps/cli`, `apps/mcp` and `apps/docs` are placeholders (README only), not workspace members.
 - Built-in Asset packs live in `assets/`. Packaging notes are in `docs/packaging.md`.
 
-### Inside `apps/desktop/src`
-
-Modules are grouped by feature. `lib.rs` declares the groups and re-exports each module at the
-crate root (`pub use chrome::theme;`), so `crate::theme` and `starscript_desktop::theme` stay the same
-wherever the file lives. A new module goes in its group's `mod.rs` and gets a re-export in `lib.rs`.
-
-- `app/`: `DesktopApp`, the eframe app that ties the groups together
-- `workspace/`: Map documents and app state: `document`, `editor`, `shell`, `home`, `tools`,
-  `clipboard`, `credits`, `recent`, `folders`, `file_actions`, `update`
-- `canvas/`: the Map view: `canvas_view`, `canvas_controls`, `canvas_resize`, `overlay`, `handles`,
-  `zoom`, `tessellation`, `frame_time`
-- `panels/`: side panels: `layer_tree`, `properties`, `prop_widgets`, `asset_browser`, `label_styles`
-- `chrome/`: window chrome: `menu`, `native_menu`, `tab`, `tab_strip`, `tool_dock`,
-  `tool_section`, `toast`, `theme`, `icons`
-- `dialogs/`: `dialog`, `native_dialog`, `paste_dialog`, `new_map`, `recovery`
-- `export/`: `export_dialog`, `export_region`, `export_run`
-- `packs/`: `pack_install`, `pack_page`
+`crates/core`, `crates/render` and `apps/desktop` each have an `AGENTS.md` with the rules for that
+crate only (Claude Code loads it through the `CLAUDE.md` beside it). Read it before changing that crate.
 
 ## Claiming an issue
 
@@ -69,12 +54,6 @@ current branch before you commit: if `git worktree add` fails, a `;`-chained com
 the main checkout and commits on `master`. Remove your worktree and its branch as soon as its PR
 merges or closes; `agents/claiming.md` says how and why.
 
-## Merging
-
-`master` is protected by the "Require CI on master" ruleset. With several agent PRs open at
-once, each merge can leave the others stale; a merge queue on `master` (Settings → Rules) would
-rebase and re-test them in order instead of making each agent catch up by hand.
-
 ## Before you call work done
 
 While you work, run `scripts/check-fast.sh`. It runs `cargo fmt`, then clippy and the tests for
@@ -91,24 +70,10 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
-CI (`.github/workflows/ci.yml`) runs the same checks. Do not edit `.github/`.
+CI (`.github/workflows/ci.yml`) runs the same checks. Do not edit `.github/`. With no GPU, the render
+and window tests skip; see "Without a GPU" in `crates/render/AGENTS.md` and `apps/desktop/AGENTS.md`.
 
-- Golden images are `crates/render/tests/golden/*.png`. They are compared only on a software GPU (lavapipe, WARP); with a hardware adapter only, the tests are smoke tests. Rewrite them with `STARSCRIPT_GOLDEN_UPDATE=1 cargo test -p starscript-render --test golden`. Update them only for an intended visual change, and look at the changed PNGs first.
-- Golden images depend on the Mesa version (`crates/render/tests/golden/README.md`). On a mismatch, check the version before suspecting the change, and don't rewrite goldens for a different Mesa.
-- `insta` snapshots are in `crates/core/tests/it/snapshots/`. After an intended change, run `cargo insta review` (needs `cargo-insta`), or run the tests with `INSTA_UPDATE=always` and check the `.snap` diff.
 - Benches and the frame-time check read `STARSCRIPT_BENCH_*` env vars; see `crates/*/benches/` and `apps/desktop/tests/frame_time.rs`.
-
-### Without a GPU
-
-On a machine with no GPU and no software Vulkan driver (lavapipe, `mesa-vulkan-drivers`), the
-tests in `crates/render` that need an adapter return early and pass without checking anything:
-`crates/render/tests/golden.rs` (it prints `skipping render test`), `it/tiled_export.rs`,
-`it/membership.rs` and others. `apps/desktop/tests/frame_time.rs` prints `skipping:` and passes.
-To be sure golden images were compared, run
-`STARSCRIPT_REQUIRE_SOFTWARE_GPU=1 cargo test -p starscript-render --test golden`, which fails instead of
-skipping. macOS packaging and anything that opens a window can't be checked there either.
-
-Say which of these a change touches, so they get checked on a machine with a GPU.
 
 ## Code navigation
 
@@ -120,24 +85,20 @@ few GB of memory and about 15 to 60 seconds to index this workspace.
 
 - Use the terms in `CONTEXT.md` (Map, Object, Layer, Landmass, Stamp...) in code, docs, UI text and commit messages. Do not use the `_Avoid_` alternatives listed there.
 - Read the relevant entry in `docs/adr/` before changing architecture. Find it in the index, `docs/adr/README.md`. Record a new architectural decision as a new ADR instead of quietly departing from an old one.
-- A new preset row follows `docs/design/presets.md` and uses its shared widgets in `prop_widgets` (`preset_pencil`, `customize_row`, `section_heading`).
-- UI work follows the design standard, `docs/design/design-system.md`: an index of topic files in `docs/design/system/`. Read the index, then the topic files your change touches, and build with the tokens and shared widgets they name. When an issue settles a new UI rule, add it, with the issue number, to the topic file that covers it (a color or spacing token in `foundations.md`, the Panel spec in `layout.md`, a widget in `components.md`, UI text in `copy.md`...).
 
 ## Rules
 
-- Edits to a Map go through a `Command`, which compiles to `Op`s (ADR 0004). Never mutate a Map directly from UI or render code. `Map::apply`, `execute` and `revert` exist only with core's `test-support` feature, which tests and benches enable; production code edits through `History`. `scripts/check-command-rule.sh` builds without the feature to prove it.
-- Every change to `crates/core` comes with tests.
-- Avoid `unwrap()` and `expect()` outside tests; return or handle the error.
+- Edits to a Map go through a `Command`, which compiles to `Op`s (ADR 0004). Never mutate a Map directly from UI or render code. Production code edits through `History`; `scripts/check-command-rule.sh` checks it (details in `crates/core/AGENTS.md`).
+- Avoid `unwrap()` and `expect()` outside tests; return or handle the error, or explain in a comment (see "Lint policy") why it can't fail.
 - Keep changes focused: no unrelated refactors or dependency changes.
 - Match the surrounding code's style, naming and comment density.
 
 ## Lint policy
 
-`[workspace.lints.clippy]` in `Cargo.toml` warns on `unwrap_used`, `expect_used`, `too_many_lines` and `cognitive_complexity`, and `[workspace.lints.rust]` on `unreachable_pub`; CI's `-D warnings` makes them errors. Thresholds and the test exemptions are in `clippy.toml`. `apps/desktop` has its own lint table (it needs `unsafe_code = "deny"`), so keep it in step with the workspace one.
+`[workspace.lints.clippy]` in `Cargo.toml` warns on `unwrap_used`, `expect_used`, `too_many_lines` and `cognitive_complexity`, and `[workspace.lints.rust]` on `unreachable_pub`; CI's `-D warnings` makes them errors. Thresholds and the test exemptions are in `clippy.toml`. `apps/desktop` has its own lint table (see `apps/desktop/AGENTS.md`).
 
 - Source files have no blanket allows. A function that must `expect` carries `#[allow(clippy::expect_used, reason = "...")]` saying why it can't fail; don't add one to new code if a `Result` or `Option` will do. Lock guards recover from poisoning with `unwrap_or_else(PoisonError::into_inner)`.
 - A `pub` item that no other crate uses is `pub(crate)`; `unreachable_pub` flags the rest.
-- `crates/core` also warns on `missing_docs`: every public item gets a one-line `///` comment.
 - Integration tests and benches may panic, so their files allow the two lints at the top.
 
 ## Conventions
@@ -146,7 +107,7 @@ These apply to new and touched code. Do not rewrite existing code only to fit th
 
 - **Modules:** a module with submodules is `foo/mod.rs`, never `foo.rs` next to `foo/`. A module without submodules is a single `foo.rs`.
 - **Visibility:** private by default, then `pub(crate)`. Use `pub` only when another crate needs it.
-- **Errors:** library crates (`core`, `render`, `fonts`) return `thiserror` error types. No `unwrap()`/`expect()` outside tests unless a comment explains why it can't fail.
+- **Errors:** library crates (`core`, `render`, `fonts`) return `thiserror` error types.
 - **Tests:** unit tests go in `#[cfg(test)] mod tests` at the bottom of the file. Tests through the public API go in the crate's `tests/` folder.
 - **Dependency direction:** `apps/desktop` → `render` → `core` (and `fonts`). Never the reverse. `core` never depends on egui or wgpu (ADR 0001).
 - **Naming:** follow the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/naming.html) (`as_`/`to_`/`into_` conversions, no `get_` prefix on plain getters), and use the domain terms in `CONTEXT.md`.
