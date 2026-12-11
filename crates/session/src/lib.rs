@@ -5,3 +5,9 @@
 //! crate. It must never depend on egui, eframe, wgpu or `starscript-render`; CI enforces it.
 //! Every edit is a Command run through History (ADR 0004).
 #![warn(missing_docs)]
+
+pub mod export;
+pub mod handle;
+
+pub use export::export_path;
+pub use handle::Handle;
