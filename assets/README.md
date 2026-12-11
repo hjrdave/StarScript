@@ -2,7 +2,7 @@ Default Asset packs and bundled fonts, shared by the app and the website.
 
 - `packs/<pack>/`: one folder per built-in Asset pack, each with a `pack.toml` manifest. The
   format is documented in `crates/core/src/asset/mod.rs`, and a small example pack lives in
-  `crates/core/tests/packs/test-pack/`.
+  `crates/core/tests/it/packs/test-pack/`.
 
 Installed builds ship this folder read-only beside the app. `starscript_core::asset::assets_dir`
 is the one place that resolves it; set `STARSCRIPT_ASSETS_DIR` to point the app elsewhere.

@@ -13,7 +13,7 @@ use starscript_core::asset::{
 };
 
 fn test_packs() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/packs")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/it/packs")
 }
 
 /// The errors for `text`, as a user would read them.
