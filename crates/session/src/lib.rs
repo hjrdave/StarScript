@@ -6,6 +6,10 @@
 //! Every edit is a Command run through History (ADR 0004).
 #![warn(missing_docs)]
 
+pub mod export;
+pub mod handle;
 mod template;
 
+pub use export::export_path;
+pub use handle::Handle;
 pub use template::save_as_template;

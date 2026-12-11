@@ -159,7 +159,7 @@ fn hover_cursor(
         state.canvas_drag.is_none() && state.board_move.is_none() && state.board_create.is_none();
     let pos = input.hover_pos.filter(|_| idle)?;
     if let Some(handle) = hits.grip_at(pos) {
-        Some(handle.cursor())
+        Some(handles::cursor(handle))
     } else if hits.on_selected_label(pos) {
         Some(egui::CursorIcon::Grab)
     } else if hits.board_at(pos).is_some() {

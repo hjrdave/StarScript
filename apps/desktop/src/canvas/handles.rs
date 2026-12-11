@@ -5,6 +5,7 @@
 use eframe::egui;
 use starscript_core::{Halo, Id, Label, LabelStyles, Node, Rect, Stamp};
 use starscript_render::View;
+pub(crate) use starscript_session::Handle;
 
 use crate::editor::Editor;
 
@@ -15,53 +16,13 @@ pub struct Bounds {
     pub max: [f64; 2],
 }
 
-/// The eight resize handles, by position on the box.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Handle {
-    TopLeft,
-    Top,
-    TopRight,
-    Right,
-    BottomRight,
-    Bottom,
-    BottomLeft,
-    Left,
-}
-
-impl Handle {
-    pub const ALL: [Handle; 8] = [
-        Handle::TopLeft,
-        Handle::Top,
-        Handle::TopRight,
-        Handle::Right,
-        Handle::BottomRight,
-        Handle::Bottom,
-        Handle::BottomLeft,
-        Handle::Left,
-    ];
-
-    /// The pointer shown over the handle.
-    pub fn cursor(self) -> egui::CursorIcon {
-        match self {
-            Handle::TopLeft | Handle::BottomRight => egui::CursorIcon::ResizeNwSe,
-            Handle::TopRight | Handle::BottomLeft => egui::CursorIcon::ResizeNeSw,
-            Handle::Top | Handle::Bottom => egui::CursorIcon::ResizeVertical,
-            Handle::Left | Handle::Right => egui::CursorIcon::ResizeHorizontal,
-        }
-    }
-
-    /// Where on the box the handle sits, from (0, 0) top-left to (1, 1) bottom-right.
-    pub fn anchor(self) -> [f64; 2] {
-        match self {
-            Handle::TopLeft => [0.0, 0.0],
-            Handle::Top => [0.5, 0.0],
-            Handle::TopRight => [1.0, 0.0],
-            Handle::Right => [1.0, 0.5],
-            Handle::BottomRight => [1.0, 1.0],
-            Handle::Bottom => [0.5, 1.0],
-            Handle::BottomLeft => [0.0, 1.0],
-            Handle::Left => [0.0, 0.5],
-        }
+/// The pointer shown over `handle`.
+pub(crate) fn cursor(handle: Handle) -> egui::CursorIcon {
+    match handle {
+        Handle::TopLeft | Handle::BottomRight => egui::CursorIcon::ResizeNwSe,
+        Handle::TopRight | Handle::BottomLeft => egui::CursorIcon::ResizeNeSw,
+        Handle::Top | Handle::Bottom => egui::CursorIcon::ResizeVertical,
+        Handle::Left | Handle::Right => egui::CursorIcon::ResizeHorizontal,
     }
 }
 
@@ -79,7 +40,7 @@ impl Grip {
     /// The pointer shown over the grip.
     pub(crate) fn cursor(self) -> egui::CursorIcon {
         match self {
-            Grip::Resize(handle) => handle.cursor(),
+            Grip::Resize(handle) => cursor(handle),
             Grip::Rotate => egui::CursorIcon::Grab,
             Grip::Arch => egui::CursorIcon::ResizeVertical,
         }
@@ -221,22 +182,10 @@ impl Bounds {
     /// The box after dragging `handle` by `delta` Canvas units, keeping the opposite side or
     /// corner fixed. Dragging past the opposite side flips the box rather than inverting it.
     pub fn resized(&self, handle: Handle, delta: [f64; 2]) -> Bounds {
-        let [ax, ay] = handle.anchor();
-        let mut min = self.min;
-        let mut max = self.max;
-        if ax == 0.0 {
-            min[0] += delta[0];
-        } else if ax == 1.0 {
-            max[0] += delta[0];
-        }
-        if ay == 0.0 {
-            min[1] += delta[1];
-        } else if ay == 1.0 {
-            max[1] += delta[1];
-        }
+        let rect = handle.resize(&self.rect(), delta);
         Bounds {
-            min: [min[0].min(max[0]), min[1].min(max[1])],
-            max: [min[0].max(max[0]), min[1].max(max[1])],
+            min: rect.min,
+            max: rect.max,
         }
     }
 }
