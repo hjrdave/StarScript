@@ -10,7 +10,7 @@ read the one that replaces them instead. **Covers** names the crates (`core`, `r
 
 | ADR | Status | Decision | Covers |
 | --- | --- | --- | --- |
-| [0001](0001-rust-stack-and-monorepo-layout.md) Rust stack and monorepo layout | accepted; renderer-swap part superseded by 0009; rows amended by 0002, 0003, 0005 | Rust with egui/eframe and wgpu; `core` never depends on egui or wgpu; the crate layout | all crates, dependencies |
+| [0001](0001-rust-stack-and-monorepo-layout.md) Rust stack and monorepo layout | accepted; renderer-swap part superseded by 0009; rows amended by 0002, 0003, 0005; layout amended by 0029 | Rust with egui/eframe and wgpu; `core` never depends on egui or wgpu; the crate layout | all crates, dependencies |
 | [0002](0002-coastlines-are-polygons.md) Coastlines are polygons | accepted (amends 0001) | Landmass and Lake outlines are `f64` polygon rings with generated Roughness, not Bézier paths; i_overlay for booleans | core: geometry, land tools; render: outlines |
 | [0003](0003-stamps-silhouettes-and-depth-sort.md) Stamps, Silhouettes and Depth sort | accepted (amends 0001) | Asset art is SVG or PNG; each Asset has a Silhouette so overlapping Stamps hide each other; Depth sort | core: Assets; render: atlas, Stamps |
 | [0004](0004-commands-compile-to-ops.md) Commands compile to Ops | accepted | Every Map edit is a Command compiled to a few primitive Ops with inverses; Undo, journal and change notification use Ops | core: commands, history; every crate that edits a Map |
@@ -38,3 +38,4 @@ read the one that replaces them instead. **Covers** names the crates (`core`, `r
 | [0026](0026-paint-is-removed.md) Paint is removed | accepted (supersedes 0017; amends 0020) | The Paint tool, paint strokes and their Commands, file key and drawing pass are removed | core, render, desktop |
 | [0027](0027-lakes-are-clipped-to-land-when-drawn.md) Lakes are clipped to land when drawn | accepted | A Lake is clipped to land when drawn; its stored outline is left as painted | render: water; core: Lakes |
 | [0028](0028-a-dragged-object-draws-its-last-meshes-moved.md) A dragged Object reuses its meshes | proposed | A dragged Object draws its last meshes with an offset instead of rebuilding them each frame | render: scene; desktop: Select tool |
+| [0029](0029-headless-editing-lives-in-starscript-session.md) Headless editing lives in starscript-session | accepted (amends 0001) | A new crate `session` holds the Session (Map, History, Selection, Map file) and the editing operations the desktop app, CLI and MCP server share; it never depends on egui, wgpu or `render` | session; desktop: Editor; future CLI and MCP server |

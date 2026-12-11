@@ -176,8 +176,12 @@ _Avoid_: Freeze, protect
 A setting on an Object that makes it refuse to be moved or transformed while its shape and settings stay editable. Every new Object starts with it off. In code and the file it is still called the move lock (`move_locked`, `SetMoveLocked`).
 _Avoid_: Move lock, Position lock
 
+**Session**:
+One Map open for editing, with its History, Selection, active Group and Map file (`starscript-session`, ADR 0029). StarScript Desktop's editor holds one, and the StarScript CLI and MCP server will each hold one too.
+_Avoid_: Document, editing context
+
 **Selection**:
-The Objects the user currently has picked in the editor. It is part of the editor, not of the Map, and Commands never refer to it.
+The Objects the user currently has picked in the editor. It is part of the Session, not of the Map, and Commands never refer to it.
 _Avoid_: Focus, active objects
 
 ### Tabs

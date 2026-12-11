@@ -13,14 +13,16 @@ setup lives in that agent's own file (`CLAUDE.md` for Claude Code).
 | Map model, Commands/Ops, geometry, file format (SQLite, ADR 0005) | `crates/core` (`starscript-core`) |
 | wgpu drawing, golden-image tests, render benches | `crates/render` |
 | Bundled fonts (ADR 0006) | `crates/fonts` |
+| Headless editing: a Session (an open Map with its History, Selection and Map file) and the operations the apps share (ADR 0029) | `crates/session` (`starscript-session`) |
 | egui UI, tools, panels, packaging, app-level tests | `apps/desktop` (`starscript-desktop`) |
 
-- `crates/core` must never depend on egui or wgpu (ADR 0001). `scripts/check-core-deps.sh` enforces it.
+- `crates/core` must never depend on egui or wgpu (ADR 0001), and `crates/session` never on egui, wgpu or `render` (ADR 0029). `scripts/check-core-deps.sh` enforces both.
 - `apps/cli`, `apps/mcp` and `apps/docs` are placeholders (README only), not workspace members.
 - Built-in Asset packs live in `assets/`. Packaging notes are in `docs/packaging.md`.
 
-`crates/core`, `crates/render` and `apps/desktop` each have an `AGENTS.md` with the rules for that
-crate only (Claude Code loads it through the `CLAUDE.md` beside it). Read it before changing that crate.
+`crates/core`, `crates/session`, `crates/render` and `apps/desktop` each have an `AGENTS.md` with
+the rules for that crate only (Claude Code loads it through the `CLAUDE.md` beside it). Read it
+before changing that crate.
 
 ## Claiming an issue
 
@@ -133,9 +135,9 @@ These apply to new and touched code. Do not rewrite existing code only to fit th
 
 - **Modules:** a module with submodules is `foo/mod.rs`, never `foo.rs` next to `foo/`. A module without submodules is a single `foo.rs`.
 - **Visibility:** private by default, then `pub(crate)`. Use `pub` only when another crate needs it.
-- **Errors:** library crates (`core`, `render`, `fonts`) return `thiserror` error types.
+- **Errors:** library crates (`core`, `session`, `render`, `fonts`) return `thiserror` error types.
 - **Tests:** unit tests go in `#[cfg(test)] mod tests` at the bottom of the file. Tests through the public API go in the crate's `tests/` folder.
-- **Dependency direction:** `apps/desktop` → `render` → `core` (and `fonts`). Never the reverse. `core` never depends on egui or wgpu (ADR 0001).
+- **Dependency direction:** `apps/desktop` → `render` → `core` (and `fonts`), and `apps/desktop` → `session` → `core`. Never the reverse. `core` never depends on egui or wgpu (ADR 0001); `session` never on egui, wgpu or `render` (ADR 0029).
 - **Naming:** follow the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/naming.html) (`as_`/`to_`/`into_` conversions, no `get_` prefix on plain getters), and use the domain terms in `CONTEXT.md`.
 
 For anything not covered, see the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/) and matklad's [Large Rust Workspaces](https://matklad.github.io/2021/08/22/large-rust-workspaces.html).

@@ -77,6 +77,7 @@ Packaging for each platform is described in [`docs/packaging.md`](docs/packaging
 | Path | What's there |
 | --- | --- |
 | [`crates/core`](crates/core) | The Map model, Commands and Ops, geometry and the file format. No UI or GPU code. |
+| [`crates/session`](crates/session) | Headless editing: an open Map with its History, Selection and Map file, shared by every app. |
 | [`crates/render`](crates/render) | wgpu drawing of the Canvas and PNG export. |
 | [`crates/fonts`](crates/fonts) | Bundled fonts for Labels. |
 | [`apps/desktop`](apps/desktop) | StarScript Desktop: the egui app, its tools and panels. |

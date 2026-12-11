@@ -32,32 +32,35 @@ changed_files() {
   } | sort -u
 }
 
-core=false render=false fonts=false desktop=false
+core=false render=false fonts=false session=false desktop=false
 if $all; then
-  core=true render=true fonts=true desktop=true
+  core=true render=true fonts=true session=true desktop=true
 else
   while IFS= read -r f; do
     case "$f" in
       crates/core/*) core=true ;;
       crates/render/*) render=true ;;
       crates/fonts/*) fonts=true ;;
+      crates/session/*) session=true ;;
       apps/desktop/*) desktop=true ;;
       # Workspace-wide inputs: the lockfile, toolchain, lint config and bundled assets.
       Cargo.toml | Cargo.lock | rust-toolchain.toml | clippy.toml | assets/*)
-        core=true render=true fonts=true desktop=true
+        core=true render=true fonts=true session=true desktop=true
         ;;
     esac
   done < <(changed_files)
 fi
 
-# Dependents: core and fonts feed render, and render feeds desktop.
+# Dependents: core and fonts feed render, core feeds session, and render and session feed desktop.
 if $core || $fonts; then render=true; fi
-if $render; then desktop=true; fi
+if $core; then session=true; fi
+if $render || $session; then desktop=true; fi
 
 crates=""
 $core && crates="$crates starscript-core"
 $fonts && crates="$crates starscript-fonts"
 $render && crates="$crates starscript-render"
+$session && crates="$crates starscript-session"
 $desktop && crates="$crates starscript-desktop"
 
 tmp="${TMPDIR:-/tmp}"
