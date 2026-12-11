@@ -36,16 +36,17 @@ Process skills come from the `mattpocock-skills` plugin, which `.claude/settings
 To work an issue:
 
 1. Claim it and make a worktree (above and below, details in `agents/claiming.md`).
-2. `/implement <n>`: it reads the issue, works test-first with `tdd`, commits, then runs
-   `code-review` and commits the fixes.
+2. Build it slice by slice with `mattpocock-skills:tdd` and commit. Review with
+   `mattpocock-skills:code-review`, fixed point `origin/master`, and commit its fixes; each review
+   that ends in a fix commit is one fix round. When a person drives the session, `/implement <n>`
+   is a shortcut for the build; follow it with this review.
 3. Run the checks in "Before you call work done". End the PR body with an "Agent run" section
-   (turns, subagent calls, `code-review` fix rounds, wall time, tokens) made by
-   `scripts/agent-run-stats.sh` from your session's transcript; `docs/agents/metrics.md` says how.
+   (turns, subagent calls, fix rounds, wall time, tokens) made by `scripts/agent-run-stats.sh`
+   from your session's transcript; `docs/agents/metrics.md` says how.
 4. Open the PR (its body starts with `Closes #<n>`), then `scripts/claim-issue.sh done`.
 
-When an issue needs to know how a reference app (usually Wonderdraft) does something, the
-discoverer agent finds out: `agents/discoverer.md` is the tool-neutral role, and
-`.claude/agents/discoverer.md` wraps it for Claude Code.
+When an issue needs to know how a reference app (usually Wonderdraft) does something, use the
+discoverer agent: `agents/discoverer.md`, wrapped for Claude Code by `.claude/agents/discoverer.md`.
 
 ## Agent skills
 
@@ -55,9 +56,7 @@ GitHub Issues on `hjrdave/StarScript`, through `gh`. See `docs/agents/issue-trac
 
 ### Triage labels
 
-The skills' triage roles map to this repo's labels (`needs-triage`, `needs-info`,
-`ready-for-agent`, `ready-for-human`, `wontfix`, `bug`, `enhancement`). See
-`docs/agents/triage-labels.md`.
+The skills' triage roles map to this repo's labels in `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
