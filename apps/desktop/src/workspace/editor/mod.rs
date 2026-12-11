@@ -10,6 +10,7 @@ mod gesture;
 mod history;
 mod new_object;
 mod nudge;
+mod outcome;
 mod paste;
 mod placement;
 mod rivers;
@@ -29,9 +30,9 @@ use starscript_core::file::Recovered;
 use starscript_core::land::{self, BrushStroke};
 use starscript_core::scatter::{self, ScatterBrush, ScatterStroke, Terrain, VariantMode};
 use starscript_core::{
-    Align, Blob, BrushSettings, Command, CommandError, DefaultGroups, EmbedAsset, EmbedFont,
-    ExecuteError, ExportSettings, Id, Label, Map, MultiPolygon, Node, NodeRef, ObjectKind, Op,
-    OpError, PasteGaps, Point, Rect, ResolvedLabel, Selection, Stamp, Subtree,
+    Blob, BrushSettings, Command, CommandError, DefaultGroups, EmbedAsset, EmbedFont, ExecuteError,
+    ExportSettings, Id, Label, Map, MultiPolygon, Node, NodeRef, ObjectKind, Op, OpError,
+    PasteGaps, Point, Rect, ResolvedLabel, Selection, Stamp, Subtree,
 };
 use starscript_fonts::FALLBACK_FAMILY;
 use starscript_render::wgpu;
@@ -39,15 +40,15 @@ use starscript_render::{
     CanvasRenderer, Content, ExportContext, ExportError, ExportJob, ExportStep, Fonts, LabelLayout,
     MapScene, SpriteState, SpriteStore,
 };
-use starscript_session::Session;
+pub use starscript_session::{Alignment, Arrange, Distribute};
+use starscript_session::{Placing, Session};
 
 use crate::clipboard::Clipboard;
 use crate::handles::Bounds;
 use crate::layer_tree::node_name;
 use crate::toast::Toasts;
 use crate::tools::ToolId;
-pub use align::{Alignment, Distribute};
-pub use arrange::Arrange;
+pub use align::ButtonIcon;
 use caches::Caches;
 use clipboard::ClipboardSlot;
 use gesture::OpenGesture;
@@ -186,14 +187,6 @@ pub struct Editor {
     /// Water Brush each Lake and River. Kept for the session only: not in the Map, not saved,
     /// no Undo step.
     drafts: new_object::Drafts,
-}
-
-/// What a new Object is, for choosing the Group it goes into.
-#[derive(Clone, Copy)]
-enum Placing {
-    Land,
-    Stamp,
-    Label,
 }
 
 /// Whether the app bundles a font family.

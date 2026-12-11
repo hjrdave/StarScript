@@ -134,85 +134,35 @@ impl Editor {
         }
     }
 
-    /// The selected Landmasses, topmost first.
-    pub(super) fn selected_landmasses(&self) -> Vec<Id> {
-        let order = self.session.map().draw_order();
-        let mut ids: Vec<Id> = self
-            .session
-            .selection()
-            .iter()
-            .copied()
-            .filter(|&id| {
-                matches!(self.session.map().node(id), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_)))
-            })
-            .collect();
-        ids.sort_by_key(|&id| std::cmp::Reverse(order.iter().position(|&o| o == id)));
-        ids
-    }
-
     /// Whether Union and Subtract have enough to work on: two or more selected Landmasses.
     pub fn can_combine(&self) -> bool {
-        self.selected_landmasses().len() >= 2
+        self.session.can_combine()
     }
 
     /// Whether a selected Landmass has more than one part.
     pub fn can_split(&self) -> bool {
-        self.selected_landmasses()
-            .iter()
-            .any(|&id| self.part_count(id) > 1)
-    }
-
-    pub(super) fn part_count(&self, id: Id) -> usize {
-        match self.session.map().node(id) {
-            Some(Node::Object(o)) => o.kind.geometry().map_or(0, |g| g.0.len()),
-            _ => 0,
-        }
+        self.session.can_split()
     }
 
     /// Merges the selected Landmasses into the topmost one, which stays selected.
     pub fn union_selection(&mut self) {
-        let ids = self.selected_landmasses();
-        if let Some(&keeper) = ids.first() {
-            let _ = self.run_selecting(Command::Union { ids }, vec![keeper]);
-        }
+        let result = self.session.union_selection();
+        self.ran(result);
     }
 
     /// Cuts the topmost selected Landmass out of the others.
     pub fn subtract_selection(&mut self) {
-        let ids = self.selected_landmasses();
-        let rest: Vec<Id> = ids.iter().skip(1).copied().collect();
-        if !ids.is_empty() {
-            let _ = self.run_selecting(Command::Subtract { ids }, rest);
-        }
+        let result = self.session.subtract_selection();
+        self.ran(result);
     }
 
     /// Makes each part of every selected Landmass a Landmass of its own, as one Undo step.
     pub fn split_selection(&mut self) {
-        let targets: Vec<Id> = self
-            .selected_landmasses()
-            .into_iter()
-            .filter(|&id| self.part_count(id) > 1)
-            .collect();
-        if targets.is_empty() {
+        if !self.session.can_split() {
             return;
         }
-        let mut selection = Vec::new();
-        let mut commands = Vec::new();
-        for id in targets {
-            let new_ids: Vec<Id> = (1..self.part_count(id)).map(|_| Id::new()).collect();
-            selection.push(id);
-            selection.extend(&new_ids);
-            commands.push(Command::SplitApart { id, new_ids });
-        }
         self.end_open_gesture();
-        self.in_gesture("Split Apart", |g| {
-            for command in commands {
-                if !g.run(command) {
-                    return Err(());
-                }
-            }
-            g.editor.select(selection);
-            Ok(())
-        });
+        let result = self.session.split_selection();
+        self.stepped(result, true, false);
     }
 }
