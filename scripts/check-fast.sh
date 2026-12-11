@@ -6,7 +6,7 @@
 #   scripts/check-fast.sh          crates changed against origin/master (committed or not)
 #   scripts/check-fast.sh --all    every crate
 #
-# This is not the full check. Before a PR, run the five checks in AGENTS.md
+# This is not the full check. Before a PR, run the six checks in AGENTS.md
 # ("Before you call work done") once.
 set -euo pipefail
 

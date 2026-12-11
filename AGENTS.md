@@ -68,10 +68,12 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 ./scripts/check-core-deps.sh
 ./scripts/check-command-rule.sh
 cargo test --workspace --locked
+./scripts/check-file-size.sh
 ```
 
-CI (`.github/workflows/ci.yml`) runs the same checks. Do not edit `.github/`. With no GPU, the render
-and window tests skip; see "Without a GPU" in `crates/render/AGENTS.md` and `apps/desktop/AGENTS.md`.
+CI (`.github/workflows/ci.yml`) runs the same checks. Do not edit `.github/`. With no GPU, the
+render and window tests skip; see "Without a GPU" in `crates/render/AGENTS.md` and
+`apps/desktop/AGENTS.md`.
 
 - Benches and the frame-time check read `STARSCRIPT_BENCH_*` env vars; see `crates/*/benches/` and `apps/desktop/tests/frame_time.rs`.
 
@@ -91,6 +93,9 @@ few GB of memory and about 15 to 60 seconds to index this workspace.
 - Edits to a Map go through a `Command`, which compiles to `Op`s (ADR 0004). Never mutate a Map directly from UI or render code. Production code edits through `History`; `scripts/check-command-rule.sh` checks it (details in `crates/core/AGENTS.md`).
 - Avoid `unwrap()` and `expect()` outside tests; return or handle the error, or explain in a comment (see "Lint policy") why it can't fail.
 - Keep changes focused: no unrelated refactors or dependency changes.
+- A `.rs` file under `crates/` or `apps/` stays under 1,000 lines. If a change would push one past
+  that, split the file first. Files that were already over it are in `scripts/file-size-allowlist.txt`
+  and may not grow; `scripts/check-file-size.sh` checks both.
 - Match the surrounding code's style, naming and comment density.
 
 ## Lint policy

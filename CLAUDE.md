@@ -25,7 +25,7 @@ hits. Without sccache nothing changes.
 
 ## In a cloud session
 
-`.claude/hooks/session-start.sh` installs the pinned toolchain and fetches crates. All five
+`.claude/hooks/session-start.sh` installs the pinned toolchain and fetches crates. All six
 commands in "Before you call work done" run there. The container has no GPU. The hook also tries
 to install lavapipe (`mesa-vulkan-drivers`) and prints `lavapipe not installed (...)` if it can't.
 Check with `dpkg -s mesa-vulkan-drivers`.
