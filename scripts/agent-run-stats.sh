@@ -9,8 +9,8 @@
 #                     `transcript_path`; `ls -t` on the project folder shows the newest first.
 # <since>             count only from this ISO time on, e.g. the issue's "Claimed by" comment
 #                     time, when one session worked several issues. Default: the whole session.
-# <fix rounds>        how many `code-review` fix rounds the run had; the transcript can't tell a
-#                     fix-round commit from any other. Default: "not counted".
+# <fix rounds>        how many fix rounds (AGENTS.md, Workflow) the run had; the transcript
+#                     can't tell a fix-round commit from any other. Default: "not counted".
 #
 # Turns are model responses (one per API call). Tokens are the main session's input, cache and
 # output tokens; subagents run in their own transcripts, so their tokens are not included.
@@ -47,7 +47,7 @@ jq -rs --arg since "$since" --arg fix "$fix_rounds" '
     "| Turns (model responses) | \($usage | length) |",
     "| Tool calls | \($tools | length) |",
     "| Subagent calls | \([ $tools[] | select(.name == "Agent" or .name == "Task") ] | length) |",
-    "| `code-review` fix rounds | \($fix) |",
+    "| Fix rounds | \($fix) |",
     "| Wall time | \(($wall / 3600 | floor)) h \((($wall % 3600) / 60 | floor)) min |",
     "| Tokens (main session) | \([ $usage[] | tokens ] | add // 0 | thousands) |",
     "| of which cache reads | \([ $usage[] | .cache_read_input_tokens // 0 ] | add // 0 | thousands) |",

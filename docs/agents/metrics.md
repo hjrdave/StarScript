@@ -18,8 +18,9 @@ scripts/agent-run-stats.sh <transcript.jsonl> [<since>] [<fix rounds>]
   if that is set). `ls -t` on the project folder lists the current session first.
 - **Since:** when one session works several issues, pass the time of the issue's "Claimed by"
   comment (`gh issue view <n> --json comments`) to count only that issue's part.
-- **Fix rounds:** the number of `code-review` rounds that led to fix commits. The transcript
-  can't tell those commits from others, so the agent gives the number.
+- **Fix rounds:** the number of `mattpocock-skills:code-review` runs that ended in a fix commit
+  (`AGENTS.md`, "Workflow", step 2). The transcript can't tell those commits from others, so the
+  agent gives the number.
 
 It counts turns (model responses), tool calls, subagent calls, wall time and the main session's
 tokens (input, cache and output). Subagents keep their own transcripts, so their tokens are not
