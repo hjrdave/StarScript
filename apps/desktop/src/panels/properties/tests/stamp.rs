@@ -6,7 +6,7 @@ fn shuffle_variant_in_properties_stays_within_the_variant_group() {
     use starscript_render::SpriteStore;
     let roots = PackRoots {
         built_in: std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../crates/core/tests/packs"),
+            .join("../../crates/core/tests/it/packs"),
         user: None,
     };
     let (library, problems) = PackLibrary::load(&roots);

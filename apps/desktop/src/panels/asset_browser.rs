@@ -489,7 +489,7 @@ pub(crate) fn install_test_pack(editor: &mut Editor, attribution_required: bool)
     use starscript_core::asset::{PackLibrary, PackSource, parse_manifest};
     use starscript_render::SpriteStore;
     let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../crates/core/tests/packs/test-pack/pack.toml");
+        .join("../../crates/core/tests/it/packs/test-pack/pack.toml");
     let mut text = std::fs::read_to_string(&path).unwrap();
     if attribution_required {
         text = text.replacen("[pack]\n", "[pack]\nattribution_required = true\n", 1);

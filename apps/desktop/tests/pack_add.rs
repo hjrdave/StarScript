@@ -57,7 +57,7 @@ fn wonderdraft_pack(root: &Path, name: &str) -> PathBuf {
         .join("sprites/trees/Oak Trees");
     fs::create_dir_all(&set).unwrap();
     let well = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../crates/core/tests/packs/test-pack/art/well.png");
+        .join("../../crates/core/tests/it/packs/test-pack/art/well.png");
     fs::copy(&well, set.join("oak1.png")).unwrap();
     fs::copy(&well, set.join("oak2.png")).unwrap();
     fs::write(
@@ -105,7 +105,7 @@ fn fixture() -> Fixture {
     let dir = tempfile::tempdir().unwrap();
     let pack = dir.path().join("downloads/test-pack");
     let source =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/core/tests/packs/test-pack");
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/core/tests/it/packs/test-pack");
     copy_dir(&source, &pack);
     let user = dir.path().join("user-packs");
     fs::create_dir_all(&user).unwrap();
