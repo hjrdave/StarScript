@@ -32,7 +32,8 @@ fn app() -> Harness<'static, DesktopApp> {
         .new_map(Canvas::new(400, 400, Scale::new(1.0, DistanceUnit::Miles)));
     harness.run();
     let roots = PackRoots {
-        built_in: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../crates/core/tests/packs"),
+        built_in: PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../crates/core/tests/it/packs"),
         user: None,
     };
     let (library, problems) = PackLibrary::load(&roots);
