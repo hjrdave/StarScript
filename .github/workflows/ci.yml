@@ -31,6 +31,8 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: core must not depend on egui or wgpu
         run: ./scripts/check-core-deps.sh
+      - name: Rust files stay under the 1,000-line limit
+        run: ./scripts/check-file-size.sh
 
   deny:
     name: cargo deny

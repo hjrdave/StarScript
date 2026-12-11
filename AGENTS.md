@@ -71,9 +71,9 @@ cargo test --workspace --locked
 ./scripts/check-file-size.sh
 ```
 
-CI (`.github/workflows/ci.yml`) runs the same checks, except `check-file-size.sh` until the owner
-adds it. Do not edit `.github/`. With no GPU, the render and window tests skip; see "Without a
-GPU" in `crates/render/AGENTS.md` and `apps/desktop/AGENTS.md`.
+CI (`.github/workflows/ci.yml`) runs the same checks. Do not edit `.github/`. With no GPU, the
+render and window tests skip; see "Without a GPU" in `crates/render/AGENTS.md` and
+`apps/desktop/AGENTS.md`.
 
 - Benches and the frame-time check read `STARSCRIPT_BENCH_*` env vars; see `crates/*/benches/` and `apps/desktop/tests/frame_time.rs`.
 
