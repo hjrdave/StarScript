@@ -7,7 +7,7 @@
 //! - `STARSCRIPT_GOLDEN_UPDATE=1` rewrites each golden PNG that is missing or no longer matches the
 //!   current render, and prints which. A PNG that still matches is left untouched.
 //! - `STARSCRIPT_REQUIRE_SOFTWARE_GPU=1` fails instead of falling back when there is no software
-//!   adapter. CI sets it on Linux and Windows.
+//!   adapter. CI's `golden (Linux lavapipe)` job sets it.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,

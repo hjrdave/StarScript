@@ -16,4 +16,7 @@ tests in `crates/render` that need an adapter return early and pass without chec
 `STARSCRIPT_REQUIRE_SOFTWARE_GPU=1 cargo test -p starscript-render --test golden`, which fails instead of
 skipping.
 
-Say which of these a change touches, so they get checked on a machine with a GPU.
+CI's `golden (Linux lavapipe)` job (ADR 0008, "Gates") runs that command for every PR that
+touches `crates/render`, `crates/core` or `crates/fonts`, so the golden images are compared there.
+It runs only the `golden` target: say which of the other adapter tests (`it/tiled_export.rs`,
+`it/membership.rs`...) a change touches, so they get checked on a machine with a GPU.

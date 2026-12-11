@@ -47,7 +47,7 @@ jobs:
 
   test:
     # macOS only, by the author's decision (ADR 0008). macOS has no software adapter, so its
-    # render tests are smoke tests only and the golden images are not compared in CI.
+    # render tests are smoke tests only; the `golden` job below compares the golden images.
     name: test (macOS arm64)
     runs-on: macos-15
     steps:
@@ -62,5 +62,54 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: golden-actual-${{ runner.os }}
+          path: target/tmp/*.actual.png
+          if-no-files-found: ignore
+
+  golden:
+    # Compares the golden images on Mesa lavapipe (ADR 0008, "Gates"). It runs on every PR so
+    # it can be a required check, but only builds and tests when the PR touches what the
+    # goldens draw; otherwise it passes in seconds.
+    name: golden (Linux lavapipe)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Does this change touch rendering?
+        id: paths
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          # Pushes to master always compare.
+          if [ -z "$BASE" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          changed=$(git diff --name-only "$BASE...HEAD")
+          if grep -qE '^(crates/(render|core|fonts)/|Cargo\.lock$|rust-toolchain\.toml$|\.github/workflows/ci\.yml$)' <<<"$changed"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "No rendering paths changed; skipping the golden comparison."
+          fi
+      - name: Install toolchain
+        if: steps.paths.outputs.run == 'true'
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: steps.paths.outputs.run == 'true'
+      - name: Install software GPU (lavapipe)
+        if: steps.paths.outputs.run == 'true'
+        run: |
+          sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
+          # The goldens were written with Mesa 25.2.8 (crates/render/tests/golden/README.md).
+          dpkg-query -W -f='mesa-vulkan-drivers ${Version}\n' mesa-vulkan-drivers
+      - name: Compare golden images
+        if: steps.paths.outputs.run == 'true'
+        env:
+          STARSCRIPT_REQUIRE_SOFTWARE_GPU: "1"
+        run: cargo test -p starscript-render --locked --test golden
+      - name: Upload failed golden renders
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: golden-actual-lavapipe
           path: target/tmp/*.actual.png
           if-no-files-found: ignore
