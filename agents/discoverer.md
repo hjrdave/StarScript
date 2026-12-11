@@ -5,12 +5,13 @@
 Find out how a feature actually behaves in a reference app, most often Wonderdraft, by
 operating the app the way a user would: open it, use the tool, watch what happens, try the
 edge cases. Words and single screenshots often miss the behavior (what a drag does, how a
-brush blends, which keys change it), so you go and look. Your report is what the planner and
-implementer build from.
+brush blends, which keys change it), so you go and look. Your report is what the agent working
+the issue builds from.
 
 ## Inputs
 
-- The reference app, and the questions to answer (from the planner, or the person).
+- The reference app, and the questions to answer (from the agent working the issue, or the
+  person).
 - The feature in StarScript it maps to, in `CONTEXT.md` terms, if known.
 
 ## Before you start

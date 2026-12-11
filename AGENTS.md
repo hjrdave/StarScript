@@ -108,12 +108,19 @@ repo owner (a GitHub App can't be an assignee), adds `agent:in-progress`, commen
 `needs-info` or `ready-for-human`. Every agent workflow shares the concurrency group
 `agent-<issue or PR number>`, so only one bot run touches an issue or PR at a time.
 
-## Agent roles
+## Workflow
 
-An issue can be worked by one agent, or split across role agents (planner, discoverer,
-implementer, tester, reviewer) run by one orchestrator. The roles are defined, tool-neutral, in
-`agents/roles/`; `agents/roles/README.md` shows how they fit together. In Claude Code,
-`/work-issue <n>` runs the pipeline.
+Process skills come from the `mattpocock-skills` plugin, which `.claude/settings.json` enables.
+To work an issue:
+
+1. Claim it and make a worktree (above and below).
+2. `/implement <n>`: it reads the issue, works test-first with `tdd`, commits, then runs
+   `code-review` and commits the fixes.
+3. Run the checks in "Before you call work done", open the PR, then `scripts/claim-issue.sh done`.
+
+When an issue needs to know how a reference app (usually Wonderdraft) does something, the
+discoverer agent finds out: `agents/discoverer.md` is the tool-neutral role, and
+`.claude/agents/discoverer.md` wraps it for Claude Code.
 
 ## Worktrees
 
