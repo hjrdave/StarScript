@@ -2,7 +2,6 @@
 
 use eframe::egui;
 use egui_kittest::Harness;
-mod common;
 
 use starscript_core::{Canvas, DistanceUnit, Scale};
 use starscript_desktop::DesktopApp;

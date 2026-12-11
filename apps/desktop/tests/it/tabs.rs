@@ -9,10 +9,10 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use crate::common;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-mod common;
 
 use starscript_core::file::MapFile;
 use starscript_core::{Canvas, DistanceUnit, Map, Scale};

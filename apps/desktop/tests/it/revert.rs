@@ -9,10 +9,10 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use crate::common;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
-mod common;
 
 use starscript_core::file::{MapFile, recovery_path};
 use starscript_core::{Canvas, DistanceUnit, Group, Id, Map, Node, Op, Scale, Subtree};
