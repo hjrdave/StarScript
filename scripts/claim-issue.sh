@@ -1,5 +1,5 @@
 #!/bin/bash
-# Claims and releases issues for local agent sessions (see "Claiming an issue" in AGENTS.md).
+# Claims and releases issues for local agent sessions (see `agents/claiming.md`).
 #
 #   scripts/claim-issue.sh next <session name>            claim the next `ready-for-agent` issue
 #   scripts/claim-issue.sh claim <issue> <session name>   assign @me, label, comment, record the claim
@@ -8,7 +8,7 @@
 #   scripts/claim-issue.sh end <session id>               release every claim of that session
 #   scripts/claim-issue.sh sweep                          release claims whose session has exited
 #
-# Labels follow the state machine in AGENTS.md: a claim swaps `ready-for-agent` for
+# Labels follow the state machine in agents/claiming.md: a claim swaps `ready-for-agent` for
 # `agent:in-progress`; `done` swaps that for `agent:pr-open`; a release puts the issue back in
 # the queue (`ready-for-agent`) if it was queued when claimed.
 #

@@ -5,7 +5,7 @@ specific to Claude Code; put everything else in `AGENTS.md`.
 
 ## Claiming an issue
 
-Claim and release issues as `AGENTS.md` describes. Claude Code's hooks clean up claims for you:
+Claim and release issues as `agents/claiming.md` describes; the `claim-issue` skill loads it. Claude Code's hooks clean up claims for you:
 when a local session quits, the SessionEnd hook releases its claims, and when a session starts,
 the SessionStart hook releases the claims of sessions that crashed or were killed. So an assignee
 with `agent:in-progress` means a session is still on the issue. Run `scripts/claim-issue.sh done`
