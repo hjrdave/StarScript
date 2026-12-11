@@ -11,7 +11,7 @@ use starscript_desktop::DesktopApp;
 
 fn roots(with_pack: bool) -> PackRoots {
     // An empty directory stands for the packs after the only one was deleted.
-    let packs = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../crates/core/tests/packs");
+    let packs = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../crates/core/tests/it/packs");
     PackRoots {
         built_in: if with_pack {
             packs

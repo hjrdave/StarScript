@@ -35,7 +35,8 @@ fn app() -> Harness<'static, DesktopApp> {
 /// The test pack installed, with one of its Stamps placed on the Map.
 fn with_stamp(harness: &mut Harness<'static, DesktopApp>) {
     let roots = PackRoots {
-        built_in: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../crates/core/tests/packs"),
+        built_in: PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../crates/core/tests/it/packs"),
         user: None,
     };
     let (library, problems) = PackLibrary::load(&roots);

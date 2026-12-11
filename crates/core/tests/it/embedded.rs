@@ -33,7 +33,7 @@ fn copy_dir(from: &Path, to: &Path) {
 
 /// Installs the test pack into `dir` as a user pack and returns its folder.
 fn install_pack(dir: &Path) -> PathBuf {
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/packs/test-pack");
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/it/packs/test-pack");
     let installed = dir.join("user-packs/test-pack");
     copy_dir(&source, &installed);
     installed
