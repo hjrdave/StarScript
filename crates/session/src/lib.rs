@@ -6,6 +6,8 @@
 //! Every edit is a Command run through History (ADR 0004).
 #![warn(missing_docs)]
 
+mod new_object;
 mod session;
 
+pub use new_object::{DraftKind, NewObject};
 pub use session::Session;

@@ -6,6 +6,8 @@ use starscript_core::{
     Map, Node, Op, OpError, Selection,
 };
 
+use crate::new_object::Drafts;
+
 /// One Map open for editing (ADR 0029). Every change to the Map is a Command run through the
 /// Session's History (ADR 0004), so it can be undone. The Selection and the active Group are
 /// kept here, not in the Map, and each Undo step records the Selection so undo and redo can
@@ -23,6 +25,9 @@ pub struct Session {
     /// The Selection when the open Undo step began, while one is open: rolling the step back
     /// restores it.
     step: Option<Selection>,
+    /// What a new Landmass, Lake or River gets while nothing is selected. Kept for the
+    /// Session only: not in the Map, not saved, no Undo step.
+    pub(crate) drafts: Drafts,
 }
 
 impl Session {
@@ -38,6 +43,7 @@ impl Session {
             active_group: None,
             default_groups: DefaultGroups::default(),
             step: None,
+            drafts: Drafts::default(),
         }
     }
 

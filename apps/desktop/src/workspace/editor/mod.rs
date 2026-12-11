@@ -40,6 +40,7 @@ use starscript_render::{
     MapScene, SpriteState, SpriteStore,
 };
 use starscript_session::Session;
+pub use starscript_session::{DraftKind, NewObject};
 
 use crate::clipboard::Clipboard;
 use crate::handles::Bounds;
@@ -52,7 +53,6 @@ use caches::Caches;
 use clipboard::ClipboardSlot;
 use gesture::OpenGesture;
 pub use gesture::{Gesture, GestureId};
-pub use new_object::{DraftKind, NewObject};
 pub use rivers::DEFAULT_RIVER_WIDTH;
 
 pub use starscript_core::{DEFAULT_BRUSH_IRREGULARITY, DEFAULT_BRUSH_SIZE};
@@ -182,10 +182,6 @@ pub struct Editor {
     clipboard: ClipboardSlot,
     /// A node the Canvas menu asked the Layers panel to start renaming.
     rename_request: Option<Id>,
-    /// What the Land Brush gives each Landmass it creates while nothing is selected, and the
-    /// Water Brush each Lake and River. Kept for the session only: not in the Map, not saved,
-    /// no Undo step.
-    drafts: new_object::Drafts,
 }
 
 /// What a new Object is, for choosing the Group it goes into.
@@ -442,7 +438,6 @@ impl Editor {
             stamp_scale: DEFAULT_STAMP_SCALE,
             clipboard: ClipboardSlot::default(),
             rename_request: None,
-            drafts: new_object::Drafts::default(),
             brush_size: DEFAULT_BRUSH_SIZE,
             draw_mode: DrawMode::default(),
             erase_default: false,
