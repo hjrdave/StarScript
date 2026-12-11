@@ -12,7 +12,8 @@ reviewed on its own. You decide *what* changes and *where*; you do not write the
 
 ## Do
 
-1. Read `AGENTS.md`, then the parts of `CONTEXT.md` and `docs/adr/` that the issue touches.
+1. Read `AGENTS.md`, then the parts of `CONTEXT.md` that the issue touches. Find the ADRs it
+   touches in the index, `docs/adr/README.md`, and read only those.
 2. Find the code the change lands in. Use the "Where a change goes" table in `AGENTS.md` and
    rust-analyzer (go-to-definition, find-references) over text search for Rust symbols.
 3. Decide whether **Discovery** is needed: the issue asks to match a behavior of another app
