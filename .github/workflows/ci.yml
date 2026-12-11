@@ -33,6 +33,8 @@ jobs:
         run: ./scripts/check-core-deps.sh
       - name: Rust files stay under the 1,000-line limit
         run: ./scripts/check-file-size.sh
+      - name: Production code edits a Map only through Commands
+        run: ./scripts/check-command-rule.sh
 
   deny:
     name: cargo deny
