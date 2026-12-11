@@ -4384,6 +4384,8 @@ name = "starscript-session"
 version = "0.1.0"
 dependencies = [
  "starscript-core",
+ "tempfile",
+ "uuid",
 ]
 
 [[package]]

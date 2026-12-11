@@ -8,6 +8,8 @@
 
 pub mod export;
 pub mod handle;
+mod save_state;
 
 pub use export::export_path;
 pub use handle::Handle;
+pub use save_state::{EXTENSION, SaveState, with_extension};

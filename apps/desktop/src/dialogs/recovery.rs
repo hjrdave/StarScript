@@ -12,8 +12,8 @@ use starscript_core::file::{Journal, JournalBase, JournalError, Recovered, recov
 use starscript_core::{Map, Op};
 use uuid::Uuid;
 
-use crate::document::Document;
 use crate::home::time_ago;
+use starscript_session::SaveState;
 
 /// How long applied Ops may wait before they are written: "within about a second".
 const FLUSH_DELAY: Duration = Duration::from_millis(500);
@@ -117,7 +117,7 @@ impl Recovery {
     pub fn flush_if_due(
         &mut self,
         now: Instant,
-        document: &Document,
+        document: &SaveState,
         map: &Map,
     ) -> Result<(), JournalError> {
         if self.due_in(now).is_some_and(|wait| wait.is_zero()) {
@@ -128,7 +128,7 @@ impl Recovery {
 
     /// Writes queued Ops now, starting the journal if this is the first write. A failure
     /// stops journaling until the next save, open or reset.
-    pub fn flush(&mut self, document: &Document, map: &Map) -> Result<(), JournalError> {
+    pub fn flush(&mut self, document: &SaveState, map: &Map) -> Result<(), JournalError> {
         if self.pending.is_empty() {
             return Ok(());
         }
@@ -144,7 +144,7 @@ impl Recovery {
         written
     }
 
-    fn start(&mut self, document: &Document, map: &Map, ops: &[Op]) -> Result<(), JournalError> {
+    fn start(&mut self, document: &SaveState, map: &Map, ops: &[Op]) -> Result<(), JournalError> {
         let journal = match (document.path(), document.save_generation()) {
             (Some(path), Some(generation)) => {
                 Journal::create(&recovery_path(path), &JournalBase::File { generation }, ops)?
@@ -172,7 +172,7 @@ impl Recovery {
     /// from `map` as it is, ops and all).
     pub fn resume(
         &mut self,
-        document: &Document,
+        document: &SaveState,
         map: &Map,
         found: &Path,
         ops: &[Op],
@@ -272,7 +272,7 @@ pub(crate) fn recovered_copy_path(path: &Path) -> PathBuf {
         .unwrap_or_default()
         .to_string_lossy()
         .into_owned();
-    let extension = crate::document::EXTENSION;
+    let extension = starscript_session::EXTENSION;
     let mut n = 1;
     loop {
         let suffix = if n == 1 {
@@ -386,7 +386,7 @@ mod tests {
             100,
             starscript_core::Scale::new(1.0, starscript_core::DistanceUnit::Miles),
         ));
-        recovery.flush(&Document::recovered(), &map).unwrap();
+        recovery.flush(&SaveState::recovered(), &map).unwrap();
         let journal = recovery.journal_path().unwrap().to_path_buf();
         // A directory where the journal was can't be removed as a file.
         std::fs::remove_file(&journal).unwrap();
