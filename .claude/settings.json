@@ -1,10 +1,10 @@
 {
   "permissions": {
     "deny": [
-      "Read(./assets/**/*.abr)",
-      "Read(./assets/fonts/**/*.ttf)",
-      "Read(./assets/vendor/**/*.png)",
-      "Read(./assets/vendor/**/*.svg)"
+      "Read(**/assets/**/*.abr)",
+      "Read(**/assets/fonts/**/*.ttf)",
+      "Read(**/assets/vendor/**/*.png)",
+      "Read(**/assets/vendor/**/*.svg)"
     ]
   },
   "extraKnownMarketplaces": {
