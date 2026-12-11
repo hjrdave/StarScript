@@ -96,6 +96,8 @@ mod blob;
 mod embed;
 mod journal;
 mod migrate;
+mod nodes;
+mod sqlite;
 
 pub use blob::BlobError;
 pub use journal::{Journal, JournalBase, JournalError, Recovered, recovery_path, remove_journal};
@@ -111,8 +113,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
-use rusqlite::config::DbConfig;
-use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior};
+use rusqlite::{Connection, OpenFlags, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use uuid::Uuid;
@@ -120,8 +121,9 @@ use uuid::Uuid;
 use crate::brush_settings::BrushSettings;
 use crate::export::ExportSettings;
 use crate::id::Id;
-use crate::map::{Board, Canvas, MAX_NESTING, Map, MapDefaults, MapView, Subtree};
-use crate::node::{Node, Object};
+use crate::map::{Board, Canvas, Map, MapDefaults, MapView};
+use nodes::{SavedRow, read_nodes, write_nodes};
+use sqlite::{configure, connect, read_meta, read_version, write_meta};
 
 /// The format this version writes. A minor bump only adds optional fields; a major bump is
 /// anything else, and needs a migration.
@@ -168,16 +170,6 @@ const SCHEMA: &str = "
         geometry BLOB
     );
     CREATE INDEX nodes_by_parent ON nodes (parent, ord);
-";
-
-const UPSERT_NODE: &str = "
-    INSERT INTO nodes (id, parent, ord, kind, props, geometry) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-    ON CONFLICT (id) DO UPDATE SET
-        parent = excluded.parent,
-        ord = excluded.ord,
-        kind = excluded.kind,
-        props = excluded.props,
-        geometry = excluded.geometry
 ";
 
 /// A Map file version, written as `major.minor`.
@@ -264,15 +256,6 @@ pub struct SaveStats {
     pub moved: usize,
     /// Rows removed because their node was deleted.
     pub deleted: usize,
-}
-
-/// The saved state of one row, to tell what changed since.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-struct SavedRow {
-    /// [`Map::version`] when it was saved.
-    version: u64,
-    parent: Option<Id>,
-    ord: usize,
 }
 
 /// An open Map file. It keeps the SQLite connection open and remembers what it last saved, so
@@ -647,366 +630,5 @@ fn same_file(a: &Path, b: &Path) -> bool {
     match (a.canonicalize(), b.canonicalize()) {
         (Ok(a), Ok(b)) => a == b,
         _ => a == b,
-    }
-}
-
-/// Opens an existing database file.
-fn connect(path: &Path, access: OpenFlags) -> Result<Connection, FileError> {
-    if !path.is_file() {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::NotFound,
-            format!("{} does not exist", path.display()),
-        )
-        .into());
-    }
-    let conn = Connection::open_with_flags(path, access | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
-    harden(&conn)?;
-    if access.contains(OpenFlags::SQLITE_OPEN_READ_WRITE) {
-        configure(&conn)?;
-    }
-    Ok(conn)
-}
-
-/// The tables every Map file has. A newer minor format may add others, which are kept.
-const TABLES: [&str; 4] = ["meta", "nodes", "blobs", "embedded"];
-
-/// A Map file can come from anyone, so its schema is not trusted (SQLite's guidance for
-/// untrusted databases). Nothing a file stores runs: no triggers, no views, and no
-/// functions with side effects in its schema. The file is refused if it has a view or
-/// trigger, or one of [`TABLES`] is something other than a table.
-fn harden(conn: &Connection) -> Result<(), FileError> {
-    conn.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
-    conn.set_db_config(DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA, false)?;
-    conn.set_db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_TRIGGER, false)?;
-    conn.set_db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_VIEW, false)?;
-    conn.pragma_update(None, "cell_size_check", true)?;
-    let mut statement = conn
-        .prepare("SELECT type, name FROM sqlite_schema")
-        .map_err(not_a_map_file)?;
-    let mut rows = statement.query([]).map_err(not_a_map_file)?;
-    while let Some(row) = rows.next().map_err(not_a_map_file)? {
-        let kind: String = row.get(0)?;
-        let name: String = row.get(1)?;
-        let expected = match kind.as_str() {
-            "table" => true,
-            "index" => !TABLES.contains(&name.as_str()),
-            _ => false,
-        };
-        if !expected {
-            return Err(FileError::Damaged(format!(
-                "the file holds a {kind} called {name}"
-            )));
-        }
-    }
-    Ok(())
-}
-
-/// A rollback journal keeps the Map in one file between saves, and full syncs make each
-/// committed save durable.
-fn configure(conn: &Connection) -> Result<(), FileError> {
-    conn.pragma_update(None, "journal_mode", "DELETE")
-        .map_err(not_a_map_file)?;
-    conn.pragma_update(None, "synchronous", "FULL")?;
-    Ok(())
-}
-
-fn not_a_map_file(err: rusqlite::Error) -> FileError {
-    match err.sqlite_error_code() {
-        Some(rusqlite::ErrorCode::NotADatabase) => FileError::NotAMapFile,
-        _ => FileError::Sqlite(err),
-    }
-}
-
-fn read_version(conn: &Connection) -> Result<FormatVersion, FileError> {
-    let id: i32 = conn
-        .pragma_query_value(None, "application_id", |row| row.get(0))
-        .map_err(not_a_map_file)?;
-    if id != APPLICATION_ID {
-        return Err(FileError::NotAMapFile);
-    }
-    let text: String = read_meta(conn, "format_version")?
-        .ok_or_else(|| FileError::Damaged("the format version is missing".into()))?;
-    text.parse()
-        .map_err(|()| FileError::Damaged(format!("bad format version {text:?}")))
-}
-
-fn read_meta<T: rusqlite::types::FromSql>(
-    conn: &Connection,
-    key: &str,
-) -> Result<Option<T>, FileError> {
-    Ok(conn
-        .query_row("SELECT value FROM meta WHERE key = ?1", [key], |row| {
-            row.get(0)
-        })
-        .optional()?)
-}
-
-fn write_meta(
-    tx: &Transaction<'_>,
-    key: &str,
-    value: impl rusqlite::ToSql,
-) -> Result<(), FileError> {
-    tx.execute(
-        "INSERT INTO meta (key, value) VALUES (?1, ?2)
-         ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-        rusqlite::params![key, value],
-    )?;
-    Ok(())
-}
-
-/// Writes rows for new and changed nodes, moves rows whose place changed, deletes rows of
-/// removed nodes, and returns the new saved state.
-fn write_nodes(
-    tx: &Transaction<'_>,
-    map: &Map,
-    saved: &HashMap<Id, SavedRow>,
-) -> Result<(SaveStats, HashMap<Id, SavedRow>), FileError> {
-    let mut stats = SaveStats::default();
-    let mut next = HashMap::with_capacity(map.entries.len());
-    let mut upsert = tx.prepare_cached(UPSERT_NODE)?;
-    let mut place = tx.prepare_cached("UPDATE nodes SET parent = ?2, ord = ?3 WHERE id = ?1")?;
-
-    let mut stack: Vec<Option<Id>> = vec![None];
-    while let Some(parent) = stack.pop() {
-        for (ord, &id) in map.children(parent).iter().enumerate() {
-            let row = SavedRow {
-                version: map.version(id).ok_or_else(|| unlisted(id))?,
-                parent,
-                ord,
-            };
-            match saved.get(&id) {
-                Some(old) if *old == row => {}
-                Some(old) if old.version == row.version => {
-                    place.execute(rusqlite::params![
-                        id_bytes(id),
-                        parent.map(id_bytes),
-                        ord as i64
-                    ])?;
-                    stats.moved += 1;
-                }
-                _ => {
-                    let node = map.node(id).ok_or_else(|| unlisted(id))?;
-                    let (kind, props, geometry) = encode_node(node);
-                    upsert.execute(rusqlite::params![
-                        id_bytes(id),
-                        parent.map(id_bytes),
-                        ord as i64,
-                        kind,
-                        props,
-                        geometry,
-                    ])?;
-                    stats.written += 1;
-                }
-            }
-            next.insert(id, row);
-            if map.node(id).is_some_and(Node::is_group) {
-                stack.push(Some(id));
-            }
-        }
-    }
-
-    let mut delete = tx.prepare_cached("DELETE FROM nodes WHERE id = ?1")?;
-    for id in saved.keys().filter(|id| !next.contains_key(id)) {
-        delete.execute([id_bytes(*id)])?;
-        stats.deleted += 1;
-    }
-    Ok((stats, next))
-}
-
-/// The error for a node its parent lists but the Map lacks, which a consistent Map never has.
-fn unlisted(id: Id) -> FileError {
-    FileError::Damaged(format!("node {id} is listed but missing"))
-}
-
-/// The `kind`, `props` and `geometry` columns of a node.
-#[allow(clippy::expect_used, reason = "a node serialises")]
-fn encode_node(node: &Node) -> (&'static str, String, Option<Vec<u8>>) {
-    let to_json = |node: &Node| serde_json::to_string(node).expect("a node serialises");
-    match node {
-        Node::Group(_) => ("layer", to_json(node), None),
-        Node::Object(object) => match object.kind.stored_geometry() {
-            None => (object.kind.name(), to_json(node), None),
-            Some(geometry) => {
-                let stripped = Node::Object(Object {
-                    name: object.name.clone(),
-                    locked: object.locked,
-                    visible: object.visible,
-                    opacity: object.opacity,
-                    move_locked: object.move_locked,
-                    membership: object.membership,
-                    attached: object.attached,
-                    kind: object.kind.without_geometry(),
-                    link: object.link,
-                    extra: object.extra.clone(),
-                });
-                let mut props = serde_json::to_value(&stripped).expect("a node serialises");
-                if let Some(kind) = props.get_mut("kind").and_then(|kind| kind.as_object_mut()) {
-                    kind.remove("geometry");
-                }
-                (
-                    object.kind.name(),
-                    props.to_string(),
-                    Some(blob::encode(geometry)),
-                )
-            }
-        },
-    }
-}
-
-/// Reads every row back into the top-level Groups, and the saved state of each row.
-fn read_nodes(conn: &Connection) -> Result<(Vec<Subtree>, HashMap<Id, SavedRow>), FileError> {
-    let mut by_parent: HashMap<Option<Id>, Vec<(i64, Subtree)>> = HashMap::new();
-    let mut saved = HashMap::new();
-    let mut statement = conn.prepare("SELECT id, parent, ord, kind, props, geometry FROM nodes")?;
-    let mut rows = statement.query([])?;
-    while let Some(row) = rows.next()? {
-        let id = id_from(row.get_ref(0)?.as_blob()?)?;
-        let parent = row
-            .get_ref(1)?
-            .as_blob_or_null()?
-            .map(id_from)
-            .transpose()?;
-        let ord: i64 = row.get(2)?;
-        let kind = row.get_ref(3)?.as_str()?;
-        let props = row.get_ref(4)?.as_str()?;
-        let geometry = row.get_ref(5)?.as_blob_or_null()?;
-        let node = decode_node(id, kind, props, geometry)?;
-        by_parent.entry(parent).or_default().push((
-            ord,
-            Subtree {
-                id,
-                node,
-                children: Vec::new(),
-            },
-        ));
-        let ord = usize::try_from(ord).unwrap_or(usize::MAX);
-        let row = SavedRow {
-            version: 0,
-            parent,
-            ord,
-        };
-        if saved.insert(id, row).is_some() {
-            return Err(FileError::Damaged(format!("{id} appears twice")));
-        }
-    }
-
-    check_nesting(&saved)?;
-    let groups = assemble(None, &mut by_parent);
-    if let Some(orphan) = by_parent.values().flatten().next() {
-        return Err(FileError::Damaged(format!(
-            "{} is not reachable from the top level",
-            orphan.1.id
-        )));
-    }
-    Ok((groups, saved))
-}
-
-/// No row sits deeper than [`MAX_NESTING`], checked with a loop before `assemble` recurses
-/// once per level. A loop of parents also fails here.
-fn check_nesting(saved: &HashMap<Id, SavedRow>) -> Result<(), FileError> {
-    for (&id, row) in saved {
-        let mut level = 1;
-        let mut parent = row.parent;
-        while let Some(above) = parent {
-            level += 1;
-            if level > MAX_NESTING {
-                return Err(FileError::Damaged(format!(
-                    "{id} is nested more than {MAX_NESTING} levels deep, or in a loop"
-                )));
-            }
-            parent = saved.get(&above).and_then(|row| row.parent);
-        }
-    }
-    Ok(())
-}
-
-/// Builds the children of `parent` in `ord` order, taking them out of `by_parent`. Rows left
-/// over afterwards are orphans or cycles.
-fn assemble(
-    parent: Option<Id>,
-    by_parent: &mut HashMap<Option<Id>, Vec<(i64, Subtree)>>,
-) -> Vec<Subtree> {
-    let Some(mut children) = by_parent.remove(&parent) else {
-        return Vec::new();
-    };
-    children.sort_by_key(|(ord, subtree)| (*ord, subtree.id));
-    children
-        .into_iter()
-        .map(|(_, mut subtree)| {
-            subtree.children = assemble(Some(subtree.id), by_parent);
-            subtree
-        })
-        .collect()
-}
-
-fn decode_node(
-    id: Id,
-    kind: &str,
-    props: &str,
-    geometry: Option<&[u8]>,
-) -> Result<Node, FileError> {
-    let damaged = |what: String| FileError::Damaged(format!("{id}: {what}"));
-    let mut node: Node = serde_json::from_str(props).map_err(|err| damaged(err.to_string()))?;
-    let stored_kind = match &node {
-        Node::Group(_) => "layer",
-        Node::Object(object) => object.kind.name(),
-    };
-    if stored_kind != kind {
-        return Err(damaged(format!("kind {kind} holds a {stored_kind}")));
-    }
-    let slot = match &mut node {
-        Node::Object(object) => object.kind.geometry_mut(),
-        Node::Group(_) => None,
-    };
-    match (slot, geometry) {
-        (Some(slot), Some(bytes)) => {
-            *slot = blob::decode(bytes).map_err(|source| FileError::Outline { id, source })?;
-        }
-        (Some(_), None) => return Err(damaged("the outline is missing".into())),
-        (None, Some(_)) => return Err(damaged(format!("a {kind} has no outline"))),
-        (None, None) => {}
-    }
-    Ok(node)
-}
-
-fn id_bytes(id: Id) -> [u8; 16] {
-    *id.as_uuid().as_bytes()
-}
-
-fn id_from(bytes: &[u8]) -> Result<Id, FileError> {
-    Uuid::from_slice(bytes)
-        .map(Id::from_uuid)
-        .map_err(|_| FileError::Damaged("an id is not 16 bytes".into()))
-}
-
-#[cfg(test)]
-mod tests {
-    #![allow(clippy::unwrap_used, reason = "tests may panic on failure")]
-
-    use super::*;
-
-    #[test]
-    fn every_connection_is_hardened() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("world.ssmap");
-        Connection::open(&path)
-            .unwrap()
-            .execute_batch(SCHEMA)
-            .unwrap();
-        for access in [
-            OpenFlags::SQLITE_OPEN_READ_ONLY,
-            OpenFlags::SQLITE_OPEN_READ_WRITE,
-        ] {
-            let conn = connect(&path, access).unwrap();
-            let on = |config| conn.db_config(config).unwrap();
-            assert!(on(DbConfig::SQLITE_DBCONFIG_DEFENSIVE));
-            assert!(!on(DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA));
-            assert!(!on(DbConfig::SQLITE_DBCONFIG_ENABLE_TRIGGER));
-            assert!(!on(DbConfig::SQLITE_DBCONFIG_ENABLE_VIEW));
-            let check: bool = conn
-                .pragma_query_value(None, "cell_size_check", |row| row.get(0))
-                .unwrap();
-            assert!(check);
-        }
     }
 }
