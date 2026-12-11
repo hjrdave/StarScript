@@ -1,6 +1,6 @@
 # StarScript — UI redesign handoff
 
-> **Historical.** This is the original redesign brief, kept for the reasons behind its decisions. The design standard is [`../design-system.md`](../design-system.md), and it wins wherever the two disagree; its Conflicts section lists each case (issue 994).
+> **Historical.** This is the original redesign brief, kept for the reasons behind its decisions. The design standard is [`../design-system.md`](../design-system.md), and it wins wherever the two disagree; its [Conflicts](../system/conflicts.md) file lists each case (issue 994).
 
 Implementation brief for the egui (Rust) desktop app. macOS first, cross-platform later.
 Everything here reflects the **final** decisions; earlier iterations were removed.
