@@ -22,12 +22,10 @@ use starscript_render::{
     TiledExport, View, render_to_image,
 };
 
+use crate::common::gpu;
+
 const WIDTH: u32 = 300;
 const HEIGHT: u32 = 200;
-
-fn gpu() -> Option<Headless> {
-    Headless::new(true).or_else(|_| Headless::new(false)).ok()
-}
 
 fn execute(map: &mut Map, command: Command) {
     map.execute(&command).expect("the Command applies");

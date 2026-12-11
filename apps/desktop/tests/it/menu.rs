@@ -6,7 +6,7 @@
     reason = "tests and benches may panic on failure"
 )]
 
-mod common;
+use crate::common;
 
 use std::path::PathBuf;
 use std::sync::Arc;
