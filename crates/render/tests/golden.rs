@@ -409,7 +409,7 @@ fn scene_of(map: &Map) -> CanvasScene {
 }
 
 fn land_and_water() -> Map {
-    let text = include_str!("../../core/tests/scripts/land_and_water.json");
+    let text = include_str!("../../core/tests/it/scripts/land_and_water.json");
     let script: serde_json::Value = serde_json::from_str(text).expect("the script is JSON");
     let mut map = Map::new(Canvas::new(
         1000,
@@ -1123,7 +1123,8 @@ fn ripples_of_nearby_islands_never_cover_land() {
 fn atlas_page() {
     let Some(gpu) = gpu() else { return };
     let (Gpu::Software(headless) | Gpu::Hardware(headless)) = &gpu;
-    let pack_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../core/tests/packs/test-pack");
+    let pack_dir =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../core/tests/it/packs/test-pack");
     let pack = read_pack(&pack_dir, PackSource::BuiltIn).expect("the test pack loads");
     let mut arts = Vec::new();
     for asset in &pack.assets {
@@ -1390,7 +1391,7 @@ fn deleting_a_style_in_use_changes_nothing_visually() {
 fn test_sprites() -> starscript_render::SpriteStore {
     use starscript_core::asset::{PackLibrary, PackRoots};
     let roots = PackRoots {
-        built_in: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../core/tests/packs"),
+        built_in: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../core/tests/it/packs"),
         user: None,
     };
     let (library, problems) = PackLibrary::load(&roots);
@@ -1856,7 +1857,7 @@ fn progressive(headless: &Headless, map: &Map) -> Progressive {
     let built = draw(&mut renderer);
 
     let roots = PackRoots {
-        built_in: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../core/tests/packs"),
+        built_in: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../core/tests/it/packs"),
         user: None,
     };
     let (library, problems) = PackLibrary::load(&roots);

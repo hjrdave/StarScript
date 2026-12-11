@@ -839,7 +839,7 @@ fn editor_with_assets() -> Editor {
     use starscript_core::asset::{PackLibrary, PackRoots};
     let roots = PackRoots {
         built_in: std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../crates/core/tests/packs"),
+            .join("../../crates/core/tests/it/packs"),
         user: None,
     };
     let (library, problems) = PackLibrary::load(&roots);

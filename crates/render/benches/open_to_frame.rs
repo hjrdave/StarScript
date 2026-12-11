@@ -132,7 +132,7 @@ fn large_map(scale: f64) -> Map {
 
 fn library() -> Arc<PackLibrary> {
     let roots = PackRoots {
-        built_in: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../core/tests/packs"),
+        built_in: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../core/tests/it/packs"),
         user: None,
     };
     let (library, problems) = PackLibrary::load(&roots);

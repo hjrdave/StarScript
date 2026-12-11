@@ -1,5 +1,5 @@
 ---
-source: crates/core/tests/packs.rs
+source: crates/core/tests/it/packs.rs
 expression: "errors(r#\"\ntitle = \"stray\"\n\n[pack]\nid = \"My Pack\"\nname = \"\"\ncredits = 3\nattribution_required = \"yes\"\nlicnece = \"CC0-1.0\"\nsource_url = \"kenney.nl\"\n\"#)"
 ---
 bad/pack.toml: field `title`: unknown field; expected `[pack]`, `[[asset]]` and `[[texture]]`

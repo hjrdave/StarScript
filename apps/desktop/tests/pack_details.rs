@@ -32,7 +32,7 @@ fn copy_dir(from: &Path, to: &Path) {
 }
 
 fn test_packs() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/core/tests/packs")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/core/tests/it/packs")
 }
 
 struct Fixture {
