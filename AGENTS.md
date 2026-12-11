@@ -36,10 +36,10 @@ Process skills come from the `mattpocock-skills` plugin, which `.claude/settings
 To work an issue:
 
 1. Claim it and make a worktree (above and below, details in `agents/claiming.md`).
-2. Build it test-first with `mattpocock-skills:tdd` and commit. Review with
+2. Build it slice by slice with `mattpocock-skills:tdd` and commit. Review with
    `mattpocock-skills:code-review`, fixed point `origin/master`, and commit its fixes; each review
-   that ends in a fix commit is one fix round. `/implement <n>` starts only when a person types it,
-   and its review is Claude Code's built-in `code-review`, not the plugin's.
+   that ends in a fix commit is one fix round. When a person drives the session, `/implement <n>`
+   is a shortcut for the build; follow it with this review.
 3. Run the checks in "Before you call work done". End the PR body with an "Agent run" section
    (turns, subagent calls, fix rounds, wall time, tokens) made by `scripts/agent-run-stats.sh`
    from your session's transcript; `docs/agents/metrics.md` says how.
