@@ -1,9 +1,9 @@
 ---
 name: discoverer
-description: Operates a reference desktop app (usually Wonderdraft) with computer use to observe how a feature behaves, and writes a discovery report. Use when the plan says Discovery is needed, or when asked to find out how another app does something.
+description: Operates a reference desktop app (usually Wonderdraft) with computer use to observe how a feature behaves, and writes a discovery report. Use when an issue needs to know how a reference app does something.
 model: opus
 ---
-Read `agents/roles/discoverer.md` in the worktree you were given and follow it exactly. It is your
+Read `agents/discoverer.md` in the worktree you were given and follow it exactly. It is your
 whole role: purpose, inputs, steps, output format, boundaries.
 
 Claude Code specifics:
