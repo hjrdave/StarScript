@@ -17,6 +17,7 @@ path = "src/main.rs"
 [dependencies]
 starscript-core.workspace = true
 starscript-render.workspace = true
+starscript-session.workspace = true
 directories.workspace = true
 starscript-fonts.workspace = true
 eframe.workspace = true

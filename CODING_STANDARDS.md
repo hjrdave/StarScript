@@ -13,6 +13,7 @@ apply to a change.
 ## By crate
 
 - `crates/core`: [`crates/core/AGENTS.md`](crates/core/AGENTS.md)
+- `crates/session`: [`crates/session/AGENTS.md`](crates/session/AGENTS.md)
 - `crates/render`: [`crates/render/AGENTS.md`](crates/render/AGENTS.md)
 - `apps/desktop`: [`apps/desktop/AGENTS.md`](apps/desktop/AGENTS.md)
 - `crates/fonts`: the root rules only

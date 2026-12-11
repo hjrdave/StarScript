@@ -4,6 +4,8 @@ Status: accepted. The renderer-swap part (`VectorRenderer`) is superseded by [AD
 
 Amended 2026-12-03: the product was renamed from StarScript Map Maker to StarScript. The desktop app moved from `apps/starscript` to `apps/desktop` (package `starscript-desktop`), the crates became `starscript-core`, `starscript-render` and `starscript-fonts`, `apps/website` became `apps/docs`, and `apps/mcp` was reserved for the MCP server. The names below are the current ones.
 
+Amended 2026-12-11 by [ADR 0029](0029-headless-editing-lives-in-starscript-session.md): a fourth library crate, `crates/session` (`starscript-session`), holds headless editing (the Session and the operations every app shares). It sits between `core` and the apps, and never depends on egui, wgpu or `render`.
+
 The v1 desktop app is a Cargo workspace at the repo root, split into `crates/core`, `crates/render` and `apps/desktop`. `core` holds the Map model, Commands, geometry and serialization, and must never depend on egui or wgpu, so the model stays UI-free and drivable by a future agent. `render` draws the Canvas and PNG exports through wgpu without the UI. `starscript-desktop` (StarScript Desktop) is the egui/eframe binary. The UI is egui on eframe, accepted after the editor-shell prototype showed custom wgpu passes, handles and nested layer-tree drag-and-drop all work without third-party crates. Vector layers render with lyon tessellation and 4x MSAA behind a `VectorRenderer` trait, not `vello_gpu`, even though the GPU research made `vello_gpu` the lead: `vello_gpu` panics on mask layers, and v1 needs Clip-to-landmass (a stencil pass in lyon). It also pins its own wgpu version, which would have to match egui-wgpu's. A later benchmark can swap renderers behind the trait.
 
 ## Stack
@@ -26,7 +28,7 @@ The v1 desktop app is a Cargo workspace at the repo root, split into `crates/cor
 Cargo.toml            # workspace root
 rust-toolchain.toml   # pinned stable; this is also the MSRV
 deny.toml             # cargo-deny license policy
-crates/{core,fonts,render}   # shared libraries
+crates/{core,fonts,render,session}   # shared libraries
 apps/desktop/         # StarScript Desktop (egui/eframe binary)
 apps/cli/             # reserved for the StarScript CLI
 apps/mcp/             # reserved for the StarScript MCP server

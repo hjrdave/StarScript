@@ -4343,6 +4343,7 @@ dependencies = [
  "starscript-core",
  "starscript-fonts",
  "starscript-render",
+ "starscript-session",
  "tempfile",
  "tracing",
  "trash",
@@ -4376,6 +4377,13 @@ dependencies = [
  "tracing",
  "unicode-script",
  "wgpu",
+]
+
+[[package]]
+name = "starscript-session"
+version = "0.1.0"
+dependencies = [
+ "starscript-core",
 ]
 
 [[package]]
