@@ -23,13 +23,19 @@ impl Editor {
     /// edit between, joins its Undo step. Locked or pinned Objects stay put and the status bar
     /// says why. Returns whether anything moved.
     pub fn nudge_selection(&mut self, offset: [f64; 2]) -> bool {
-        if self.selection.is_empty() || self.gesture.is_some() {
+        if self.session.selection().is_empty() || self.gesture.is_some() {
             return false;
         }
         let Some(along) = self.linked_movers() else {
             return false;
         };
-        let moving: Vec<Id> = self.selection.iter().copied().chain(along).collect();
+        let moving: Vec<Id> = self
+            .session
+            .selection()
+            .iter()
+            .copied()
+            .chain(along)
+            .collect();
         // A drag says nothing when a move is refused, since the selection box shows the lock;
         // a key press would otherwise seem ignored.
         let blocked = |map: &Map| {
@@ -43,8 +49,8 @@ impl Editor {
                 }
             })
         };
-        if let Some((id, why)) = blocked(&self.map) {
-            let name = node_name(&self.map, id);
+        if let Some((id, why)) = blocked(self.session.map()) {
+            let name = node_name(self.session.map(), id);
             self.error(format!("“{name}” is {why}, so the selection can't move"));
             return false;
         }
@@ -54,9 +60,9 @@ impl Editor {
         }
         let fold = self.last_nudge.as_ref().is_some_and(|last| {
             last.at.elapsed() < FOLD
-                && last.undo_len == self.history.undo_len()
-                && last.selection == self.selection
-                && self.history.undo_label() == Some(NUDGE)
+                && last.undo_len == self.session.undo_len()
+                && last.selection == self.session.selection()
+                && self.session.undo_label() == Some(NUDGE)
         });
         let moved = self.in_gesture(NUDGE, |gesture| {
             for command in commands {
@@ -70,13 +76,13 @@ impl Editor {
             self.last_nudge = None;
             return false;
         }
-        if fold && let Err(err) = self.history.merge_last() {
+        if fold && let Err(err) = self.session.merge_last() {
             self.error(err.to_string());
         }
         self.last_nudge = Some(LastNudge {
             at: Instant::now(),
-            undo_len: self.history.undo_len(),
-            selection: self.selection.clone(),
+            undo_len: self.session.undo_len(),
+            selection: self.session.selection().to_vec(),
         });
         true
     }
@@ -90,7 +96,7 @@ impl Editor {
             .iter()
             .copied()
             .filter(|&id| {
-                matches!(self.map.node(id), Some(Node::Object(o)) if o.kind.geometry().is_some())
+                matches!(self.session.map().node(id), Some(Node::Object(o)) if o.kind.geometry().is_some())
             })
             .collect();
         let translate = (!outlines.is_empty()).then_some(Command::Translate {
