@@ -112,6 +112,9 @@ few GB of memory and about 15 to 60 seconds to index this workspace.
 - Edits to a Map go through a `Command`, which compiles to `Op`s (ADR 0004). Never mutate a Map directly from UI or render code. Production code edits through `History`; `scripts/check-command-rule.sh` checks it (details in `crates/core/AGENTS.md`).
 - Avoid `unwrap()` and `expect()` outside tests; return or handle the error, or explain in a comment (see "Lint policy") why it can't fail.
 - Keep changes focused: no unrelated refactors or dependency changes.
+- Before a change deletes, moves or renames a file, check whether an open PR edits it:
+  `gh pr list --state open --json number,files --jq '.[] | select(any(.files[]; .path == "<path>")) | .number'`.
+  If one does, say so in your PR, so the owner can merge them in an order that avoids conflicts.
 - A `.rs` file under `crates/` or `apps/` stays under 1,000 lines. If a change would push one past
   that, split the file first. Files that were already over it are in `scripts/file-size-allowlist.txt`
   and may not grow; `scripts/check-file-size.sh` checks both.
