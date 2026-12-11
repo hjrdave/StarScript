@@ -9,6 +9,9 @@ publish.workspace = true
 
 [dependencies]
 starscript-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
 
 [features]
 # Exposes `Session::map_mut`, so tests can build a Map from raw Ops. Without it only Commands

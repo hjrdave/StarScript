@@ -2,7 +2,7 @@
 //! the way a tool would.
 
 use super::*;
-use starscript_core::{Canvas, DistanceUnit, Membership, Scale};
+use starscript_core::{Canvas, DistanceUnit, Scale};
 
 fn editor() -> Editor {
     Editor::new(Map::new(Canvas::new(
@@ -78,97 +78,6 @@ fn a_paste_puts_the_middle_of_the_copied_objects_under_the_point() {
     assert_eq!(editor.map().children(Some(group)), &[a, b]);
 }
 
-fn member(editor: &Editor, id: Id) -> Membership {
-    match editor.map().node(id) {
-        Some(Node::Object(object)) => object.membership,
-        _ => panic!("an Object"),
-    }
-}
-
-#[test]
-fn a_paste_joins_the_board_under_the_paste_point_in_one_undo_step() {
-    let mut editor = editor();
-    let board = editor.new_art_board().unwrap();
-    let group = editor.new_empty_group().unwrap();
-    let a = add_stamp(&mut editor, group, 10.0, 10.0);
-    editor.select(vec![a]);
-    assert!(editor.copy_selection());
-    assert_eq!(member(&editor, a), Membership::Canvas);
-
-    // The Artboard starts 256 units right of the 100 wide Canvas.
-    let on_board = editor.paste([400.0, 50.0]).unwrap();
-    assert_eq!(member(&editor, on_board[0]), Membership::Board(board));
-    assert_eq!(editor.undo_label(), Some("Paste"));
-    editor.undo();
-    assert!(
-        editor.map().node(on_board[0]).is_none(),
-        "one undo removes it"
-    );
-
-    let on_canvas = editor.paste([20.0, 20.0]).unwrap();
-    assert_eq!(member(&editor, on_canvas[0]), Membership::Canvas);
-    let off = editor.paste([200.0, 50.0]).unwrap();
-    assert_eq!(member(&editor, off[0]), Membership::OffCanvas);
-    // The original did not change.
-    assert_eq!(member(&editor, a), Membership::Canvas);
-}
-
-#[test]
-fn pasted_groups_go_above_the_selected_group_and_keep_their_structure() {
-    let mut editor = editor();
-    let first = editor.new_empty_group().unwrap();
-    let stamp = add_stamp(&mut editor, first, 5.0, 5.0);
-    let second = editor.new_empty_group().unwrap();
-    editor.select(vec![first]);
-    editor.copy_selection();
-    let pasted = editor.paste([0.0, 0.0]).unwrap();
-    assert_eq!(editor.map().children(None), &[first, pasted[0], second]);
-    assert_eq!(editor.map().children(Some(pasted[0])).len(), 1);
-    assert_ne!(editor.map().children(Some(pasted[0])), &[stamp]);
-    assert_eq!(node_name(editor.map(), pasted[0]), "Group 001 copy");
-    // With nothing selected a paste lands on top.
-    editor.deselect();
-    let top = editor.paste([0.0, 0.0]).unwrap();
-    assert_eq!(editor.map().children(None).last(), Some(&top[0]));
-}
-
-#[test]
-fn cut_removes_the_originals_in_one_step_and_skips_locked_groups() {
-    let mut editor = editor();
-    let open = editor.new_empty_group().unwrap();
-    let locked = editor.new_empty_group().unwrap();
-    assert!(
-        editor
-            .run(Command::SetLocked {
-                id: locked,
-                locked: true
-            })
-            .is_ok()
-    );
-    editor.select(vec![open, locked]);
-    editor.cut_selection();
-    assert_eq!(editor.map().children(None), &[locked]);
-    assert_eq!(editor.undo_label(), Some("Delete"));
-    // Both were copied, the locked one with its lock.
-    let pasted = editor.paste([0.0, 0.0]).unwrap();
-    assert_eq!(pasted.len(), 2);
-    editor.undo();
-    editor.undo();
-    assert_eq!(editor.map().children(None), &[open, locked]);
-}
-
-#[test]
-fn pasting_objects_needs_a_group() {
-    let mut editor = editor();
-    let group = editor.new_empty_group().unwrap();
-    let a = add_stamp(&mut editor, group, 1.0, 1.0);
-    editor.select(vec![a]);
-    editor.copy_selection();
-    let pasted = editor.paste([1.0, 1.0]).unwrap();
-    assert_eq!(editor.map().parent(pasted[0]), Some(group));
-    assert_eq!(editor.map().children(Some(group)).len(), 2);
-}
-
 fn add_label(editor: &mut Editor, group: Id, mut label: Label) -> Id {
     label.text = "Hello".into();
     let id = Id::new();
@@ -183,16 +92,6 @@ fn add_label(editor: &mut Editor, group: Id, mut label: Label) -> Id {
             .is_ok()
     );
     id
-}
-
-fn label_of(editor: &Editor, id: Id) -> Label {
-    match editor.map().node(id) {
-        Some(Node::Object(object)) => match &object.kind {
-            ObjectKind::Label(label) => (**label).clone(),
-            _ => panic!("not a Label"),
-        },
-        _ => panic!("not an Object"),
-    }
 }
 
 /// Copies `ids` in one Map and hands the copy to a second, empty one.
@@ -219,57 +118,6 @@ fn pasting_into_another_map_needs_nothing_when_it_has_it_all() {
     assert_eq!(to.undo_label(), Some("Paste"));
     to.undo();
     assert!(to.map().children(Some(target)).is_empty());
-}
-
-#[test]
-fn a_label_style_the_other_map_lacks_falls_back_to_its_default() {
-    let mut from = editor();
-    let group = from.new_empty_group().unwrap();
-    let style = Id::new();
-    assert!(
-        from.run(Command::CreateLabelStyle {
-            style: starscript_core::LabelStyle::new(style, "Realm"),
-        })
-        .is_ok()
-    );
-    let label = add_label(
-        &mut from,
-        group,
-        Label {
-            style,
-            size: Some(33.0),
-            ..Label::default()
-        },
-    );
-    let (mut to, _) = copy_into_another_map(&mut from, vec![label]);
-    assert_eq!(to.paste_gaps().unwrap().label_styles, 1);
-    let pasted = to.paste([0.0, 0.0]).unwrap();
-    let label = label_of(&to, pasted[0]);
-    assert_eq!(label.style, starscript_core::LabelStyle::DEFAULT_ID);
-    assert_eq!(label.size, Some(33.0));
-    assert_eq!(to.map().label_styles().iter().count(), 1);
-}
-
-#[test]
-fn a_font_the_other_map_cannot_draw_gets_the_fallback_font() {
-    let mut from = editor();
-    let group = from.new_empty_group().unwrap();
-    let label = add_label(
-        &mut from,
-        group,
-        Label {
-            font: Some(starscript_core::FontFace {
-                family: "Papyrus".into(),
-                ..Default::default()
-            }),
-            ..Label::default()
-        },
-    );
-    let (mut to, _) = copy_into_another_map(&mut from, vec![label]);
-    assert_eq!(to.paste_gaps().unwrap().fonts, vec!["Papyrus".to_owned()]);
-    let pasted = to.paste([0.0, 0.0]).unwrap();
-    let font = label_of(&to, pasted[0]).font.unwrap();
-    assert_eq!(font.family, FALLBACK_FAMILY);
 }
 
 #[test]

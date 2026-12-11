@@ -1,3 +1,9 @@
+//! Copy, Cut and Paste in the Editor: a thin layer over the Session's (ADR 0029) that adds what
+//! needs the renderer (Label text blocks and Stamp art for the copied center, installed Assets,
+//! bundled fonts) and the status bar.
+
+use std::collections::HashMap;
+
 use super::*;
 
 impl Editor {
@@ -15,8 +21,8 @@ impl Editor {
     pub fn paste_gaps(&mut self) -> Option<PasteGaps> {
         self.sync_embedded();
         let clipboard = self.clipboard.contents()?;
-        Some(self.session.map().paste_gaps(
-            &clipboard.subtrees,
+        Some(self.session.paste_gaps(
+            clipboard,
             |asset| {
                 self.caches
                     .sprites()
@@ -34,128 +40,61 @@ impl Editor {
     /// The selected branches, in stacking order, without any that sit inside another selected
     /// branch.
     pub(super) fn selected_roots(&self) -> Vec<Id> {
-        let listed: HashSet<Id> = self.session.selection().iter().copied().collect();
-        let mut roots: Vec<(Vec<usize>, Id)> = Vec::new();
-        for &id in self.session.selection() {
-            if !self.session.map().contains(id) || roots.iter().any(|(_, r)| *r == id) {
-                continue;
-            }
-            let inside = std::iter::successors(self.session.map().parent(id), |&p| {
-                self.session.map().parent(p)
-            })
-            .any(|ancestor| listed.contains(&ancestor));
-            if !inside {
-                roots.push((self.tree_path(id), id));
-            }
-        }
-        roots.sort();
-        roots.into_iter().map(|(_, id)| id).collect()
+        self.session.selected_roots()
     }
 
-    /// The sibling positions from the root down to `id`: sorting by it gives stacking order.
-    pub(super) fn tree_path(&self, id: Id) -> Vec<usize> {
-        let mut path = Vec::new();
-        let mut at = id;
-        loop {
-            let parent = self.session.map().parent(at);
-            path.push(
-                self.session
-                    .map()
-                    .children(parent)
-                    .iter()
-                    .position(|&c| c == at)
-                    .unwrap_or(0),
-            );
-            match parent {
-                Some(parent) => at = parent,
-                None => break,
+    /// The boxes the Canvas draws the selected branches' Labels and Stamps in, which the
+    /// Session cannot measure: it has no fonts or Stamp art.
+    fn selected_extents(&mut self) -> HashMap<Id, Rect> {
+        let mut extents = HashMap::new();
+        let mut pending = self.session.selected_roots();
+        while let Some(id) = pending.pop() {
+            pending.extend(self.session.map().children(Some(id)));
+            let extent = match self.label_layout(id) {
+                Some((label, layout)) => {
+                    Bounds::around(&layout.corners(&label)).map(|bounds| Rect {
+                        min: bounds.min,
+                        max: bounds.max,
+                    })
+                }
+                None => self.stamp_bounds(id),
+            };
+            if let Some(extent) = extent {
+                extents.insert(id, extent);
             }
         }
-        path.reverse();
-        path
-    }
-
-    /// The node `id` and everything inside it, or `None` if there is no such node.
-    pub(super) fn subtree(&self, id: Id) -> Option<Subtree> {
-        Some(Subtree {
-            id,
-            node: self.session.map().node(id)?.clone(),
-            children: self
-                .session
-                .map()
-                .children(Some(id))
-                .iter()
-                .filter_map(|&child| self.subtree(child))
-                .collect(),
-        })
+        extents
     }
 
     /// Copies the selected Groups and Objects, with everything inside them, locked ones too.
     /// Returns false when nothing is selected.
     pub fn copy_selection(&mut self) -> bool {
-        let roots = self.selected_roots();
-        if roots.is_empty() {
+        let extents = self.selected_extents();
+        let Some(clipboard) = self.session.copy_selection(|id| extents.get(&id).copied()) else {
             return false;
-        }
-        let clipboard = self.clipboard_of(&roots);
+        };
         self.clipboard.copied(clipboard);
         true
-    }
-
-    /// The branches `roots` as a clipboard, with the middle of their Objects as its center.
-    pub(super) fn clipboard_of(&mut self, roots: &[Id]) -> Clipboard {
-        let mut objects = Vec::new();
-        let mut pending = roots.to_vec();
-        while let Some(id) = pending.pop() {
-            match self.session.map().node(id) {
-                Some(Node::Object(_)) => objects.push(id),
-                _ => pending.extend(self.session.map().children(Some(id))),
-            }
-        }
-        // A Stamp whose art is not installed has no box, so it counts as its position.
-        let mut points: Vec<[f64; 2]> = objects
-            .iter()
-            .filter(|&&id| self.stamp(id).is_some() && self.stamp_bounds(id).is_none())
-            .filter_map(|&id| self.stamp(id).map(|stamp| stamp.position))
-            .collect();
-        if let Some(bounds) = Bounds::of_ids(self, &objects) {
-            points.extend([bounds.min, bounds.max]);
-        }
-        let center = Bounds::around(&points).map(|bounds| bounds.center());
-        let subtrees = roots.iter().filter_map(|&id| self.subtree(id)).collect();
-        Clipboard::new(subtrees, center)
     }
 
     /// Copies the selection, then removes the originals as one Undo step. Locked Groups and
     /// Objects are copied but stay.
     pub fn cut_selection(&mut self) {
-        if self.gesture.is_some() || !self.copy_selection() {
+        if self.gesture.is_some() {
             return;
         }
-        let roots = self.selected_roots();
-        let removable: Vec<Id> = roots
-            .iter()
-            .copied()
-            .filter(|&id| !self.branch_locked(id))
-            .collect();
-        if removable.len() < roots.len() {
+        let extents = self.selected_extents();
+        let Some(cut) = self.session.cut_selection(|id| extents.get(&id).copied()) else {
+            return;
+        };
+        self.clipboard.copied(cut.clipboard);
+        if cut.kept_locked {
             self.info("Locked layers were copied but not cut");
         }
-        if !removable.is_empty() {
-            let _ = self.run_selecting(Command::Delete { ids: removable }, Vec::new());
-        }
-    }
-
-    /// Whether `id`, a Group above it or anything inside it is locked.
-    pub(super) fn branch_locked(&self, id: Id) -> bool {
-        let mut stack = vec![id];
-        self.session.map().is_locked(id) || {
-            let mut found = false;
-            while let Some(at) = stack.pop() {
-                found |= self.session.map().node(at).is_some_and(Node::locked);
-                stack.extend(self.session.map().children(Some(at)));
-            }
-            found
+        match cut.removed {
+            Some(Ok(())) => self.restored(),
+            Some(Err(err)) => self.refused(&err),
+            None => {}
         }
     }
 
@@ -172,91 +111,26 @@ impl Editor {
 
     /// Pastes `clipboard` as [`Editor::paste`] does, leaving this Map's own clipboard alone:
     /// what a Group or Object dragged in from another window's Map copies.
-    pub fn paste_clipboard(&mut self, mut clipboard: Clipboard, at: [f64; 2]) -> Option<Vec<Id>> {
+    pub fn paste_clipboard(&mut self, clipboard: Clipboard, at: [f64; 2]) -> Option<Vec<Id>> {
         if self.gesture.is_some() {
             return None;
         }
-        let (parent, index) = self.paste_destination(clipboard.has_objects)?;
-        self.session
-            .map()
-            .fit_for_paste(&mut clipboard.subtrees, bundled_family, FALLBACK_FAMILY);
-        let mut new_ids = Vec::new();
-        let mut tops = Vec::new();
-        for root in &clipboard.subtrees {
-            tops.push(Id::new());
-            new_ids.push(tops[tops.len() - 1]);
-            let mut pending: Vec<&Subtree> = root.children.iter().rev().collect();
-            while let Some(tree) = pending.pop() {
-                new_ids.push(Id::new());
-                pending.extend(tree.children.iter().rev());
+        match self
+            .session
+            .paste(clipboard, at, bundled_family, FALLBACK_FAMILY)
+        {
+            Ok(tops) => {
+                self.selection_replaced();
+                Some(tops)
+            }
+            Err(PasteError::Command(err)) => {
+                self.refused(&err);
+                None
+            }
+            Err(PasteError::History(err)) => {
+                self.error(err.to_string());
+                None
             }
         }
-        let offset = clipboard
-            .center
-            .map_or([0.0, 0.0], |c| [at[0] - c[0], at[1] - c[1]]);
-        // What is pasted belongs to the board it lands on: the one under the paste point.
-        let membership = self.session.map().membership_at(at);
-        let command = Command::Paste {
-            parent,
-            index,
-            subtrees: clipboard.subtrees,
-            new_ids: new_ids.clone(),
-            offset,
-        };
-        let label = command.label();
-        let done = self.in_gesture(label, |g| {
-            if !g.run(command) {
-                return Err(());
-            }
-            let moved: Vec<Id> = new_ids
-                .into_iter()
-                .filter(|&id| {
-                    matches!(g.editor.session.map().node(id), Some(Node::Object(o)) if o.membership != membership)
-                        && !g.editor.session.map().is_locked(id)
-                })
-                .collect();
-            if !moved.is_empty() && !g.run(Command::SetMembership { ids: moved, membership }) {
-                return Err(());
-            }
-            g.editor.select(tops.clone());
-            Ok(())
-        });
-        done.is_some_and(|result| result.is_ok()).then_some(tops)
-    }
-
-    /// The Group (`None` for the top level) and position pasted items go in. Groups go just
-    /// above the selected item; Objects go on top of the selected Group, or of the Group
-    /// holding the selected Object, or of the active Group, else on top of the top level.
-    pub(super) fn paste_destination(
-        &mut self,
-        has_objects: bool,
-    ) -> Option<(Option<Id>, Option<usize>)> {
-        let selected = self.selected_roots().last().copied();
-        if !has_objects {
-            return Some(match selected {
-                Some(id) => {
-                    let parent = self.session.map().parent(id);
-                    let index = self
-                        .session
-                        .map()
-                        .children(parent)
-                        .iter()
-                        .position(|&c| c == id)?
-                        + 1;
-                    (parent, Some(index))
-                }
-                None => (None, None),
-            });
-        }
-        let group =
-            match selected.and_then(|id| self.session.map().node(id).map(|n| (id, n.is_group()))) {
-                Some((id, true)) => Some(id),
-                Some((id, false)) => self.session.map().parent(id),
-                None => self
-                    .session
-                    .active_group()
-                    .filter(|&id| self.session.map().contains(id)),
-            };
-        Some((group, None))
     }
 }
