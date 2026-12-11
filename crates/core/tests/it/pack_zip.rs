@@ -15,7 +15,7 @@ use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
 fn test_pack() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/packs/test-pack")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/it/packs/test-pack")
 }
 
 /// Zips every file under `src` into `zip`, with `prefix` in front of each name.
