@@ -158,7 +158,7 @@ CI (`.github/workflows/ci.yml`) runs the same checks. Do not edit `.github/`.
 
 - Golden images are `crates/render/tests/golden/*.png`. They are compared only on a software GPU (lavapipe, WARP); with a hardware adapter only, the tests are smoke tests. Rewrite them with `STARSCRIPT_GOLDEN_UPDATE=1 cargo test -p starscript-render --test golden`. Update them only for an intended visual change, and look at the changed PNGs first.
 - Golden images depend on the Mesa version (`crates/render/tests/golden/README.md`). On a mismatch, check the version before suspecting the change, and don't rewrite goldens for a different Mesa.
-- `insta` snapshots are in `crates/core/tests/snapshots/`. After an intended change, run `cargo insta review` (needs `cargo-insta`), or run the tests with `INSTA_UPDATE=always` and check the `.snap` diff.
+- `insta` snapshots are in `crates/core/tests/it/snapshots/`. After an intended change, run `cargo insta review` (needs `cargo-insta`), or run the tests with `INSTA_UPDATE=always` and check the `.snap` diff.
 - Benches and the frame-time check read `STARSCRIPT_BENCH_*` env vars; see `crates/*/benches/` and `apps/desktop/tests/frame_time.rs`.
 
 ### Without a GPU

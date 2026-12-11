@@ -676,7 +676,7 @@ fn killing_the_process_mid_save_leaves_the_previous_save_intact() {
     let mut killed_mid_transaction = 0;
     for round in 0..3 {
         let mut child = Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", "kill_child", "--ignored", "--nocapture"])
+            .args(["--exact", "file::kill_child", "--ignored", "--nocapture"])
             .env(KILL_CHILD_FILE, &file_path)
             .stdout(Stdio::piped())
             .spawn()

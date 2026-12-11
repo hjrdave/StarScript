@@ -74,6 +74,11 @@ pub(crate) fn notes_url(version: &str) -> String {
 }
 
 /// Fetches and parses the feed at `url`.
+#[allow(
+    deprecated,
+    reason = "rustls 0.23.48 deprecates ring's provider for lacking post-quantum key exchange; \
+              this only fetches the public update feed, and aws-lc-rs would add a C build"
+)]
 fn fetch(url: &str) -> Result<Feed, String> {
     let roots: Vec<_> = rustls_native_certs::load_native_certs()
         .certs

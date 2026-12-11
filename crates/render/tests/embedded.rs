@@ -16,7 +16,7 @@ use starscript_core::{
 use starscript_render::{Fonts, LabelLayout, SpriteStore};
 
 fn pack_source() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/packs/test-pack")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/it/packs/test-pack")
 }
 
 /// A library of the packs under `root`.

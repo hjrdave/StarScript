@@ -1,5 +1,5 @@
 ---
-source: crates/core/tests/packs.rs
+source: crates/core/tests/it/packs.rs
 expression: "errors(\"[pack\\nid = 1\")"
 ---
 bad/pack.toml: is not valid TOML: TOML parse error at line 1, column 6
