@@ -47,6 +47,23 @@ When an issue needs to know how a reference app (usually Wonderdraft) does somet
 discoverer agent finds out: `agents/discoverer.md` is the tool-neutral role, and
 `.claude/agents/discoverer.md` wraps it for Claude Code.
 
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on `hjrdave/StarScript`, through `gh`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The skills' triage roles map to this repo's labels (`needs-triage`, `needs-info`,
+`ready-for-agent`, `ready-for-human`, `wontfix`, `bug`, `enhancement`). See
+`docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `CONTEXT.md` (the glossary) and `docs/adr/` at the repo root. See
+`docs/agents/domain.md`.
+
 ## Worktrees
 
 Never work in the main checkout: another session may be using it. Work only on your own branch,
