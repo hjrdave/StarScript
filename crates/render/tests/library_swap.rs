@@ -14,7 +14,7 @@ use starscript_render::{SpriteState, SpriteStore, placeholder};
 
 fn test_pack_library() -> Arc<PackLibrary> {
     let roots = PackRoots {
-        built_in: Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/packs"),
+        built_in: Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/it/packs"),
         user: None,
     };
     let (library, problems) = PackLibrary::load(&roots);
