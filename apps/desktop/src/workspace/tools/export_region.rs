@@ -3,10 +3,10 @@
 use eframe::egui;
 use starscript_core::ExportRegion;
 use starscript_render::View;
+use starscript_session::export::region::{self, RegionDrag};
 
 use super::{CanvasFrame, ToolId, ToolState};
 use crate::editor::Editor;
-use crate::export_region::{self, RegionDrag};
 use crate::handles::{self, Bounds, Grip};
 
 /// The custom export region, if the Map has one.
@@ -93,7 +93,7 @@ pub(super) fn export_region_tool(
     if input.drag_stopped {
         state.region_drag = None;
         if let ExportRegion::Custom { rect } = &editor.map().export_settings.region
-            && !export_region::is_usable(rect)
+            && !region::is_usable(rect)
         {
             editor.export_settings_mut().region = before;
         }

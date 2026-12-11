@@ -20,9 +20,9 @@ mod test_util;
 use eframe::egui;
 use starscript_core::{Command, ExportRegion, Id, Point};
 use starscript_render::View;
+use starscript_session::export::region::RegionDrag;
 
 use crate::editor::{DrawMode, Editor, GestureId};
-use crate::export_region::RegionDrag;
 
 use self::brush::Stroke;
 use self::drag::Drag;

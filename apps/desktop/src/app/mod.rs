@@ -29,7 +29,6 @@ use crate::credits::Credits;
 use crate::document::Document;
 use crate::editor::Editor;
 use crate::export_dialog::DialogAction;
-use crate::export_run::{ExportRun, Outcome};
 use crate::folders::MapFolders;
 use crate::new_map::NewMapDialog;
 use crate::properties;

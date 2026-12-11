@@ -22,7 +22,6 @@ pub use workspace::{editor, open_tabs, shell, tools};
 use canvas::{handles, zoom};
 use chrome::{icons, logo, native_menu, search_box, tab, toast};
 use dialogs::{dialog, native_dialog, recovery};
-use export::export_region;
 use workspace::{credits, document, home, shortcuts, update};
 
 use canvas::{canvas_controls, canvas_resize, canvas_view, tessellation};

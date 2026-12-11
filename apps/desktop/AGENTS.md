@@ -17,7 +17,7 @@ wherever the file lives. A new module goes in its group's `mod.rs` and gets a re
 - `chrome/`: window chrome: `menu`, `native_menu`, `tab`, `tab_strip`, `tool_dock`,
   `tool_section`, `toast`, `theme`, `icons`
 - `dialogs/`: `dialog`, `native_dialog`, `paste_dialog`, `new_map`, `recovery`
-- `export/`: `export_dialog`, `export_region`, `export_run`
+- `export/`: `export_dialog`, `export_run` (the progress dialog; the export run itself is in `starscript-render`, the Export Region maths in `starscript-session`)
 - `packs/`: `pack_install`, `pack_page`
 
 ## UI design
