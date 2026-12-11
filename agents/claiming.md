@@ -97,6 +97,11 @@ its own `claude/issue-<n>` branch.
 once, each merge can leave the others stale; a merge queue on `master` (Settings → Rules) would
 rebase and re-test them in order instead of making each agent catch up by hand.
 
+A branch built on another agent's PR needs care once that PR is squash-merged. A plain
+`git rebase origin/master` replays the parent's commits, which `master` now holds as one new
+commit. Rebase only your own commits: `git rebase --onto origin/master <old parent tip>`, where
+`<old parent tip>` is the last commit of the parent branch your work started from.
+
 ## Owner: the learnings log
 
 Claude Code sessions note what tripped them up in `claude-learnings.md` in the git common dir
