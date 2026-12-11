@@ -96,3 +96,10 @@ its own `claude/issue-<n>` branch.
 `master` is protected by the "Require CI on master" ruleset. With several agent PRs open at
 once, each merge can leave the others stale; a merge queue on `master` (Settings → Rules) would
 rebase and re-test them in order instead of making each agent catch up by hand.
+
+## Owner: the learnings log
+
+Claude Code sessions note what tripped them up in `claude-learnings.md` in the git common dir
+(`git rev-parse --git-common-dir`; see `CLAUDE.md`, "Learnings log"). Review it weekly: move each
+recurring entry into the `AGENTS.md` it names (root, `crates/core`, `crates/render` or
+`apps/desktop`), then delete the entries you've handled.

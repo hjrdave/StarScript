@@ -15,6 +15,13 @@ The SessionStart hook also lists worktrees in `.claude/worktrees/` whose PR has 
 with their size. It never removes them: remove one with the worktree-cleanup skill only if your
 session made it.
 
+## Learnings log
+
+When a local session that edited files stops, the Stop hook (`.claude/hooks/learnings.sh`) asks
+it once per branch whether it had to discover something an `AGENTS.md` should have said. Answer
+with the command it gives: a one- or two-sentence note naming the file the rule belongs in, or
+`add none`. Notes go to `claude-learnings.md` in the git common dir, which every worktree shares.
+
 ## In a local session
 
 Install [sccache](https://github.com/mozilla/sccache) (`brew install sccache`). Each worktree has
