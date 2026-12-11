@@ -1,4 +1,12 @@
 {
+  "permissions": {
+    "deny": [
+      "Read(**/assets/**/*.abr)",
+      "Read(**/assets/fonts/**/*.ttf)",
+      "Read(**/assets/vendor/**/*.png)",
+      "Read(**/assets/vendor/**/*.svg)"
+    ]
+  },
   "extraKnownMarketplaces": {
     "mattpocock": {
       "source": {
@@ -15,7 +23,9 @@
   },
   "enabledPlugins": {
     "mattpocock-skills@mattpocock": true,
-    "rust-analyzer-lsp@claude-plugins-official": true
+    "rust-analyzer-lsp@claude-plugins-official": true,
+    "vercel@claude-plugins-official": false,
+    "frontend-design@claude-plugins-official": false
   },
   "hooks": {
     "SessionStart": [
@@ -28,6 +38,10 @@
           {
             "type": "command",
             "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/claims.sh sweep"
+          },
+          {
+            "type": "command",
+            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/merged-worktrees.sh"
           }
         ]
       }
