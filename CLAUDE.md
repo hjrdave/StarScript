@@ -11,6 +11,14 @@ the SessionStart hook releases the claims of sessions that crashed or were kille
 with `agent:in-progress` means a session is still on the issue. Run `scripts/claim-issue.sh done`
 once your PR is open, so quitting the session doesn't release an issue whose PR is waiting.
 
+## In a local session
+
+Install [sccache](https://github.com/mozilla/sccache) (`brew install sccache`). Each worktree has
+its own `target/`, so without it every new worktree compiles all dependencies from scratch. When
+`sccache` is on the `PATH`, `.claude/hooks/session-start.sh` sets `RUSTC_WRAPPER=sccache` for the
+session's commands, so worktrees share compiled dependencies. `sccache --show-stats` shows the
+hits. Without sccache nothing changes.
+
 ## In a cloud session
 
 `.claude/hooks/session-start.sh` installs the pinned toolchain and fetches crates. All five
