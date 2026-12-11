@@ -1,0 +1,20 @@
+# Rust files that were over the 1,000-line limit when scripts/check-file-size.sh was added (#1031).
+# Each may not grow past its count. Lower the count when a file shrinks; remove the line once it's split.
+# <lines> <path>
+1060 apps/desktop/src/app/menus.rs
+1238 apps/desktop/src/canvas/canvas_view.rs
+1068 apps/desktop/src/dialogs/new_map.rs
+1618 apps/desktop/src/panels/layer_tree/tests.rs
+1067 apps/desktop/src/panels/properties/label.rs
+1015 apps/desktop/src/panels/properties/map.rs
+2239 apps/desktop/src/workspace/editor/tests.rs
+1037 apps/desktop/src/workspace/tools/brush.rs
+1012 apps/desktop/src/workspace/tools/select.rs
+1012 crates/core/src/file/mod.rs
+1386 crates/core/src/map.rs
+1270 crates/core/src/river.rs
+1179 crates/render/src/canvas.rs
+1048 crates/render/src/stamp.rs
+1894 crates/render/src/vector/chunk.rs
+1321 crates/render/src/vector/resident.rs
+1931 crates/render/tests/golden.rs
