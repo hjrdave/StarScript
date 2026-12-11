@@ -12,18 +12,22 @@ impl Editor {
     /// Where a new board goes: level with the Canvas's top, to the right of every board.
     fn next_board_origin(&self) -> Point {
         let right = self
-            .map
+            .session
+            .map()
             .boards()
             .iter()
             .map(|board| board.canvas.rect().max[0])
             .fold(f64::MIN, f64::max);
-        [right + BOARD_GAP, self.map.canvas().origin[1]]
+        [right + BOARD_GAP, self.session.map().canvas().origin[1]]
     }
 
     /// Adds an Artboard the size of the Canvas, to the right of the other boards, and selects
     /// it. `None` if the Command was refused.
     pub fn new_art_board(&mut self) -> Option<Id> {
-        let (width, height) = (self.map.canvas().width, self.map.canvas().height);
+        let (width, height) = (
+            self.session.map().canvas().width,
+            self.session.map().canvas().height,
+        );
         let id = Id::new();
         let command = Command::CreateBoard {
             id,
@@ -46,8 +50,8 @@ impl Editor {
     /// Adds a copy of the board `id`, with its size and background but none of its Objects,
     /// to the right of the other boards, and selects it.
     pub fn duplicate_board(&mut self, id: Id) -> Option<Id> {
-        let source = self.map.board(id)?.canvas.clone();
-        let name = format!("{} copy", self.map.board_label(id)?);
+        let source = self.session.map().board(id)?.canvas.clone();
+        let name = format!("{} copy", self.session.map().board_label(id)?);
         let copy = Id::new();
         let create = Command::CreateBoard {
             id: copy,
@@ -74,7 +78,7 @@ impl Editor {
     /// Deletes the Artboard `id`. Its Objects are kept and sit off the boards. The Canvas is
     /// refused, with a message on the status bar.
     pub fn delete_board(&mut self, id: Id) -> bool {
-        if id == self.map.primary_board() {
+        if id == self.session.map().primary_board() {
             self.error("The Canvas can’t be deleted. Make another board the Canvas first.");
             return false;
         }
@@ -93,12 +97,18 @@ impl Editor {
     /// Moves the board `id` up (`delta` -1) or down (+1) among the boards, which draw in this
     /// order, later ones over earlier. `false` at the ends. One Undo step.
     pub fn move_board(&mut self, id: Id, delta: isize) -> bool {
-        let Some(at) = self.map.boards().iter().position(|board| board.id == id) else {
+        let Some(at) = self
+            .session
+            .map()
+            .boards()
+            .iter()
+            .position(|board| board.id == id)
+        else {
             return false;
         };
         let Some(index) = at
             .checked_add_signed(delta)
-            .filter(|&index| index < self.map.boards().len())
+            .filter(|&index| index < self.session.map().boards().len())
         else {
             return false;
         };
@@ -108,7 +118,8 @@ impl Editor {
     /// Makes the board `id` the Canvas, which exports. The old Canvas becomes an Artboard and
     /// every Object stays on its board.
     pub fn make_canvas(&mut self, id: Id) -> bool {
-        id != self.map.primary_board() && self.run(Command::SetPrimaryBoard { id }).is_ok()
+        id != self.session.map().primary_board()
+            && self.run(Command::SetPrimaryBoard { id }).is_ok()
     }
 }
 

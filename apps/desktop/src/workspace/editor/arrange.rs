@@ -62,9 +62,9 @@ impl Editor {
     /// The `Move`s that restack the selection, each node within its own parent. Locked nodes
     /// and Stamps of a Depth sort Layer stay where they are.
     fn arrange_commands(&self, how: Arrange) -> Vec<Command> {
-        let map = &self.map;
+        let map = &self.session.map();
         let mut parents: Vec<Option<Id>> = Vec::new();
-        for &id in &self.selection {
+        for &id in self.session.selection() {
             if map.node(id).is_some() && !parents.contains(&map.parent(id)) {
                 parents.push(map.parent(id));
             }
@@ -74,7 +74,8 @@ impl Editor {
             let depth_sorted =
                 parent.is_some_and(|p| matches!(map.node(p), Some(Node::Group(g)) if g.depth_sort));
             let moving: HashSet<Id> = self
-                .selection
+                .session
+                .selection()
                 .iter()
                 .copied()
                 .filter(|&id| map.parent(id) == parent && map.node(id).is_some())

@@ -19,7 +19,7 @@ fn new_groups_go_above_the_active_one_and_get_selected() {
     let second = editor.new_empty_group().unwrap();
     editor.select(vec![first]);
     let third = editor.new_empty_group().unwrap();
-    assert_eq!(editor.map.children(None), &[first, third, second]);
+    assert_eq!(editor.map().children(None), &[first, third, second]);
     assert_eq!(editor.selection(), &[third]);
     assert_eq!(editor.active_group(), Some(third));
 }
@@ -31,11 +31,11 @@ fn duplicating_selects_the_copy_and_is_one_named_undo_step() {
     let second = editor.new_empty_group().unwrap();
     editor.select(vec![first]);
     let copy = editor.duplicate_selection().unwrap();
-    assert_eq!(editor.map.children(None), &[first, copy[0], second]);
+    assert_eq!(editor.map().children(None), &[first, copy[0], second]);
     assert_eq!(editor.selection(), &copy[..]);
     assert_eq!(editor.undo_label(), Some("Duplicate Group"));
     editor.undo();
-    assert_eq!(editor.map.children(None), &[first, second]);
+    assert_eq!(editor.map().children(None), &[first, second]);
 }
 
 fn add_stamp(editor: &mut Editor, group: Id, x: f64, y: f64) -> Id {
@@ -75,11 +75,11 @@ fn a_paste_puts_the_middle_of_the_copied_objects_under_the_point() {
     assert_eq!(stamp_position(&editor, a), [10.0, 10.0]);
     assert_eq!(editor.undo_label(), Some("Paste"));
     editor.undo();
-    assert_eq!(editor.map.children(Some(group)), &[a, b]);
+    assert_eq!(editor.map().children(Some(group)), &[a, b]);
 }
 
 fn member(editor: &Editor, id: Id) -> Membership {
-    match editor.map.node(id) {
+    match editor.map().node(id) {
         Some(Node::Object(object)) => object.membership,
         _ => panic!("an Object"),
     }
@@ -101,7 +101,7 @@ fn a_paste_joins_the_board_under_the_paste_point_in_one_undo_step() {
     assert_eq!(editor.undo_label(), Some("Paste"));
     editor.undo();
     assert!(
-        editor.map.node(on_board[0]).is_none(),
+        editor.map().node(on_board[0]).is_none(),
         "one undo removes it"
     );
 
@@ -122,14 +122,14 @@ fn pasted_groups_go_above_the_selected_group_and_keep_their_structure() {
     editor.select(vec![first]);
     editor.copy_selection();
     let pasted = editor.paste([0.0, 0.0]).unwrap();
-    assert_eq!(editor.map.children(None), &[first, pasted[0], second]);
-    assert_eq!(editor.map.children(Some(pasted[0])).len(), 1);
-    assert_ne!(editor.map.children(Some(pasted[0])), &[stamp]);
-    assert_eq!(node_name(&editor.map, pasted[0]), "Group 001 copy");
+    assert_eq!(editor.map().children(None), &[first, pasted[0], second]);
+    assert_eq!(editor.map().children(Some(pasted[0])).len(), 1);
+    assert_ne!(editor.map().children(Some(pasted[0])), &[stamp]);
+    assert_eq!(node_name(editor.map(), pasted[0]), "Group 001 copy");
     // With nothing selected a paste lands on top.
     editor.deselect();
     let top = editor.paste([0.0, 0.0]).unwrap();
-    assert_eq!(editor.map.children(None).last(), Some(&top[0]));
+    assert_eq!(editor.map().children(None).last(), Some(&top[0]));
 }
 
 #[test]
@@ -147,14 +147,14 @@ fn cut_removes_the_originals_in_one_step_and_skips_locked_groups() {
     );
     editor.select(vec![open, locked]);
     editor.cut_selection();
-    assert_eq!(editor.map.children(None), &[locked]);
+    assert_eq!(editor.map().children(None), &[locked]);
     assert_eq!(editor.undo_label(), Some("Delete"));
     // Both were copied, the locked one with its lock.
     let pasted = editor.paste([0.0, 0.0]).unwrap();
     assert_eq!(pasted.len(), 2);
     editor.undo();
     editor.undo();
-    assert_eq!(editor.map.children(None), &[open, locked]);
+    assert_eq!(editor.map().children(None), &[open, locked]);
 }
 
 #[test]
@@ -165,8 +165,8 @@ fn pasting_objects_needs_a_group() {
     editor.select(vec![a]);
     editor.copy_selection();
     let pasted = editor.paste([1.0, 1.0]).unwrap();
-    assert_eq!(editor.map.parent(pasted[0]), Some(group));
-    assert_eq!(editor.map.children(Some(group)).len(), 2);
+    assert_eq!(editor.map().parent(pasted[0]), Some(group));
+    assert_eq!(editor.map().children(Some(group)).len(), 2);
 }
 
 fn add_label(editor: &mut Editor, group: Id, mut label: Label) -> Id {
@@ -186,7 +186,7 @@ fn add_label(editor: &mut Editor, group: Id, mut label: Label) -> Id {
 }
 
 fn label_of(editor: &Editor, id: Id) -> Label {
-    match editor.map.node(id) {
+    match editor.map().node(id) {
         Some(Node::Object(object)) => match &object.kind {
             ObjectKind::Label(label) => (**label).clone(),
             _ => panic!("not a Label"),
@@ -214,11 +214,11 @@ fn pasting_into_another_map_needs_nothing_when_it_has_it_all() {
     let (mut to, target) = copy_into_another_map(&mut from, vec![label]);
     assert_eq!(to.paste_gaps(), Some(PasteGaps::default()));
     let pasted = to.paste([5.0, 5.0]).unwrap();
-    assert_eq!(to.map.parent(pasted[0]), Some(target));
+    assert_eq!(to.map().parent(pasted[0]), Some(target));
     // Canceling the popup is not pasting: the Map is as it was.
     assert_eq!(to.undo_label(), Some("Paste"));
     to.undo();
-    assert!(to.map.children(Some(target)).is_empty());
+    assert!(to.map().children(Some(target)).is_empty());
 }
 
 #[test]
@@ -247,7 +247,7 @@ fn a_label_style_the_other_map_lacks_falls_back_to_its_default() {
     let label = label_of(&to, pasted[0]);
     assert_eq!(label.style, starscript_core::LabelStyle::DEFAULT_ID);
     assert_eq!(label.size, Some(33.0));
-    assert_eq!(to.map.label_styles().iter().count(), 1);
+    assert_eq!(to.map().label_styles().iter().count(), 1);
 }
 
 #[test]
@@ -285,7 +285,7 @@ fn an_asset_the_other_map_lacks_pastes_as_a_placeholder_and_cancel_pastes_nothin
     let gaps = to.paste_gaps().unwrap();
     assert_eq!(gaps.assets, vec!["pack/asset".parse::<AssetRef>().unwrap()]);
     // Canceling the popup never reaches paste: the Map is untouched.
-    assert!(to.map.children(Some(target)).is_empty());
+    assert!(to.map().children(Some(target)).is_empty());
     assert_ne!(to.undo_label(), Some("Paste"));
     // Pasting anyway keeps the Stamp, which draws as a placeholder.
     let pasted = to.paste([0.0, 0.0]).unwrap();
@@ -316,7 +316,7 @@ fn a_duplicate_with_nothing_selected_does_nothing() {
 #[test]
 fn a_land_stroke_on_a_map_with_no_group_makes_a_top_level_landmass() {
     let mut editor = editor();
-    assert!(editor.map.children(None).is_empty());
+    assert!(editor.map().children(None).is_empty());
     let stroke = BrushStroke {
         region: land::stroke_region(&[[10.0, 10.0], [60.0, 10.0]], 5.0),
         start: [10.0, 10.0],
@@ -325,13 +325,13 @@ fn a_land_stroke_on_a_map_with_no_group_makes_a_top_level_landmass() {
     let gesture = editor.begin_gesture(editor.brush_label(false));
     editor.finish_brush_stroke(gesture, stroke);
     assert_eq!(editor.undo_label(), Some("Paint Land"));
-    let top = editor.map.children(None).to_vec();
+    let top = editor.map().children(None).to_vec();
     assert_eq!(top.len(), 1);
-    assert!(matches!(editor.map.node(top[0]), Some(Node::Object(_))));
+    assert!(matches!(editor.map().node(top[0]), Some(Node::Object(_))));
     assert_eq!(editor.active_group(), None);
 
     editor.undo();
-    assert!(editor.map.children(None).is_empty());
+    assert!(editor.map().children(None).is_empty());
 }
 
 fn land_stroke(from: [f64; 2], to: [f64; 2]) -> BrushStroke {
@@ -348,7 +348,7 @@ fn paint_land(editor: &mut Editor, stroke: BrushStroke) {
 }
 
 fn landmass_of(editor: &Editor, id: Id) -> starscript_core::Landmass {
-    match editor.map.node(id) {
+    match editor.map().node(id) {
         Some(Node::Object(o)) => match &o.kind {
             ObjectKind::Landmass(landmass) => landmass.clone(),
             other => panic!("not a Landmass: {other:?}"),
@@ -359,7 +359,7 @@ fn landmass_of(editor: &Editor, id: Id) -> starscript_core::Landmass {
 
 /// A "new Landmass" draft with every setting changed from the Map default.
 fn set_every_new_landmass_setting(editor: &mut Editor) {
-    let mut shore = editor.map.defaults().shore.clone();
+    let mut shore = editor.map().defaults().shore.clone();
     shore.outline.width += 3.0;
     let draft = editor.new_landmass_mut();
     draft.fill = Some(starscript_core::Color::rgb(0x12, 0x34, 0x56));
@@ -379,7 +379,7 @@ fn a_land_stroke_gives_its_new_landmass_the_new_landmass_settings_in_one_undo_st
 
     paint_land(&mut editor, land_stroke([10.0, 10.0], [60.0, 10.0]));
     assert_eq!(editor.undo_label(), Some("Paint Land"));
-    let top = editor.map.children(None).to_vec();
+    let top = editor.map().children(None).to_vec();
     assert_eq!(top.len(), 1);
     let landmass = landmass_of(&editor, top[0]);
     assert_eq!(Some(landmass.fill), draft.fill);
@@ -388,13 +388,13 @@ fn a_land_stroke_gives_its_new_landmass_the_new_landmass_settings_in_one_undo_st
     assert_eq!(landmass.shore, draft.shore);
 
     editor.undo();
-    assert!(editor.map.children(None).is_empty());
+    assert!(editor.map().children(None).is_empty());
     assert!(!editor.can_undo());
 
     editor.redo();
     editor.deselect();
     paint_land(&mut editor, land_stroke([10.0, 80.0], [60.0, 80.0]));
-    let top = editor.map.children(None).to_vec();
+    let top = editor.map().children(None).to_vec();
     assert_eq!(top.len(), 2);
     let second = landmass_of(&editor, top[1]);
     assert_eq!(Some(second.fill), draft.fill);
@@ -408,9 +408,9 @@ fn a_land_stroke_gives_its_new_landmass_the_new_landmass_settings_in_one_undo_st
 fn with_no_new_landmass_settings_a_new_landmass_follows_the_map_defaults() {
     let mut editor = editor();
     paint_land(&mut editor, land_stroke([10.0, 10.0], [60.0, 10.0]));
-    let top = editor.map.children(None).to_vec();
+    let top = editor.map().children(None).to_vec();
     let landmass = landmass_of(&editor, top[0]);
-    assert_eq!(landmass.fill, editor.map.defaults().land_fill);
+    assert_eq!(landmass.fill, editor.map().defaults().land_fill);
     assert_eq!(landmass.fill_style, None);
     assert_eq!(landmass.roughness, None);
     assert_eq!(landmass.shore, None);
@@ -420,14 +420,14 @@ fn with_no_new_landmass_settings_a_new_landmass_follows_the_map_defaults() {
 fn with_a_landmass_selected_a_land_stroke_adds_to_it() {
     let mut editor = editor();
     paint_land(&mut editor, land_stroke([10.0, 10.0], [40.0, 10.0]));
-    let top = editor.map.children(None).to_vec();
+    let top = editor.map().children(None).to_vec();
     let id = top[0];
     assert_eq!(editor.selection(), &[id]);
     let before = landmass_of(&editor, id).geometry.bounds().unwrap();
     set_every_new_landmass_setting(&mut editor);
 
     paint_land(&mut editor, land_stroke([40.0, 10.0], [80.0, 10.0]));
-    assert_eq!(editor.map.children(None), &top[..]);
+    assert_eq!(editor.map().children(None), &top[..]);
     let landmass = landmass_of(&editor, id);
     let after = landmass.geometry.bounds().unwrap();
     assert!(after.max[0] > before.max[0]);
@@ -451,7 +451,7 @@ fn a_land_stroke_goes_to_the_top_level_when_no_group_is_active() {
     let mut editor = editor();
     let group = editor.new_empty_group().unwrap();
     editor.deselect();
-    editor.active_group = None;
+    editor.session_mut().set_active_group(None);
     let gesture = editor.begin_gesture("Paint Land");
     editor.finish_brush_stroke(
         gesture,
@@ -461,10 +461,10 @@ fn a_land_stroke_goes_to_the_top_level_when_no_group_is_active() {
             erase: false,
         },
     );
-    let top = editor.map.children(None).to_vec();
+    let top = editor.map().children(None).to_vec();
     assert_eq!(top.len(), 2);
     assert_eq!(top[0], group);
-    assert!(editor.map.children(Some(group)).is_empty());
+    assert!(editor.map().children(Some(group)).is_empty());
 }
 
 #[test]
@@ -476,12 +476,12 @@ fn a_river_on_a_map_with_no_group_goes_to_the_top_level() {
         RiverPoint::new([90.0, 90.0], 6.0),
     ];
     assert!(editor.finish_river(&path, 1));
-    let top = editor.map.children(None).to_vec();
+    let top = editor.map().children(None).to_vec();
     assert_eq!(top.len(), 1);
-    assert!(matches!(editor.map.node(top[0]), Some(Node::Object(_))));
+    assert!(matches!(editor.map().node(top[0]), Some(Node::Object(_))));
     assert_eq!(editor.active_group(), None);
     editor.undo();
-    assert!(editor.map.children(None).is_empty());
+    assert!(editor.map().children(None).is_empty());
 }
 
 #[test]
@@ -495,22 +495,22 @@ fn with_no_group_a_water_stroke_makes_a_top_level_lake_in_one_undo_step() {
     let gesture = editor.begin_gesture(Editor::water_label(false));
     editor.finish_water_stroke(gesture, stroke(false));
     assert_eq!(editor.undo_label(), Some("Paint Water"));
-    let lakes = editor.map.children(None).to_vec();
+    let lakes = editor.map().children(None).to_vec();
     assert_eq!(lakes.len(), 1);
-    assert!(matches!(editor.map.node(lakes[0]), Some(Node::Object(_))));
+    assert!(matches!(editor.map().node(lakes[0]), Some(Node::Object(_))));
     assert_eq!(editor.selection(), lakes);
     assert_eq!(editor.active_group(), None);
 
     // A second stroke extends the Lake.
     let gesture = editor.begin_gesture(Editor::water_label(false));
     editor.finish_water_stroke(gesture, stroke(false));
-    assert_eq!(editor.map.children(None), lakes);
+    assert_eq!(editor.map().children(None), lakes);
 
     // Undoing both steps removes the Lake.
     editor.undo();
-    assert!(editor.map.contains(lakes[0]));
+    assert!(editor.map().contains(lakes[0]));
     editor.undo();
-    assert!(editor.map.children(None).is_empty());
+    assert!(editor.map().children(None).is_empty());
 }
 
 #[test]
@@ -518,7 +518,7 @@ fn undo_restores_the_selection_and_redo_reapplies() {
     let mut editor = editor();
     let group = editor.new_empty_group().unwrap();
     editor.undo();
-    assert!(!editor.map.contains(group));
+    assert!(!editor.map().contains(group));
     assert!(editor.selection().is_empty());
     assert_eq!(editor.active_group(), None);
     editor.redo();
@@ -535,7 +535,7 @@ fn refusals_show_a_message_and_change_nothing() {
             locked: true,
         })
         .unwrap();
-    let before = editor.map.view();
+    let before = editor.map().view();
     assert_eq!(
         editor.run(Command::RenameGroup {
             id: group,
@@ -543,7 +543,7 @@ fn refusals_show_a_message_and_change_nothing() {
         }),
         Err(ExecuteError::Command(CommandError::Locked(group)))
     );
-    assert_eq!(editor.map.view(), before);
+    assert_eq!(editor.map().view(), before);
     let notice = editor.notice().expect("a visible message");
     assert!(notice.is_error());
     assert_eq!(notice.text, "“Group 001” is locked");
@@ -593,7 +593,7 @@ fn placing_a_label_creates_a_group_and_is_one_undo_step() {
     assert_eq!(editor.label(id).unwrap().text, "Thule");
     assert_eq!(editor.undo_label(), Some("Add Label"));
     editor.undo();
-    assert!(editor.map.children(None).is_empty());
+    assert!(editor.map().children(None).is_empty());
     assert!(editor.selection().is_empty());
 }
 
@@ -603,7 +603,7 @@ fn canceling_a_placement_restores_the_selection() {
     let group = editor.new_empty_group().unwrap();
     let (_, gesture) = editor.place_label([50.0, 50.0]).unwrap();
     editor.cancel_gesture(gesture);
-    assert_eq!(editor.map.children(Some(group)).len(), 0);
+    assert_eq!(editor.map().children(Some(group)).len(), 0);
     assert_eq!(editor.selection(), &[group]);
 }
 
@@ -624,7 +624,7 @@ fn picking_finds_the_topmost_unlocked_visible_label() {
         })
         .unwrap();
     assert_eq!(editor.pick([50.0, 50.0]), Some(below));
-    let group = editor.map.parent(below).unwrap();
+    let group = editor.map().parent(below).unwrap();
     editor
         .run(Command::SetVisible {
             id: group,
@@ -635,7 +635,7 @@ fn picking_finds_the_topmost_unlocked_visible_label() {
 }
 
 fn opacity(editor: &Editor, id: Id) -> f32 {
-    match editor.map.node(id) {
+    match editor.map().node(id) {
         Some(Node::Group(group)) => group.opacity,
         _ => panic!("a Layer"),
     }
@@ -741,9 +741,9 @@ fn node_edit_mode_follows_the_selection_and_edits_undo_cleanly() {
 fn deleting_offers_an_undo_that_undoes_it() {
     let (mut editor, id) = editor_with_square();
     editor.select(vec![id]);
-    let before = editor.map.view();
+    let before = editor.map().view();
     editor.delete_selection();
-    assert_ne!(editor.map.view(), before);
+    assert_ne!(editor.map().view(), before);
     let toast = editor.notice().expect("a toast").clone();
     assert!(!toast.is_error());
     let action = toast.action.expect("an Undo action");
@@ -751,7 +751,7 @@ fn deleting_offers_an_undo_that_undoes_it() {
     let live = editor.toasts.items()[0].action.clone();
     assert_eq!(live, Some(action.clone()));
     editor.run_toast_action(action);
-    assert_eq!(editor.map.view(), before);
+    assert_eq!(editor.map().view(), before);
 }
 
 #[test]
@@ -763,9 +763,9 @@ fn the_undo_action_goes_once_the_history_moves_on() {
     editor.new_empty_group();
     editor.drop_stale_toast_actions();
     assert!(editor.toasts.items()[0].action.is_none());
-    let after = editor.map.view();
+    let after = editor.map().view();
     editor.run_toast_action(action);
-    assert_eq!(editor.map.view(), after);
+    assert_eq!(editor.map().view(), after);
 }
 
 #[test]
@@ -792,7 +792,7 @@ fn deleting_nodes_that_would_leave_fewer_than_three_is_refused() {
 #[test]
 fn union_and_split_apart_work_on_the_selection_in_one_undo_step() {
     let (mut editor, a) = editor_with_square();
-    let group = editor.map.parent(a).unwrap();
+    let group = editor.map().parent(a).unwrap();
     let b = Id::new();
     editor
         .run(Command::CreateLandmass {
@@ -810,10 +810,10 @@ fn union_and_split_apart_work_on_the_selection_in_one_undo_step() {
     assert!(editor.can_combine() && !editor.can_split());
     editor.union_selection();
     assert_eq!(editor.selection(), &[b]);
-    assert!(!editor.map.contains(a));
+    assert!(!editor.map().contains(a));
 
     editor.undo();
-    assert!(editor.map.contains(a) && editor.map.contains(b));
+    assert!(editor.map().contains(a) && editor.map().contains(b));
 
     // Two islands split into two Landmasses with one Undo step.
     editor.select(vec![a]);
@@ -827,12 +827,12 @@ fn union_and_split_apart_work_on_the_selection_in_one_undo_step() {
         })
         .unwrap();
     assert!(editor.can_split());
-    let before = editor.map.children(Some(group)).len();
+    let before = editor.map().children(Some(group)).len();
     editor.split_selection();
-    assert_eq!(editor.map.children(Some(group)).len(), before + 1);
+    assert_eq!(editor.map().children(Some(group)).len(), before + 1);
     assert_eq!(editor.selection().len(), 2);
     editor.undo();
-    assert_eq!(editor.map.children(Some(group)).len(), before);
+    assert_eq!(editor.map().children(Some(group)).len(), before);
 }
 /// An Editor whose sprites come from the core crate's test pack.
 fn editor_with_assets() -> Editor {
@@ -905,9 +905,9 @@ fn adding_the_credits_as_a_label_is_one_undo_step() {
     assert_eq!(editor.label(id).unwrap().text, lines.join("\n"));
     assert_eq!(editor.undo_label(), Some("Add Credits Label"));
     editor.undo();
-    assert!(!editor.map.contains(id));
+    assert!(!editor.map().contains(id));
     editor.redo();
-    assert!(editor.map.contains(id));
+    assert!(editor.map().contains(id));
 }
 
 #[test]
@@ -917,17 +917,17 @@ fn a_new_map_has_no_group_and_new_objects_go_to_the_top_level() {
     let (map, groups, problem) = crate::new_map::start_map(canvas);
     assert_eq!(problem, None);
     let mut editor = editor_with_assets();
-    editor.map = map;
-    editor.default_groups = groups;
+    *editor.map_mut() = map;
+    editor.set_default_groups(groups);
     assert_eq!(editor.active_group(), None);
-    assert!(editor.map.children(None).is_empty());
+    assert!(editor.map().children(None).is_empty());
 
     editor.selected_asset = Some(asset("test-pack/castle"));
     let stamp = editor.place_stamp([40.0, 50.0]).unwrap();
     let (label, gesture) = editor.place_label([60.0, 50.0]).unwrap();
     editor.end_gesture(gesture);
     // Tools never create a Group.
-    assert_eq!(editor.map.children(None), [stamp, label]);
+    assert_eq!(editor.map().children(None), [stamp, label]);
     assert_eq!(editor.active_group(), None);
 }
 
@@ -935,7 +935,10 @@ fn a_new_map_has_no_group_and_new_objects_go_to_the_top_level() {
 fn the_stamp_tool_places_the_selected_asset_in_one_undo_step() {
     let mut editor = editor_with_assets();
     assert_eq!(editor.place_stamp([40.0, 50.0]), None, "no Asset chosen");
-    assert!(editor.map.children(None).is_empty(), "and nothing was made");
+    assert!(
+        editor.map().children(None).is_empty(),
+        "and nothing was made"
+    );
 
     editor.selected_asset = Some(asset("test-pack/castle"));
     let id = editor.place_stamp([40.0, 50.0]).unwrap();
@@ -944,10 +947,10 @@ fn the_stamp_tool_places_the_selected_asset_in_one_undo_step() {
     assert_eq!(stamp.position, [40.0, 50.0]);
     assert_eq!(editor.selection(), &[id]);
     // With no Group, the Stamp sits at the top level.
-    assert_eq!(editor.map.children(None), &[id]);
+    assert_eq!(editor.map().children(None), &[id]);
     assert_eq!(editor.undo_label(), Some("Add Stamp"));
     editor.undo();
-    assert!(editor.map.children(None).is_empty());
+    assert!(editor.map().children(None).is_empty());
 }
 
 #[test]
@@ -1032,10 +1035,10 @@ fn editor_with_island() -> (Editor, Id) {
 /// The Stamps directly in `group` and in the Groups inside it, where scatter strokes put them.
 fn stamps_in(editor: &Editor, group: Id) -> Vec<Stamp> {
     editor
-        .map
+        .map()
         .children(Some(group))
         .iter()
-        .flat_map(|&id| match editor.map.node(id) {
+        .flat_map(|&id| match editor.map().node(id) {
             Some(Node::Group(_)) => stamps_in(editor, id),
             _ => editor.stamp(id).cloned().into_iter().collect(),
         })
@@ -1044,7 +1047,7 @@ fn stamps_in(editor: &Editor, group: Id) -> Vec<Stamp> {
 
 /// The name of the Group or Object `id`; empty when it has none.
 fn name_of(editor: &Editor, id: Id) -> String {
-    match editor.map.node(id) {
+    match editor.map().node(id) {
         Some(Node::Group(group)) => group.name.clone(),
         Some(Node::Object(object)) => object.name.clone().unwrap_or_default(),
         None => panic!("no node {id:?}"),
@@ -1054,7 +1057,7 @@ fn name_of(editor: &Editor, id: Id) -> String {
 /// The names of the Stamps directly in `group`, in Stacking order.
 fn stamp_names_in(editor: &Editor, group: Id) -> Vec<String> {
     editor
-        .map
+        .map()
         .children(Some(group))
         .iter()
         .filter(|&&id| editor.stamp(id).is_some())
@@ -1065,10 +1068,10 @@ fn stamp_names_in(editor: &Editor, group: Id) -> Vec<String> {
 #[test]
 fn each_scatter_stroke_puts_its_stamps_in_a_new_group_named_after_the_asset() {
     let (mut editor, group) = editor_with_island();
-    let before = editor.map.children(Some(group)).len();
+    let before = editor.map().children(Some(group)).len();
     assert!(editor.scatter_stamps(&[[20.0, 100.0], [180.0, 100.0]]));
     assert!(editor.scatter_stamps(&[[20.0, 50.0], [180.0, 50.0]]));
-    let children = editor.map.children(Some(group));
+    let children = editor.map().children(Some(group));
     assert_eq!(children.len(), before + 2);
     let (first, second) = (children[before], children[before + 1]);
     assert_eq!(name_of(&editor, first), "Mountain-1");
@@ -1082,13 +1085,13 @@ fn each_scatter_stroke_puts_its_stamps_in_a_new_group_named_after_the_asset() {
         .collect();
     assert_eq!([in_first, in_second].concat(), expected);
     for id in [first, second] {
-        assert!(matches!(editor.map.node(id), Some(Node::Group(_))));
+        assert!(matches!(editor.map().node(id), Some(Node::Group(_))));
     }
     editor.undo();
-    assert_eq!(editor.map.children(Some(group)).len(), before + 1);
+    assert_eq!(editor.map().children(Some(group)).len(), before + 1);
     // Undo took the second stroke's names away with it, so the next stroke reuses them.
     assert!(editor.scatter_stamps(&[[20.0, 50.0], [180.0, 50.0]]));
-    let again = editor.map.children(Some(group))[before + 1];
+    let again = editor.map().children(Some(group))[before + 1];
     assert_eq!(name_of(&editor, again), "Mountain-2");
     let next = stamp_names_in(&editor, first).len() + 1;
     assert_eq!(
@@ -1115,7 +1118,7 @@ fn each_asset_counts_on_its_own_and_a_click_names_its_stamp_too() {
     // The name is part of the one "Add Stamp" step.
     assert_eq!(editor.undo_label(), Some("Add Stamp"));
     editor.undo();
-    assert!(!editor.map.contains(third));
+    assert!(!editor.map().contains(third));
     editor.redo();
     assert_eq!(name_of(&editor, third), "Castle-3");
 }
@@ -1193,7 +1196,7 @@ fn with_random_variants_the_name_is_the_picked_assets() {
     editor.scatter.spacing = 0.0;
     editor.brush_size = 400.0;
     assert!(editor.scatter_stamps(&[[100.0, 100.0], [300.0, 100.0]]));
-    let stroke = *editor.map.children(Some(group)).last().unwrap();
+    let stroke = *editor.map().children(Some(group)).last().unwrap();
     assert_eq!(name_of(&editor, stroke), "Pine Tree-1");
     let names = stamp_names_in(&editor, stroke);
     assert!(names.len() > 1, "{names:?}");
@@ -1234,9 +1237,9 @@ fn a_cycle_stroke_alternates_the_group_and_a_fixed_one_keeps_the_chosen_asset() 
         editor.scatter.spacing = 0.0;
         editor.brush_size = 400.0;
         assert!(editor.scatter_stamps(&[[100.0, 100.0], [300.0, 100.0]]));
-        let stroke = *editor.map.children(Some(group)).last().unwrap();
+        let stroke = *editor.map().children(Some(group)).last().unwrap();
         let assets: Vec<AssetRef> = editor
-            .map
+            .map()
             .children(Some(stroke))
             .iter()
             .map(|&id| editor.stamp(id).unwrap().asset.clone())
@@ -1260,20 +1263,20 @@ fn a_scatter_stroke_that_places_nothing_leaves_no_group() {
     let (mut editor, group) = editor_with_island();
     editor.scatter.placement = starscript_core::scatter::Placement::Water;
     editor.brush_size = 10.0;
-    let before = editor.map.children(Some(group)).len();
-    let undo_steps = editor.history.undo_len();
+    let before = editor.map().children(Some(group)).len();
+    let undo_steps = editor.session().undo_len();
     assert!(
         !editor.scatter_stamps(&[[40.0, 40.0]]),
         "all land, no water"
     );
-    assert_eq!(editor.map.children(Some(group)).len(), before);
-    assert_eq!(editor.history.undo_len(), undo_steps);
+    assert_eq!(editor.map().children(Some(group)).len(), before);
+    assert_eq!(editor.session().undo_len(), undo_steps);
 }
 
 #[test]
 fn a_scatter_stroke_is_one_undo_step_and_land_only_keeps_off_water_and_lakes() {
     let (mut editor, group) = editor_with_island();
-    let before = editor.map.children(Some(group)).len();
+    let before = editor.map().children(Some(group)).len();
     assert!(editor.scatter_stamps(&[[20.0, 100.0], [180.0, 100.0]]));
     assert_eq!(editor.undo_label(), Some("Scatter Stamps"));
     let placed = stamps_in(&editor, group);
@@ -1285,7 +1288,7 @@ fn a_scatter_stroke_is_one_undo_step_and_land_only_keeps_off_water_and_lakes() {
         assert!(!lake.contains(stamp.position), "{:?}", stamp.position);
     }
     editor.undo();
-    assert_eq!(editor.map.children(Some(group)).len(), before);
+    assert_eq!(editor.map().children(Some(group)).len(), before);
 }
 
 #[test]
@@ -1299,7 +1302,7 @@ fn a_click_places_a_stamp_at_the_stamp_tool_scale() {
     let id = editor.place_stamp([60.0, 50.0]).unwrap();
     assert_eq!(editor.stamp(id).unwrap().scale, 2.5);
     // Scale changes only Stamps placed afterwards.
-    let first = editor.map.children(None)[0];
+    let first = editor.map().children(None)[0];
     assert_eq!(editor.stamp(first).unwrap().scale, DEFAULT_STAMP_SCALE);
 }
 
@@ -1430,7 +1433,7 @@ fn create_stamp(group: Id) -> (Id, Command) {
 fn a_gesture_commits_one_undo_step() {
     let mut editor = editor();
     let group = editor.new_empty_group().unwrap();
-    let undo_steps = editor.history.undo_len();
+    let undo_steps = editor.session().undo_len();
     let id = editor.begin_gesture("Two Stamps");
     assert!(editor.gesture_open());
     let (a, first) = create_stamp(group);
@@ -1439,7 +1442,7 @@ fn a_gesture_commits_one_undo_step() {
     assert!(editor.gesture(&id, second));
     assert!(editor.end_gesture(id));
     assert!(!editor.gesture_open());
-    assert_eq!(editor.history.undo_len(), undo_steps + 1);
+    assert_eq!(editor.session().undo_len(), undo_steps + 1);
     assert_eq!(editor.undo_label(), Some("Two Stamps"));
     editor.undo();
     assert!(editor.stamp(a).is_none() && editor.stamp(b).is_none());
@@ -1449,7 +1452,7 @@ fn a_gesture_commits_one_undo_step() {
 fn canceling_a_gesture_rolls_it_back() {
     let mut editor = editor();
     let group = editor.new_empty_group().unwrap();
-    let undo_steps = editor.history.undo_len();
+    let undo_steps = editor.session().undo_len();
     let selection = editor.selection().to_vec();
     let id = editor.begin_gesture("Stamp");
     let (stamp, command) = create_stamp(group);
@@ -1458,7 +1461,7 @@ fn canceling_a_gesture_rolls_it_back() {
     assert!(editor.cancel_gesture(id));
     assert!(editor.stamp(stamp).is_none());
     assert_eq!(editor.selection(), &selection[..]);
-    assert_eq!(editor.history.undo_len(), undo_steps);
+    assert_eq!(editor.session().undo_len(), undo_steps);
 }
 
 #[test]
@@ -1524,7 +1527,7 @@ fn cancel_open_gesture_invalidates_the_token() {
 fn in_gesture_commits_on_ok_and_rolls_back_on_err() {
     let mut editor = editor();
     let group = editor.new_empty_group().unwrap();
-    let undo_steps = editor.history.undo_len();
+    let undo_steps = editor.session().undo_len();
     let (kept, command) = create_stamp(group);
     let result = editor.in_gesture("Keep", |g| {
         assert!(g.run(command));
@@ -1532,7 +1535,7 @@ fn in_gesture_commits_on_ok_and_rolls_back_on_err() {
     });
     assert_eq!(result, Some(Ok(7)));
     assert!(editor.stamp(kept).is_some());
-    assert_eq!(editor.history.undo_len(), undo_steps + 1);
+    assert_eq!(editor.session().undo_len(), undo_steps + 1);
 
     let (dropped, command) = create_stamp(group);
     let result = editor.in_gesture("Drop", |g| {
@@ -1542,7 +1545,7 @@ fn in_gesture_commits_on_ok_and_rolls_back_on_err() {
     assert_eq!(result, Some(Err("nope")));
     assert!(editor.stamp(dropped).is_none());
     assert!(!editor.gesture_open());
-    assert_eq!(editor.history.undo_len(), undo_steps + 1);
+    assert_eq!(editor.session().undo_len(), undo_steps + 1);
 }
 
 #[test]
@@ -1559,7 +1562,7 @@ fn history_begin_refuses_while_a_transaction_is_open() {
     let mut editor = editor();
     let id = editor.begin_gesture("Open");
     assert_eq!(
-        editor.history.begin("Second", Vec::new()),
+        editor.session_mut().begin_step("Second"),
         Err(starscript_core::HistoryError::TransactionOpen)
     );
     // The editor shows a refusal instead of panicking, and the first gesture survives.
@@ -1666,18 +1669,18 @@ fn empty_groups_groups_and_stamps_get_numbered_names() {
     let mut editor = editor_with_assets();
     let first = editor.new_empty_group().unwrap();
     let second = editor.new_empty_group().unwrap();
-    assert_eq!(node_name(&editor.map, first), "Group 001");
-    assert_eq!(node_name(&editor.map, second), "Group 002");
+    assert_eq!(node_name(editor.map(), first), "Group 001");
+    assert_eq!(node_name(editor.map(), second), "Group 002");
     let group = editor.new_group().unwrap();
-    assert_eq!(node_name(&editor.map, group), "Group 003");
+    assert_eq!(node_name(editor.map(), group), "Group 003");
     // A Stamp placed in the active Group is named after its Asset: "Mountain-1", then
     // "Mountain-2".
     editor.selected_asset = Some(asset("test-pack/mountain-1"));
     editor.select(vec![first]);
     let a = editor.place_stamp([1.0, 1.0]).unwrap();
     let b = editor.place_stamp([2.0, 2.0]).unwrap();
-    assert_eq!(node_name(&editor.map, a), "Mountain-1");
-    assert_eq!(node_name(&editor.map, b), "Mountain-2");
+    assert_eq!(node_name(editor.map(), a), "Mountain-1");
+    assert_eq!(node_name(editor.map(), b), "Mountain-2");
 }
 
 #[test]
@@ -1686,17 +1689,17 @@ fn new_objects_go_into_the_active_group_whatever_their_kind() {
     let canvas = Canvas::new(1000, 800, Scale::new(1.0, DistanceUnit::Miles));
     let (map, groups, _) = crate::new_map::start_map(canvas);
     let mut editor = editor_with_assets();
-    editor.map = map;
-    editor.default_groups = groups;
+    *editor.map_mut() = map;
+    editor.set_default_groups(groups);
     let group = editor.new_empty_group().unwrap();
     assert_ne!(Some(group), groups.land);
 
     editor.selected_asset = Some(asset("test-pack/castle"));
     let stamp = editor.place_stamp([40.0, 50.0]).unwrap();
-    assert_eq!(editor.map.parent(stamp), Some(group));
+    assert_eq!(editor.map().parent(stamp), Some(group));
     let (label, gesture) = editor.place_label([60.0, 50.0]).unwrap();
     editor.end_gesture(gesture);
-    assert_eq!(editor.map.parent(label), Some(group));
+    assert_eq!(editor.map().parent(label), Some(group));
 }
 
 #[test]
@@ -1706,8 +1709,8 @@ fn with_no_group_active_select_all_eraser_and_paste_act_on_the_top_level() {
     let top = editor.place_stamp([40.0, 50.0]).unwrap();
     let group = editor.new_empty_group().unwrap();
     let inside = editor.place_stamp([40.0, 50.0]).unwrap();
-    assert_eq!(editor.map.parent(inside), Some(group));
-    editor.active_group = None;
+    assert_eq!(editor.map().parent(inside), Some(group));
+    editor.session_mut().set_active_group(None);
 
     // Select All takes the top-level Objects only, which a Group is not.
     editor.select_all();
@@ -1716,17 +1719,17 @@ fn with_no_group_active_select_all_eraser_and_paste_act_on_the_top_level() {
     // Paste with nothing selected goes on top of the top level.
     assert!(editor.copy_selection());
     editor.deselect();
-    editor.active_group = None;
+    editor.session_mut().set_active_group(None);
     let pasted = editor.paste([300.0, 300.0]).unwrap();
     assert_eq!(pasted.len(), 1);
-    assert_eq!(editor.map.parent(pasted[0]), None);
-    assert_eq!(editor.map.children(None).last(), Some(&pasted[0]));
+    assert_eq!(editor.map().parent(pasted[0]), None);
+    assert_eq!(editor.map().children(None).last(), Some(&pasted[0]));
 
     // The Stamp eraser removes top-level Stamps and leaves the Group's.
-    editor.active_group = None;
+    editor.session_mut().set_active_group(None);
     assert!(editor.erase_stamps(&[[40.0, 50.0]]));
-    assert!(!editor.map.contains(top));
-    assert!(editor.map.contains(inside));
+    assert!(!editor.map().contains(top));
+    assert!(editor.map().contains(inside));
 }
 
 #[test]
@@ -1830,28 +1833,29 @@ fn group_of_stamps(editor: &mut Editor, n: usize) -> (Id, Vec<Id>) {
 fn arrange_moves_one_place_or_to_the_end_as_one_named_undo_step() {
     let mut editor = editor();
     let (group, s) = group_of_stamps(&mut editor, 4);
+    let order = |editor: &Editor| editor.map().children(Some(group)).to_vec();
     editor.select(vec![s[1]]);
     assert!(editor.arrange_selection(Arrange::Forward));
-    assert_eq!(editor.map.children(Some(group)), &[s[0], s[2], s[1], s[3]]);
+    assert_eq!(order(&editor), [s[0], s[2], s[1], s[3]]);
     assert_eq!(editor.undo_label(), Some("Bring Forward"));
     assert!(editor.arrange_selection(Arrange::Back));
-    assert_eq!(editor.map.children(Some(group)), &[s[1], s[0], s[2], s[3]]);
+    assert_eq!(order(&editor), [s[1], s[0], s[2], s[3]]);
     assert_eq!(editor.undo_label(), Some("Send to Back"));
     assert!(editor.arrange_selection(Arrange::Front));
-    assert_eq!(editor.map.children(Some(group)), &[s[0], s[2], s[3], s[1]]);
+    assert_eq!(order(&editor), [s[0], s[2], s[3], s[1]]);
     assert_eq!(editor.undo_label(), Some("Bring to Front"));
     assert!(editor.arrange_selection(Arrange::Backward));
     assert_eq!(editor.undo_label(), Some("Send Backward"));
-    assert_eq!(editor.map.children(Some(group)), &[s[0], s[2], s[1], s[3]]);
+    assert_eq!(order(&editor), [s[0], s[2], s[1], s[3]]);
     editor.undo();
-    assert_eq!(editor.map.children(Some(group)), &[s[0], s[2], s[3], s[1]]);
+    assert_eq!(order(&editor), [s[0], s[2], s[3], s[1]]);
 }
 
 #[test]
 fn arrange_does_nothing_at_the_edge() {
     let mut editor = editor();
     let (group, s) = group_of_stamps(&mut editor, 3);
-    let steps = editor.history.undo_len();
+    let steps = editor.session().undo_len();
     editor.select(vec![s[2]]);
     assert!(!editor.can_arrange(Arrange::Forward) && !editor.can_arrange(Arrange::Front));
     assert!(editor.can_arrange(Arrange::Backward) && editor.can_arrange(Arrange::Back));
@@ -1861,41 +1865,30 @@ fn arrange_does_nothing_at_the_edge() {
     // The whole Group selected has nowhere to go either.
     editor.select(s.clone());
     assert!(!editor.can_arrange(Arrange::Forward) && !editor.can_arrange(Arrange::Back));
-    assert_eq!(editor.history.undo_len(), steps);
-    assert_eq!(editor.map.children(Some(group)), &s[..]);
+    assert_eq!(editor.session().undo_len(), steps);
+    assert_eq!(editor.map().children(Some(group)), &s[..]);
 }
 
 #[test]
 fn arrange_keeps_the_relative_order_of_a_multiple_selection() {
     let mut editor = editor();
     let (group, s) = group_of_stamps(&mut editor, 5);
+    let order = |editor: &Editor| editor.map().children(Some(group)).to_vec();
     editor.select(vec![s[3], s[1]]);
     assert!(editor.arrange_selection(Arrange::Forward));
-    assert_eq!(
-        editor.map.children(Some(group)),
-        &[s[0], s[2], s[1], s[4], s[3]]
-    );
+    assert_eq!(order(&editor), [s[0], s[2], s[1], s[4], s[3]]);
     editor.undo();
     assert!(editor.arrange_selection(Arrange::Front));
-    assert_eq!(
-        editor.map.children(Some(group)),
-        &[s[0], s[2], s[4], s[1], s[3]]
-    );
+    assert_eq!(order(&editor), [s[0], s[2], s[4], s[1], s[3]]);
     editor.undo();
     assert!(editor.arrange_selection(Arrange::Back));
-    assert_eq!(
-        editor.map.children(Some(group)),
-        &[s[1], s[3], s[0], s[2], s[4]]
-    );
+    assert_eq!(order(&editor), [s[1], s[3], s[0], s[2], s[4]]);
     // A block already at the top only moves down.
     editor.undo();
     editor.select(vec![s[3], s[4]]);
     assert!(!editor.can_arrange(Arrange::Forward));
     assert!(editor.arrange_selection(Arrange::Backward));
-    assert_eq!(
-        editor.map.children(Some(group)),
-        &[s[0], s[1], s[3], s[4], s[2]]
-    );
+    assert_eq!(order(&editor), [s[0], s[1], s[3], s[4], s[2]]);
 }
 
 #[test]
@@ -1904,14 +1897,14 @@ fn arrange_moves_each_node_within_its_own_group_in_one_undo_step() {
     let (first, a) = group_of_stamps(&mut editor, 3);
     let (second, b) = group_of_stamps(&mut editor, 3);
     editor.select(vec![a[0], b[1]]);
-    let steps = editor.history.undo_len();
+    let steps = editor.session().undo_len();
     assert!(editor.arrange_selection(Arrange::Front));
-    assert_eq!(editor.history.undo_len(), steps + 1);
-    assert_eq!(editor.map.children(Some(first)), &[a[1], a[2], a[0]]);
-    assert_eq!(editor.map.children(Some(second)), &[b[0], b[2], b[1]]);
+    assert_eq!(editor.session().undo_len(), steps + 1);
+    assert_eq!(editor.map().children(Some(first)), &[a[1], a[2], a[0]]);
+    assert_eq!(editor.map().children(Some(second)), &[b[0], b[2], b[1]]);
     editor.undo();
-    assert_eq!(editor.map.children(Some(first)), &a[..]);
-    assert_eq!(editor.map.children(Some(second)), &b[..]);
+    assert_eq!(editor.map().children(Some(first)), &a[..]);
+    assert_eq!(editor.map().children(Some(second)), &b[..]);
 }
 
 #[test]
@@ -1924,7 +1917,7 @@ fn arrange_leaves_locked_nodes_alone() {
     assert!(!editor.arrange_selection(Arrange::Front));
     editor.select(vec![s[0], s[1]]);
     assert!(editor.arrange_selection(Arrange::Front));
-    assert_eq!(editor.map.children(Some(group)), &[s[0], s[2], s[1]]);
+    assert_eq!(editor.map().children(Some(group)), &[s[0], s[2], s[1]]);
     // Inside a locked Group nothing moves.
     editor.select(vec![s[1]]);
     editor.undo();
@@ -2017,7 +2010,7 @@ fn select_inverse_swaps_what_is_selected_in_the_active_group() {
     let ids: Vec<Id> = (0..3)
         .map(|i| editor.place_stamp([f64::from(i) * 100.0, 0.0]).unwrap())
         .collect();
-    assert!(ids.iter().all(|&id| editor.map.parent(id) == Some(group)));
+    assert!(ids.iter().all(|&id| editor.map().parent(id) == Some(group)));
     let steps = editor.undo_label().map(str::to_owned);
 
     editor.select(vec![ids[1]]);
@@ -2043,8 +2036,8 @@ fn select_inverse_drops_what_is_outside_the_active_group() {
     let top = editor.place_stamp([0.0, 0.0]).unwrap();
     let group = editor.new_empty_group().unwrap();
     let inside = editor.place_stamp([100.0, 0.0]).unwrap();
-    editor.selection = vec![top];
-    editor.active_group = Some(group);
+    editor.session_mut().select(vec![top]);
+    editor.session_mut().set_active_group(Some(group));
     editor.select_inverse();
     assert_eq!(editor.selection(), [inside]);
 }
@@ -2057,7 +2050,7 @@ fn a_fresh_new_landmass_follows_every_map_default() {
     assert_eq!(draft.fill_style, None);
     assert_eq!(draft.roughness, None);
     assert_eq!(draft.shore, None);
-    assert!(editor.map.node(draft.id()).is_none());
+    assert!(editor.map().node(draft.id()).is_none());
 }
 
 #[test]
@@ -2066,7 +2059,7 @@ fn new_landmass_edits_change_the_draft_and_not_the_map() {
     let mut editor = editor();
     let id = editor.new_empty_group().unwrap();
     let label = editor.undo_label().map(str::to_owned);
-    let revision = editor.map.revision();
+    let revision = editor.map().revision();
     let draft = editor.new_landmass().id();
     let fill = Color::rgb(1, 2, 3);
     let roughness = Roughness::default();
@@ -2094,7 +2087,7 @@ fn new_landmass_edits_change_the_draft_and_not_the_map() {
     assert_eq!(new.fill_style, Some(FillStyle::FLAT));
     assert_eq!(new.roughness, Some(roughness));
     assert_eq!(new.shore, Some(shore));
-    assert_eq!(editor.map.revision(), revision);
+    assert_eq!(editor.map().revision(), revision);
     assert_eq!(editor.undo_label().map(str::to_owned), label);
 
     // `None` returns a field to the Map default.
@@ -2133,7 +2126,7 @@ fn new_landmass_edits_change_the_draft_and_not_the_map() {
         assert!(!editor.edit_draft(&commands));
         assert_eq!(editor.new_landmass(), &before);
     }
-    assert_eq!(editor.map.revision(), revision);
+    assert_eq!(editor.map().revision(), revision);
 }
 
 #[test]

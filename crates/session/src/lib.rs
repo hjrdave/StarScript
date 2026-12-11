@@ -8,6 +8,8 @@
 
 pub mod export;
 pub mod handle;
+mod session;
 
 pub use export::export_path;
 pub use handle::Handle;
+pub use session::Session;

@@ -15,7 +15,7 @@ impl Editor {
     pub fn paste_gaps(&mut self) -> Option<PasteGaps> {
         self.sync_embedded();
         let clipboard = self.clipboard.contents()?;
-        Some(self.map.paste_gaps(
+        Some(self.session.map().paste_gaps(
             &clipboard.subtrees,
             |asset| {
                 self.caches
@@ -34,14 +34,16 @@ impl Editor {
     /// The selected branches, in stacking order, without any that sit inside another selected
     /// branch.
     pub(super) fn selected_roots(&self) -> Vec<Id> {
-        let listed: HashSet<Id> = self.selection.iter().copied().collect();
+        let listed: HashSet<Id> = self.session.selection().iter().copied().collect();
         let mut roots: Vec<(Vec<usize>, Id)> = Vec::new();
-        for &id in &self.selection {
-            if !self.map.contains(id) || roots.iter().any(|(_, r)| *r == id) {
+        for &id in self.session.selection() {
+            if !self.session.map().contains(id) || roots.iter().any(|(_, r)| *r == id) {
                 continue;
             }
-            let inside = std::iter::successors(self.map.parent(id), |&p| self.map.parent(p))
-                .any(|ancestor| listed.contains(&ancestor));
+            let inside = std::iter::successors(self.session.map().parent(id), |&p| {
+                self.session.map().parent(p)
+            })
+            .any(|ancestor| listed.contains(&ancestor));
             if !inside {
                 roots.push((self.tree_path(id), id));
             }
@@ -55,9 +57,10 @@ impl Editor {
         let mut path = Vec::new();
         let mut at = id;
         loop {
-            let parent = self.map.parent(at);
+            let parent = self.session.map().parent(at);
             path.push(
-                self.map
+                self.session
+                    .map()
                     .children(parent)
                     .iter()
                     .position(|&c| c == at)
@@ -76,9 +79,10 @@ impl Editor {
     pub(super) fn subtree(&self, id: Id) -> Option<Subtree> {
         Some(Subtree {
             id,
-            node: self.map.node(id)?.clone(),
+            node: self.session.map().node(id)?.clone(),
             children: self
-                .map
+                .session
+                .map()
                 .children(Some(id))
                 .iter()
                 .filter_map(|&child| self.subtree(child))
@@ -103,9 +107,9 @@ impl Editor {
         let mut objects = Vec::new();
         let mut pending = roots.to_vec();
         while let Some(id) = pending.pop() {
-            match self.map.node(id) {
+            match self.session.map().node(id) {
                 Some(Node::Object(_)) => objects.push(id),
-                _ => pending.extend(self.map.children(Some(id))),
+                _ => pending.extend(self.session.map().children(Some(id))),
             }
         }
         // A Stamp whose art is not installed has no box, so it counts as its position.
@@ -145,11 +149,11 @@ impl Editor {
     /// Whether `id`, a Group above it or anything inside it is locked.
     pub(super) fn branch_locked(&self, id: Id) -> bool {
         let mut stack = vec![id];
-        self.map.is_locked(id) || {
+        self.session.map().is_locked(id) || {
             let mut found = false;
             while let Some(at) = stack.pop() {
-                found |= self.map.node(at).is_some_and(Node::locked);
-                stack.extend(self.map.children(Some(at)));
+                found |= self.session.map().node(at).is_some_and(Node::locked);
+                stack.extend(self.session.map().children(Some(at)));
             }
             found
         }
@@ -173,7 +177,8 @@ impl Editor {
             return None;
         }
         let (parent, index) = self.paste_destination(clipboard.has_objects)?;
-        self.map
+        self.session
+            .map()
             .fit_for_paste(&mut clipboard.subtrees, bundled_family, FALLBACK_FAMILY);
         let mut new_ids = Vec::new();
         let mut tops = Vec::new();
@@ -190,7 +195,7 @@ impl Editor {
             .center
             .map_or([0.0, 0.0], |c| [at[0] - c[0], at[1] - c[1]]);
         // What is pasted belongs to the board it lands on: the one under the paste point.
-        let membership = self.map.membership_at(at);
+        let membership = self.session.map().membership_at(at);
         let command = Command::Paste {
             parent,
             index,
@@ -206,8 +211,8 @@ impl Editor {
             let moved: Vec<Id> = new_ids
                 .into_iter()
                 .filter(|&id| {
-                    matches!(g.editor.map.node(id), Some(Node::Object(o)) if o.membership != membership)
-                        && !g.editor.map.is_locked(id)
+                    matches!(g.editor.session.map().node(id), Some(Node::Object(o)) if o.membership != membership)
+                        && !g.editor.session.map().is_locked(id)
                 })
                 .collect();
             if !moved.is_empty() && !g.run(Command::SetMembership { ids: moved, membership }) {
@@ -230,18 +235,28 @@ impl Editor {
         if !has_objects {
             return Some(match selected {
                 Some(id) => {
-                    let parent = self.map.parent(id);
-                    let index = self.map.children(parent).iter().position(|&c| c == id)? + 1;
+                    let parent = self.session.map().parent(id);
+                    let index = self
+                        .session
+                        .map()
+                        .children(parent)
+                        .iter()
+                        .position(|&c| c == id)?
+                        + 1;
                     (parent, Some(index))
                 }
                 None => (None, None),
             });
         }
-        let group = match selected.and_then(|id| self.map.node(id).map(|n| (id, n.is_group()))) {
-            Some((id, true)) => Some(id),
-            Some((id, false)) => self.map.parent(id),
-            None => self.active_group.filter(|&id| self.map.contains(id)),
-        };
+        let group =
+            match selected.and_then(|id| self.session.map().node(id).map(|n| (id, n.is_group()))) {
+                Some((id, true)) => Some(id),
+                Some((id, false)) => self.session.map().parent(id),
+                None => self
+                    .session
+                    .active_group()
+                    .filter(|&id| self.session.map().contains(id)),
+            };
         Some((group, None))
     }
 }

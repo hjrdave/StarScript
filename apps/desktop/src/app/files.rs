@@ -183,7 +183,7 @@ impl DesktopApp {
     pub fn new_map_from(&mut self, template: Result<MapTemplate, TemplateError>, canvas: Canvas) {
         let (map, groups, problem) = new_map::start_map_from(template, canvas);
         let mut tab = self.new_tab(map, Document::default());
-        tab.editor.default_groups = groups;
+        tab.editor.set_default_groups(groups);
         match problem {
             Some(problem) => tab.editor.error(problem),
             None => tab.editor.info("Created a new Map"),
