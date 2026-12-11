@@ -52,7 +52,8 @@ The owner sets these to order the queue. They don't change an issue's state.
 4. **Work only on your own branch** (a worktree, see below) and open a PR. Never push to
    `master`. The PR body starts with `Closes #<n>`.
 5. **When the PR is open:** `scripts/claim-issue.sh done <n> <pr>`. It swaps
-   `agent:in-progress` for `agent:pr-open` and comments a link to the PR.
+   `agent:in-progress` for `agent:pr-open` and comments a link to the PR. It warns if the PR body
+   has no "Agent run" section (`AGENTS.md`, "Workflow"); add one and edit the PR.
 6. **Giving it up:** `scripts/claim-issue.sh release <n> "<why>"`. It unassigns, removes
    `agent:in-progress` and puts the issue back in the queue if it came from there. If the issue
    can't be done by an agent, label it `needs-info` (with questions) or `ready-for-human` instead.
