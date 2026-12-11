@@ -13,8 +13,9 @@ use starscript_core::file::{MapFile, recovery_path};
 use starscript_core::{Canvas, DistanceUnit, ExportSettings, Map, Scale, SizeMode};
 use starscript_desktop::DesktopApp;
 use starscript_desktop::export_dialog::ExportDialog;
-use starscript_desktop::export_run::{self, Progress};
+use starscript_desktop::export_run;
 use starscript_desktop::new_map::NewMapDialog;
+use starscript_render::ExportStatus;
 
 fn canvas() -> Canvas {
     Canvas::new(100, 100, Scale::new(1.0, DistanceUnit::Miles))
@@ -497,7 +498,7 @@ fn esc_cancels_the_export_progress_dialog() {
             if export_run::show_progress(
                 ui.ctx(),
                 Path::new("/maps/world.png"),
-                Progress::Rendering { done: 3, total: 12 },
+                ExportStatus::Rendering { done: 3, total: 12 },
                 Some(Duration::from_secs(20)),
             ) {
                 *canceled = true;
@@ -522,7 +523,7 @@ fn export_progress_shows_the_waiting_state() {
             export_run::show_progress(
                 ui.ctx(),
                 Path::new("/maps/world.png"),
-                Progress::Waiting,
+                ExportStatus::WaitingForDerivedData,
                 None,
             );
         },

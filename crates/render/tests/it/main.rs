@@ -9,6 +9,7 @@ mod background_sprites;
 mod background_thumbnail;
 mod edits;
 mod embedded;
+mod export_run;
 mod fill_texture;
 mod fill_thumbnail;
 mod import_wonderdraft;
