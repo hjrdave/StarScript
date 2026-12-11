@@ -17,23 +17,11 @@ use starscript_render::{
     TiledExport, View, render_to_image,
 };
 
+use crate::common::{gpu, is, pixel};
+
 const LAND: Color = Color::rgb(0xc8, 0xb4, 0x7c);
 const WATER: Color = Color::rgb(0x20, 0x60, 0xa0);
 const ART_WATER: Color = Color::rgb(0x70, 0x30, 0x30);
-
-fn gpu() -> Option<Headless> {
-    Headless::new(true).or_else(|_| Headless::new(false)).ok()
-}
-
-fn pixel(image: &RgbaImage, x: u32, y: u32) -> [u8; 4] {
-    let i = ((y * image.width + x) * 4) as usize;
-    image.pixels[i..i + 4].try_into().unwrap()
-}
-
-fn is(actual: [u8; 4], expected: Color) -> bool {
-    let expected = [expected.r, expected.g, expected.b, 0xff];
-    actual.iter().zip(expected).all(|(a, e)| a.abs_diff(e) <= 2)
-}
 
 /// A Canvas of flat blue water 200 wide at the origin and an Artboard of flat red water 200
 /// wide with its corner at `art_origin`, plus a block spanning workspace `x` from `left` to

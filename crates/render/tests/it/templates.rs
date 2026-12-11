@@ -17,12 +17,9 @@ use starscript_render::{
     TiledExport, View, render_to_image,
 };
 
-const SIDES: [u32; 2] = [600, 400];
+use crate::common::pixel;
 
-fn pixel(image: &RgbaImage, x: u32, y: u32) -> [u8; 4] {
-    let i = ((y * image.width + x) * 4) as usize;
-    image.pixels[i..i + 4].try_into().unwrap()
-}
+const SIDES: [u32; 2] = [600, 400];
 
 #[test]
 fn every_template_renders_and_screen_and_export_match() {

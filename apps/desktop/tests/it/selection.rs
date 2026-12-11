@@ -6,7 +6,7 @@
     reason = "tests and benches may panic on failure"
 )]
 
-mod common;
+use crate::common;
 
 use eframe::egui;
 use egui_kittest::Harness;

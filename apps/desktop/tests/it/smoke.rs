@@ -6,10 +6,10 @@
     reason = "tests and benches may panic on failure"
 )]
 
+use crate::common;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-mod common;
 
 use starscript_core::{Canvas, DistanceUnit, Scale};
 use starscript_desktop::DesktopApp;
