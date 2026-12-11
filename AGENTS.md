@@ -140,7 +140,11 @@ rebase and re-test them in order instead of making each agent catch up by hand.
 
 ## Before you call work done
 
-Run, in this order:
+While you work, run `scripts/check-fast.sh`. It runs `cargo fmt`, then clippy and the tests for
+only the crates your branch changed and the crates that depend on them, and prints only failures.
+Use `--all` for every crate.
+
+Once, before the PR, run the full checks in this order:
 
 ```
 cargo fmt --all

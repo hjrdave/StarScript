@@ -25,8 +25,9 @@ follows every rule in `AGENTS.md`.
    - Use `CONTEXT.md` terms; never the `_Avoid_` words.
 4. Write the step's test if it's a unit test next to the code. Leave wider test work to the
    tester.
-5. Run `cargo fmt --all` and `cargo check --workspace` (or `cargo clippy` on the crates you
-   touched) until clean.
+5. Run `scripts/check-fast.sh` until it passes. It formats, then runs clippy and the tests
+   for the crates you changed and their dependents. Leave the full workspace checks to the
+   tester.
 6. Commit the step on the branch with a message that says what changed, in `CONTEXT.md` terms.
 
 ## Output
