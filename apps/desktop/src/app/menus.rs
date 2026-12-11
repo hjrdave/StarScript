@@ -413,6 +413,15 @@ impl DesktopApp {
         // An open popup (the color picker) closes on Escape itself, so leave the key for it.
         let popup_open = egui::Popup::is_any_open(ctx);
         ctx.input_mut(|input| edit_shortcuts(&mut tab.editor, input, &off, popup_open));
+        // Enter on one selected Label opens its text on the Canvas (the panel has no text box).
+        let enter = |input: &mut egui::InputState| {
+            input.consume_key(egui::Modifiers::NONE, egui::Key::Enter)
+        };
+        if let Some(id) = tab.canvas_view.label_to_edit(&tab.editor)
+            && ctx.input_mut(enter)
+        {
+            tab.canvas_view.edit_label_text(&mut tab.editor, id);
+        }
     }
 
     /// The shortcuts for tabs, files and the panels. Returns whether the rest of the shortcuts

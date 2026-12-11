@@ -239,6 +239,26 @@ impl CanvasView {
         self.tools.editing.is_some()
     }
 
+    /// The one selected Label whose text Enter would open, with the Select tool: none with no
+    /// Label, or several Objects, selected, while nodes are edited, or while a text is open.
+    pub(crate) fn label_to_edit(&self, editor: &Editor) -> Option<starscript_core::Id> {
+        if editor.active_tool != tools::ToolId::Select
+            || editor.node_edit().is_some()
+            || self.tools.editing.is_some()
+        {
+            return None;
+        }
+        let &[id] = editor.selection() else {
+            return None;
+        };
+        editor.label(id).is_some().then_some(id)
+    }
+
+    /// Opens the Label `id`'s text for typing on the Canvas, as one "Edit Label" Undo step.
+    pub(crate) fn edit_label_text(&mut self, editor: &mut Editor, id: starscript_core::Id) {
+        self.tools.edit_text(editor, id);
+    }
+
     /// The screen position of a Canvas point, as last drawn.
     pub(crate) fn to_screen(&self, point: [f64; 2]) -> Option<egui::Pos2> {
         let (rect, ppp) = self.panel?;

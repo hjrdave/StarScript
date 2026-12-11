@@ -222,6 +222,15 @@ a dropdown or a text list.
   the tab's page). A full-width rule separates each from the next. There are no other borders in
   a tool's panel.
 - No rule between the tabs and their page (`segmented_tabs` with `rule_below` off) (issue 977).
+- **A selected Label** follows the Land Brush layout (issue 1006): the header, the Selected
+  Layer section (name row and Layer actions, so a Label's Opacity is its Object opacity), a rule,
+  then one Style section. Style is a plain heading with a ⋯ button at its right end (New style
+  from this Label, Update style, Manage Label styles), the Label styles as a preset row, then
+  the "Layout" group (Rotation and Arch, then Align) under the Customize row. No other headings
+  or rules.
+- **A Label's text is edited only on the Canvas**: placing one with the Label tool, double-
+  clicking one, or Enter with one selected opens it. The Properties panel has no text box for it
+  (issue 1006).
 
 #### Tabs
 
@@ -304,7 +313,7 @@ buttons (owner's reference):
   `icon_toggle` and `icon_tristate` (and their `_wide` forms for a row that shares its width).
   All of them, and `icon_action` beside them, paint with `prop_widgets::toggle_colors`; a new
   toggle uses it too (issue 997).
-- In an `icon_group` track (Label Align and Format) an off button is the track itself; the
+- In an `icon_group` track (a Label's Align, and its Italic and All caps) an off button is the track itself; the
   selected and hovered buttons have the on and hover looks above.
 - `chip_toggle` keeps its pill shape, because it carries a word rather than an icon, and uses
   the same colors.
@@ -312,6 +321,10 @@ buttons (owner's reference):
   (Right, Left, Up, Down), is `mode_buttons` beside the row's label, one on at a time
   (issue 1007).
 - Each reads as a radio button or a checkbox with its name and on state, for assistive tools.
+- **Switch** (`prop_widgets::switch_row`): a setting that shows more fields while on (a Label's
+  Halo). Its name at the left in `BODY`, `text_secondary`, and a 28 × 16 pt pill at the right end
+  painted with `toggle_colors`, its knob at the right while on. The whole row is the hit area,
+  and it reads as a switch (issue 1006).
 
 ### Search fields
 
@@ -396,6 +409,11 @@ uses.
 
 - Thumbnails (`shore_presets::thumbnail_button`, `thumbnail_grid`): the image with its name
   under it, ringed in `gold` when chosen.
+- **Label styles** are a preset row (issue 1006): every style in the Map as an "Aa" thumbnail on
+  map paper, drawn in that style. "Customize <style>" holds the style's settings in two groups
+  with their own resets, Type (Font, Weight and Size, Line and Spacing, Italic and All caps) and
+  Color (Fill, the Halo switch with its color and width). The settings that belong to the Label
+  (Rotation, Arch, Align) are in a "Layout" group under the Customize row, always shown.
 
 ![Preset row: chosen, and customized with the pencil](design-system/preset-row.png)
 

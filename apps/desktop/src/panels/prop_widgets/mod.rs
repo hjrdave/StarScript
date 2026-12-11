@@ -986,6 +986,49 @@ fn mode_button(
     response.on_hover_text(name).clicked()
 }
 
+/// A row that turns a setting on or off (a Label's Halo): its name at the left in `BODY`,
+/// `text_secondary`, and a 28 × 16 pt switch at the right end, its knob at the right while on.
+/// It paints with [`toggle_colors`], gold while on, and reads as a switch named `name`. A click
+/// anywhere on the row flips it. Returns whether it was clicked.
+pub fn switch_row(ui: &mut egui::Ui, name: &str, on: bool) -> bool {
+    const TRACK: Vec2 = Vec2::new(28.0, 16.0);
+    const KNOB: f32 = 10.0;
+    let palette = theme::palette(ui.ctx());
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), 24.0), Sense::click());
+    response
+        .widget_info(|| egui::WidgetInfo::selected(egui::Role::Switch, ui.is_enabled(), on, name));
+    ui.painter().text(
+        rect.left_center(),
+        egui::Align2::LEFT_CENTER,
+        name,
+        egui::FontId::proportional(theme::BODY),
+        palette.text_secondary,
+    );
+    let track = egui::Rect::from_min_size(
+        egui::pos2(rect.right() - TRACK.x, rect.center().y - TRACK.y / 2.0),
+        TRACK,
+    );
+    let (fill, ring, knob) = toggle_colors(palette, on, response.hovered(), palette.gold);
+    let radius = TRACK.y / 2.0;
+    ui.painter().rect(
+        track,
+        radius,
+        fill,
+        Stroke::new(1.0, ring),
+        StrokeKind::Inside,
+    );
+    let inset = (TRACK.y - KNOB) / 2.0;
+    let x = if on {
+        track.right() - inset - KNOB / 2.0
+    } else {
+        track.left() + inset + KNOB / 2.0
+    };
+    ui.painter()
+        .circle_filled(egui::pos2(x, track.center().y), KNOB / 2.0, knob);
+    response.clicked()
+}
+
 /// The chain between two linked fields: a broken chain when off and a gold linked chain when on.
 /// Flips `linked` and returns whether it was clicked.
 pub fn chain_button(ui: &mut egui::Ui, linked: &mut bool) -> bool {

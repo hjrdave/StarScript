@@ -225,12 +225,12 @@ impl PropertiesPanel {
                 } else if tool == crate::tools::ToolId::Select || editor.selection().is_empty() {
                     // Other tools hide a selection but keep it for the way back; with none,
                     // the hint or a selected board still shows.
-                    self.selection(ui, editor);
+                    self.selection(ui, editor, show_bounds);
                 }
             });
     }
 
-    fn selection(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
+    fn selection(&mut self, ui: &mut egui::Ui, editor: &mut Editor, show_bounds: &mut bool) {
         // Stamps name themselves in their header.
         if let Some(members) = stamp::stamps(editor.map(), editor.selection()) {
             self.stamp_properties(ui, editor, &members);
@@ -256,9 +256,7 @@ impl PropertiesPanel {
                         let ObjectKind::Label(label) = object.kind else {
                             unreachable!("matched above")
                         };
-                        let title = node_name(editor.map(), id);
-                        self.object_header(ui, editor, &[id], &title, "Label", |_| {});
-                        self.label_properties(ui, editor, id, &label);
+                        self.label_properties(ui, editor, id, &label, show_bounds);
                     }
                     Some(Node::Object(object)) => {
                         self.object_properties(ui, editor, id, &object);

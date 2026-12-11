@@ -115,6 +115,7 @@ fn harness(fixture: Fixture) -> Harness<'static, Fixture> {
         super::object_style::object_fill_customize(),
         super::shore::object_shore_customize(),
         super::object_style::object_roughness_customize(),
+        super::label::label_customize(),
     ] {
         harness.ctx.data_mut(|d| d.insert_temp(id, true));
     }
@@ -989,6 +990,14 @@ fn an_overridden_label_size_resets_to_the_styles_size() {
     assert!(harness.query_by_label("Reset Size").is_none());
 }
 
+/// Opens the Style heading's ⋯ menu and clicks its item `item`.
+fn style_menu(harness: &mut Harness<'static, Fixture>, item: &str) {
+    harness.get_by_label("Style actions").click();
+    harness.run();
+    harness.get_by_label(item).click();
+    harness.run();
+}
+
 #[test]
 fn manage_label_styles_asks_for_the_window() {
     let (mut fixture, group, _) = fixture();
@@ -1009,8 +1018,7 @@ fn manage_label_styles_asks_for_the_window() {
     );
     fixture.editor.select(vec![label]);
     let mut harness = harness(fixture);
-    harness.get_by_label("Manage Label styles…").click();
-    harness.run();
+    style_menu(&mut harness, "Manage Label styles…");
     assert!(harness.state_mut().panel.take_manage_label_styles());
 }
 
@@ -1091,11 +1099,19 @@ fn a_selected_label_is_titled_label_not_properties() {
     let (fixture, _) = fixture_with_overridden_label();
     let harness = harness(fixture);
     assert!(harness.query_by_label("Properties").is_none());
-    // The title, and the lock button's "Lock Label" are the only things named Label.
     assert!(harness.query_all_by_label("Label").next().is_some());
-    // The breadcrumb keeps the Group and the Pin and Lock buttons under the title.
-    harness.get_by_label("Pin to Canvas");
-    harness.get_by_label("Lock Label");
+    // The Selected Layer section under the title: the name row and the Layer actions.
+    harness.get_by_label("Group 001 › Hello");
+    for action in [
+        "Opacity",
+        "Hide",
+        "Lock",
+        "Pin to Canvas",
+        "Show bounds of the selected Layer",
+    ] {
+        harness.get_by_label(action);
+    }
+    assert!(harness.query_by_label("Lock Label").is_none());
 }
 
 #[test]
@@ -1121,6 +1137,9 @@ fn the_label_panel_fits_at_its_narrowest_width() {
             },
             fixture,
         );
+    harness
+        .ctx
+        .data_mut(|d| d.insert_temp(super::label::label_customize(), true));
     harness.run();
     // Every override shows its reset arrow here, the widest a row gets.
     harness.get_by_label("Reset Size");
@@ -2744,7 +2763,7 @@ fn a_selected_landmass_has_a_lock_in_its_header_and_no_locked_checkbox() {
 }
 
 #[test]
-fn a_labels_halo_is_off_without_a_width_and_overrides_can_be_reset_from_the_header() {
+fn a_labels_halo_is_off_without_a_width_and_overrides_reset_from_the_customize_row() {
     let (mut fixture, group, _) = fixture();
     let id = Id::new();
     fixture
@@ -2763,8 +2782,8 @@ fn a_labels_halo_is_off_without_a_width_and_overrides_can_be_reset_from_the_head
     fixture.editor.select(vec![id]);
     let mut harness = harness(fixture);
     for label in [
-        "Lock Label",
-        "Manage Label styles…",
+        "Lock",
+        "Style actions",
         "Italic",
         "All caps",
         "Align left",
@@ -2775,21 +2794,21 @@ fn a_labels_halo_is_off_without_a_width_and_overrides_can_be_reset_from_the_head
     }
     assert!(harness.query_by_label("Locked").is_none());
     // The halo has no width, so Halo is off and its size and color are hidden.
-    let halo = harness.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Halo");
+    let halo = harness.get_by_role_and_label(egui::accesskit::Role::Switch, "Halo");
     assert_eq!(
         halo.accesskit_node().toggled(),
         Some(egui::accesskit::Toggled::False)
     );
     assert!(harness.query_by_label("Halo color").is_none());
 
-    // One field is overridden, so the header offers the reset and says so.
-    harness.get_by_label("Reset overrides").click();
+    // One field is overridden, so the Customize row offers the reset.
+    harness.get_by_label("Reset Default").click();
     harness.run();
     assert_eq!(
         harness.state().editor.label(id).expect("a Label").size,
         None
     );
-    assert!(harness.query_by_label("Reset overrides").is_none());
+    assert!(harness.query_by_label("Reset Default").is_none());
 }
 
 /// A Map with a Label overriding its style's size and fill, and another Label following the
@@ -2835,8 +2854,7 @@ fn update_style_writes_a_labels_overrides_into_its_style_in_one_undo_step() {
     let styles = fixture.editor.map().label_styles().clone();
     let look = fixture.editor.map().resolved_label(id);
     let mut harness = harness(fixture);
-    harness.get_by_label("Update style").click();
-    harness.run();
+    style_menu(&mut harness, "Update style");
     let editor = &harness.state().editor;
     let style = editor.map().label_styles().default_style().clone();
     assert_eq!(style.size, 40.0);
@@ -2849,9 +2867,18 @@ fn update_style_writes_a_labels_overrides_into_its_style_in_one_undo_step() {
         Some(40.0)
     );
     assert_eq!(editor.undo_label(), Some("Update Label style"));
-    // With no overrides left, neither header action shows.
-    assert!(harness.query_by_label("Update style").is_none());
-    assert!(harness.query_by_label("Reset overrides").is_none());
+    // With no overrides left, there is nothing to reset or update.
+    assert!(harness.query_by_label("Reset Default").is_none());
+    harness.get_by_label("Style actions").click();
+    harness.run();
+    assert!(
+        harness
+            .get_by_label("Update style")
+            .accesskit_node()
+            .is_disabled()
+    );
+    harness.key_press(egui::Key::Escape);
+    harness.run();
 
     harness.state_mut().editor.undo();
     harness.run();
@@ -2869,6 +2896,8 @@ fn update_style_is_disabled_on_a_locked_label() {
         .expect("the Label locks");
     let styles = fixture.editor.map().label_styles().clone();
     let mut harness = harness(fixture);
+    harness.get_by_label("Style actions").click();
+    harness.run();
     let button = harness.get_by_label("Update style");
     assert!(button.accesskit_node().is_disabled());
     button.click();
@@ -3341,8 +3370,8 @@ fn every_object_breadcrumb_has_a_group_icon_while_the_selection_shares_a_group()
     assert!(harness.query_by_label("Group").is_none());
 }
 
-#[test]
-fn the_label_panel_groups_its_fields_into_divider_sections() {
+/// A Label following the default style, selected.
+fn plain_label() -> (Fixture, Id) {
     let (mut fixture, group, _) = fixture();
     let id = Id::new();
     fixture
@@ -3358,26 +3387,51 @@ fn the_label_panel_groups_its_fields_into_divider_sections() {
         })
         .expect("a Label is made");
     fixture.editor.select(vec![id]);
-    let mut harness = harness(fixture);
-    // Fill and Halo share the Color section.
-    for section in ["Text", "Typography", "Color", "Appearance"] {
-        assert!(
-            harness.query_all_by_label(section).next().is_some(),
-            "{section}"
-        );
+    (fixture, id)
+}
+
+#[test]
+fn the_label_panel_is_the_layer_row_then_style_with_no_text_box() {
+    let (fixture, id) = plain_label();
+    let mut harness = closed_harness(fixture);
+    // No ruled headings, no "Font" caption and no text box: the text is edited on the Canvas.
+    for gone in [
+        "Text",
+        "Typography",
+        "Appearance",
+        "Change style",
+        "Reset overrides",
+    ] {
+        assert!(harness.query_by_label(gone).is_none(), "{gone}");
     }
-    // The sections are always open: no chevrons to collapse them.
+    assert!(
+        harness
+            .query_by(|node| node.role() == egui::accesskit::Role::MultilineTextInput)
+            .is_none()
+    );
+    // The layer row, then Style: the thumbnails and the closed Customize row, then Layout.
+    harness.get_by_label("Group 001 › Hello");
+    harness.get_by_label("Style");
+    harness.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Default");
+    assert!(!customize_open(&harness, "Customize Default"));
+    for hidden in ["Font", "Weight", "Size", "Fill", "Halo"] {
+        assert!(harness.query_by_label(hidden).is_none(), "{hidden}");
+    }
+    harness.get_by_label("Layout");
     for field in [
-        "Weight",
-        "Size",
-        "Line height",
-        "Letter spacing",
-        "Arch",
-        "Opacity",
         "Rotation",
+        "Arch",
+        "Align left",
+        "Align center",
+        "Align right",
     ] {
         harness.get_by_label(field);
     }
+    // The layer row's Opacity is the Label's Object opacity.
+    assert!(
+        harness.get_by_label("Opacity").rect().top() < harness.get_by_label("Style").rect().top()
+    );
+
     // Alignment is three icon buttons, and choosing one is one Undo step.
     harness.get_by_label("Align right").click();
     harness.run();
@@ -3386,6 +3440,96 @@ fn the_label_panel_groups_its_fields_into_divider_sections() {
         starscript_core::Align::Right
     );
     assert_eq!(harness.state().editor.undo_label(), Some("Edit Label"));
+
+    // Customize holds Type and Color.
+    harness.get_by_label("Customize Default").click();
+    harness.run();
+    for field in [
+        "Font",
+        "Weight",
+        "Size",
+        "Line height",
+        "Letter spacing",
+        "Italic",
+        "All caps",
+        "Fill",
+        "Halo",
+    ] {
+        harness.get_by_label(field);
+    }
+    // Layout stays under Customize.
+    assert!(
+        harness.get_by_label("Layout").rect().top() > harness.get_by_label("Halo").rect().top()
+    );
+}
+
+#[test]
+fn the_type_and_color_resets_each_drop_only_their_group() {
+    let (fixture, id) = fixture_with_overridden_label();
+    let mut harness = harness(fixture);
+    harness.get_by_label("Reset Type").click();
+    harness.run();
+    let label = harness.state().editor.label(id).expect("a Label").clone();
+    assert_eq!(
+        (label.size, label.line_height, label.letter_spacing),
+        (None, None, None)
+    );
+    assert!(label.fill.is_some() && label.halo.is_some() && label.arch.is_some());
+    assert!(harness.query_by_label("Reset Type").is_none());
+
+    harness.get_by_label("Reset Color").click();
+    harness.run();
+    let label = harness.state().editor.label(id).expect("a Label").clone();
+    assert!(label.fill.is_none() && label.halo.is_none());
+    // Arch is a Layout field: the groups leave it, the whole reset takes it.
+    assert_eq!(label.arch, Some(0.25));
+    harness.get_by_label("Reset Default").click();
+    harness.run();
+    assert!(
+        !harness
+            .state()
+            .editor
+            .label(id)
+            .expect("a Label")
+            .has_overrides()
+    );
+}
+
+#[test]
+fn new_style_from_this_label_makes_a_style_that_looks_like_it_in_one_undo_step() {
+    let (fixture, id, _) = label_overriding_its_style();
+    let look = fixture.editor.map().resolved_label(id);
+    let before = fixture.editor.map().label_styles().clone();
+    let mut harness = harness(fixture);
+    style_menu(&mut harness, "New style from this Label");
+    let editor = &harness.state().editor;
+    let label = editor.label(id).expect("a Label").clone();
+    let style = editor
+        .map()
+        .label_styles()
+        .get(label.style)
+        .expect("its style")
+        .clone();
+    assert_eq!(style.name, "Default copy");
+    assert_eq!(
+        (style.size, style.fill),
+        (40.0, starscript_core::Color::rgb(200, 0, 0))
+    );
+    assert!(!label.has_overrides());
+    assert_eq!(editor.map().resolved_label(id), look);
+    // The default style is untouched, and the new one is ringed.
+    assert_eq!(
+        editor.map().label_styles().default_style(),
+        before.default_style()
+    );
+    assert_eq!(editor.undo_label(), Some("New Label Style"));
+    harness.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Default copy");
+
+    harness.state_mut().editor.undo();
+    harness.run();
+    let editor = &harness.state().editor;
+    assert_eq!(editor.map().label_styles(), &before);
+    assert_eq!(editor.label(id).expect("a Label").size, Some(40.0));
 }
 
 #[test]
@@ -4331,36 +4475,40 @@ fn label_with_two_styles() -> (Fixture, Id, Id) {
 }
 
 #[test]
-fn the_style_card_opens_the_style_picker_and_picking_restyles_the_label() {
+fn the_style_thumbnails_restyle_the_label_and_the_ringed_one_opens_customize() {
     let (fixture, id, town) = label_with_two_styles();
-    let mut harness = harness(fixture);
-    let card = harness.get_by_role_and_label(egui::accesskit::Role::Button, "Style");
-    assert_eq!(card.accesskit_node().value().as_deref(), Some("Default"));
-    assert!(harness.query_by_label("Town").is_none());
-    card.click();
-    harness.run();
-    // The current style is ticked.
-    let current = harness.get_by_role_and_label(egui::accesskit::Role::Button, "Default");
-    assert_eq!(
-        current.accesskit_node().toggled(),
-        Some(egui::accesskit::Toggled::True)
-    );
+    let mut harness = closed_harness(fixture);
+    let selected = |harness: &Harness<'static, Fixture>, name: &str| {
+        harness
+            .get_by_role_and_label(egui::accesskit::Role::RadioButton, name)
+            .accesskit_node()
+            .toggled()
+            == Some(egui::accesskit::Toggled::True)
+    };
+    // Every style is a thumbnail; the Label's own is ringed.
+    assert!(selected(&harness, "Default") && !selected(&harness, "Town"));
     harness.get_by_label("Town").click();
-    harness.run();
     harness.run();
     assert_eq!(
         harness.state().editor.label(id).expect("a Label").style,
         town
     );
-    // Picking closed the list.
-    assert!(harness.query_by_label("Town").is_none());
-    let card = harness.get_by_role_and_label(egui::accesskit::Role::Button, "Style");
-    assert_eq!(card.accesskit_node().value().as_deref(), Some("Town"));
+    assert_eq!(harness.state().editor.undo_label(), Some("Edit Label"));
+    assert!(selected(&harness, "Town") && !selected(&harness, "Default"));
+    assert!(!customize_open(&harness, "Customize Town"));
 
-    // The ⇄ button opens it too.
-    harness.get_by_label("Change style").click();
+    // Clicking the ringed one opens and closes Customize, and changes nothing.
+    harness.get_by_label("Town").click();
     harness.run();
-    harness.get_by_label("Default");
+    assert!(customize_open(&harness, "Customize Town"));
+    harness.get_by_label("Weight");
+    harness.get_by_label("Town").click();
+    harness.run();
+    assert!(!customize_open(&harness, "Customize Town"));
+    assert_eq!(
+        harness.state().editor.label(id).expect("a Label").style,
+        town
+    );
 }
 
 #[test]
@@ -4395,7 +4543,7 @@ fn the_font_card_opens_the_font_picker_and_picking_sets_the_font() {
 }
 
 #[test]
-fn the_style_card_shows_the_pencil_once_a_field_is_overridden() {
+fn the_style_thumbnail_shows_the_pencil_once_a_field_is_overridden() {
     let (fixture, id, _) = label_with_two_styles();
     let mut harness = harness(fixture);
     assert!(harness.query_by_label("Customized").is_none());
@@ -4414,17 +4562,13 @@ fn the_style_card_shows_the_pencil_once_a_field_is_overridden() {
         .expect("the Label is edited");
     harness.run();
     harness.get_by_label("Customized");
-    assert_eq!(
-        super::label::override_count(harness.state().editor.label(id).expect("a Label")),
-        2
-    );
-    harness.get_by_label("Reset overrides").click();
+    harness.get_by_label("Reset Default").click();
     harness.run();
     assert!(harness.query_by_label("Customized").is_none());
 }
 
 #[test]
-fn the_halo_checkbox_turns_the_halo_on_and_off_as_one_undo_step_each() {
+fn the_halo_switch_turns_the_halo_on_and_off_as_one_undo_step_each() {
     let (fixture, id, _) = label_with_two_styles();
     let mut harness = harness(fixture);
     let width = |harness: &Harness<'_, Fixture>| {
@@ -4440,7 +4584,7 @@ fn the_halo_checkbox_turns_the_halo_on_and_off_as_one_undo_step_each() {
     assert_eq!(width(&harness), 0.0);
     let checkbox = |harness: &Harness<'static, Fixture>| {
         harness
-            .get_by_role_and_label(egui::accesskit::Role::CheckBox, "Halo")
+            .get_by_role_and_label(egui::accesskit::Role::Switch, "Halo")
             .click();
     };
     checkbox(&harness);

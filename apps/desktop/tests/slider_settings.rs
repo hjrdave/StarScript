@@ -125,7 +125,7 @@ fn a_typed_spacing_stops_at_the_hard_maximum() {
     assert_eq!(harness.state().editor().scatter.spacing, 2000.0);
 }
 
-/// Places a Label with the Label tool and leaves it selected.
+/// Places a Label with the Label tool and leaves it selected, with "Customize Default" open.
 fn label_app() -> (Harness<'static, DesktopApp>, Id) {
     let mut harness = app();
     harness.key_press(egui::Key::T);
@@ -151,6 +151,8 @@ fn label_app() -> (Harness<'static, DesktopApp>, Id) {
         panic!("the new Label is selected")
     };
     let id = *id;
+    harness.get_by_label("Customize Default").click();
+    harness.run();
     (harness, id)
 }
 
@@ -160,8 +162,6 @@ fn each_label_field_is_one_named_undo_step_per_scrub() {
         ("Size", "Change Label Size", 40.0),
         ("Letter spacing", "Change Label Letter Spacing", 40.0),
         ("Line height", "Change Label Line Height", 40.0),
-        // Opacity starts at 100%, so it can only be dragged down.
-        ("Opacity", "Change Label Opacity", -40.0),
         ("Arch", "Change Label Arch", 40.0),
     ] {
         let (mut harness, id) = label_app();
@@ -190,9 +190,7 @@ fn each_label_field_is_one_named_undo_step_per_scrub() {
 #[test]
 fn the_halo_size_is_one_named_undo_step_per_scrub_once_halo_is_on() {
     let (mut harness, id) = label_app();
-    harness
-        .get_by_role_and_label(Role::CheckBox, "Halo")
-        .click();
+    harness.get_by_role_and_label(Role::Switch, "Halo").click();
     harness.run();
     assert_eq!(undo_label(&harness).as_deref(), Some("Change Label Halo"));
     let before = harness.state().editor().label(id).cloned().unwrap();
