@@ -115,8 +115,8 @@ pub(super) fn write_meta(
 mod tests {
     #![allow(clippy::unwrap_used, reason = "tests may panic on failure")]
 
-    use super::super::SCHEMA;
     use super::*;
+    use crate::file::SCHEMA;
 
     #[test]
     fn every_connection_is_hardened() {

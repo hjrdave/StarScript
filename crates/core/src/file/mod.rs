@@ -122,6 +122,7 @@ use crate::brush_settings::BrushSettings;
 use crate::export::ExportSettings;
 use crate::id::Id;
 use crate::map::{Board, Canvas, Map, MapDefaults, MapView};
+
 use nodes::{SavedRow, read_nodes, write_nodes};
 use sqlite::{configure, connect, read_meta, read_version, write_meta};
 
