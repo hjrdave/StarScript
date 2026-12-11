@@ -40,8 +40,8 @@ use crate::tab::MapTab;
 use crate::tools::ToolId;
 use crate::update::UpdateCheck;
 use crate::{
-    canvas_view, clipboard, file_actions, home, menu, native_dialog, native_menu, overlay,
-    pack_install, shell, tab_strip, theme,
+    canvas_view, file_actions, home, menu, native_dialog, native_menu, overlay, pack_install,
+    shell, tab_strip, theme,
 };
 
 pub(crate) use self::close_flow::Pending;
@@ -87,7 +87,7 @@ struct AppState {
     /// menu on macOS) owns it. Each key is then handled once.
     shortcuts_off: HashSet<menu::Command>,
     /// What Copy or Cut last took in any tab, so Paste works in another tab or Map.
-    clipboard: Option<clipboard::Clipboard>,
+    clipboard: Option<starscript_session::Clipboard>,
     /// The native menu bar, on macOS; `None` elsewhere and in UI tests, which use the egui bar.
     #[cfg(target_os = "macos")]
     native_menu: Option<native_menu::mac::MacMenu>,

@@ -6,6 +6,10 @@
 //! Every edit is a Command run through History (ADR 0004).
 #![warn(missing_docs)]
 
+mod clipboard;
+mod paste;
 mod session;
 
+pub use clipboard::Clipboard;
+pub use paste::{Cut, PasteError};
 pub use session::Session;

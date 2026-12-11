@@ -31,7 +31,7 @@ use starscript_core::scatter::{self, ScatterBrush, ScatterStroke, Terrain, Varia
 use starscript_core::{
     Align, Blob, BrushSettings, Command, CommandError, DefaultGroups, EmbedAsset, EmbedFont,
     ExecuteError, ExportSettings, Id, Label, Map, MultiPolygon, Node, NodeRef, ObjectKind, Op,
-    OpError, PasteGaps, Point, Rect, ResolvedLabel, Selection, Stamp, Subtree,
+    OpError, PasteGaps, Point, Rect, ResolvedLabel, Selection, Stamp,
 };
 use starscript_fonts::FALLBACK_FAMILY;
 use starscript_render::wgpu;
@@ -39,9 +39,8 @@ use starscript_render::{
     CanvasRenderer, Content, ExportContext, ExportError, ExportJob, ExportStep, Fonts, LabelLayout,
     MapScene, SpriteState, SpriteStore,
 };
-use starscript_session::Session;
+use starscript_session::{Clipboard, PasteError, Session};
 
-use crate::clipboard::Clipboard;
 use crate::handles::Bounds;
 use crate::layer_tree::node_name;
 use crate::toast::Toasts;
