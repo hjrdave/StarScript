@@ -35,6 +35,7 @@ mod nesting;
 mod numbered_names;
 mod object_settings;
 mod op_inverses;
+mod pack_add;
 mod pack_details;
 mod pack_management;
 mod pack_zip;
