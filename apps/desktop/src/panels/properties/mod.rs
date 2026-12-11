@@ -698,7 +698,7 @@ fn group_caption_with_reset(ui: &mut egui::Ui, text: &str, preset: &str, differs
 /// The align and distribute buttons for a selection of several Objects (issue 772): one row,
 /// or in a narrow panel the distribute buttons on a row of their own.
 fn align_row(ui: &mut egui::Ui, editor: &mut Editor) {
-    use crate::editor::{Alignment, Distribute};
+    use crate::editor::{Alignment, ButtonIcon, Distribute};
     let can_align = editor.can_align();
     let can_distribute = editor.can_distribute();
     let gap = theme::SPACING[0];

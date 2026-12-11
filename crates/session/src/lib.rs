@@ -6,10 +6,26 @@
 //! Every edit is a Command run through History (ADR 0004).
 #![warn(missing_docs)]
 
+mod align;
+mod arrange;
+mod boards;
+mod error;
 pub mod export;
 pub mod handle;
+mod nudge;
+mod placement;
+mod rivers;
 mod session;
+mod shapes;
+mod step;
+mod structure;
 
+pub use align::{Aligned, Alignment, Distribute, Measure};
+pub use arrange::Arrange;
+pub use boards::BOARD_GAP;
+pub use error::EditError;
 pub use export::export_path;
 pub use handle::Handle;
+pub use nudge::NUDGE;
+pub use placement::Placing;
 pub use session::Session;
