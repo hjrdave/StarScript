@@ -1,7 +1,9 @@
 //! The dialogs a window shows over its content, and the PNG export they start.
 
 use super::*;
-use crate::export_run::{CreditsFile, Ended};
+use starscript_render::{CreditsFile, ExportOutcome, ExportRun};
+
+use crate::export_run::Ended;
 use crate::{dialog, export_run, paste_dialog, tools};
 
 impl DesktopApp {
@@ -325,7 +327,7 @@ impl DesktopApp {
             .export_directory
             .clone()
             .or_else(|| self.document_directory())?;
-        export_run::export_path(&tab.editor.map().export_settings, &directory)
+        starscript_session::export_path(&tab.editor.map().export_settings, &directory)
     }
 
     /// Runs an export of the active tab from the stored settings without opening the dialog.
@@ -403,7 +405,7 @@ impl DesktopApp {
         let editor = &mut tab.editor;
         let cache = tab.canvas_view.cache();
         let outcome =
-            run.frame(
+            run.step_with(
                 |job| match canvas_view::step_export(render_state, editor, cache, job) {
                     Some(step) => step.map_err(|err| err.to_string()),
                     None => Err("no graphics adapter".to_owned()),
@@ -411,8 +413,8 @@ impl DesktopApp {
             );
         let dest = run.dest().to_path_buf();
         match outcome {
-            Outcome::Running(progress) => {
-                if export_run::show_progress(ctx, &dest, progress, run.time_left()) {
+            ExportOutcome::Running(status) => {
+                if export_run::show_progress(ctx, &dest, status, run.time_left()) {
                     run.cancel();
                     self.win.export.end();
                     export_run::report(&mut tab.editor, Ended::Canceled, &dest);
@@ -421,11 +423,11 @@ impl DesktopApp {
                     ctx.request_repaint();
                 }
             }
-            Outcome::Finished(size, credited) => {
+            ExportOutcome::Finished(size, credited) => {
                 self.win.export.end();
                 export_run::report(&mut tab.editor, Ended::Finished(size, credited), &dest);
             }
-            Outcome::Failed(message) => {
+            ExportOutcome::Failed(message) => {
                 self.win.export.end();
                 export_run::report(&mut tab.editor, Ended::Failed(message), &dest);
             }
