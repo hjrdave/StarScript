@@ -11,6 +11,10 @@ the SessionStart hook releases the claims of sessions that crashed or were kille
 with `agent:in-progress` means a session is still on the issue. Run `scripts/claim-issue.sh done`
 once your PR is open, so quitting the session doesn't release an issue whose PR is waiting.
 
+The SessionStart hook also lists worktrees in `.claude/worktrees/` whose PR has merged or closed,
+with their size. It never removes them: remove one with the worktree-cleanup skill only if your
+session made it.
+
 ## In a cloud session
 
 `.claude/hooks/session-start.sh` installs the pinned toolchain and fetches crates. All five
