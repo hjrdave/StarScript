@@ -23,9 +23,7 @@ use starscript_render::{
     SpriteStore, TiledExport, View, render_to_image,
 };
 
-fn gpu() -> Option<Headless> {
-    Headless::new(true).or_else(|_| Headless::new(false)).ok()
-}
+use crate::common::{gpu, pixel};
 
 /// The packs that ship with the app, which include the `textures` pack.
 fn sprites() -> SpriteStore {
@@ -147,11 +145,6 @@ fn render(headless: &Headless, map: &Map, origin: [f64; 2], size: [u32; 2]) -> R
         &view,
     )
     .expect("the readback succeeds")
-}
-
-fn pixel(image: &RgbaImage, x: u32, y: u32) -> [u8; 4] {
-    let i = ((y * image.width + x) * 4) as usize;
-    image.pixels[i..i + 4].try_into().unwrap()
 }
 
 /// How many pixels of `a` and `b` differ by more than `tolerance` in a channel, among those

@@ -1,7 +1,7 @@
 //! The floating tool dock: clicking selects a tool, S is Stamp (C selects nothing), and
 //! the dock stays inside the Canvas when Layers collapses.
 
-mod common;
+use crate::common;
 
 use eframe::egui;
 use egui_kittest::Harness;

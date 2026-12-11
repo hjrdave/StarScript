@@ -13,13 +13,11 @@ use std::sync::Arc;
 use starscript_core::asset::{PackLibrary, PackRoots};
 use starscript_core::{Background, Color, FillStyle, MapTemplate};
 use starscript_render::{
-    BACKGROUND_THUMBNAIL_PIXELS, BackgroundThumbnailer, FillThumbnailer, GpuCapabilities, Headless,
+    BACKGROUND_THUMBNAIL_PIXELS, BackgroundThumbnailer, FillThumbnailer, GpuCapabilities,
     RgbaImage, SpriteStore, background_sample_map, background_sample_size,
 };
 
-fn gpu() -> Option<Headless> {
-    Headless::new(true).or_else(|_| Headless::new(false)).ok()
-}
+use crate::common::gpu;
 
 fn sprites() -> SpriteStore {
     let roots = PackRoots {

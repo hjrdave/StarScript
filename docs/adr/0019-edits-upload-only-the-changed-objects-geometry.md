@@ -81,7 +81,7 @@ D also stops one buffer from growing with the whole Map, so that the 256 MiB `ma
 
 ## Measuring success
 
-The editing scripts of `--frame-time` on the full-scale Map (#245) on the M1 Pro: the upload stage below 2 ms and draw back near pan-zoom's 1.4 ms. Tessellation (#662 (c) and (e)) is separate and is the next limit. The tiled-export tests (`crates/render/tests/tiled_export.rs`) and the golden images must not change.
+The editing scripts of `--frame-time` on the full-scale Map (#245) on the M1 Pro: the upload stage below 2 ms and draw back near pan-zoom's 1.4 ms. Tessellation (#662 (c) and (e)) is separate and is the next limit. The tiled-export tests (`crates/render/tests/it/tiled_export.rs`) and the golden images must not change.
 
 ## Consequences
 

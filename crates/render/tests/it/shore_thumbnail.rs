@@ -11,6 +11,8 @@ use starscript_render::{
     ShoreThumbnailer, shore_sample_map,
 };
 
+use crate::common::gpu;
+
 const LAND: Color = Color::rgb(0xc8, 0xb4, 0x7c);
 const WATER: Color = Color::rgb(0x20, 0x60, 0xa0);
 
@@ -24,10 +26,6 @@ fn sample() -> ShoreSample {
         land: LAND,
         background,
     }
-}
-
-fn gpu() -> Option<Headless> {
-    Headless::new(true).or_else(|_| Headless::new(false)).ok()
 }
 
 /// The Objects of `map` with their own Shore style.
