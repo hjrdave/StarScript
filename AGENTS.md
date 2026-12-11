@@ -187,7 +187,7 @@ few GB of memory and about 15 to 60 seconds to index this workspace.
 - Use the terms in `CONTEXT.md` (Map, Object, Layer, Landmass, Stamp...) in code, docs, UI text and commit messages. Do not use the `_Avoid_` alternatives listed there.
 - Read the relevant entry in `docs/adr/` before changing architecture. Find it in the index, `docs/adr/README.md`. Record a new architectural decision as a new ADR instead of quietly departing from an old one.
 - A new preset row follows `docs/design/presets.md` and uses its shared widgets in `prop_widgets` (`preset_pencil`, `customize_row`, `section_heading`).
-- UI work follows the design standard, `docs/design/design-system.md`: build with the tokens and shared widgets it names. When an issue settles a new UI rule, add it there with the issue number.
+- UI work follows the design standard, `docs/design/design-system.md`: an index of topic files in `docs/design/system/`. Read the index, then the topic files your change touches, and build with the tokens and shared widgets they name. When an issue settles a new UI rule, add it, with the issue number, to the topic file that covers it (a color or spacing token in `foundations.md`, the Panel spec in `layout.md`, a widget in `components.md`, UI text in `copy.md`...).
 
 ## Rules
 
