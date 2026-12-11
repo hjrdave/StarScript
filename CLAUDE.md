@@ -31,7 +31,7 @@ to install lavapipe (`mesa-vulkan-drivers`) and prints `lavapipe not installed (
 Check with `dpkg -s mesa-vulkan-drivers`.
 
 - If lavapipe is installed, the render tests run on it and `golden.rs` compares golden images.
-- If it is not, see "Without a GPU" in `AGENTS.md`.
+- If it is not, see "Without a GPU" in `crates/render/AGENTS.md`.
 
 ## Code navigation
 

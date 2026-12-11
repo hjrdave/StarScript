@@ -90,3 +90,9 @@ own session created, and ask before deleting one that has uncommitted changes.
 
 Never work in the main checkout: another session may be using it. The cloud bot always works on
 its own `claude/issue-<n>` branch.
+
+## Merging
+
+`master` is protected by the "Require CI on master" ruleset. With several agent PRs open at
+once, each merge can leave the others stale; a merge queue on `master` (Settings → Rules) would
+rebase and re-test them in order instead of making each agent catch up by hand.
