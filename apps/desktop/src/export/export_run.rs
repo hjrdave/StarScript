@@ -1,36 +1,16 @@
-//! A PNG export running behind a modal progress dialog. The app steps it once per egui frame;
-//! this module holds the stepping logic, which needs neither a window nor a GPU, and the
-//! dialog that shows it.
+//! The modal progress dialog of a PNG export, and the toast that says how it ended. The
+//! export itself, an `ExportRun` from `starscript-render`, needs no window; the app steps it
+//! once per egui frame and shows its status here.
 
-use std::fmt::Display;
-use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::path::Path;
+use std::time::Duration;
 
 use eframe::egui;
-use starscript_core::{ExportSettings, ExportSize, credits_file_path, is_plain_file_name};
-use starscript_render::{ExportJob, ExportStatus, ExportStep};
+use starscript_core::{ExportSize, credits_file_path};
+use starscript_render::ExportStatus;
 
 use crate::editor::Editor;
 use crate::{dialog, theme};
-
-/// What the app shows for an export that is still going.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Progress {
-    /// Derived data is rebuilding; tiles render once it has.
-    Waiting,
-    /// `done` of `total` tiles are rendered.
-    Rendering { done: u32, total: u32 },
-}
-
-/// What one frame of an export came to.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub enum Outcome {
-    Running(Progress),
-    /// The PNG is in place at the run's destination. The number is how many Assets the
-    /// credits file written beside it credits; `None` when no credits file was written.
-    Finished(ExportSize, Option<usize>),
-    Failed(String),
-}
 
 /// How an export ended, for the toast that says so.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -67,154 +47,6 @@ pub(crate) fn report(editor: &mut Editor, ended: Ended, dest: &Path) {
     }
 }
 
-/// A job that can be stopped. [`ExportJob`] in the app; a stand-in in tests.
-pub trait Stoppable {
-    /// Stops the job, leaving no partial file.
-    fn cancel(self);
-}
-
-impl Stoppable for ExportJob {
-    fn cancel(self) {
-        ExportJob::cancel(self);
-    }
-}
-
-/// The credits file an export writes beside its PNG, `<name>.credits.txt`.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct CreditsFile {
-    /// The file's text.
-    pub text: String,
-    /// How many credit-required Assets the text credits.
-    pub assets: usize,
-}
-
-/// One export in progress.
-pub struct ExportRun<J = ExportJob> {
-    job: Option<J>,
-    dest: PathBuf,
-    progress: Progress,
-    /// `<name>.credits.txt`, written once the PNG is in place.
-    credits_file: Option<CreditsFile>,
-    /// When the first tile began rendering, for the time left.
-    rendering_since: Option<Instant>,
-}
-
-impl<J: Stoppable> ExportRun<J> {
-    pub fn new(job: J, dest: PathBuf, credits_file: Option<CreditsFile>) -> Self {
-        Self {
-            job: Some(job),
-            dest,
-            progress: Progress::Waiting,
-            credits_file,
-            rendering_since: None,
-        }
-    }
-
-    /// The time the rest of the tiles should take, once enough have rendered to tell.
-    pub fn time_left(&self) -> Option<Duration> {
-        match (self.progress, self.rendering_since) {
-            (Progress::Rendering { done, total }, Some(since)) => {
-                estimate_time_left(since.elapsed(), done, total)
-            }
-            _ => None,
-        }
-    }
-
-    pub fn dest(&self) -> &Path {
-        &self.dest
-    }
-
-    pub fn progress(&self) -> Progress {
-        self.progress
-    }
-
-    /// Whether the run has ended, by finishing, failing or being canceled.
-    pub fn is_over(&self) -> bool {
-        self.job.is_none()
-    }
-
-    /// Advances the export by one `step` of its job. Call once per frame while the run is
-    /// not over. Once it finishes, the credits file is written beside the PNG.
-    pub fn frame<E: Display>(
-        &mut self,
-        step: impl FnOnce(&mut J) -> Result<ExportStep, E>,
-    ) -> Outcome {
-        let Some(job) = self.job.as_mut() else {
-            return Outcome::Failed("the export is not running".into());
-        };
-        match step(job) {
-            Ok(ExportStep::Working(status)) => {
-                self.progress = match status {
-                    ExportStatus::WaitingForDerivedData => Progress::Waiting,
-                    ExportStatus::Rendering { done, total } => Progress::Rendering { done, total },
-                };
-                if matches!(self.progress, Progress::Rendering { .. })
-                    && self.rendering_since.is_none()
-                {
-                    self.rendering_since = Some(Instant::now());
-                }
-                Outcome::Running(self.progress)
-            }
-            Ok(ExportStep::Finished(size)) => {
-                self.job = None;
-                match self.write_credits_file() {
-                    Ok(credited) => Outcome::Finished(size, credited),
-                    Err(err) => Outcome::Failed(format!(
-                        "the PNG was saved, but the credits file was not: {err}"
-                    )),
-                }
-            }
-            Err(err) => {
-                self.job = None;
-                Outcome::Failed(err.to_string())
-            }
-        }
-    }
-
-    /// Stops the export. No PNG, and no credits file, is written.
-    pub fn cancel(&mut self) {
-        if let Some(job) = self.job.take() {
-            job.cancel();
-        }
-    }
-
-    /// Writes the credits file, if the run has one. Returns how many Assets it credits, or
-    /// `None` when there was no file to write.
-    fn write_credits_file(&self) -> std::io::Result<Option<usize>> {
-        match &self.credits_file {
-            Some(file) => {
-                std::fs::write(credits_file_path(&self.dest), &file.text)?;
-                Ok(Some(file.assets))
-            }
-            None => Ok(None),
-        }
-    }
-}
-
-/// The PNG to write for `settings` in `directory`. `None` before the settings have a file
-/// name, when there is nothing to re-export to, and when the name is not a bare file name,
-/// which would write outside `directory`.
-pub fn export_path(settings: &ExportSettings, directory: &Path) -> Option<PathBuf> {
-    let name = settings
-        .file_name
-        .as_deref()
-        .filter(|name| is_plain_file_name(name))?;
-    let mut name = name.to_owned();
-    if !name.to_ascii_lowercase().ends_with(".png") {
-        name.push_str(".png");
-    }
-    Some(directory.join(name))
-}
-
-/// How long the rest of the tiles will take, going by the `elapsed` time the first `done`
-/// took. `None` before a tile is done.
-pub fn estimate_time_left(elapsed: Duration, done: u32, total: u32) -> Option<Duration> {
-    if done == 0 || done > total {
-        return None;
-    }
-    Some(elapsed.mul_f64(f64::from(total - done) / f64::from(done)))
-}
-
 /// "12 s left", "2 min 5 s left".
 pub fn time_left_text(left: Duration) -> String {
     let seconds = left.as_secs_f64().ceil() as u64;
@@ -229,7 +61,7 @@ pub fn time_left_text(left: Duration) -> String {
 pub fn show_progress(
     ctx: &egui::Context,
     dest: &Path,
-    progress: Progress,
+    status: ExportStatus,
     time_left: Option<Duration>,
 ) -> bool {
     let mut cancel = false;
@@ -237,14 +69,14 @@ pub fn show_progress(
         let p = theme::palette(ui.ctx());
         ui.label(egui::RichText::new(dest.display().to_string()).color(p.text_secondary));
         ui.add_space(8.0);
-        match progress {
-            Progress::Waiting => {
+        match status {
+            ExportStatus::WaitingForDerivedData => {
                 ui.horizontal(|ui| {
                     ui.spinner();
                     ui.label("Waiting for rebuild");
                 });
             }
-            Progress::Rendering { done, total } => {
+            ExportStatus::Rendering { done, total } => {
                 let fraction = if total == 0 {
                     0.0
                 } else {
@@ -273,36 +105,6 @@ pub fn show_progress(
 mod tests {
     use super::*;
     use crate::toast::ToastAction;
-    use std::cell::Cell;
-    use std::rc::Rc;
-
-    struct Fake {
-        canceled: Rc<Cell<bool>>,
-    }
-
-    impl Stoppable for Fake {
-        fn cancel(self) {
-            self.canceled.set(true);
-        }
-    }
-
-    fn run(credits: Option<&str>, dest: &Path) -> (ExportRun<Fake>, Rc<Cell<bool>>) {
-        let canceled = Rc::new(Cell::new(false));
-        let fake = Fake {
-            canceled: canceled.clone(),
-        };
-        (
-            ExportRun::new(
-                fake,
-                dest.to_owned(),
-                credits.map(|text| CreditsFile {
-                    text: text.to_owned(),
-                    assets: text.lines().count(),
-                }),
-            ),
-            canceled,
-        )
-    }
 
     fn size() -> ExportSize {
         ExportSize {
@@ -380,137 +182,6 @@ mod tests {
             let mut editor = editor();
             report(&mut editor, ended, Path::new("/maps/Isle.png"));
             assert_eq!(editor.notice().expect("a toast").action, None);
-        }
-    }
-
-    fn work(status: ExportStatus) -> Result<ExportStep, String> {
-        Ok(ExportStep::Working(status))
-    }
-
-    #[test]
-    fn a_rebuild_shows_waiting_then_tiles_then_finishes() {
-        let (mut run, _) = run(None, Path::new("/x/a.png"));
-        assert_eq!(run.progress(), Progress::Waiting);
-        let waiting = run.frame(|_| work(ExportStatus::WaitingForDerivedData));
-        assert_eq!(waiting, Outcome::Running(Progress::Waiting));
-        let first = run.frame(|_| work(ExportStatus::Rendering { done: 0, total: 2 }));
-        assert_eq!(
-            first,
-            Outcome::Running(Progress::Rendering { done: 0, total: 2 })
-        );
-        let second = run.frame(|_| work(ExportStatus::Rendering { done: 1, total: 2 }));
-        assert_eq!(
-            second,
-            Outcome::Running(Progress::Rendering { done: 1, total: 2 })
-        );
-        assert!(!run.is_over());
-        let done = run.frame(|_| Ok::<_, String>(ExportStep::Finished(size())));
-        assert_eq!(done, Outcome::Finished(size(), None));
-        assert!(run.is_over());
-    }
-
-    #[test]
-    fn each_frame_takes_exactly_one_step() {
-        let (mut run, _) = run(None, Path::new("/x/a.png"));
-        let steps = Cell::new(0);
-        run.frame(|_| {
-            steps.set(steps.get() + 1);
-            work(ExportStatus::WaitingForDerivedData)
-        });
-        assert_eq!(steps.get(), 1);
-    }
-
-    #[test]
-    fn cancel_stops_the_job_and_ends_the_run() {
-        let (mut run, canceled) = run(Some("credits\n"), Path::new("/x/a.png"));
-        run.frame(|_| work(ExportStatus::Rendering { done: 1, total: 4 }));
-        run.cancel();
-        assert!(canceled.get());
-        assert!(run.is_over());
-        // Nothing steps a canceled run.
-        let outcome = run.frame(|_| work(ExportStatus::WaitingForDerivedData));
-        assert!(matches!(outcome, Outcome::Failed(_)));
-    }
-
-    #[test]
-    fn an_error_ends_the_run_without_canceling() {
-        let (mut run, canceled) = run(None, Path::new("/x/a.png"));
-        let outcome = run.frame(|_| Err::<ExportStep, _>("disk full"));
-        assert_eq!(outcome, Outcome::Failed("disk full".into()));
-        assert!(run.is_over());
-        assert!(!canceled.get());
-    }
-
-    #[test]
-    fn finishing_writes_the_credits_file_but_canceling_does_not() {
-        let dir = tempfile::tempdir().unwrap();
-        let dest = dir.path().join("world.png");
-        let (mut finished, _) = run(Some("Sword by Lorc\n"), &dest);
-        finished.frame(|_| Ok::<_, String>(ExportStep::Finished(size())));
-        let text = std::fs::read_to_string(dir.path().join("world.credits.txt")).unwrap();
-        assert_eq!(text, "Sword by Lorc\n");
-
-        let other = dir.path().join("other.png");
-        let (mut canceled, _) = run(Some("Sword by Lorc\n"), &other);
-        canceled.cancel();
-        assert!(!dir.path().join("other.credits.txt").exists());
-    }
-
-    #[test]
-    fn a_finished_run_counts_the_credited_assets_only_when_it_wrote_a_file() {
-        let dir = tempfile::tempdir().unwrap();
-        let dest = dir.path().join("world.png");
-        let (mut credited, _) = run(Some("Sword by Lorc\nShield by Lorc\n"), &dest);
-        let done = credited.frame(|_| Ok::<_, String>(ExportStep::Finished(size())));
-        assert_eq!(done, Outcome::Finished(size(), Some(2)));
-
-        let (mut plain, _) = run(None, &dir.path().join("plain.png"));
-        let done = plain.frame(|_| Ok::<_, String>(ExportStep::Finished(size())));
-        assert_eq!(done, Outcome::Finished(size(), None));
-    }
-
-    #[test]
-    fn a_credits_file_that_fails_to_write_is_not_claimed() {
-        let dir = tempfile::tempdir().unwrap();
-        // The folder for the PNG does not exist, so the credits file can't be written.
-        let dest = dir.path().join("missing").join("world.png");
-        let (mut run, _) = run(Some("Sword by Lorc\n"), &dest);
-        let outcome = run.frame(|_| Ok::<_, String>(ExportStep::Finished(size())));
-        assert!(matches!(outcome, Outcome::Failed(_)), "{outcome:?}");
-    }
-
-    #[test]
-    fn re_export_uses_the_stored_file_name_and_folder() {
-        let settings = ExportSettings {
-            file_name: Some("world.png".into()),
-            ..ExportSettings::default()
-        };
-        assert_eq!(
-            export_path(&settings, Path::new("/maps")),
-            Some(PathBuf::from("/maps/world.png"))
-        );
-        let bare = ExportSettings {
-            file_name: Some("world".into()),
-            ..ExportSettings::default()
-        };
-        assert_eq!(
-            export_path(&bare, Path::new("/maps")),
-            Some(PathBuf::from("/maps/world.png"))
-        );
-        assert_eq!(
-            export_path(&ExportSettings::default(), Path::new("/maps")),
-            None
-        );
-    }
-
-    #[test]
-    fn a_name_with_a_directory_is_not_joined_to_the_folder() {
-        for name in ["../victim.png", "/tmp/victim.png", "sub/victim", "..", ""] {
-            let settings = ExportSettings {
-                file_name: Some(name.into()),
-                ..ExportSettings::default()
-            };
-            assert_eq!(export_path(&settings, Path::new("/maps")), None, "{name}");
         }
     }
 }

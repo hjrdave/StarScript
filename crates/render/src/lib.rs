@@ -14,6 +14,7 @@ mod background_thumbnail;
 mod canvas;
 mod color;
 mod export_job;
+mod export_run;
 mod fill_texture;
 mod fill_thumbnail;
 mod gpu;
@@ -44,6 +45,7 @@ pub use canvas::{
 };
 pub use color::Color;
 pub use export_job::{ExportContext, ExportError, ExportJob, ExportStep};
+pub use export_run::{CreditsFile, ExportOutcome, ExportRun, Stoppable, estimate_time_left};
 pub use fill_thumbnail::{
     FILL_THUMBNAIL_PIXELS, FillThumbnailError, FillThumbnailer, fill_sample_map, fill_sample_size,
 };
