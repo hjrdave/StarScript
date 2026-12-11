@@ -1,9 +1,18 @@
 #!/bin/bash
 # Sets up a Claude Code cloud session so it can run fmt, clippy and the tests (#347).
-# Local sessions use the developer's own setup, so this does nothing there.
+# Local sessions use the developer's own setup; there it only turns on sccache (#1018).
 set -euo pipefail
 
 if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
+  # Each worktree has its own target/, so without a shared cache every new worktree compiles
+  # all of Cargo.lock from scratch. If sccache is installed, the session's commands compile
+  # through it and reuse what other worktrees built. It caches dependencies only (it skips
+  # incremental workspace crates), which is the cold-build cost. Silent: a SessionStart hook's
+  # stdout is added to the context. Not committed as .cargo/config.toml, because CI and
+  # machines without sccache would then fail to build.
+  if [ -n "${CLAUDE_ENV_FILE:-}" ] && [ -z "${RUSTC_WRAPPER:-}" ] && command -v sccache > /dev/null; then
+    echo 'export RUSTC_WRAPPER=sccache' >> "$CLAUDE_ENV_FILE"
+  fi
   exit 0
 fi
 
