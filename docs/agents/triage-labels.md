@@ -19,3 +19,7 @@ label string from this table.
 
 `ready-for-agent` puts the issue in the work queue: the dispatcher hands it to the cloud bot
 within 20 minutes. Apply it only when the maintainer agrees the issue is ready.
+
+`ready-for-human` is the only "needs a person" label on issues. `needs-human` goes on pull
+requests only: the review workflows (`claude-review.yml`, `claude-address-review.yml`) add it
+when the automated review loop stops, and skip PRs that carry it.

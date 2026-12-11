@@ -22,8 +22,9 @@ follows these rules.
 
 `ready-for-agent` → `agent:in-progress` → `agent:pr-open` → closed by the PR. To put an issue
 back in the queue after `needs-info` or `ready-for-human`, remove that label, unassign it and add
-`ready-for-agent`. `claude-skip` keeps the bot off an issue; `needs-human` is the PR-level stop
-label used by the review workflows.
+`ready-for-agent`. `claude-skip` keeps the bot off an issue. `needs-human` is never put on an
+issue: it is the pull-request label the review workflows add when they stop
+(`docs/agents/triage-labels.md`).
 
 ## Priority
 
@@ -70,8 +71,8 @@ Every 20 minutes `agent-dispatcher.yml` takes the oldest free `ready-for-agent` 
 starts Claude Implement for it, unless `AGENT_MAX_ACTIVE` runs (repo variable, default 1) are
 already going. Claude Implement only takes issues authored by `ISSUE_OWNER`. It assigns the
 repo owner (a GitHub App can't be an assignee), adds `agent:in-progress`, comments
-"Claimed by claude[bot]", works on `claude/issue-<n>`, and at the end sets `agent:pr-open`,
-`needs-info` or `ready-for-human`. Every agent workflow shares the concurrency group
+"Claimed by claude[bot]", works on `claude/issue-<n>` following `AGENTS.md`, "Workflow"
+(steps 2 and 3), and at the end sets `agent:pr-open`, `needs-info` or `ready-for-human`. Every agent workflow shares the concurrency group
 `agent-<issue or PR number>`, so only one bot run touches an issue or PR at a time.
 
 ## Worktrees

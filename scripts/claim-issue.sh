@@ -39,7 +39,7 @@ alive() {
 }
 
 # Labels that mean an issue is not free for a local session to claim.
-blocking='["agent:in-progress","agent:pr-open","agent:claude","claude-skip","needs-info","needs-human","ready-for-human"]'
+blocking='["agent:in-progress","agent:pr-open","agent:claude","claude-skip","needs-info","ready-for-human"]'
 
 claim() {
   local n="$1" name="$2"
