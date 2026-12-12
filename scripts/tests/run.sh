@@ -6,7 +6,8 @@
 #
 # A test file sources lib.sh and defines `test_*` functions. Each runs in its own bash process
 # with a fresh temp dir and a stub `gh` (see lib.sh), so tests never reach GitHub. Prints one
-# line per failing test with its output, then a count; exits 1 if any test failed.
+# FAIL line per failing test followed by its output, then a count; exits 1 if any test failed.
+# No -e: a failing test is counted, not fatal.
 set -uo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"

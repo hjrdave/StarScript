@@ -12,7 +12,7 @@ file_size_repo() {
 }
 
 # Writes $1 lines to file $2 and stages it.
-lines() {
+write_lines() {
   mkdir -p "$(dirname "$2")"
   seq "$1" >"$2"
   git add "$2"
@@ -20,7 +20,7 @@ lines() {
 
 test_passes_on_files_at_the_limit() {
   file_size_repo
-  lines 1000 crates/core/src/a.rs
+  write_lines 1000 crates/core/src/a.rs
   run scripts/check-file-size.sh
   assert_eq "$status" 0
   assert_contains "$out" "ok:"
@@ -28,7 +28,7 @@ test_passes_on_files_at_the_limit() {
 
 test_fails_on_a_file_over_the_limit() {
   file_size_repo
-  lines 1001 crates/core/src/a.rs
+  write_lines 1001 crates/core/src/a.rs
   run scripts/check-file-size.sh
   assert_eq "$status" 1
   assert_contains "$out" "crates/core/src/a.rs: 1001 lines, over the 1000-line limit"
@@ -45,14 +45,14 @@ test_fails_on_a_new_untracked_file_over_the_limit() {
 
 test_passes_on_an_allowlisted_file_at_its_count() {
   file_size_repo "1200 crates/core/src/big.rs"
-  lines 1200 crates/core/src/big.rs
+  write_lines 1200 crates/core/src/big.rs
   run scripts/check-file-size.sh
   assert_eq "$status" 0
 }
 
 test_fails_on_an_allowlisted_file_that_grew() {
   file_size_repo "1200 crates/core/src/big.rs"
-  lines 1201 crates/core/src/big.rs
+  write_lines 1201 crates/core/src/big.rs
   run scripts/check-file-size.sh
   assert_eq "$status" 1
   assert_contains "$out" "crates/core/src/big.rs: 1201 lines, over its allowlisted 1200"
@@ -60,7 +60,7 @@ test_fails_on_an_allowlisted_file_that_grew() {
 
 test_notes_an_allowlisted_file_that_shrank() {
   file_size_repo "1200 crates/core/src/big.rs"
-  lines 1100 crates/core/src/big.rs
+  write_lines 1100 crates/core/src/big.rs
   run scripts/check-file-size.sh
   assert_eq "$status" 0
   assert_contains "$out" "note: crates/core/src/big.rs shrank to 1100 lines"

@@ -5,7 +5,7 @@
 #   stub <cmd> <glob> <stdout> [status]   when `<cmd> <args>` matches <glob>, print <stdout>
 #   run <cmd> [args...]                   run it; sets $status, $out and $err
 #   make_repo                             cd into a clone whose origin is a local bare repo
-#   assert_eq / assert_contains / assert_not_contains / assert_called / assert_not_called
+#   assert_eq / assert_contains / assert_called / assert_not_called
 #
 # Every test gets a stub `gh` first on PATH, so no test can reach GitHub: a `gh` call no rule
 # matches prints nothing and succeeds. Every call to a stub is logged, one line each, in
@@ -110,10 +110,6 @@ assert_eq() {
 
 assert_contains() {
   case "$1" in *"$2"*) ;; *) fail "expected output to contain [$2]" ;; esac
-}
-
-assert_not_contains() {
-  case "$1" in *"$2"*) fail "expected output not to contain [$2]" ;; esac
 }
 
 # True if a logged stub call matches glob $1, e.g. 'gh issue edit 5 *'.
