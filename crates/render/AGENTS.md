@@ -20,10 +20,3 @@ CI's `golden (Linux lavapipe)` job (ADR 0008, "Gates") runs that command for eve
 touches `crates/render`, `crates/core` or `crates/fonts`, so the golden images are compared there.
 It runs only the `golden` target: say which of the other adapter tests (`it/tiled_export.rs`,
 `it/membership.rs`...) a change touches, so they get checked on a machine with a GPU.
-
-In a Claude Code cloud session, `.claude/hooks/session-start.sh` installs the pinned toolchain
-and fetches crates. All six commands in root `AGENTS.md`, "Before you call work done", run there.
-The container has no GPU. The hook also tries to install lavapipe (`mesa-vulkan-drivers`) and
-prints `lavapipe not installed (...)` if it can't. Check with `dpkg -s mesa-vulkan-drivers`. If
-lavapipe is installed, the render tests run on it and the `golden` test binary compares golden
-images; if it is not, the tests skip as described above.

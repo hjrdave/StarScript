@@ -5,8 +5,8 @@ specific to Claude Code; put everything else in `AGENTS.md`.
 
 ## Claiming an issue
 
-Claim and release issues as `agents/claiming.md` describes (the `claim-issue` skill loads it);
-its "In Claude Code" section says what the SessionStart and SessionEnd hooks do for you.
+Claim and release issues as `agents/claiming.md` describes; the `claim-issue` skill loads it and
+says what the SessionStart and SessionEnd hooks do with claims and leftover worktrees.
 
 ## Worktree commands
 
@@ -23,8 +23,7 @@ with the command it gives: a one- or two-sentence note naming the file the rule 
 
 ## Local and cloud sessions
 
-- Local: install sccache so worktrees share compiled dependencies; see `agents/claiming.md`, "In Claude Code".
-- Cloud: what the SessionStart hook installs, and whether render tests run, is in `crates/render/AGENTS.md`, "Without a GPU".
+Local setup (sccache) and what a cloud session installs and can test: `docs/agents/claude-sessions.md`.
 
 ## Code navigation
 

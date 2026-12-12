@@ -19,7 +19,7 @@ setup lives in that agent's own file (`CLAUDE.md` for Claude Code).
 - `crates/core` must never depend on egui or wgpu (ADR 0001), and `crates/session` never on egui, wgpu or `render` (ADR 0029). `scripts/check-core-deps.sh` enforces both.
 - `apps/cli`, `apps/mcp` and `apps/docs` are placeholders (README only), not workspace members.
 - Built-in Asset packs live in `assets/`. Packaging notes are in `docs/packaging.md`.
-- Adding a workspace crate touches several lists nothing ties together; follow `docs/agents/new-crate.md`, which also covers adding a dependency.
+- Adding a workspace crate touches several lists nothing ties together, and adding a dependency breaks `--locked` until `Cargo.lock` catches up; `docs/agents/new-crate.md` covers both.
 
 `crates/core`, `crates/session`, `crates/render` and `apps/desktop` each have an `AGENTS.md` with
 the rules for that crate only (Claude Code loads it through the `CLAUDE.md` beside it). Read it
@@ -98,7 +98,7 @@ CI (`.github/workflows/ci.yml`) runs the same checks. Do not edit `.github/`. Wi
 render and window tests skip; see "Without a GPU" in `crates/render/AGENTS.md` and
 `apps/desktop/AGENTS.md`.
 
-- A PR that changes only docs or scripts needs only `scripts/check-fast.sh` plus the scripts it touches; when it changes `scripts/`, also run `scripts/tests/run.sh` (shell tests with a stub `gh`, `scripts/tests/lib.sh`).
+- A PR that changes `scripts/` also runs `scripts/tests/run.sh` (shell tests with a stub `gh`, `scripts/tests/lib.sh`); one that changes only docs or scripts needs only `scripts/check-fast.sh` plus the scripts it touches.
 - Benches and the frame-time check read `STARSCRIPT_BENCH_*` env vars; see `crates/*/benches/` and `apps/desktop/tests/frame_time.rs`.
 
 ## Code navigation
