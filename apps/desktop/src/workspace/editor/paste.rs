@@ -37,12 +37,6 @@ impl Editor {
         self.clipboard.take_text()
     }
 
-    /// The selected branches, in stacking order, without any that sit inside another selected
-    /// branch.
-    pub(super) fn selected_roots(&self) -> Vec<Id> {
-        self.session.selected_roots()
-    }
-
     /// The boxes the Canvas draws the selected branches' Labels and Stamps in, which the
     /// Session cannot measure: it has no fonts or Stamp art.
     fn selected_extents(&mut self) -> HashMap<Id, Rect> {

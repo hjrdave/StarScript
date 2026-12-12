@@ -58,39 +58,18 @@ impl Editor {
 
     /// The selected Rivers, with their contents.
     pub fn selected_rivers(&self) -> Vec<(Id, River)> {
-        self.session
-            .selection()
-            .iter()
-            .filter_map(|&id| match self.session.map().node(id) {
-                Some(Node::Object(object)) => match &object.kind {
-                    ObjectKind::River(river) => Some((id, (**river).clone())),
-                    _ => None,
-                },
-                _ => None,
-            })
-            .collect()
+        self.session.selected_rivers()
     }
 
     /// Gives every selected River the bends of the seed `step` along from its own, as one
     /// Undo step, as Shift and the mouse wheel do. Their points stay where they are.
     pub fn step_river_seeds(&mut self, step: i32) {
-        let rivers = self.selected_rivers();
-        if rivers.is_empty() {
+        if self.session.selected_rivers().is_empty() {
             return;
         }
         self.end_open_gesture();
-        self.in_gesture("Edit River", |g| {
-            for (id, river) in rivers {
-                let seed = river.seed().wrapping_add_signed(step);
-                if !g.run(Command::SetRiver {
-                    id,
-                    river: Box::new(river.with_seed(seed)),
-                }) {
-                    return Err(());
-                }
-            }
-            Ok(())
-        });
+        let result = self.session.step_river_seeds(step);
+        self.stepped(result, false, false);
     }
 
     /// Scales the widths of the River points selected in node-edit mode by `factor`, as `[`
@@ -100,25 +79,9 @@ impl Editor {
         let Some(edit) = self.node_edit.clone() else {
             return;
         };
-        let Some(Node::Object(object)) = self.session.map().node(edit.id) else {
-            return;
-        };
-        let ObjectKind::River(river) = &object.kind else {
-            return;
-        };
-        if edit.nodes.is_empty() {
-            return;
-        }
-        let mut path = river.path().to_vec();
-        for node in &edit.nodes {
-            if let Some(point) = path.get_mut(node.index) {
-                point.width = (point.width * factor).clamp(
-                    starscript_core::MIN_RIVER_WIDTH,
-                    starscript_core::MAX_RIVER_WIDTH,
-                );
-            }
-        }
-        let river = Box::new((**river).clone().with_path(path));
-        let _ = self.run(Command::SetRiver { id: edit.id, river });
+        let result = self
+            .session
+            .scale_river_widths(edit.id, &edit.nodes, factor);
+        self.ran(result);
     }
 }

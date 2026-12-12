@@ -1,125 +1,57 @@
 //! Artboards from the editor's side: making, duplicating, deleting and promoting them, each
-//! one Undo step.
+//! one Undo step, through the Session. The board selected with the Artboard tool is the
+//! Editor's.
 
-use starscript_core::{Command, Id, Point};
+use starscript_core::Id;
 
 use super::Editor;
 
-/// The empty space left between a new board and the ones before it, in Canvas units.
-const BOARD_GAP: f64 = 256.0;
-
 impl Editor {
-    /// Where a new board goes: level with the Canvas's top, to the right of every board.
-    fn next_board_origin(&self) -> Point {
-        let right = self
-            .session
-            .map()
-            .boards()
-            .iter()
-            .map(|board| board.canvas.rect().max[0])
-            .fold(f64::MIN, f64::max);
-        [right + BOARD_GAP, self.session.map().canvas().origin[1]]
-    }
-
     /// Adds an Artboard the size of the Canvas, to the right of the other boards, and selects
-    /// it. `None` if the Command was refused.
+    /// it ([`Session::new_art_board`](starscript_session::Session::new_art_board)). `None` if
+    /// the Command was refused.
     pub fn new_art_board(&mut self) -> Option<Id> {
-        let (width, height) = (
-            self.session.map().canvas().width,
-            self.session.map().canvas().height,
-        );
-        let id = Id::new();
-        let command = Command::CreateBoard {
-            id,
-            name: None,
-            origin: self.next_board_origin(),
-            width,
-            height,
-            index: None,
-        };
-        self.in_gesture("Add Artboard", |g| {
-            if !g.run(command) {
-                return Err(());
-            }
-            g.editor.select_board(Some(id));
-            Ok(id)
-        })?
-        .ok()
+        let result = self.session.new_art_board();
+        let id = self.stepped(result, true, false)?;
+        self.select_board(Some(id));
+        Some(id)
     }
 
     /// Adds a copy of the board `id`, with its size and background but none of its Objects,
     /// to the right of the other boards, and selects it.
     pub fn duplicate_board(&mut self, id: Id) -> Option<Id> {
-        let source = self.session.map().board(id)?.canvas.clone();
-        let name = format!("{} copy", self.session.map().board_label(id)?);
-        let copy = Id::new();
-        let create = Command::CreateBoard {
-            id: copy,
-            name: Some(name),
-            origin: self.next_board_origin(),
-            width: source.width,
-            height: source.height,
-            index: None,
-        };
-        let background = Command::SetBoardBackground {
-            id: copy,
-            background: source.background,
-        };
-        self.in_gesture("Duplicate Artboard", |g| {
-            if !g.run(create) || !g.run(background) {
-                return Err(());
-            }
-            g.editor.select_board(Some(copy));
-            Ok(copy)
-        })?
-        .ok()
+        let result = self.session.duplicate_board(id);
+        let copy = self.stepped(result, true, false).flatten()?;
+        self.select_board(Some(copy));
+        Some(copy)
     }
 
     /// Deletes the Artboard `id`. Its Objects are kept and sit off the boards. The Canvas is
     /// refused, with a message on the status bar.
     pub fn delete_board(&mut self, id: Id) -> bool {
-        if id == self.session.map().primary_board() {
-            self.error("The Canvas can’t be deleted. Make another board the Canvas first.");
-            return false;
-        }
-        self.run(Command::DeleteBoard { id }).is_ok()
+        let result = self.session.delete_board(id);
+        self.ran(result).is_some()
     }
 
     /// Names the Artboard `id`; `None` or an empty name goes back to the default
     /// "Artboard N". One Undo step.
     pub fn rename_board(&mut self, id: Id, name: Option<String>) -> bool {
-        let name = name
-            .map(|name| name.trim().to_owned())
-            .filter(|n| !n.is_empty());
-        self.run(Command::RenameBoard { id, name }).is_ok()
+        let result = self.session.rename_board(id, name);
+        self.ran(result).is_some()
     }
 
     /// Moves the board `id` up (`delta` -1) or down (+1) among the boards, which draw in this
     /// order, later ones over earlier. `false` at the ends. One Undo step.
     pub fn move_board(&mut self, id: Id, delta: isize) -> bool {
-        let Some(at) = self
-            .session
-            .map()
-            .boards()
-            .iter()
-            .position(|board| board.id == id)
-        else {
-            return false;
-        };
-        let Some(index) = at
-            .checked_add_signed(delta)
-            .filter(|&index| index < self.session.map().boards().len())
-        else {
-            return false;
-        };
-        self.run(Command::ReorderBoard { id, index }).is_ok()
+        let result = self.session.move_board(id, delta);
+        self.ran(result).unwrap_or(false)
     }
 
     /// Makes the board `id` the Canvas, which exports. The old Canvas becomes an Artboard and
     /// every Object stays on its board.
     pub fn make_canvas(&mut self, id: Id) -> bool {
-        id != self.session.map().primary_board()
-            && self.run(Command::SetPrimaryBoard { id }).is_ok()
+        let result = self.session.make_canvas(id);
+        self.ran(result).unwrap_or(false)
     }
 }
 
@@ -137,59 +69,24 @@ mod tests {
     }
 
     #[test]
-    fn a_new_board_is_the_canvas_size_to_the_right_and_one_undo_step() {
+    fn a_new_or_duplicated_board_is_selected() {
         let mut editor = editor();
         let board = editor.new_art_board().unwrap();
-        let made = &editor.map().board(board).unwrap().canvas;
-        assert_eq!((made.width, made.height), (500, 400));
-        assert_eq!(made.origin, [500.0 + BOARD_GAP, 0.0]);
         assert_eq!(editor.selected_board(), Some(board));
-        assert_eq!(editor.undo_label(), Some("Add Artboard"));
-        // The next one goes after it.
-        let next = editor.new_art_board().unwrap();
-        let next = &editor.map().board(next).unwrap().canvas;
-        assert_eq!(next.origin[0], 500.0 + BOARD_GAP + 500.0 + BOARD_GAP);
-        editor.undo();
-        editor.undo();
-        assert_eq!(editor.map().boards().len(), 1);
-    }
-
-    #[test]
-    fn a_duplicate_keeps_size_and_background_but_not_objects() {
-        let mut editor = editor();
-        let board = editor.new_art_board().unwrap();
-        let mut background = editor.map().board(board).unwrap().canvas.background.clone();
-        background.water = starscript_core::Color::rgb(9, 9, 9);
-        editor
-            .run(Command::SetBoardBackground {
-                id: board,
-                background: background.clone(),
-            })
-            .unwrap();
         let copy = editor.duplicate_board(board).unwrap();
-        let copy_canvas = &editor.map().board(copy).unwrap().canvas;
-        assert_eq!(copy_canvas.background, background);
-        assert_eq!(
-            editor.map().board_label(copy).as_deref(),
-            Some("Artboard 1 copy")
-        );
         assert_eq!(editor.selected_board(), Some(copy));
-        assert_eq!(editor.undo_label(), Some("Duplicate Artboard"));
-        // Both Commands are one step.
-        editor.undo();
-        assert!(editor.map().board(copy).is_none());
-        assert!(editor.map().board(board).is_some());
+        assert!(editor.selection().is_empty());
     }
 
     #[test]
-    fn deleting_the_canvas_is_refused_and_an_art_board_goes() {
+    fn deleting_the_canvas_is_refused_with_a_toast_and_a_deleted_board_is_not_selected() {
         let mut editor = editor();
         let canvas = editor.map().primary_board();
         assert!(!editor.delete_board(canvas));
-        assert_eq!(editor.map().boards().len(), 1);
+        let text = &editor.notice().expect("a toast").text;
+        assert!(text.contains("can’t be deleted"), "{text}");
         let board = editor.new_art_board().unwrap();
         assert!(editor.delete_board(board));
-        assert_eq!(editor.map().boards().len(), 1);
         assert_eq!(
             editor.selected_board(),
             None,
@@ -198,49 +95,10 @@ mod tests {
     }
 
     #[test]
-    fn making_a_board_the_canvas_is_one_undo_step_and_keeps_the_selection() {
+    fn making_a_board_the_canvas_keeps_it_selected() {
         let mut editor = editor();
         let board = editor.new_art_board().unwrap();
         assert!(editor.make_canvas(board));
-        assert_eq!(editor.map().primary_board(), board);
         assert_eq!(editor.selected_board(), Some(board));
-        assert_eq!(editor.undo_label(), Some("Change Canvas"));
-        assert!(!editor.make_canvas(board), "it already is the Canvas");
-    }
-
-    #[test]
-    fn renaming_trims_and_an_empty_name_goes_back_to_the_default() {
-        let mut editor = editor();
-        let board = editor.new_art_board().unwrap();
-        assert!(editor.rename_board(board, Some("  Harbour  ".into())));
-        assert_eq!(editor.map().board_label(board).as_deref(), Some("Harbour"));
-        assert_eq!(editor.undo_label(), Some("Rename Board"));
-        assert!(editor.rename_board(board, Some("   ".into())));
-        assert_eq!(
-            editor.map().board_label(board).as_deref(),
-            Some("Artboard 1")
-        );
-        editor.undo();
-        assert_eq!(editor.map().board_label(board).as_deref(), Some("Harbour"));
-    }
-
-    #[test]
-    fn boards_move_up_and_down_but_not_past_the_ends() {
-        let mut editor = editor();
-        let first = editor.new_art_board().unwrap();
-        let second = editor.new_art_board().unwrap();
-        let ids = |editor: &Editor| -> Vec<Id> {
-            editor.map().boards().iter().map(|board| board.id).collect()
-        };
-        let canvas = editor.map().primary_board();
-        assert_eq!(ids(&editor), [canvas, first, second]);
-        assert!(editor.move_board(second, -1));
-        assert_eq!(ids(&editor), [canvas, second, first]);
-        assert!(editor.move_board(canvas, 1));
-        assert_eq!(ids(&editor), [second, canvas, first]);
-        assert!(!editor.move_board(second, -1), "already first");
-        assert!(!editor.move_board(first, 1), "already last");
-        editor.undo();
-        assert_eq!(ids(&editor), [canvas, second, first]);
     }
 }
