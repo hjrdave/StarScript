@@ -1,5 +1,5 @@
-//! What Copy and Cut take: branches of the Layer tree, kept in memory and mirrored to the
-//! system clipboard as a versioned JSON text payload (no image).
+//! What Copy and Cut take: branches of the Layer tree, as a versioned JSON text payload (no
+//! image). A front end keeps it in memory and may mirror the text to the system clipboard.
 
 use serde::{Deserialize, Serialize};
 use starscript_core::Subtree;
@@ -12,6 +12,7 @@ const VERSION: u32 = 1;
 /// Copied Groups and Objects, in stacking order (bottom first), with their original ids.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Clipboard {
+    /// The copied branches, each with everything inside it.
     pub subtrees: Vec<Subtree>,
     /// The middle of the copied Objects' combined bounds, in Canvas units. Paste puts this
     /// point under the cursor. `None` when nothing copied has an extent.
@@ -30,6 +31,7 @@ struct Payload {
 }
 
 impl Clipboard {
+    /// A clipboard of `subtrees`, whose Objects' middle is `center`.
     pub fn new(subtrees: Vec<Subtree>, center: Option<[f64; 2]>) -> Self {
         let has_objects = subtrees.iter().any(|s| !s.node.is_group());
         Self {
@@ -39,7 +41,7 @@ impl Clipboard {
         }
     }
 
-    /// The text mirrored to the system clipboard.
+    /// The payload as text, for the system clipboard or a file.
     #[allow(clippy::expect_used, reason = "a tree of plain data serialises")]
     pub fn to_text(&self) -> String {
         serde_json::to_string(&Payload {

@@ -21,7 +21,6 @@ mod structure;
 mod tests;
 mod toasts;
 
-use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -32,7 +31,7 @@ use starscript_core::scatter::{self, ScatterBrush, ScatterStroke, Terrain, Varia
 use starscript_core::{
     Blob, BrushSettings, Command, CommandError, DefaultGroups, EmbedAsset, EmbedFont, ExecuteError,
     ExportSettings, Id, Label, Map, MultiPolygon, Node, NodeRef, ObjectKind, Op, OpError,
-    PasteGaps, Point, Rect, ResolvedLabel, Selection, Stamp, Subtree,
+    PasteGaps, Point, Rect, ResolvedLabel, Selection, Stamp,
 };
 use starscript_fonts::FALLBACK_FAMILY;
 use starscript_render::wgpu;
@@ -41,9 +40,8 @@ use starscript_render::{
     MapScene, SpriteState, SpriteStore,
 };
 pub use starscript_session::{Alignment, Arrange, Distribute, DraftKind, NewObject};
-use starscript_session::{Placing, Session};
+use starscript_session::{Clipboard, PasteError, Placing, Session};
 
-use crate::clipboard::Clipboard;
 use crate::handles::Bounds;
 use crate::layer_tree::node_name;
 use crate::toast::Toasts;

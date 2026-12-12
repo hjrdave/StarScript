@@ -1,6 +1,6 @@
 //! What Copy or Cut last took, kept apart from the rest of the Editor.
 
-use crate::clipboard::Clipboard;
+use starscript_session::Clipboard;
 
 /// The Editor's clipboard: what Paste reads back, and the same as text until the app mirrors
 /// it to the system clipboard.

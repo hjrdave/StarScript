@@ -190,7 +190,7 @@ impl DesktopApp {
             .get_mut(self.win.active)
             .and_then(|tab| tab.editor.take_clipboard_text())
         {
-            self.app.clipboard = clipboard::Clipboard::from_text(&text);
+            self.app.clipboard = starscript_session::Clipboard::from_text(&text);
             ctx.copy_text(text);
         }
     }
