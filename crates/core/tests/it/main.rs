@@ -17,6 +17,7 @@ mod export_settings;
 mod file;
 mod fill_style;
 mod fuzzing;
+mod grids;
 mod groups;
 mod history;
 mod inked_coast;

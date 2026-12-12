@@ -340,6 +340,10 @@ fn op_bytes(op: &Op) -> usize {
                 property: Property::River(river),
                 ..
             } => river_bytes(river),
+            Op::SetProperty {
+                property: Property::Grid(_),
+                ..
+            } => std::mem::size_of::<crate::grid::Grid>(),
             Op::ReplaceGeometry { geometry, .. } => geometry_bytes(geometry),
             Op::SetBlob { data, .. } => data.as_ref().map_or(0, |data| data.len()),
             Op::Remove { .. }
@@ -366,6 +370,7 @@ fn subtree_bytes(subtree: &Subtree) -> usize {
         Node::Object(object) => match &object.kind {
             ObjectKind::Label(label) => label.text.len(),
             ObjectKind::River(river) => river_bytes(river),
+            ObjectKind::Grid(_) => std::mem::size_of::<crate::grid::Grid>(),
             kind => kind.geometry().map_or(0, geometry_bytes),
         },
     };

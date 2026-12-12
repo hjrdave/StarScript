@@ -86,6 +86,17 @@ pub enum CommandError {
         /// What is wrong with it.
         problem: String,
     },
+    /// The node is not a Grid.
+    #[error("{0} is not a Grid")]
+    NotAGrid(Id),
+    /// The Grid has a value out of range.
+    #[error("invalid Grid {id}: {problem}")]
+    InvalidGrid {
+        /// The Grid.
+        id: Id,
+        /// What is wrong with it.
+        problem: String,
+    },
     /// The outline is not a valid shape.
     #[error("the outline of {id} is invalid: {problem}")]
     InvalidGeometry {

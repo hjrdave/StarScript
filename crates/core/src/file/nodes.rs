@@ -8,7 +8,7 @@ use uuid::Uuid;
 use super::{FileError, SaveStats, blob};
 use crate::id::Id;
 use crate::map::{MAX_NESTING, Map, Subtree};
-use crate::node::{Node, Object};
+use crate::node::{Node, Object, ObjectKind};
 
 const UPSERT_NODE: &str = "
     INSERT INTO nodes (id, parent, ord, kind, props, geometry) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
@@ -230,6 +230,14 @@ fn decode_node(
     };
     if stored_kind != kind {
         return Err(damaged(format!("kind {kind} holds a {stored_kind}")));
+    }
+    if let Node::Object(Object {
+        kind: ObjectKind::Grid(grid),
+        ..
+    }) = &node
+        && let Some(problem) = grid.problem()
+    {
+        return Err(damaged(format!("an invalid Grid: {problem}")));
     }
     let slot = match &mut node {
         Node::Object(object) => object.kind.geometry_mut(),

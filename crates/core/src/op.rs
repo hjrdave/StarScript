@@ -15,6 +15,7 @@ use crate::color::Color;
 use crate::embedded::{Blob, ContentHash, EmbeddedAsset, EmbeddedFont};
 use crate::fill::FillStyle;
 use crate::geometry::{MultiPolygon, Point};
+use crate::grid::Grid;
 use crate::id::Id;
 use crate::label::Label;
 use crate::map::{Board, InvariantError, Map, MapDefaults, Subtree};
@@ -202,6 +203,8 @@ pub enum Property {
     Stamp(Box<Stamp>),
     /// River Objects only: every field of the River at once.
     River(Box<River>),
+    /// Grid Objects only: every setting of the Grid at once.
+    Grid(Box<Grid>),
 }
 
 /// Why an Op did not apply. The Map is left unchanged.
@@ -599,6 +602,7 @@ fn check_property(node: &Node, property: &Property) -> Result<(), &'static str> 
         (Node::Group(_), Property::Label(_)) => Err("label"),
         (Node::Group(_), Property::Stamp(_)) => Err("stamp"),
         (Node::Group(_), Property::River(_)) => Err("river"),
+        (Node::Group(_), Property::Grid(_)) => Err("grid"),
         (Node::Group(_), Property::FillStyle(_)) => Err("fill_style"),
         (Node::Object(object), Property::FillStyle(_))
             if !matches!(object.kind, ObjectKind::Landmass(_)) =>
@@ -632,6 +636,10 @@ fn check_property(node: &Node, property: &Property) -> Result<(), &'static str> 
         (Node::Object(object), Property::River(_)) => match object.kind {
             ObjectKind::River(_) => Ok(()),
             _ => Err("river"),
+        },
+        (Node::Object(object), Property::Grid(_)) => match object.kind {
+            ObjectKind::Grid(_) => Ok(()),
+            _ => Err("grid"),
         },
         (Node::Group(_), _)
         | (
@@ -779,6 +787,10 @@ fn set_property(node: &mut Node, property: Property) -> Property {
         },
         (Node::Object(object), Property::River(river)) => match &mut object.kind {
             ObjectKind::River(old) => Property::River(std::mem::replace(old, river)),
+            _ => unreachable!("rejected by check_property"),
+        },
+        (Node::Object(object), Property::Grid(grid)) => match &mut object.kind {
+            ObjectKind::Grid(old) => Property::Grid(std::mem::replace(old, grid)),
             _ => unreachable!("rejected by check_property"),
         },
         (_, _) => unreachable!("rejected by check_property"),

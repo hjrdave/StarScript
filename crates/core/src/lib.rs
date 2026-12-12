@@ -16,6 +16,7 @@ mod extra;
 pub mod file;
 mod fill;
 mod geometry;
+mod grid;
 mod history;
 mod id;
 mod label;
@@ -58,6 +59,10 @@ pub use fill::{
     MAX_TEXTURE_SCALE, MIN_GRAIN_SIZE, MIN_MOTTLE_SCALE, MIN_TEXTURE_SCALE, Mottle,
 };
 pub use geometry::{Affine, MultiPolygon, NodeRef, Point, Polygon, Rect};
+pub use grid::{
+    Cell, Grid, GridShape, MAX_GRID_CELL_SIZE, MAX_GRID_CELLS, MAX_GRID_THICKNESS,
+    MIN_GRID_CELL_SIZE,
+};
 pub use history::{DEFAULT_BUDGET_BYTES, ExecuteError, History, HistoryError, Selection, UndoStep};
 pub use id::Id;
 pub use label::{Label, LabelStyle, LabelStyles, ResolvedLabel};

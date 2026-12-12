@@ -151,6 +151,7 @@ pub(crate) fn node_name(map: &Map, id: Id) -> String {
             ObjectKind::Landmass(_) => "Landmass".to_owned(),
             ObjectKind::Lake(_) => "Lake".to_owned(),
             ObjectKind::River(_) => "River".to_owned(),
+            ObjectKind::Grid(_) => "Grid".to_owned(),
             ObjectKind::Stamp(_) => "Stamp".to_owned(),
             // A Label goes by its first line.
             ObjectKind::Label(label) => label.text.lines().next().unwrap_or("Label").to_owned(),
@@ -265,6 +266,8 @@ pub(crate) fn kind_icon(node: &Node) -> Icon {
             ObjectKind::Landmass(_) => Icon::Landmass,
             ObjectKind::Lake(_) => Icon::Lake,
             ObjectKind::River(_) => Icon::River,
+            // No Grid icon yet: the Grid UI comes in a later issue.
+            ObjectKind::Grid(_) => Icon::Layer,
             ObjectKind::Stamp(_) => Icon::Stamp,
             ObjectKind::Label(_) => Icon::LabelKind,
         },
