@@ -18,6 +18,29 @@ The repo is `hjrdave/StarScript`; `gh` infers it inside any clone or worktree. N
 
 Claiming, the state labels and the cloud bot that takes `ready-for-agent` issues are in `agents/claiming.md`.
 
+## Screenshots: the `assets` branch
+
+Images that an issue, PR or comment shows live on **one** orphan branch, `assets`, in a folder per
+issue or PR: `issue-<n>/` or `pr-<n>/`. It shares no history with `master` and is never merged.
+Never make another branch for images (#1079).
+
+- **Link** to a file as `https://github.com/hjrdave/StarScript/blob/assets/issue-<n>/<file>.png?raw=true`.
+  Never link to a commit SHA or to your PR branch: those break once the branch is deleted.
+- **Add** files with plumbing commands on a temporary index, so no checkout or worktree is touched:
+
+  ```bash
+  git fetch origin assets
+  export GIT_INDEX_FILE=$(mktemp -u)
+  git read-tree origin/assets
+  blob=$(git hash-object -w shot.png)
+  git update-index --add --cacheinfo "100644,$blob,issue-<n>/shot.png"
+  commit=$(git commit-tree "$(git write-tree)" -p origin/assets -m "Screenshots for #<n>")
+  git push origin "$commit:refs/heads/assets"
+  unset GIT_INDEX_FILE
+  ```
+
+  If the push is rejected because another session pushed first, run it all again from the fetch.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_

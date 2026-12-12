@@ -74,6 +74,12 @@ current branch before you commit: if `git worktree add` fails, a `;`-chained com
 the main checkout and commits on `master`. Remove your worktree and its branch as soon as its PR
 merges or closes; `agents/claiming.md` says how and why.
 
+- **Delete the remote branch too** once its PR merges or closes: `git push origin --delete <branch>`.
+  Merges usually delete it already; closed PRs never do. If you abandon work without opening a PR,
+  delete the remote branch you pushed.
+- **Never push a branch that has no PR and isn't meant to get one.** Screenshots go on the single
+  `assets` branch (`docs/agents/issue-tracker.md`), never on a branch of their own.
+
 ## Before you call work done
 
 While you work, run `scripts/check-fast.sh`. It runs `cargo fmt`, then clippy and the tests for
