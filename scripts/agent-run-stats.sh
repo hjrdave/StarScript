@@ -12,12 +12,13 @@
 # <fix rounds>        how many fix rounds (AGENTS.md, Workflow) the run had; the transcript
 #                     can't tell a fix-round commit from any other. Default: "not counted".
 #
-# Turns are model responses (one per API call). Tokens are the main session's input, cache and
+# Turns are model responses (one per API call). Reviews are Skill tool calls of `code-review`, with
+# any plugin prefix (AGENTS.md, "Workflow", step 2). Tokens are the main session's input, cache and
 # output tokens; subagents run in their own transcripts, so their tokens are not included.
 set -euo pipefail
 
 if [ $# -lt 1 ] || [ ! -f "$1" ]; then
-  sed -n '2,16p' "$0" >&2
+  sed -n '2,17p' "$0" >&2
   exit 2
 fi
 command -v jq > /dev/null || {
@@ -47,6 +48,7 @@ jq -rs --arg since "$since" --arg fix "$fix_rounds" '
     "| Turns (model responses) | \($usage | length) |",
     "| Tool calls | \($tools | length) |",
     "| Subagent calls | \([ $tools[] | select(.name == "Agent" or .name == "Task") ] | length) |",
+    "| Reviews (code-review runs) | \([ $tools[] | select(.name == "Skill" and ((.input.skill // "") | test("^([^:]+:)?code-review$"))) ] | length) |",
     "| Fix rounds | \($fix) |",
     "| Wall time | \(($wall / 3600 | floor)) h \((($wall % 3600) / 60 | floor)) min |",
     "| Tokens (main session) | \([ $usage[] | tokens ] | add // 0 | thousands) |",
