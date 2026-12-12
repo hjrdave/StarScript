@@ -7,15 +7,16 @@
 # --limit N   how many of the most recently merged PRs to read. Default: 40.
 #
 # Reads two formats: the table `scripts/agent-run-stats.sh` writes (its fix-rounds row was once
-# labelled "`code-review` fix rounds") and the one the cloud bot's workflow writes, marked "(bot)":
-# it has no subagent or fix-round rows, and its tokens are the result message's input, cache-read
-# and output totals. PRs with no section, with a section that holds no numbers (a subagent that had
-# no transcript) or with a table this script can't read are listed by number after the table.
+# labelled "`code-review` fix rounds", and PRs from before #1120 have no Reviews row, shown as `-`)
+# and the one the cloud bot's workflow writes, marked "(bot)": it has no subagent, review or
+# fix-round rows, and its tokens are the result message's input, cache-read and output totals.
+# PRs with no section, with a section that holds no numbers (a subagent that had no transcript) or
+# with a table this script can't read are listed by number after the table.
 # Needs `gh` and `jq`.
 set -euo pipefail
 
 usage() {
-  sed -n '2,14p' "$0" >&2
+  sed -n '2,15p' "$0" >&2
   exit 2
 }
 
@@ -68,16 +69,18 @@ gh pr list --state merged --limit "$limit" --json number,title,mergedAt,body | j
       { bot: false,
         turns: ($r["turns (model responses)"] | int),
         subagents: ($r["subagent calls"] | int),
+        reviews: ($r["reviews (code-review runs)"] | int),
         fix: ($fix | int),
         wall: ($r["wall time"] | minutes),
         tokens: ($r["tokens (main session)"] | int),
-        unreadable: (unreadable($r["subagent calls"]; int) or unreadable($fix; int)
+        unreadable: (unreadable($r["subagent calls"]; int) or unreadable($r["reviews (code-review runs)"]; int)
+          or unreadable($fix; int)
           or unreadable($r["wall time"]; minutes) or unreadable($r["tokens (main session)"]; int)) }
     elif $r["tokens (output)"] != null then
       [$r["tokens (input, not cached)"], $r["tokens (cache reads)"], $r["tokens (output)"]] as $tokens
       | { bot: true,
         turns: ($r["turns (model responses)"] | int),
-        subagents: null, fix: null,
+        subagents: null, reviews: null, fix: null,
         wall: ($r["wall time"] | minutes),
         tokens: ($tokens | map(int) | if any(. == null) then null else add end),
         unreadable: (unreadable($r["wall time"]; minutes) or any($tokens[]; unreadable(.; int))) }
@@ -105,10 +108,10 @@ gh pr list --state merged --limit "$limit" --json number,title,mergedAt,body | j
   | def numbers($status): [ $all[] | select(.status == $status) | "#\(.number)" ] | join(" ");
     "Agent run numbers from the last \($all | length) merged PRs: \($ok | length) with numbers.",
     "",
-    "| PR | Merged | Turns | Subagent calls | Fix rounds | Wall time | Tokens |",
-    "| --- | --- | --- | --- | --- | --- | --- |",
-    ( $ok[] | "| #\(.number)\(if .bot then " (bot)" else "" end) | \(.merged) | \(.turns | show) | \(.subagents | show) | \(.fix | show) | \(.wall | hours) | \(.tokens | tok) |" ),
-    "| **Median** | | \([ $ok[].turns ] | median | show) | \([ $ok[].subagents ] | median | show) | \([ $ok[].fix ] | median | show) | \([ $ok[].wall ] | median | hours) | \([ $ok[].tokens ] | median | tok) |",
+    "| PR | Merged | Turns | Subagent calls | Reviews | Fix rounds | Wall time | Tokens |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    ( $ok[] | "| #\(.number)\(if .bot then " (bot)" else "" end) | \(.merged) | \(.turns | show) | \(.subagents | show) | \(.reviews | show) | \(.fix | show) | \(.wall | hours) | \(.tokens | tok) |" ),
+    "| **Median** | | \([ $ok[].turns ] | median | show) | \([ $ok[].subagents ] | median | show) | \([ $ok[].reviews ] | median | show) | \([ $ok[].fix ] | median | show) | \([ $ok[].wall ] | median | hours) | \([ $ok[].tokens ] | median | tok) |",
     "",
     ( if any($ok[]; .bot) then "Bot tokens leave out cache writes, so the token median mixes two measures; compare it loosely.", "" else empty end ),
     ( if numbers("unparsed") != "" then "Agent run section this script could not read: \(numbers("unparsed"))" else empty end ),

@@ -24,3 +24,9 @@ Go through each one.
 - [ ] Integration tests go in one `tests/it/` binary (`tests/it/main.rs` declaring each file as
       a module, shared helpers in one module of it), so they compile and link once. Add a
       separate binary only for a test with its own harness, like `golden` or `frame_time`.
+
+## Adding a dependency
+
+After adding a dependency, every `--locked` command fails until `Cargo.lock` catches up: run one
+cargo command with `--offline` instead (or with neither flag, if the crate was never fetched on
+this machine), then go back to `--locked`.

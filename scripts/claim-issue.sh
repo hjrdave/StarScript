@@ -108,12 +108,13 @@ done_claim() {
   gh issue comment "$n" --body "${name:-This session} opened #$pr for this issue.$sig" >/dev/null
   rm -f "$ledger/$n"
   echo "#$n is now agent:pr-open (#$pr)."
-  warn_if_no_agent_run "$pr"
+  warn_about_agent_run "$pr"
 }
 
-# Warns when PR $1's body has no "Agent run" heading (AGENTS.md, "Workflow"). Only a warning: a
-# PR the owner pairs on may leave it out, and an unreadable PR mustn't block the claim.
-warn_if_no_agent_run() {
+# Warns when PR $1's body has no "Agent run" heading (AGENTS.md, "Workflow"), or when its Reviews
+# row (#1120) counts no code-review runs. Only a warning: a PR the owner pairs on may leave them
+# out, and an unreadable PR mustn't block the claim.
+warn_about_agent_run() {
   local body
   if ! body="$(gh pr view "$1" --json body --jq .body 2>/dev/null)"; then
     echo "warning: couldn't read PR #$1 to check its \"Agent run\" section." >&2
@@ -122,6 +123,11 @@ warn_if_no_agent_run() {
   if ! grep -qE '^#+[[:space:]]*Agent run' <<<"$body"; then
     echo "warning: PR #$1 has no \"Agent run\" section. Add one made by" \
       "scripts/agent-run-stats.sh (docs/agents/metrics.md)." >&2
+  elif awk '/^#+[[:space:]]*Agent run/ { in_run = 1; next } /^#+ / { in_run = 0 }
+    in_run && /^\|[[:space:]]*Reviews( \([^|]*\))?[[:space:]]*\|[[:space:]]*0[[:space:]]*\|/ { found = 1 }
+    END { exit !found }' <<<"$body"; then
+    echo "warning: PR #$1's \"Agent run\" section counts 0 code-review runs. Run" \
+      "mattpocock-skills:code-review (AGENTS.md, \"Workflow\", step 2) before the PR merges." >&2
   fi
 }
 
