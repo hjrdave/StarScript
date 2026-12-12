@@ -24,6 +24,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::background::Background;
+use crate::baseline::Baseline;
 use crate::color::Color;
 use crate::embedded::{EmbedAsset, EmbedFont};
 use crate::fill::FillStyle;
@@ -474,6 +475,13 @@ pub enum Command {
         /// Its new content.
         label: Box<Label>,
     },
+    /// Sets the line, arc or curve a Label's text follows (ADR 0031).
+    SetLabelBaseline {
+        /// The Label to change.
+        id: Id,
+        /// What its text follows from now on.
+        baseline: Baseline,
+    },
     /// Adds a Label style, last in the list. Its name must be new.
     CreateLabelStyle {
         /// The style to add.
@@ -666,6 +674,7 @@ impl Command {
             Command::SetDefaultShore { .. } => "Change Default Shore Style",
             Command::CreateLabel { .. } => "Add Label",
             Command::SetLabel { .. } => "Edit Label",
+            Command::SetLabelBaseline { .. } => "Change Label Baseline",
             Command::CreateLabelStyle { .. } => "Add Label Style",
             Command::RenameLabelStyle { .. } => "Rename Label Style",
             Command::SetLabelStyle { .. } => "Edit Label Style",
@@ -810,6 +819,7 @@ impl Command {
             }
             Command::CreateLabel { .. }
             | Command::SetLabel { .. }
+            | Command::SetLabelBaseline { .. }
             | Command::CreateLabelStyle { .. }
             | Command::RenameLabelStyle { .. }
             | Command::SetLabelStyle { .. }
@@ -838,6 +848,9 @@ impl Command {
                 label,
             } => label::create_label(map, *id, *parent, *index, label),
             Command::SetLabel { id, label } => label::set_label(map, *id, label),
+            Command::SetLabelBaseline { id, baseline } => {
+                label::set_label_baseline(map, *id, baseline)
+            }
             Command::CreateLabelStyle { style } => label::create_label_style(map, style),
             Command::RenameLabelStyle { id, name } => label::rename_label_style(map, *id, name),
             Command::SetLabelStyle { style } => label::set_label_style(map, style),

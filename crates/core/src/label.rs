@@ -3,6 +3,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::baseline::Baseline;
 use crate::color::Color;
 use crate::extra::Extra;
 use crate::geometry::Point;
@@ -39,6 +40,9 @@ pub struct Label {
     /// Bends each line along an arc: from -1 to 1, where the sign is the direction (positive
     /// arches up, negative sags down) and 1 sweeps half a circle.
     pub arch: Option<f64>,
+    /// A curve each line follows instead, as points in the Label's frame (ADR 0031): x along
+    /// the text, y down, the origin at `position`, before `rotation`. It wins over `arch`.
+    pub curve: Option<Vec<Point>>,
     /// Shows the text in capitals without changing what is stored.
     pub all_caps: Option<bool>,
     /// Overrides the style's fill color; `None` follows the style.
@@ -66,6 +70,7 @@ impl Default for Label {
             letter_spacing: None,
             line_height: None,
             arch: None,
+            curve: None,
             all_caps: None,
             fill: None,
             opacity: None,
@@ -91,6 +96,7 @@ impl Label {
             letter_spacing: self.letter_spacing.unwrap_or(style.letter_spacing),
             line_height: self.line_height.unwrap_or(style.line_height),
             arch: self.arch.unwrap_or(style.arch),
+            curve: self.curve.clone(),
             all_caps: self.all_caps.unwrap_or(style.all_caps),
             fill: self.fill.unwrap_or(style.fill),
             opacity: self.opacity.unwrap_or(style.opacity),
@@ -125,12 +131,33 @@ impl Label {
             ),
             line_height: pick(&self.line_height, &was.line_height, &edited.line_height),
             arch: pick(&self.arch, &was.arch, &edited.arch),
+            curve: edited.curve.clone(),
             all_caps: pick(&self.all_caps, &was.all_caps, &edited.all_caps),
             fill: pick(&self.fill, &was.fill, &edited.fill),
             opacity: pick(&self.opacity, &was.opacity, &edited.opacity),
             halo: pick(&self.halo, &was.halo, &edited.halo),
             extra: self.extra.clone(),
         }
+    }
+
+    /// The Label with its text following `baseline`. A straight line or an arc becomes an
+    /// override of the style's arch only where it differs from it, and drops any curve.
+    pub fn with_baseline(&self, styles: &LabelStyles, baseline: &Baseline) -> Label {
+        let mut edited = self.resolve(styles);
+        match baseline {
+            Baseline::Straight => (edited.arch, edited.curve) = (0.0, None),
+            Baseline::Arc { bend } => (edited.arch, edited.curve) = (*bend, None),
+            Baseline::Curve { points } => edited.curve = Some(points.clone()),
+        }
+        let mut label = self.with_resolved(styles, &edited);
+        let style_arch = styles
+            .get(self.style)
+            .unwrap_or_else(|| styles.default_style())
+            .arch;
+        if label.arch == Some(style_arch) {
+            label.arch = None;
+        }
+        label
     }
 
     /// Copies the values of `style` into the settings the Label does not override, so it
@@ -201,6 +228,14 @@ impl Label {
         if !self.position.iter().all(|v| v.is_finite()) || !self.rotation.is_finite() {
             return Some("the position and rotation must be finite");
         }
+        if let Some(points) = &self.curve
+            && let Some(problem) = (Baseline::Curve {
+                points: points.clone(),
+            })
+            .problem()
+        {
+            return Some(problem);
+        }
         typography_problem(
             self.size,
             self.letter_spacing,
@@ -234,6 +269,8 @@ pub struct ResolvedLabel {
     pub line_height: f64,
     /// How far each line bends along an arc, from -1 to 1.
     pub arch: f64,
+    /// The curve each line follows instead, in the Label's frame, as on [`Label`].
+    pub curve: Option<Vec<Point>>,
     /// Whether the text shows in capitals.
     pub all_caps: bool,
     /// The text color.

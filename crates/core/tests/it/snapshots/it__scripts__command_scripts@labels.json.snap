@@ -190,6 +190,7 @@ input_file: crates/core/tests/scripts/labels.json
                     "align": "center",
                     "all_caps": true,
                     "arch": null,
+                    "curve": null,
                     "fill": "#2b2118",
                     "font": {
                       "family": "Cinzel",
@@ -536,6 +537,7 @@ input_file: crates/core/tests/scripts/labels.json
                     "align": "center",
                     "all_caps": true,
                     "arch": null,
+                    "curve": null,
                     "fill": "#2b2118",
                     "font": {
                       "family": "Cinzel",

@@ -78,6 +78,8 @@
 //!   `cloud_detail`, `cloud_coverage`, `vignette_corners` and `vignette_mottle` it reads, and
 //!   the optional `waves` to a background: rows of small wave marks drawn over the water.
 //!   Older files have none, and look as they did.
+//!   Format 1.33 adds the optional `curve` to Labels: points the text follows (ADR 0031).
+//!   Older files have none.
 //!   Format 1.6 stores Groups: Groups nested inside Groups, with `parent` pointing at the
 //!   enclosing Group. There is no compatibility with older files.
 //!
@@ -130,7 +132,7 @@ use sqlite::{configure, connect, read_meta, read_version, write_meta};
 /// anything else, and needs a migration.
 pub const FORMAT_VERSION: FormatVersion = FormatVersion {
     major: 1,
-    minor: 32,
+    minor: 33,
 };
 
 /// What the `boards` meta key holds.

@@ -1,5 +1,6 @@
 //! Label and Label style Commands.
 
+use crate::baseline::Baseline;
 use crate::id::Id;
 use crate::label::{Label, LabelStyle, LabelStyles};
 use crate::map::{Map, MapDefaults, Subtree};
@@ -43,6 +44,25 @@ pub(super) fn set_label(map: &Map, id: Id, label: &Label) -> Result<Vec<Op>, Com
     unlocked(map, id)?;
     check_label(map, label)?;
     Ok(vec![set(id, Property::Label(Box::new(label.clone())))])
+}
+
+pub(super) fn set_label_baseline(
+    map: &Map,
+    id: Id,
+    baseline: &Baseline,
+) -> Result<Vec<Op>, CommandError> {
+    let Node::Object(Object {
+        kind: ObjectKind::Label(label),
+        ..
+    }) = existing(map, id)?
+    else {
+        return Err(CommandError::NotALabel(id));
+    };
+    if let Some(problem) = baseline.problem() {
+        return Err(CommandError::InvalidLabel(problem));
+    }
+    let label = label.with_baseline(map.label_styles(), baseline);
+    set_label(map, id, &label)
 }
 
 pub(super) fn create_label_style(map: &Map, style: &LabelStyle) -> Result<Vec<Op>, CommandError> {

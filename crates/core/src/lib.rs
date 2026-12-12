@@ -5,6 +5,7 @@
 
 pub mod asset;
 mod background;
+mod baseline;
 mod brush_settings;
 mod changes;
 mod color;
@@ -18,6 +19,7 @@ mod geometry;
 mod history;
 mod id;
 mod label;
+mod label_pick;
 pub mod land;
 mod map;
 mod node;
@@ -33,6 +35,7 @@ mod template;
 
 pub use asset::{AssetRef, Texture};
 pub use background::{Background, BackgroundStyle, BackgroundTexture, WaveMarks};
+pub use baseline::{Baseline, GlyphPlacement};
 pub use brush_settings::{
     BrushSettings, DEFAULT_BRUSH_IRREGULARITY, DEFAULT_BRUSH_SIZE, DEFAULT_LAKE_DETAIL,
     DEFAULT_LAKE_IRREGULARITY, DEFAULT_LAKE_SEED, DEFAULT_SCULPT_IRREGULARITY, DEFAULT_SCULPT_SIZE,
@@ -58,6 +61,7 @@ pub use geometry::{Affine, MultiPolygon, NodeRef, Point, Polygon, Rect};
 pub use history::{DEFAULT_BUDGET_BYTES, ExecuteError, History, HistoryError, Selection, UndoStep};
 pub use id::Id;
 pub use label::{Label, LabelStyle, LabelStyles, ResolvedLabel};
+pub use label_pick::{LabelShape, TextLine};
 pub use map::{
     Board, Canvas, Counted, DistanceUnit, InvariantError, MAX_CANVAS_SIDE, MAX_NESTING, Map,
     MapDefaults, MapView, Scale, Subtree, counted_name,
