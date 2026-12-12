@@ -15,8 +15,8 @@ thiserror.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-# Only `tests/headless.rs`, which exports the edited Map to PNG as the CLI would. A dev-dependency
-# never reaches the library, so `scripts/check-core-deps.sh` still holds (ADR 0029).
+# Only `tests/it/headless.rs`, which exports the edited Map to PNG as the CLI would. A
+# dev-dependency never reaches the library, so `scripts/check-core-deps.sh` still holds (ADR 0029).
 png.workspace = true
 starscript-render.workspace = true
 tempfile.workspace = true

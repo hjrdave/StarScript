@@ -1,9 +1,7 @@
 //! Grouping, linking, locking, deleting, duplicating and selecting through the Session.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
-
-use common::{group, land, rect, run, session, stamp};
+use crate::common::{group, land, rect, run, session, stamp};
 use starscript_core::{Command, Id, Node};
 use starscript_session::{EditError, Session};
 

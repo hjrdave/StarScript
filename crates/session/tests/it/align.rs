@@ -1,9 +1,7 @@
 //! Align and distribute through the Session, as a CLI or MCP server would call them.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
-
-use common::{Boxes, bounds, group, label, land, rect, run, session};
+use crate::common::{Boxes, bounds, group, label, land, rect, run, session};
 use starscript_core::{Command, Id, Membership, Rect};
 use starscript_session::{Aligned, Alignment, Distribute, Session};
 

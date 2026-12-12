@@ -1,9 +1,7 @@
 //! Restacking the Selection through the Session.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
-
-use common::{session, stamp};
+use crate::common::{session, stamp};
 use starscript_core::Id;
 use starscript_session::{Arrange, Session};
 

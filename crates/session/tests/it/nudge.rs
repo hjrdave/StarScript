@@ -1,9 +1,7 @@
 //! Nudging the Selection through the Session.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
-
-use common::{bounds, group, label, land, rect, run, session, stamp};
+use crate::common::{bounds, group, label, land, rect, run, session, stamp};
 use starscript_core::{Command, Node};
 use starscript_session::{EditError, NUDGE};
 
