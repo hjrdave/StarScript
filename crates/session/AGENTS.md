@@ -16,4 +16,6 @@ Rules for `crates/session` only. The root `AGENTS.md` has everything that applie
 - Edits go through Commands run by the Session's History, never by mutating the Map.
 - Every change comes with tests. Tests through the public API go in `tests/`. They are the
   calls a CLI or MCP server would make.
+- Keep the `mod` and `pub use` lists in `src/lib.rs` one item per line and sorted. A PR that adds a
+  module edits both, so parallel PRs then merge as a plain union.
 - `crates/session` warns on `missing_docs`: every public item gets a one-line `///` comment.
