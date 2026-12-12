@@ -23,6 +23,7 @@ mod session;
 mod shapes;
 mod step;
 mod structure;
+mod template;
 
 pub use align::{Aligned, Alignment, Distribute, Measure};
 pub use arrange::Arrange;
@@ -37,3 +38,4 @@ pub use paste::{Cut, PasteError};
 pub use placement::Placing;
 pub use save_state::{EXTENSION, SaveState, with_extension};
 pub use session::Session;
+pub use template::save_as_template;
