@@ -88,7 +88,8 @@ impl Path {
     }
 
     /// This Path with the segment that ends at point `index` made straight (or curved again).
-    /// On a closed Path, index 0 is the segment that joins the last point to the first.
+    /// On a closed Path, index 0 is the segment that joins the last point to the first. An
+    /// `index` past the last point changes nothing.
     pub fn with_straight(mut self, index: usize, straight: bool) -> Self {
         if let Some(point) = self.points.get_mut(index) {
             point.straight = straight;
@@ -126,23 +127,24 @@ impl Path {
 
     /// The box around the smoothed line, widened by half the stroke width.
     pub fn bounds(&self) -> Option<Rect> {
-        let half = self.style.width / 2.0;
-        Rect::around(self.line()).map(|rect| Rect {
-            min: [rect.min[0] - half, rect.min[1] - half],
-            max: [rect.max[0] + half, rect.max[1] + half],
-        })
+        Rect::around(self.line()).map(|rect| self.widened(&rect))
     }
 
     /// Whether the drawn line passes through `rect`, counting half the stroke width.
     pub fn meets(&self, rect: &Rect) -> bool {
-        let half = self.style.width / 2.0;
-        let widened = Rect {
-            min: [rect.min[0] - half, rect.min[1] - half],
-            max: [rect.max[0] + half, rect.max[1] + half],
-        };
+        let widened = self.widened(rect);
         self.line()
             .windows(2)
             .any(|pair| line::segment_meets(pair[0], pair[1], &widened))
+    }
+
+    /// `rect` grown by half the stroke width on every side.
+    fn widened(&self, rect: &Rect) -> Rect {
+        let half = self.style.width / 2.0;
+        Rect {
+            min: [rect.min[0] - half, rect.min[1] - half],
+            max: [rect.max[0] + half, rect.max[1] + half],
+        }
     }
 
     /// Why this cannot be a Path, if it cannot: it needs two to [`MAX_PATH_POINTS`] points
@@ -234,6 +236,16 @@ mod tests {
             .take_while(|p| p[0] <= 100.0)
             .collect();
         assert_eq!(first_leg, vec![[0.0, 0.0], [100.0, 50.0]]);
+    }
+
+    #[test]
+    fn the_curve_between_points_has_the_expected_values() {
+        // The points are evenly spaced, so the centripetal curve is the uniform one: halfway
+        // along the first segment it bulges above the chord's (50, 25) to (50, 31.25).
+        let line = zigzag().line();
+        let halfway = line[14];
+        assert!(line::distance(halfway, [50.0, 31.25]) < 1e-6, "{halfway:?}");
+        assert_eq!(line.len(), 2 * 28 + 1);
     }
 
     #[test]

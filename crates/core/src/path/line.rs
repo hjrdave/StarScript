@@ -2,6 +2,7 @@
 //! whether a segment passes through a box.
 
 use crate::geometry::{Point, Rect};
+pub(super) use crate::river::distance;
 use crate::river::{catmull_rom, mirror};
 
 use super::PathPoint;
@@ -109,11 +110,6 @@ pub(super) fn segment_meets(a: Point, b: Point, rect: &Rect) -> bool {
         }
     }
     true
-}
-
-pub(super) fn distance(a: Point, b: Point) -> f64 {
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    (dx * dx + dy * dy).sqrt()
 }
 
 #[cfg(test)]

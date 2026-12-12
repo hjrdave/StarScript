@@ -26,7 +26,7 @@ mod map;
 mod node;
 mod op;
 mod paste_gaps;
-pub mod path;
+mod path;
 mod pick;
 mod reference;
 mod river;

@@ -869,7 +869,7 @@ pub(crate) fn mirror(end: Point, neighbour: Point) -> Point {
     [2.0 * end[0] - neighbour[0], 2.0 * end[1] - neighbour[1]]
 }
 
-fn distance(a: Point, b: Point) -> f64 {
+pub(crate) fn distance(a: Point, b: Point) -> f64 {
     let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
     (dx * dx + dy * dy).sqrt()
 }
