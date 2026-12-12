@@ -3,7 +3,8 @@
 //! curve, not by its straight text box. Core doesn't shape text: the caller measures the lines.
 //!
 //! Built but not wired in yet (ADR 0031): render's text layout (`text/layout.rs`) still picks
-//! and bounds Labels by their straight text box. The types here are public for render to use when it switches over.
+//! and bounds Labels by their straight text box. The types here are public for render to use
+//! when it switches over.
 
 use crate::baseline::{Baseline, GlyphPlacement};
 use crate::geometry::{Point, Rect, ring_contains};
