@@ -1,75 +1,15 @@
 use starscript_core::scatter::Terrain;
 use starscript_core::{
-    Canvas, Command, DistanceUnit, FillStyle, Id, Lake, Landmass, Map, MultiPolygon, Node,
-    ObjectKind, Polygon, River, RiverPoint, RoughnessCache, Scale, ShoreKind, ShoreStyle,
-    ending_at_shore, starting_at_shore,
+    Canvas, Command, DistanceUnit, FillStyle, Id, Lake, Landmass, Map, MultiPolygon, Polygon,
+    River, RiverPoint, RoughnessCache, Scale, ShoreKind, ShoreStyle, ending_at_shore,
+    starting_at_shore,
 };
-use starscript_render::{
-    CanvasRenderer, CanvasScene, Fonts, GpuCapabilities, MapScene, View, render_to_image,
+use starscript_render::{CanvasRenderer, CanvasScene, GpuCapabilities, View, render_to_image};
+
+use super::{
+    Gpu, assert_matches_golden, deep_lake, env_flag, golden_path, gpu, land_and_water,
+    land_and_water_view, pin_gradient_shore, pixel, render, scene_of,
 };
-
-use super::shores::deep_lake;
-use super::{Gpu, assert_matches_golden, env_flag, golden_path, gpu, pixel, render};
-
-/// The Map built by `core`'s `land_and_water` Command script: an island with a hole and an
-/// islet, plus a Lake listed beneath the island in the tree.
-/// Everything `map` draws, as the editor and export build it.
-pub(super) fn scene_of(map: &Map) -> CanvasScene {
-    let content = MapScene::new(Fonts::bundled()).content(map, &mut RoughnessCache::new());
-    CanvasScene::new(map.canvas()).with_content(content)
-}
-
-pub(super) fn land_and_water() -> Map {
-    let text = include_str!("../../../core/tests/it/scripts/land_and_water.json");
-    let script: serde_json::Value = serde_json::from_str(text).expect("the script is JSON");
-    let mut map = Map::new(Canvas::new(
-        1000,
-        1000,
-        Scale::new(1.0, DistanceUnit::Miles),
-    ));
-    for step in script["steps"].as_array().expect("steps") {
-        let command: Command =
-            serde_json::from_value(step["step"].clone()).expect("every step is a Command");
-        map.execute(&command).expect("the script's Commands apply");
-    }
-    // These scenes predate Shore and Fill styles: draw them as bare flat fills.
-    for kind in [ShoreKind::Landmass, ShoreKind::Lake] {
-        map.execute(&Command::SetDefaultShore {
-            kind,
-            shore: ShoreStyle::plain(),
-        })
-        .expect("a valid Shore style");
-    }
-    map.execute(&Command::SetDefaultFillStyle {
-        style: FillStyle::FLAT,
-    })
-    .expect("a valid Fill style");
-    // And with the opaque blue Lakes had before the flat Lake look (issue 947).
-    let lakes = lakes_of(&map);
-    map.execute(&Command::SetFill {
-        ids: lakes,
-        fill: Lake::DEEP_FILL,
-    })
-    .expect("a valid fill");
-    map
-}
-
-/// Every Lake of `map`.
-fn lakes_of(map: &Map) -> Vec<Id> {
-    map.draw_order()
-        .into_iter()
-        .filter(|&id| matches!(map.node(id), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Lake(_))))
-        .collect()
-}
-
-/// 0.4 px per unit: the 1000-unit Canvas is 400 px at (16, 16).
-pub(super) fn land_and_water_view() -> View {
-    View {
-        origin: [-40.0, -40.0],
-        zoom: 0.4,
-        size: [432, 432],
-    }
-}
 
 #[test]
 fn island_with_a_hole_and_a_lake() {
@@ -215,16 +155,6 @@ fn rivers() -> Map {
     }
     pin_gradient_shore(&mut map);
     map
-}
-
-/// Sets the Landmass default to the one these scenes were drawn with before Inked became the
-/// default (issue 916), so their golden images stay as they are.
-pub(super) fn pin_gradient_shore(map: &mut Map) {
-    map.execute(&Command::SetDefaultShore {
-        kind: ShoreKind::Landmass,
-        shore: ShoreStyle::landmass_gradient(),
-    })
-    .expect("a valid Shore style");
 }
 
 #[test]

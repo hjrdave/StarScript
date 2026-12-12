@@ -10,8 +10,7 @@ use starscript_render::{
     CanvasRenderer, GpuCapabilities, Headless, RgbaImage, View, read_texture, render_to_image,
 };
 
-use super::land::scene_of;
-use super::{Gpu, assert_matches_golden, gpu, pixel};
+use super::{Gpu, assert_matches_golden, gpu, pixel, scene_of, stamp, test_sprites};
 
 /// Fills a 2048 page with the test pack's art and Silhouettes at many sizes, until the atlas
 /// spills onto a second page, and compares the first page with its golden image. The page
@@ -84,22 +83,6 @@ fn atlas_page() {
     if let Gpu::Software(_) = gpu {
         assert_matches_golden("atlas_page", &page);
     }
-}
-
-/// A store over the core crate's test pack.
-pub(super) fn test_sprites() -> starscript_render::SpriteStore {
-    use starscript_core::asset::{PackLibrary, PackRoots};
-    let roots = PackRoots {
-        built_in: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../core/tests/it/packs"),
-        user: None,
-    };
-    let (library, problems) = PackLibrary::load(&roots);
-    assert!(problems.is_empty(), "{problems:?}");
-    starscript_render::SpriteStore::synchronous(std::sync::Arc::new(library))
-}
-
-pub(super) fn stamp(asset: &str, position: [f64; 2]) -> starscript_core::Stamp {
-    starscript_core::Stamp::new(asset.parse().expect("a valid reference"), position)
 }
 
 fn render_stamps(headless: &Headless, stamps: Vec<starscript_core::Stamp>) -> RgbaImage {

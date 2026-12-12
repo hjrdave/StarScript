@@ -5,9 +5,10 @@ use starscript_render::{
     CanvasRenderer, GpuCapabilities, Headless, RgbaImage, View, render_to_image,
 };
 
-use super::land::{pin_gradient_shore, scene_of};
-use super::stamps::{stamp, test_sprites};
-use super::{CHANNEL_TOLERANCE, Gpu, MAX_DIFFERING, assert_matches_golden, gpu};
+use super::{
+    CHANNEL_TOLERANCE, Gpu, MAX_DIFFERING, assert_matches_golden, gpu, pin_gradient_shore,
+    scene_of, stamp, test_sprites,
+};
 
 /// A Map with several rough islands and a few hundred Stamps, small enough to render a dozen
 /// times in CI but with enough Objects to see them arrive one by one.

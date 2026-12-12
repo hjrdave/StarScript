@@ -16,8 +16,13 @@
 
 use std::path::PathBuf;
 
+use starscript_core::{
+    Canvas, Color, Command, DistanceUnit, FillStyle, Id, Lake, Map, Node, ObjectKind,
+    RoughnessCache, Scale, ShoreGlow, ShoreKind, ShoreOutline, ShoreShading, ShoreStyle,
+};
 use starscript_render::{
-    CanvasRenderer, CanvasScene, GpuCapabilities, Headless, RgbaImage, View, render_to_image,
+    CanvasRenderer, CanvasScene, Fonts, GpuCapabilities, Headless, MapScene, RgbaImage, View,
+    render_to_image,
 };
 
 mod background;
@@ -193,4 +198,109 @@ fn a_real_change_or_a_new_size_is_a_mismatch() {
 fn pixel(image: &RgbaImage, x: u32, y: u32) -> [u8; 4] {
     let i = ((y * image.width + x) * 4) as usize;
     image.pixels[i..i + 4].try_into().unwrap()
+}
+
+/// The Map built by `core`'s `land_and_water` Command script: an island with a hole and an
+/// islet, plus a Lake listed beneath the island in the tree.
+/// Everything `map` draws, as the editor and export build it.
+fn scene_of(map: &Map) -> CanvasScene {
+    let content = MapScene::new(Fonts::bundled()).content(map, &mut RoughnessCache::new());
+    CanvasScene::new(map.canvas()).with_content(content)
+}
+
+fn land_and_water() -> Map {
+    let text = include_str!("../../../core/tests/it/scripts/land_and_water.json");
+    let script: serde_json::Value = serde_json::from_str(text).expect("the script is JSON");
+    let mut map = Map::new(Canvas::new(
+        1000,
+        1000,
+        Scale::new(1.0, DistanceUnit::Miles),
+    ));
+    for step in script["steps"].as_array().expect("steps") {
+        let command: Command =
+            serde_json::from_value(step["step"].clone()).expect("every step is a Command");
+        map.execute(&command).expect("the script's Commands apply");
+    }
+    // These scenes predate Shore and Fill styles: draw them as bare flat fills.
+    for kind in [ShoreKind::Landmass, ShoreKind::Lake] {
+        map.execute(&Command::SetDefaultShore {
+            kind,
+            shore: ShoreStyle::plain(),
+        })
+        .expect("a valid Shore style");
+    }
+    map.execute(&Command::SetDefaultFillStyle {
+        style: FillStyle::FLAT,
+    })
+    .expect("a valid Fill style");
+    // And with the opaque blue Lakes had before the flat Lake look (issue 947).
+    let lakes = lakes_of(&map);
+    map.execute(&Command::SetFill {
+        ids: lakes,
+        fill: Lake::DEEP_FILL,
+    })
+    .expect("a valid fill");
+    map
+}
+
+/// Every Lake of `map`.
+fn lakes_of(map: &Map) -> Vec<Id> {
+    map.draw_order()
+        .into_iter()
+        .filter(|&id| matches!(map.node(id), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Lake(_))))
+        .collect()
+}
+
+/// 0.4 px per unit: the 1000-unit Canvas is 400 px at (16, 16).
+fn land_and_water_view() -> View {
+    View {
+        origin: [-40.0, -40.0],
+        zoom: 0.4,
+        size: [432, 432],
+    }
+}
+
+/// Sets the Landmass default to the one these scenes were drawn with before Inked became the
+/// default (issue 916), so their golden images stay as they are.
+fn pin_gradient_shore(map: &mut Map) {
+    map.execute(&Command::SetDefaultShore {
+        kind: ShoreKind::Landmass,
+        shore: ShoreStyle::landmass_gradient(),
+    })
+    .expect("a valid Shore style");
+}
+
+/// The Deep Lake look, dropped as a preset in issue 970: an outline and a wide, pale
+/// shallow-water shading, so over `Lake::DEEP_FILL` a Lake is light at its shore.
+fn deep_lake() -> ShoreStyle {
+    ShoreStyle {
+        outline: ShoreOutline {
+            width: 1.0,
+            color: Color::rgb(0x3a, 0x6a, 0x8a),
+        },
+        shading: ShoreShading {
+            width: 24.0,
+            color: Color::rgba(0xa8, 0xd8, 0xea, 0xb0),
+            falloff: 0.0,
+            bands: 0,
+        },
+        glow: ShoreGlow::default(),
+        ..ShoreStyle::lake_default()
+    }
+}
+
+/// A store over the core crate's test pack.
+fn test_sprites() -> starscript_render::SpriteStore {
+    use starscript_core::asset::{PackLibrary, PackRoots};
+    let roots = PackRoots {
+        built_in: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../core/tests/it/packs"),
+        user: None,
+    };
+    let (library, problems) = PackLibrary::load(&roots);
+    assert!(problems.is_empty(), "{problems:?}");
+    starscript_render::SpriteStore::synchronous(std::sync::Arc::new(library))
+}
+
+fn stamp(asset: &str, position: [f64; 2]) -> starscript_core::Stamp {
+    starscript_core::Stamp::new(asset.parse().expect("a valid reference"), position)
 }

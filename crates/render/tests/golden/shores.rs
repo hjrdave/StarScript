@@ -5,8 +5,10 @@ use starscript_core::{
 };
 use starscript_render::View;
 
-use super::land::{land_and_water, land_and_water_view, scene_of};
-use super::{Gpu, assert_matches_golden, env_flag, golden_path, gpu, pixel, render};
+use super::{
+    Gpu, assert_matches_golden, env_flag, golden_path, gpu, land_and_water, land_and_water_view,
+    pixel, render, scene_of,
+};
 
 #[test]
 fn rough_coastlines() {
@@ -27,25 +29,6 @@ fn rough_coastlines() {
     assert_ne!(image.pixels, smooth.pixels, "Roughness changes the coast");
     if let Gpu::Software(_) = gpu {
         assert_matches_golden("rough_coastlines", &image);
-    }
-}
-
-/// The Deep Lake look, dropped as a preset in issue 970: an outline and a wide, pale
-/// shallow-water shading, so over `Lake::DEEP_FILL` a Lake is light at its shore.
-pub(super) fn deep_lake() -> ShoreStyle {
-    ShoreStyle {
-        outline: ShoreOutline {
-            width: 1.0,
-            color: Color::rgb(0x3a, 0x6a, 0x8a),
-        },
-        shading: ShoreShading {
-            width: 24.0,
-            color: Color::rgba(0xa8, 0xd8, 0xea, 0xb0),
-            falloff: 0.0,
-            bands: 0,
-        },
-        glow: ShoreGlow::default(),
-        ..ShoreStyle::lake_default()
     }
 }
 
