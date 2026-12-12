@@ -71,24 +71,30 @@ dir="${cwd:-.}"
 if [ "$event" = "SubagentStop" ]; then
   dir=""
   while IFS= read -r path; do
-    d="$(dirname "$path")"
-    while [ ! -d "$d" ] && [ "$d" != "/" ]; do d="$(dirname "$d")"; done
-    c="$(git -C "$d" rev-parse --path-format=absolute --git-common-dir 2> /dev/null)" || continue
-    [ "$c" = "$common" ] && dir="$(git -C "$d" rev-parse --show-toplevel 2> /dev/null || echo "$d")"
+    parent="$(dirname "$path")"
+    while [ ! -d "$parent" ] && [ "$parent" != "/" ]; do parent="$(dirname "$parent")"; done
+    path_common="$(git -C "$parent" rev-parse --path-format=absolute --git-common-dir 2> /dev/null)" \
+      || continue
+    [ "$path_common" = "$common" ] || continue
+    dir="$(git -C "$parent" rev-parse --show-toplevel 2> /dev/null || echo "$parent")"
   done <<< "$edited"
   [ -n "$dir" ] || exit 0
 fi
 
-# Once per session and branch, so a session that moves on to another issue is asked again.
+# Once per session and branch, so a session that moves on to another issue is asked again. A
+# sub-agent carries its parent's session_id, so its marker adds agent_id: answering for the
+# sub-agent doesn't stop the parent's own question.
 branch="$(git -C "$dir" branch --show-current 2> /dev/null || true)"
+key="$session"
+[ "$event" = "SubagentStop" ] && key="$session-$(jq -r '.agent_id // "agent"' <<< "$input")"
 mkdir -p "$asked"
-marker="$asked/$session-$(printf '%s' "${branch:-none}" | tr '/' '_')"
+marker="$asked/$key-$(printf '%s' "${branch:-none}" | tr '/' '_')"
 [ -e "$marker" ] && exit 0
 touch "$marker"
 
 self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 # `add` records the branch of its cwd, and a sub-agent's Bash starts in the main checkout.
-[ "$event" = "SubagentStop" ] && self="cd $dir && $self"
+[ "$event" = "SubagentStop" ] && self="cd $(printf '%q' "$dir") && $self"
 
 reason="Before you stop: did you have to discover anything in this repo that a crate AGENTS.md \
 (crates/core, crates/render, apps/desktop) or the root AGENTS.md should have told you? A rule, \

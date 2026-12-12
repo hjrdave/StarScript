@@ -22,27 +22,30 @@ transcript() {
   shift
   printf '%s\n' '{"type":"api-request","tools":[{"name":"Edit"},{"name":"Write"}]}' >"$file"
   for call in "$@"; do
-    jq -nc --arg name "${call%%:*}" --arg path "${call#*:}" \
-      '{type: "assistant", message: {content: [{type: "tool_use", name: $name, input: {file_path: $path}}]}}' \
-      >>"$file"
+    jq -nc --arg name "${call%%:*}" --arg path "${call#*:}" '{type: "assistant",
+      message: {content: [{type: "tool_use", name: $name, input: {file_path: $path}}]}}' >>"$file"
   done
+}
+
+# Runs the hook with the JSON input $1.
+run_hook() {
+  printf '%s' "$1" >"$TEST_TMP/input"
+  run bash -c '"$1" <"$2"' _ "$HOOK" "$TEST_TMP/input"
 }
 
 # Runs the hook as SubagentStop with sub-agent transcript $1.
 subagent_stop() {
-  jq -nc --arg t "$1" --arg cwd "$TEST_TMP/work" \
+  run_hook "$(jq -nc --arg t "$1" --arg cwd "$TEST_TMP/work" \
     '{hook_event_name: "SubagentStop", session_id: "s1", transcript_path: "/nonexistent",
       agent_transcript_path: $t, agent_id: "a1", agent_type: "general-purpose", cwd: $cwd,
-      stop_hook_active: false}' >"$TEST_TMP/input"
-  run bash -c '"$1" <"$2"' _ "$HOOK" "$TEST_TMP/input"
+      stop_hook_active: false}')"
 }
 
 # Runs the hook as Stop with session transcript $1 and cwd $2.
 session_stop() {
-  jq -nc --arg t "$1" --arg cwd "$2" \
+  run_hook "$(jq -nc --arg t "$1" --arg cwd "$2" \
     '{hook_event_name: "Stop", session_id: "s1", transcript_path: $t, cwd: $cwd,
-      stop_hook_active: false}' >"$TEST_TMP/input"
-  run bash -c '"$1" <"$2"' _ "$HOOK" "$TEST_TMP/input"
+      stop_hook_active: false}')"
 }
 
 test_asks_a_subagent_that_edited_a_worktree_once() {
@@ -75,11 +78,20 @@ test_does_not_ask_a_subagent_that_only_wrote_outside_the_repo() {
 test_does_not_ask_a_subagent_already_continuing() {
   learnings_repo
   transcript "$TEST_TMP/agent.jsonl" "Edit:$TEST_TMP/work/wt/a.rs"
-  jq -nc --arg t "$TEST_TMP/agent.jsonl" \
+  run_hook "$(jq -nc --arg t "$TEST_TMP/agent.jsonl" \
     '{hook_event_name: "SubagentStop", session_id: "s1", agent_transcript_path: $t,
-      stop_hook_active: true}' >"$TEST_TMP/input"
-  run bash -c '"$1" <"$2"' _ "$HOOK" "$TEST_TMP/input"
+      stop_hook_active: true}')"
   assert_eq "$out" ""
+}
+
+test_a_subagent_answer_does_not_stop_the_parent_being_asked() {
+  learnings_repo
+  transcript "$TEST_TMP/agent.jsonl" "Edit:$TEST_TMP/work/wt/a.rs"
+  subagent_stop "$TEST_TMP/agent.jsonl"
+  assert_contains "$out" '"decision": "block"'
+  transcript "$TEST_TMP/session.jsonl" "Edit:$TEST_TMP/work/wt/b.rs"
+  session_stop "$TEST_TMP/session.jsonl" "$TEST_TMP/work/wt"
+  assert_contains "$out" '"decision": "block"'
 }
 
 test_asks_a_session_that_edited_once_per_branch() {
