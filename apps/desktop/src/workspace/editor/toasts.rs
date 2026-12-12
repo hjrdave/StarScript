@@ -26,7 +26,7 @@ impl Editor {
 
     /// Strips the actions the history has moved past from the toasts.
     pub(super) fn drop_stale_toast_actions(&mut self) {
-        let (open, depth) = (self.gesture_open(), self.history.undo_len());
+        let (open, depth) = (self.gesture_open(), self.session.undo_len());
         self.toasts.retain_actions(|action| match action {
             ToastAction::Undo { steps } => !open && depth == *steps,
             ToastAction::Reveal(_) => true,
@@ -46,7 +46,7 @@ impl Editor {
     /// Tells the user about a Command they might regret, with an Undo on the toast.
     pub(crate) fn info_with_undo(&mut self, text: impl Into<String>) {
         let action = ToastAction::Undo {
-            steps: self.history.undo_len(),
+            steps: self.session.undo_len(),
         };
         self.toasts
             .push(text, ToastKind::Info, Some(action), Instant::now());
@@ -77,7 +77,7 @@ impl Editor {
     ) {
         match action {
             ToastAction::Undo { steps } => {
-                if self.history.undo_len() == steps {
+                if self.session.undo_len() == steps {
                     self.undo();
                 }
             }

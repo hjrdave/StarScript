@@ -37,11 +37,10 @@ impl Drop for GestureId {
     }
 }
 
-/// A gesture whose History transaction is open.
+/// A gesture whose Undo step is open in the Session, which restores the Selection the
+/// gesture began with if it is canceled.
 pub(super) struct OpenGesture {
     id: u64,
-    /// The Selection when the gesture began, restored if it is canceled.
-    selection: Selection,
 }
 
 /// What [`Editor::in_gesture`] hands its closure: the Editor and the gesture's token.
@@ -154,40 +153,37 @@ impl Editor {
             .is_some_and(|open| open.id == id.generation)
     }
 
-    /// Opens History's transaction and the gesture together. Returns the new generation.
+    /// Opens the Session's Undo step and the gesture together. Returns the new generation.
     pub(super) fn open_gesture(&mut self, label: &str) -> Option<u64> {
-        if let Err(err) = self.history.begin(label, self.selection.clone()) {
+        if let Err(err) = self.session.begin_step(label) {
             self.error(err.to_string());
             return None;
         }
         let generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
-        self.gesture = Some(OpenGesture {
-            id: generation,
-            selection: self.selection.clone(),
-        });
+        self.gesture = Some(OpenGesture { id: generation });
         Some(generation)
     }
 
-    /// Closes History's transaction and the gesture together, committing or rolling back. A
+    /// Closes the Session's Undo step and the gesture together, committing or rolling back. A
     /// rollback restores the Selection the gesture began with.
     pub(super) fn close_gesture(&mut self, commit: bool) {
-        let Some(open) = self.gesture.take() else {
+        if self.gesture.take().is_none() {
             return;
-        };
+        }
         let closed = if commit {
-            self.history.commit(self.selection.clone())
+            self.session.commit_step()
         } else {
-            self.history.rollback(&mut self.map)
+            self.session.rollback_step()
         };
         match closed {
-            Ok(()) if !commit => self.restore(open.selection),
+            Ok(()) if !commit => self.restored(),
             Ok(()) => {}
             Err(err) => self.error(err.to_string()),
         }
     }
 
     pub(super) fn execute_in_gesture(&mut self, command: &Command) -> Result<(), ExecuteError> {
-        let result = self.history.execute(&mut self.map, command);
+        let result = self.session.execute(command);
         if let Err(err) = &result {
             // A drag repeats its move every frame and the colored selection box already shows
             // the Object is locked, so a lock refusal of a move says nothing. Other Commands
@@ -216,7 +212,7 @@ impl Editor {
     }
 
     pub(super) fn rewind_gesture(&mut self) -> bool {
-        match self.history.rewind(&mut self.map) {
+        match self.session.rewind_step() {
             Ok(()) => true,
             Err(err) => {
                 self.error(err.to_string());

@@ -12,7 +12,7 @@ impl Editor {
     /// is cut where it first reaches land and gets an open source that joins the water. Its
     /// problem, if it has one, is why it can't be made.
     pub fn planned_river(&mut self, path: &[RiverPoint], seed: u32) -> River {
-        let terrain = Terrain::of(&self.map, self.caches.roughness());
+        let terrain = Terrain::of(self.session.map(), self.caches.roughness());
         let path = ending_at_shore(path, &terrain);
         let (path, open_source) = match starting_at_shore(&path, &terrain) {
             Some(cut) => (cut, true),
@@ -58,9 +58,10 @@ impl Editor {
 
     /// The selected Rivers, with their contents.
     pub fn selected_rivers(&self) -> Vec<(Id, River)> {
-        self.selection
+        self.session
+            .selection()
             .iter()
-            .filter_map(|&id| match self.map.node(id) {
+            .filter_map(|&id| match self.session.map().node(id) {
                 Some(Node::Object(object)) => match &object.kind {
                     ObjectKind::River(river) => Some((id, (**river).clone())),
                     _ => None,
@@ -99,7 +100,7 @@ impl Editor {
         let Some(edit) = self.node_edit.clone() else {
             return;
         };
-        let Some(Node::Object(object)) = self.map.node(edit.id) else {
+        let Some(Node::Object(object)) = self.session.map().node(edit.id) else {
             return;
         };
         let ObjectKind::River(river) = &object.kind else {
