@@ -21,3 +21,9 @@ Go through each one.
       under "the root rules only".
 - [ ] `README.md`: a row in the layout table.
 - [ ] `CONTEXT.md`: if the crate introduces a domain term, its glossary entry.
+
+## Adding a dependency
+
+After adding a dependency, every `--locked` command fails until `Cargo.lock` catches up: run one
+cargo command with `--offline` instead (or with neither flag, if the crate was never fetched on
+this machine), then go back to `--locked`.
