@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 starscript-core.workspace = true
+thiserror.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
