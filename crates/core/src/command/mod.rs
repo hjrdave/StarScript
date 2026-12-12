@@ -781,13 +781,7 @@ impl Command {
                 river: new,
             } => river::create_river(map, *id, *parent, *index, new),
             Command::SetRiver { id, river: new } => river::set_river(map, *id, new),
-            Command::CreateGrid {
-                id,
-                parent,
-                index,
-                grid: new,
-            } => grid::create_grid(map, *id, *parent, *index, new),
-            Command::SetGrid { id, grid: new } => grid::set_grid(map, *id, new),
+            Command::CreateGrid { .. } | Command::SetGrid { .. } => self.compile_grid(map),
             Command::MoveNodes { id, nodes, offset } if river::river(map, *id).is_some() => {
                 river::move_points(map, *id, nodes, *offset)
             }
@@ -868,6 +862,20 @@ impl Command {
             Command::PlaceStamps { parent, stamps } => stamp::place_stamps(map, *parent, stamps),
             Command::EmbedAssets { assets, fonts } => embed::embed_assets(map, assets, fonts),
             Command::UpdateFromPack { assets } => embed::update_from_pack(map, assets),
+        }
+    }
+
+    /// [`Command::compile`] for the Grid Commands.
+    fn compile_grid(&self, map: &Map) -> Result<Vec<Op>, CommandError> {
+        match self {
+            Command::CreateGrid {
+                id,
+                parent,
+                index,
+                grid: new,
+            } => grid::create_grid(map, *id, *parent, *index, new),
+            Command::SetGrid { id, grid: new } => grid::set_grid(map, *id, new),
+            _ => unreachable!("compile passes only Grid Commands here"),
         }
     }
 
