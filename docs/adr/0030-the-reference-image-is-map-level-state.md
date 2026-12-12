@@ -54,5 +54,8 @@ The picture could be a new Object kind (an Image) or Map-level state beside the 
 
 - The desktop app will need a way to load, place and remove the reference image, and render a
   pass that draws it in the editor only. Neither exists yet.
+- Today exports leave it out only because render does not draw it. The issue that makes render
+  draw it must route PNG export through `export_view` (or skip the pass when exporting) and test
+  that an export is unchanged by a reference image.
 - A Map can hold only one reference image. More would need a list, a new minor format and an
   amendment to this ADR.

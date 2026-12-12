@@ -91,7 +91,7 @@ impl ReferencePlacement {
 
 /// The encodings a reference image can have.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum ImageFormat {
+pub enum ReferenceImageFormat {
     /// A PNG file.
     Png,
     /// A JPEG file.
@@ -102,7 +102,7 @@ pub enum ImageFormat {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct ImageHeader {
     /// How the image is encoded.
-    pub format: ImageFormat,
+    pub format: ReferenceImageFormat,
     /// Its width in pixels, never 0.
     pub width: u32,
     /// Its height in pixels, never 0.
@@ -127,7 +127,7 @@ fn png_header(bytes: &[u8]) -> Option<ImageHeader> {
         return None;
     }
     Some(ImageHeader {
-        format: ImageFormat::Png,
+        format: ReferenceImageFormat::Png,
         width: be_u32(bytes.get(16..20)?),
         height: be_u32(bytes.get(20..24)?),
     })
@@ -156,7 +156,7 @@ fn jpeg_header(bytes: &[u8]) -> Option<ImageHeader> {
                 let len = usize::from(be_u16(bytes.get(at + 2..at + 4)?));
                 if (0xc0..=0xcf).contains(&marker) && ![0xc4, 0xc8, 0xcc].contains(&marker) {
                     return Some(ImageHeader {
-                        format: ImageFormat::Jpeg,
+                        format: ReferenceImageFormat::Jpeg,
                         height: u32::from(be_u16(bytes.get(at + 5..at + 7)?)),
                         width: u32::from(be_u16(bytes.get(at + 7..at + 9)?)),
                     });

@@ -78,7 +78,7 @@ pub use node::{
 pub use op::{Op, OpError, Property};
 pub use paste_gaps::PasteGaps;
 pub use pick::PickIndex;
-pub use reference::{ImageFormat, ImageHeader, ReferenceImage, ReferencePlacement};
+pub use reference::{ImageHeader, ReferenceImage, ReferenceImageFormat, ReferencePlacement};
 pub use river::{
     MAX_MEANDER, MAX_RIVER_POINTS, MAX_RIVER_WIDTH, MIN_RIVER_WIDTH, River, RiverPoint,
     ending_at_shore, starting_at_shore,

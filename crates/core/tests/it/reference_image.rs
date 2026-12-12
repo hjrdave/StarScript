@@ -3,8 +3,8 @@
 
 use starscript_core::file::MapFile;
 use starscript_core::{
-    Blob, Canvas, Command, CommandError, DefaultGroups, DistanceUnit, History, ImageFormat, Map,
-    MapTemplate, Op, ReferenceImage, ReferencePlacement, Scale, export_view,
+    Blob, Canvas, Command, CommandError, DefaultGroups, DistanceUnit, History, Map, MapTemplate,
+    Op, ReferenceImage, ReferenceImageFormat, ReferencePlacement, Scale, export_view,
 };
 
 fn map() -> Map {
@@ -72,7 +72,7 @@ fn the_pixel_size_is_read_from_the_header_without_decoding() {
         placement: placement(),
     };
     let header = image.header().unwrap();
-    assert_eq!(header.format, ImageFormat::Png);
+    assert_eq!(header.format, ReferenceImageFormat::Png);
     assert_eq!((header.width, header.height), (300, 200));
     // Placed at its position, `scale` Canvas units per pixel.
     let rect = image.rect().unwrap();
@@ -84,7 +84,7 @@ fn the_pixel_size_is_read_from_the_header_without_decoding() {
         placement: ReferencePlacement::default(),
     };
     let header = image.header().unwrap();
-    assert_eq!(header.format, ImageFormat::Jpeg);
+    assert_eq!(header.format, ReferenceImageFormat::Jpeg);
     assert_eq!((header.width, header.height), (640, 480));
 }
 
