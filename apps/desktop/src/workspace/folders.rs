@@ -3,8 +3,6 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::document;
-
 const STORAGE_KEY: &str = "home_folders";
 
 /// The most Map files listed from one folder. A scan reads only the folder's top level, but a
@@ -87,7 +85,7 @@ pub(crate) fn scan(folder: &Path) -> Scan {
             !name.to_string_lossy().starts_with('.')
                 && name
                     .extension()
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case(document::EXTENSION))
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case(starscript_session::EXTENSION))
         })
         .map(|name| base.join(name))
         .filter(|path| path.is_file())

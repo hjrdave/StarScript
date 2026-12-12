@@ -4386,7 +4386,9 @@ dependencies = [
  "serde",
  "serde_json",
  "starscript-core",
+ "tempfile",
  "thiserror 2.0.21",
+ "uuid",
 ]
 
 [[package]]

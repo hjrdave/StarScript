@@ -1,5 +1,5 @@
-//! The Map file behind the editor, if it has been saved or opened, and whether the Map has
-//! changed since.
+//! The Map file behind a Map, if it has been saved or opened, and whether the Map has changed
+//! since.
 
 use std::path::{Path, PathBuf};
 
@@ -8,14 +8,12 @@ use starscript_core::{BrushSettings, ExportSettings, Map};
 use uuid::Uuid;
 
 /// File extension of Map files.
-pub(crate) const EXTENSION: &str = "ssmap";
+pub const EXTENSION: &str = "ssmap";
 
-/// The toast shown after opening a Map saved with paint, which was left out (ADR 0026).
-pub(crate) const DROPPED_PAINT: &str =
-    "This Map had paint, which StarScript no longer supports. It was left out.";
-
-#[derive(Default)]
-pub struct Document {
+/// The Map file a Map was opened from or last saved to, if any, and what it held then, so
+/// whether the Map has unsaved changes can be told. A front end keeps one beside each Session.
+#[derive(Debug, Default)]
+pub struct SaveState {
     file: Option<MapFile>,
     /// [`Map::revision`] when last saved or opened. A new Map starts unchanged at 0.
     saved_revision: u64,
@@ -26,17 +24,17 @@ pub struct Document {
     saved_brushes: BrushSettings,
 }
 
-impl Document {
+impl SaveState {
     /// Opens a Map file, returning it with its Map.
     pub fn open(path: &Path) -> Result<(Self, Map), FileError> {
         let (file, map) = MapFile::open(path)?;
-        let document = Self {
+        let state = Self {
             saved_revision: file.saved_revision(),
             saved_export: map.export_settings.clone(),
             saved_brushes: map.brush_settings.clone(),
             file: Some(file),
         };
-        Ok((document, map))
+        Ok((state, map))
     }
 
     /// A Map never saved, recovered after a crash: it has unsaved changes until saved.
@@ -59,6 +57,7 @@ impl Document {
         self.file.as_ref().map(MapFile::save_generation)
     }
 
+    /// Where the Map file is, once the Map has been saved or opened.
     pub fn path(&self) -> Option<&Path> {
         self.file.as_ref().map(MapFile::path)
     }
@@ -70,6 +69,8 @@ impl Document {
             .map_or_else(|| "Untitled".into(), |name| name.to_string_lossy().into())
     }
 
+    /// Whether `map` differs from what was last saved or opened: an edit since, or export or
+    /// brush settings changed outside Commands.
     pub fn has_unsaved_changes(&self, map: &Map) -> bool {
         map.revision() != self.saved_revision
             || map.export_settings != self.saved_export
@@ -109,7 +110,7 @@ impl Document {
 }
 
 /// Adds the Map file extension unless the path already ends in it.
-pub(crate) fn with_extension(path: PathBuf) -> PathBuf {
+pub fn with_extension(path: PathBuf) -> PathBuf {
     if path.extension().is_some_and(|ext| ext == EXTENSION) {
         path
     } else {
@@ -134,16 +135,16 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("a.ssmap");
         let mut map = map();
-        let mut document = Document::default();
-        document.save_as(&path, &map, None).unwrap();
-        assert!(!document.has_unsaved_changes(&map));
+        let mut state = SaveState::default();
+        state.save_as(&path, &map, None).unwrap();
+        assert!(!state.has_unsaved_changes(&map));
 
         map.export_settings.transparent_background = true;
-        assert!(document.has_unsaved_changes(&map));
+        assert!(state.has_unsaved_changes(&map));
 
-        document.save(&map, None).unwrap().unwrap();
-        assert!(!document.has_unsaved_changes(&map));
-        let (reopened, loaded) = Document::open(&path).unwrap();
+        state.save(&map, None).unwrap().unwrap();
+        assert!(!state.has_unsaved_changes(&map));
+        let (reopened, loaded) = SaveState::open(&path).unwrap();
         assert_eq!(loaded.export_settings, map.export_settings);
         assert!(!reopened.has_unsaved_changes(&loaded));
     }
@@ -151,11 +152,11 @@ mod tests {
     #[test]
     fn setting_the_export_settings_back_clears_the_unsaved_mark() {
         let mut map = map();
-        let document = Document::default();
+        let state = SaveState::default();
         map.export_settings.transparent_background = true;
-        assert!(document.has_unsaved_changes(&map));
+        assert!(state.has_unsaved_changes(&map));
         map.export_settings = ExportSettings::default();
-        assert!(!document.has_unsaved_changes(&map));
+        assert!(!state.has_unsaved_changes(&map));
     }
 
     #[test]
@@ -163,25 +164,25 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("a.ssmap");
         let mut map = map();
-        let mut document = Document::default();
-        document.save_as(&path, &map, None).unwrap();
-        assert!(!document.has_unsaved_changes(&map));
+        let mut state = SaveState::default();
+        state.save_as(&path, &map, None).unwrap();
+        assert!(!state.has_unsaved_changes(&map));
 
         map.brush_settings.land_erase.size = 120.0;
-        assert!(document.has_unsaved_changes(&map));
+        assert!(state.has_unsaved_changes(&map));
         // Not an Op: the revision is unchanged, so nothing reaches Undo or the journal.
         assert_eq!(map.revision(), 0);
 
-        document.save(&map, None).unwrap().unwrap();
-        assert!(!document.has_unsaved_changes(&map));
-        let (reopened, loaded) = Document::open(&path).unwrap();
+        state.save(&map, None).unwrap().unwrap();
+        assert!(!state.has_unsaved_changes(&map));
+        let (reopened, loaded) = SaveState::open(&path).unwrap();
         assert_eq!(loaded.brush_settings.land_erase.size, 120.0);
         assert!(!reopened.has_unsaved_changes(&loaded));
 
         // Setting it back to what was saved clears the mark again.
         map.brush_settings.land_erase.size = 60.0;
-        assert!(document.has_unsaved_changes(&map));
+        assert!(state.has_unsaved_changes(&map));
         map.brush_settings.land_erase.size = 120.0;
-        assert!(!document.has_unsaved_changes(&map));
+        assert!(!state.has_unsaved_changes(&map));
     }
 }
