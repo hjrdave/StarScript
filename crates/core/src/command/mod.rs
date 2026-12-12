@@ -6,6 +6,7 @@
 
 mod board;
 mod check;
+mod compile;
 mod defaults;
 mod embed;
 mod error;
@@ -939,71 +940,6 @@ impl Command {
             Command::PlaceStamps { parent, stamps } => stamp::place_stamps(map, *parent, stamps),
             Command::EmbedAssets { assets, fonts } => embed::embed_assets(map, assets, fonts),
             Command::UpdateFromPack { assets } => embed::update_from_pack(map, assets),
-        }
-    }
-
-    /// [`Command::compile`] for the Commands that create or replace a River.
-    fn compile_river(&self, map: &Map) -> Result<Vec<Op>, CommandError> {
-        match self {
-            Command::CreateRiver {
-                id,
-                parent,
-                index,
-                river: new,
-            } => river::create_river(map, *id, *parent, *index, new),
-            Command::SetRiver { id, river: new } => river::set_river(map, *id, new),
-            _ => unreachable!("compile passes only River Commands here"),
-        }
-    }
-
-    /// [`Command::compile`] for the Path Commands.
-    fn compile_path(&self, map: &Map) -> Result<Vec<Op>, CommandError> {
-        match self {
-            Command::CreatePath {
-                id,
-                parent,
-                index,
-                path: new,
-            } => path::create_path(map, *id, *parent, *index, new),
-            Command::SetPath { id, path: new } => path::set_path(map, *id, new),
-            Command::SetPathStyle { ids, style } => path::set_path_style(map, ids, style),
-            _ => unreachable!("compile passes only Path Commands here"),
-        }
-    }
-
-    /// [`Command::compile`] for the Grid Commands.
-    fn compile_grid(&self, map: &Map) -> Result<Vec<Op>, CommandError> {
-        match self {
-            Command::CreateGrid {
-                id,
-                parent,
-                index,
-                grid: new,
-            } => grid::create_grid(map, *id, *parent, *index, new),
-            Command::SetGrid { id, grid: new } => grid::set_grid(map, *id, new),
-            _ => unreachable!("compile passes only Grid Commands here"),
-        }
-    }
-
-    /// [`Command::compile`] for the Label and Label style Commands.
-    fn compile_label(&self, map: &Map) -> Result<Vec<Op>, CommandError> {
-        match self {
-            Command::CreateLabel {
-                id,
-                parent,
-                index,
-                label,
-            } => label::create_label(map, *id, *parent, *index, label),
-            Command::SetLabel { id, label } => label::set_label(map, *id, label),
-            Command::SetLabelBaseline { id, baseline } => {
-                label::set_label_baseline(map, *id, baseline)
-            }
-            Command::CreateLabelStyle { style } => label::create_label_style(map, style),
-            Command::RenameLabelStyle { id, name } => label::rename_label_style(map, *id, name),
-            Command::SetLabelStyle { style } => label::set_label_style(map, style),
-            Command::UpdateLabelStyle { id } => label::update_label_style(map, *id),
-            Command::DeleteLabelStyle { id } => label::delete_label_style(map, *id),
-            _ => unreachable!("compile passes only Label Commands here"),
         }
     }
 }
