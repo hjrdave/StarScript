@@ -27,6 +27,7 @@ When a local session that edited files stops, the Stop hook (`.claude/hooks/lear
 it once per branch whether it had to discover something an `AGENTS.md` should have said. Answer
 with the command it gives: a one- or two-sentence note naming the file the rule belongs in, or
 `add none`. Notes go to `claude-learnings.md` in the git common dir, which every worktree shares.
+The SubagentStop hook asks a sub-agent the same question when it edited files in this repo.
 
 ## In a local session
 
