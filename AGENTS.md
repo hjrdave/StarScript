@@ -19,7 +19,7 @@ setup lives in that agent's own file (`CLAUDE.md` for Claude Code).
 - `crates/core` must never depend on egui or wgpu (ADR 0001), and `crates/session` never on egui, wgpu or `render` (ADR 0029). `scripts/check-core-deps.sh` enforces both.
 - `apps/cli`, `apps/mcp` and `apps/docs` are placeholders (README only), not workspace members.
 - Built-in Asset packs live in `assets/`. Packaging notes are in `docs/packaging.md`.
-- Adding a workspace crate touches several lists nothing ties together; follow `docs/agents/new-crate.md`.
+- Adding a workspace crate touches several lists nothing ties together; follow `docs/agents/new-crate.md`, which also covers adding a dependency.
 
 `crates/core`, `crates/session`, `crates/render` and `apps/desktop` each have an `AGENTS.md` with
 the rules for that crate only (Claude Code loads it through the `CLAUDE.md` beside it). Read it
@@ -72,14 +72,10 @@ Never work in the main checkout: another session may be using it. Work only on y
 in a worktree under `.claude/worktrees/` named with your session tag, and never push to `master`.
 Chain `git worktree add`, the `cd` into it and the git commands after it with `&&`, and check the
 current branch before you commit: if `git worktree add` fails, a `;`-chained command carries on in
-the main checkout and commits on `master`. Remove your worktree and its branch as soon as its PR
-merges or closes; `agents/claiming.md` says how and why.
-
-- **Delete the remote branch too** once its PR merges or closes: `git push origin --delete <branch>`.
-  Merges usually delete it already; closed PRs never do. If you abandon work without opening a PR,
-  delete the remote branch you pushed.
-- **Never push a branch that has no PR and isn't meant to get one.** Screenshots go on the single
-  `assets` branch (`docs/agents/issue-tracker.md`), never on a branch of their own.
+the main checkout and commits on `master`. Never use `git stash`: the stash list is shared by every
+worktree, so a pop can take another session's work; commit WIP on your branch instead. Remove your
+worktree, its branch and its remote branch as soon as its PR merges or closes, and never push a
+branch that won't get a PR; `agents/claiming.md` says how and why.
 
 ## Before you call work done
 
@@ -102,10 +98,8 @@ CI (`.github/workflows/ci.yml`) runs the same checks. Do not edit `.github/`. Wi
 render and window tests skip; see "Without a GPU" in `crates/render/AGENTS.md` and
 `apps/desktop/AGENTS.md`.
 
-- A PR that changes only docs or scripts needs only `scripts/check-fast.sh` plus the scripts it touches.
-- After adding a dependency, every `--locked` command fails until `Cargo.lock` catches up: run one cargo command with `--offline` instead (or with neither flag, if the crate was never fetched on this machine), then go back to `--locked`.
+- A PR that changes only docs or scripts needs only `scripts/check-fast.sh` plus the scripts it touches; when it changes `scripts/`, also run `scripts/tests/run.sh` (shell tests with a stub `gh`, `scripts/tests/lib.sh`).
 - Benches and the frame-time check read `STARSCRIPT_BENCH_*` env vars; see `crates/*/benches/` and `apps/desktop/tests/frame_time.rs`.
-- When a PR changes `scripts/`, also run `scripts/tests/run.sh`: shell tests with a stub `gh` (`scripts/tests/lib.sh`).
 
 ## Code navigation
 

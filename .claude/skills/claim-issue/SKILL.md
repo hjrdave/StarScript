@@ -7,6 +7,6 @@ Read `agents/claiming.md` at the repo root and follow it. It is the full procedu
 states and priorities, the claiming rules, the cloud bot, and how to make, name and remove a
 worktree. It is plain Markdown so agents other than Claude Code read the same text.
 
-Claude Code specifics are in `CLAUDE.md` ("Claiming an issue"): the SessionStart and SessionEnd
+Claude Code specifics are in that file's "In Claude Code" section: the SessionStart and SessionEnd
 hooks release the claims of sessions that have ended, so run `scripts/claim-issue.sh done` as
 soon as your PR is open.

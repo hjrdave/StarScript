@@ -110,6 +110,24 @@ own session created, and ask before deleting one that has uncommitted changes.
 Never work in the main checkout: another session may be using it. The cloud bot always works on
 its own `claude/issue-<n>` branch.
 
+## In Claude Code
+
+Claude Code's hooks clean up claims for you: when a local session quits, the SessionEnd hook
+releases its claims, and when a session starts, the SessionStart hook releases the claims of
+sessions that crashed or were killed. So an assignee with `agent:in-progress` means a session is
+still on the issue. Run `scripts/claim-issue.sh done` once your PR is open, so quitting the
+session doesn't release an issue whose PR is waiting.
+
+The SessionStart hook also lists worktrees in `.claude/worktrees/` whose PR has merged or closed,
+with their size. It never removes them: remove one with the worktree-cleanup skill only if your
+session made it.
+
+In a local session, install [sccache](https://github.com/mozilla/sccache) (`brew install sccache`).
+Each worktree has its own `target/`, so without it every new worktree compiles all dependencies
+from scratch. When `sccache` is on the `PATH`, `.claude/hooks/session-start.sh` sets
+`RUSTC_WRAPPER=sccache` for the session's commands, so worktrees share compiled dependencies.
+`sccache --show-stats` shows the hits. Without sccache nothing changes.
+
 ## Merging
 
 `master` is protected by the "Require CI on master" ruleset. With several agent PRs open at
