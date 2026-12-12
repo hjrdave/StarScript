@@ -9,7 +9,6 @@
 1807 apps/desktop/src/workspace/editor/tests.rs
 1037 apps/desktop/src/workspace/tools/brush.rs
 1012 apps/desktop/src/workspace/tools/select.rs
-1386 crates/core/src/map.rs
 1270 crates/core/src/river.rs
 1179 crates/render/src/canvas.rs
 1048 crates/render/src/stamp.rs
