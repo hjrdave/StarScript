@@ -4,6 +4,10 @@
 //! numbers; afterwards a guard times save and open once and fails above 2× their targets, so
 //! the nightly run breaks only on a real regression. `STARSCRIPT_BENCH_SCALE` (default 1.0)
 //! shrinks the Map for quick local runs, and turns the guard off below 1.0.
+//!
+//! `move_nodes_big_coastline` times dragging one node of a 50k-point coastline, which a drag
+//! runs every frame. Its ring keeps full size at any scale. Time it alone with
+//! `STARSCRIPT_BENCH_SCALE=0.01 cargo bench -p starscript-core --bench large_map -- move_nodes`.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -17,9 +21,10 @@ use std::time::{Duration, Instant};
 
 use criterion::{BatchSize, Criterion};
 use starscript_core::file::MapFile;
+use starscript_core::land::move_nodes;
 use starscript_core::{
-    AssetRef, Canvas, Command, DistanceUnit, Group, Id, Landmass, Map, MultiPolygon, Node, Object,
-    ObjectKind, Op, PlacedStamp, Polygon, Scale, Stamp, Subtree,
+    AssetRef, Canvas, Command, DistanceUnit, Group, Id, Landmass, Map, MultiPolygon, Node, NodeRef,
+    Object, ObjectKind, Op, PlacedStamp, Polygon, Scale, Stamp, Subtree,
 };
 
 const STAMPS: usize = 100_000;
@@ -177,6 +182,15 @@ fn benches(
             },
             BatchSize::SmallInput,
         );
+    });
+    group.bench_function("move_nodes_big_coastline", |b| {
+        let coast = coastline([0.0, 0.0], VERTICES_PER_LANDMASS);
+        let middle = NodeRef {
+            part: 0,
+            ring: 0,
+            index: VERTICES_PER_LANDMASS / 2,
+        };
+        b.iter(|| move_nodes(black_box(&coast), &[middle], [3.0, 0.0]).unwrap());
     });
     group.finish();
 }
