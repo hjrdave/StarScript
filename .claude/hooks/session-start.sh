@@ -25,11 +25,10 @@ rustup show active-toolchain || rustup toolchain install
 
 cargo fetch --locked
 
-# A full debug test build of the workspace is about 25 GB, more than the session's disk
-# allowance. Without incremental data and full debug info it is about 8 GB.
+# A test build with incremental data can outgrow the session's disk allowance. The lighter debug
+# info comes from [profile.dev] in Cargo.toml (issue 1125); this also drops incremental data.
 if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
   echo 'export CARGO_INCREMENTAL=0' >> "$CLAUDE_ENV_FILE"
-  echo 'export CARGO_PROFILE_DEV_DEBUG=line-tables-only' >> "$CLAUDE_ENV_FILE"
 fi
 
 # Lavapipe, a software Vulkan driver, so the render tests run and compare golden images (#642).

@@ -103,7 +103,7 @@ Before deleting a remote branch, check that no open PR uses it as its base
 `scripts/prune-branches.sh` lists, and with `--delete` deletes, every remote branch whose PR
 merged or closed. It skips `master`, `assets`, open PRs and the branches they are based on, and
 only lists branches with no PR. Run it to catch what agents missed.
-Each worktree's `target/` grows to about 12 GB, and many sessions share this machine, so
+Each worktree's `target/` is about 4.5 GB after one test build and clippy, and grows from there; many sessions share this machine, so
 leftover worktrees fill the disk and every command fails with ENOSPC. Remove only worktrees your
 own session created, and ask before deleting one that has uncommitted changes.
 
