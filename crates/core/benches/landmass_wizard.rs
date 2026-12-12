@@ -16,7 +16,7 @@ use starscript_core::land::LandmassWizard;
 
 fn main() {
     let mut criterion = Criterion::default().configure_from_args();
-    for (name, scale) in [("islands", 0.0), ("continents", 1.0)] {
+    for (name, scale) in [("small_features", 0.0), ("large_features", 1.0)] {
         let mut seed = 0;
         criterion.bench_function(&format!("landmass_wizard_{name}"), |b| {
             b.iter(|| {

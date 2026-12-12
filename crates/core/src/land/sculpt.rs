@@ -631,7 +631,7 @@ fn index_in(i: i64, j: i64) -> usize {
 }
 
 /// The squared distance from `p` to the segment from `a` to `b`.
-fn segment_distance2(p: Point, a: Point, b: Point) -> f64 {
+pub(super) fn segment_distance2(p: Point, a: Point, b: Point) -> f64 {
     let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
     let length2 = dx * dx + dy * dy;
     let t = if length2 > 0.0 {
