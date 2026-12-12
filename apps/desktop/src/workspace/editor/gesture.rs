@@ -195,16 +195,7 @@ impl Editor {
                     | Command::SetLabel { .. }
                     | Command::SetStamp { .. }
             );
-            let lock_refusal = matches!(
-                err,
-                ExecuteError::Command(
-                    CommandError::Locked(_)
-                        | CommandError::InLockedGroup { .. }
-                        | CommandError::ContainsLocked { .. }
-                        | CommandError::LinkedLocked { .. }
-                )
-            );
-            if !(move_command && lock_refusal) {
+            if !(move_command && lock_refusal(err)) {
                 self.refused(err);
             }
         }
@@ -224,4 +215,17 @@ impl Editor {
     pub fn gesture_open(&self) -> bool {
         self.gesture.is_some()
     }
+}
+
+/// Whether `err` refuses a Command because something is locked.
+pub(super) fn lock_refusal(err: &ExecuteError) -> bool {
+    matches!(
+        err,
+        ExecuteError::Command(
+            CommandError::Locked(_)
+                | CommandError::InLockedGroup { .. }
+                | CommandError::ContainsLocked { .. }
+                | CommandError::LinkedLocked { .. }
+        )
+    )
 }

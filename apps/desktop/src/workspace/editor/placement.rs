@@ -5,17 +5,7 @@ use super::*;
 impl Editor {
     /// The Objects directly in the active Group, or at the top level when no Group is active.
     pub fn active_group_objects(&self) -> Vec<Id> {
-        let group = self
-            .session
-            .active_group()
-            .filter(|&id| self.session.map().contains(id));
-        self.session
-            .map()
-            .children(group)
-            .iter()
-            .copied()
-            .filter(|&id| matches!(self.session.map().node(id), Some(Node::Object(_))))
-            .collect()
+        self.session.active_group_objects()
     }
 
     /// The Label with id `id`, if it is one.
@@ -110,47 +100,16 @@ impl Editor {
     }
 
     /// Adds the credit lines to the Map as one left-aligned Label near the bottom-left corner
-    /// of the Canvas, as one Undo step ("Add Credits Label"), and selects it. Returns `None`
-    /// when the Map has nothing to credit.
+    /// of the Canvas, as one Undo step ("Add Credits Label"), and selects it
+    /// ([`Session::add_credits_label`]). Returns `None` when the Map has nothing to credit.
     pub fn add_credits_label(&mut self) -> Option<Id> {
         let lines = self.credit_lines();
         if lines.is_empty() {
             return None;
         }
-        let (width, height) = (
-            f64::from(self.session.map().canvas().width),
-            f64::from(self.session.map().canvas().height),
-        );
-        let size = (width.min(height) / 80.0).max(8.0);
-        let line_height = 1.3;
-        let margin = size * 2.0;
-        let block = size * line_height * lines.len() as f64;
-        let label = Label {
-            text: lines.join("\n"),
-            position: [margin, (height - margin - block / 2.0).max(block / 2.0)],
-            align: Align::Left,
-            size: Some(size),
-            line_height: Some(line_height),
-            ..Label::default()
-        };
-        let id = Id::new();
         self.end_open_gesture();
-        self.in_gesture("Add Credits Label", |g| {
-            let parent = g.editor.placement_parent(Placing::Label);
-            let created = g.run(Command::CreateLabel {
-                id,
-                parent,
-                index: None,
-                label: Box::new(label),
-            });
-            if !created {
-                return Err(());
-            }
-            g.editor.select(vec![id]);
-            Ok(())
-        })?
-        .ok()?;
-        Some(id)
+        let result = self.session.add_credits_label(&lines);
+        self.stepped(result, true, false).flatten()
     }
 
     /// Places the selected Asset (or a random member of its Variant group) as a Stamp at
@@ -263,18 +222,12 @@ impl Editor {
         matches!(placed, Some(Ok(())))
     }
 
-    /// Finishes a Stamp eraser stroke: removes the Stamps in the active Group and the Groups in it (at the
-    /// top level when no Group is active) whose Anchor is inside the brush, as one Undo step.
-    /// Stamps in other Groups are never touched.
+    /// Finishes a Stamp eraser stroke: removes the Stamps in the active Group and the Groups in
+    /// it (at the top level when no Group is active) whose Anchor is inside the brush, as one
+    /// Undo step ([`Session::erase_stamps`]). Stamps in other Groups are never touched.
     pub fn erase_stamps(&mut self, points: &[Point]) -> bool {
-        let group = self
-            .session
-            .active_group()
-            .filter(|&id| self.session.map().contains(id));
-        match scatter::erase_command(self.session.map(), group, points, self.brush_size / 2.0) {
-            Some(command) => self.run(command).is_ok(),
-            None => false,
-        }
+        let result = self.session.erase_stamps(points, self.brush_size / 2.0);
+        self.ran(result).unwrap_or(false)
     }
 
     /// Whether the Selection holds a Stamp, so Shuffle variant has something to work on.
@@ -328,31 +281,29 @@ impl Editor {
     }
 
     /// Shuffle variant: each selected Stamp takes a random Asset from its own Variant group,
-    /// all as one Undo step.
+    /// all as one Undo step ([`Session::shuffle_variants`]).
     pub fn shuffle_variants(&mut self) -> bool {
         let Some(library) = self.caches.sprites().map(SpriteStore::library) else {
             return false;
         };
-        let commands = scatter::shuffle_commands(
+        let group_of = |asset: &AssetRef| group_of(&library, asset);
+        // The same seed gives the same Commands, so this says whether the shuffle will do
+        // anything before an open gesture is ended for it.
+        let seed = random_seed();
+        let can = !scatter::shuffle_commands(
             self.session.map(),
             self.session.selection(),
-            |asset| group_of(&library, asset),
-            random_seed(),
-        );
-        if commands.is_empty() {
+            group_of,
+            seed,
+        )
+        .is_empty();
+        if !can {
             self.info("No selected Stamp has another variant to take");
             return false;
         }
         self.end_open_gesture();
-        let shuffled = self.in_gesture("Shuffle Variant", |g| {
-            for command in commands {
-                if !g.run(command) {
-                    return Err(());
-                }
-            }
-            Ok(())
-        });
-        matches!(shuffled, Some(Ok(())))
+        let result = self.session.shuffle_variants(group_of, seed);
+        self.stepped(result, false, false).unwrap_or(false)
     }
 
     /// The Asset's name and what to say under it: "Variant 2 of 3" when it belongs to a
@@ -416,24 +367,8 @@ impl Editor {
         AssetRef::new(pack.id.clone(), pick).ok()
     }
 
-    /// The template's Group for what is being placed, if the Map still has it.
-    pub(super) fn default_group(&self, placing: Placing) -> Option<Id> {
-        let groups = &self.session.default_groups;
-        let group = match placing {
-            Placing::Land => groups.land,
-            Placing::Stamp => groups.assets,
-            Placing::Label => groups.labels,
-        };
-        group.filter(|&id| matches!(self.session.map().node(id), Some(Node::Group(_))))
-    }
-
-    /// The Group new Objects go into: the active Group, else the template's Group for
-    /// `placing`. `None` puts them at the top level; tools never create a Group (#640), except a scatter stroke (ADR 0022). Groups
-    /// are not categorised (ADR 0014), so what is being placed does not pick the Group.
+    /// The Group new Objects go into ([`Session::placement_parent`]).
     pub(super) fn placement_parent(&self, placing: Placing) -> Option<Id> {
-        self.session
-            .active_group()
-            .filter(|&id| self.session.map().contains(id))
-            .or_else(|| self.default_group(placing))
+        self.session.placement_parent(placing)
     }
 }

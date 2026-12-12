@@ -1,11 +1,11 @@
-//! Nudging the Selection with the arrow keys (#769).
+//! Nudging the Selection with the arrow keys (#769), through the Session
+//! ([`Session::nudge`]). Folding a held key's repeats into one Undo step is the Editor's.
 
 use std::time::{Duration, Instant};
 
-use super::*;
+use starscript_session::{EditError, NUDGE};
 
-/// The Undo label of a nudge.
-const NUDGE: &str = "Nudge";
+use super::*;
 
 /// Nudges this close together join one Undo step, as holding an arrow key repeats it.
 const FOLD: Duration = Duration::from_millis(1000);
@@ -26,55 +26,24 @@ impl Editor {
         if self.session.selection().is_empty() || self.gesture.is_some() {
             return false;
         }
-        let Some(along) = self.linked_movers() else {
-            return false;
-        };
-        let moving: Vec<Id> = self
-            .session
-            .selection()
-            .iter()
-            .copied()
-            .chain(along)
-            .collect();
-        // A drag says nothing when a move is refused, since the selection box shows the lock;
-        // a key press would otherwise seem ignored.
-        let blocked = |map: &Map| {
-            moving.iter().find_map(|&id| {
-                if map.is_locked(id) {
-                    Some((id, "locked"))
-                } else if map.is_pinned(id) {
-                    Some((id, "pinned"))
-                } else {
-                    None
-                }
-            })
-        };
-        if let Some((id, why)) = blocked(self.session.map()) {
-            let name = node_name(self.session.map(), id);
-            self.error(format!("“{name}” is {why}, so the selection can't move"));
-            return false;
-        }
-        let commands = self.move_commands(&moving, offset);
-        if commands.is_empty() {
-            return false;
-        }
         let fold = self.last_nudge.as_ref().is_some_and(|last| {
             last.at.elapsed() < FOLD
                 && last.undo_len == self.session.undo_len()
                 && last.selection == self.session.selection()
                 && self.session.undo_label() == Some(NUDGE)
         });
-        let moved = self.in_gesture(NUDGE, |gesture| {
-            for command in commands {
-                if !gesture.run(command) {
-                    return Err(());
+        let result = self.session.nudge(offset);
+        // A refused Command forgets the last nudge; a Selection that can't move doesn't.
+        let refused = matches!(result, Err(EditError::Refused(_)));
+        match self.stepped(result, false, true) {
+            Some(true) => {}
+            Some(false) => return false,
+            None => {
+                if refused {
+                    self.last_nudge = None;
                 }
+                return false;
             }
-            Ok(())
-        });
-        if !matches!(moved, Some(Ok(()))) {
-            self.last_nudge = None;
-            return false;
         }
         if fold && let Err(err) = self.session.merge_last() {
             self.error(err.to_string());
@@ -85,36 +54,5 @@ impl Editor {
             selection: self.session.selection().to_vec(),
         });
         true
-    }
-
-    /// The Commands that move `ids` by `offset`: one for the Landmasses, Lakes and Rivers,
-    /// then one per Label and per Stamp. Other nodes don't move.
-    fn move_commands(&self, ids: &[Id], offset: [f64; 2]) -> Vec<Command> {
-        let mut seen = HashSet::new();
-        let ids: Vec<Id> = ids.iter().copied().filter(|&id| seen.insert(id)).collect();
-        let outlines: Vec<Id> = ids
-            .iter()
-            .copied()
-            .filter(|&id| {
-                matches!(self.session.map().node(id), Some(Node::Object(o)) if o.kind.geometry().is_some())
-            })
-            .collect();
-        let translate = (!outlines.is_empty()).then_some(Command::Translate {
-            ids: outlines,
-            offset,
-        });
-        let labels = ids.iter().filter_map(|&id| {
-            self.label(id).map(|label| Command::SetLabel {
-                id,
-                label: Box::new(crate::handles::moved(label, offset)),
-            })
-        });
-        let stamps = ids.iter().filter_map(|&id| {
-            self.stamp(id).map(|stamp| Command::SetStamp {
-                id,
-                stamp: Box::new(crate::handles::moved_stamp(stamp, offset)),
-            })
-        });
-        translate.into_iter().chain(labels).chain(stamps).collect()
     }
 }
