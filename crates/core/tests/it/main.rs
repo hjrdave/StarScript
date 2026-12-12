@@ -26,6 +26,7 @@ mod lake_shore;
 mod land;
 mod land_preview;
 mod landmass_index;
+mod landmass_wizard;
 mod leagues;
 mod links;
 mod loaded_limits;

@@ -501,7 +501,7 @@ fn value_noise(x: f64, y: f64, seed: u32) -> f64 {
 /// Fractal noise of `octaves` octaves, about `[-1, 1]`: each octave twice as fine and a little
 /// under half as strong, offset so the octaves don't line up. Divided by the square root of the
 /// total strength, so more octaves keep their contrast.
-fn fbm(x: f64, y: f64, seed: u32, octaves: u32) -> f64 {
+pub(super) fn fbm(x: f64, y: f64, seed: u32, octaves: u32) -> f64 {
     let (mut sum, mut amplitude, mut frequency, mut total) = (0.0, 1.0, 1.0, 0.0);
     for octave in 0..octaves {
         let o = f64::from(octave);

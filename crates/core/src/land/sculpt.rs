@@ -708,7 +708,7 @@ fn mix(mut z: u64) -> u64 {
 /// at `[u, v]`), with the inside on the left. `grid` is `w` samples wide, row by row, and its
 /// border must be outside, so every ring closes. A saddle cell joins its inside corners when
 /// the cell's center is inside.
-fn marching_squares(grid: &[f64], w: usize, rows: usize) -> Vec<Vec<Point>> {
+pub(super) fn marching_squares(grid: &[f64], w: usize, rows: usize) -> Vec<Vec<Point>> {
     if w < 2 || rows < 2 {
         return Vec::new();
     }
