@@ -102,6 +102,7 @@ render and window tests skip; see "Without a GPU" in `crates/render/AGENTS.md` a
 `apps/desktop/AGENTS.md`.
 
 - Benches and the frame-time check read `STARSCRIPT_BENCH_*` env vars; see `crates/*/benches/` and `apps/desktop/tests/frame_time.rs`.
+- When a PR changes `scripts/`, also run `scripts/tests/run.sh`: shell tests with a stub `gh` (`scripts/tests/lib.sh`).
 
 ## Code navigation
 
