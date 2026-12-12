@@ -9,6 +9,7 @@ mod canvas_resize;
 mod changes;
 mod clip;
 mod credits;
+mod curved_labels;
 mod depth_sort;
 mod duplicate;
 mod embedded;

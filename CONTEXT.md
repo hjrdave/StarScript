@@ -218,6 +218,10 @@ _Avoid_: Text, caption, annotation
 A named set of typography and color settings stored in a Map, such as "Realm" or "City". Each Label uses one and may override any of its settings.
 _Avoid_: Text style, font preset, class
 
+**Baseline**:
+The line a Label's text sits on: straight, an arc (its arch) or a curve through points. Text longer than a curve runs on past its ends.
+_Avoid_: Text path, guide
+
 ## Accepted wording
 
 Ordinary English that is not a domain term, so it stays as it is:
