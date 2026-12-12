@@ -176,7 +176,7 @@ impl DesktopApp {
     }
 
     /// A new tab for `map`, with this run's art and a Recovery journal of its own.
-    pub(super) fn new_tab(&self, map: Map, document: Document) -> MapTab {
+    pub(super) fn new_tab(&self, map: Map, document: SaveState) -> MapTab {
         let recovery = Recovery::new(self.app.recovery_dir.clone());
         let mut tab = MapTab::new(map, self.app.gpu.then(TessellationCache::new), recovery);
         tab.document = document;
