@@ -84,8 +84,20 @@ tag). Chain the `git worktree add`, the `cd` into it and the git commands that f
 and check the current branch before you commit: if `git worktree add` fails, a `;`-chained
 command carries on in the main checkout and commits on `master`.
 
-As soon as your PR merges or closes, remove its worktree and its local branch
-(`git worktree remove <path>`, then `git branch -D <branch>`), before you start the next issue.
+As soon as your PR merges or closes, remove its worktree, its local branch and its remote branch
+(`git worktree remove <path>`, then `git branch -D <branch>`, then
+`git push origin --delete <branch>`), before you start the next issue. Merging usually deletes
+the remote branch already, so "remote ref does not exist" is fine; a closed PR's branch is never
+deleted for you. If you abandon work without opening a PR, delete the remote branch you pushed.
+Never push a branch that has no PR and isn't meant to get one: screenshots go on the `assets`
+branch (`docs/agents/issue-tracker.md`).
+
+Before deleting a remote branch, check that no open PR uses it as its base
+(`gh pr list --state open --base <branch>`): deleting it closes those PRs.
+
+`scripts/prune-branches.sh` lists, and with `--delete` deletes, every remote branch whose PR
+merged or closed. It skips `master`, `assets`, open PRs and the branches they are based on, and
+only lists branches with no PR. Run it to catch what agents missed.
 Each worktree's `target/` grows to about 12 GB, and many sessions share this machine, so
 leftover worktrees fill the disk and every command fails with ENOSPC. Remove only worktrees your
 own session created, and ask before deleting one that has uncommitted changes.
