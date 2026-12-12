@@ -2,9 +2,7 @@
 //! Session.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
-
-use common::{group, run, session, stamp};
+use crate::common::{group, run, session, stamp};
 use starscript_core::asset::AssetRef;
 use starscript_core::{
     Align, Command, DefaultGroups, Id, Node, NodeRef, ObjectKind, River, RiverPoint,

@@ -21,6 +21,9 @@ Go through each one.
       under "the root rules only".
 - [ ] `README.md`: a row in the layout table.
 - [ ] `CONTEXT.md`: if the crate introduces a domain term, its glossary entry.
+- [ ] Integration tests go in one `tests/it/` binary (`tests/it/main.rs` declaring each file as
+      a module, shared helpers in one module of it), so they compile and link once. Add a
+      separate binary only for a test with its own harness, like `golden` or `frame_time`.
 
 ## Adding a dependency
 

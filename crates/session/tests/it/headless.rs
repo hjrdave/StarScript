@@ -9,11 +9,9 @@
     reason = "tests may panic on failure"
 )]
 
-mod common;
-
 use std::path::Path;
 
-use common::{Boxes, bounds, rect};
+use crate::common::{Boxes, bounds, rect};
 use starscript_core::{
     Canvas, Command, DistanceUnit, ExportSettings, Id, Map, MultiPolygon, Node, Point, Rect,
     RoughnessCache, Scale, SizeMode,

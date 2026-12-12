@@ -1,9 +1,7 @@
 //! Artboards through the Session.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
-
-use common::{run, session};
+use crate::common::{run, session};
 use starscript_core::{Color, Command, Id};
 use starscript_session::{BOARD_GAP, EditError, Session};
 
