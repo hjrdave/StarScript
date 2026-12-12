@@ -46,7 +46,7 @@ gh pr list --state merged --limit "$limit" --json number,title,mergedAt,body | j
     | ($lines | map(test("^#+ *Agent run *$"; "i")) | index(true)) as $start
     | if $start == null then null
       else $lines[$start + 1:]
-        | (map(test("^#")) | index(true)) as $end
+        | (map(test("^#+ ")) | index(true)) as $end
         | if $end == null then . else .[:$end] end
       end;
   # Table rows as {label: value}, dropping the header and separator rows.
@@ -60,21 +60,27 @@ gh pr list --state merged --limit "$limit" --json number,title,mergedAt,body | j
     elif test("^[0-9]+ h [0-9]+ min$") then (capture("^(?<h>[0-9]+) h (?<m>[0-9]+) min$") | (.h | tonumber) * 60 + (.m | tonumber))
     elif test("^[0-9]+ min$") then (capture("^(?<m>[0-9]+)") | .m | tonumber)
     else null end;
+  # A row that is there but whose value does not parse; "n/a" and "not counted" are left blank on purpose.
+  def unreadable($v; parse): $v != null and ($v | test("^(n/a|not counted)$") | not) and ($v | parse) == null;
   def run($r):
-    if $r["tokens (main session)"] != null then
+    ($r["fix rounds"] // $r["code-review fix rounds"]) as $fix
+    | if $r["tokens (main session)"] != null then
       { bot: false,
         turns: ($r["turns (model responses)"] | int),
         subagents: ($r["subagent calls"] | int),
-        fix: (($r["fix rounds"] // $r["code-review fix rounds"]) | int),
+        fix: ($fix | int),
         wall: ($r["wall time"] | minutes),
-        tokens: ($r["tokens (main session)"] | int) }
+        tokens: ($r["tokens (main session)"] | int),
+        unreadable: (unreadable($r["subagent calls"]; int) or unreadable($fix; int)
+          or unreadable($r["wall time"]; minutes) or unreadable($r["tokens (main session)"]; int)) }
     elif $r["tokens (output)"] != null then
-      { bot: true,
+      [$r["tokens (input, not cached)"], $r["tokens (cache reads)"], $r["tokens (output)"]] as $tokens
+      | { bot: true,
         turns: ($r["turns (model responses)"] | int),
         subagents: null, fix: null,
         wall: ($r["wall time"] | minutes),
-        tokens: ([$r["tokens (input, not cached)"], $r["tokens (cache reads)"], $r["tokens (output)"]]
-          | map(int) | if any(. == null) then null else add end) }
+        tokens: ($tokens | map(int) | if any(. == null) then null else add end),
+        unreadable: (unreadable($r["wall time"]; minutes) or any($tokens[]; unreadable(.; int))) }
     else null end;
   def median:
     map(select(. != null)) | sort | length as $n
@@ -83,7 +89,7 @@ gh pr list --state merged --limit "$limit" --json number,title,mergedAt,body | j
       else (.[$n / 2 - 1] + .[$n / 2]) / 2 | round end;
   def thousands: tostring | until(test("^[0-9]{4}") | not; sub("(?<a>[0-9])(?<b>[0-9]{3})(?<c>,|$)"; "\(.a),\(.b)\(.c)"));
   def show: if . == null then "-" else tostring end;
-  def wall: if . == null then "-" else "\(. / 60 | floor) h \(. % 60) min" end;
+  def hours: if . == null then "-" else "\(. / 60 | floor) h \(. % 60) min" end;
   def tok: if . == null then "-" else thousands end;
 
   map(. as $pr | (.body | section) as $s
@@ -91,7 +97,7 @@ gh pr list --state merged --limit "$limit" --json number,title,mergedAt,body | j
       else ($s | rows) as $r
         | if ($r | length) == 0 then { number, status: "empty" }
           else (run($r)) as $run
-            | if $run == null or $run.turns == null then { number, status: "unparsed" }
+            | if $run == null or $run.turns == null or $run.unreadable then { number, status: "unparsed" }
               else $run + { number, status: "ok", merged: ($pr.mergedAt[:10]) } end
           end
       end) as $all
@@ -101,9 +107,10 @@ gh pr list --state merged --limit "$limit" --json number,title,mergedAt,body | j
     "",
     "| PR | Merged | Turns | Subagent calls | Fix rounds | Wall time | Tokens |",
     "| --- | --- | --- | --- | --- | --- | --- |",
-    ( $ok[] | "| #\(.number)\(if .bot then " (bot)" else "" end) | \(.merged) | \(.turns | show) | \(.subagents | show) | \(.fix | show) | \(.wall | wall) | \(.tokens | tok) |" ),
-    "| **Median** | | \([ $ok[].turns ] | median | show) | \([ $ok[].subagents ] | median | show) | \([ $ok[].fix ] | median | show) | \([ $ok[].wall ] | median | wall) | \([ $ok[].tokens ] | median | tok) |",
+    ( $ok[] | "| #\(.number)\(if .bot then " (bot)" else "" end) | \(.merged) | \(.turns | show) | \(.subagents | show) | \(.fix | show) | \(.wall | hours) | \(.tokens | tok) |" ),
+    "| **Median** | | \([ $ok[].turns ] | median | show) | \([ $ok[].subagents ] | median | show) | \([ $ok[].fix ] | median | show) | \([ $ok[].wall ] | median | hours) | \([ $ok[].tokens ] | median | tok) |",
     "",
+    ( if any($ok[]; .bot) then "Bot tokens leave out cache writes, so the token median mixes two measures; compare it loosely.", "" else empty end ),
     ( if numbers("unparsed") != "" then "Agent run section this script could not read: \(numbers("unparsed"))" else empty end ),
     ( if numbers("empty") != "" then "Agent run section with no numbers: \(numbers("empty"))" else empty end ),
     ( if numbers("none") != "" then "No Agent run section: \(numbers("none"))" else empty end )
