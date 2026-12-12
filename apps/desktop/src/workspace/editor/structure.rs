@@ -10,11 +10,16 @@ impl Editor {
 
     /// Creates an empty Group above the active one (or on top), selects it and returns its id.
     pub fn new_group(&mut self) -> Option<Id> {
-        let (parent, index) = match self.active_group.filter(|&id| self.map.contains(id)) {
+        let (parent, index) = match self
+            .session
+            .active_group()
+            .filter(|&id| self.session.map().contains(id))
+        {
             Some(active) => {
-                let parent = self.map.parent(active);
+                let parent = self.session.map().parent(active);
                 let position = self
-                    .map
+                    .session
+                    .map()
                     .children(parent)
                     .iter()
                     .position(|&id| id == active)?;
@@ -23,7 +28,7 @@ impl Editor {
             None => (None, None),
         };
         let id = Id::new();
-        let name = self.map.next_name("Group");
+        let name = self.session.map().next_name("Group");
         let command = Command::CreateEmptyGroup {
             id,
             parent,
@@ -41,7 +46,7 @@ impl Editor {
             return None;
         }
         let id = Id::new();
-        let name = self.map.next_name("Group");
+        let name = self.session.map().next_name("Group");
         self.run_selecting(Command::CreateGroup { id, ids, name }, vec![id])
             .is_ok()
             .then_some(id)
@@ -52,14 +57,14 @@ impl Editor {
         let ids: Vec<Id> = self
             .selected_roots()
             .into_iter()
-            .filter(|&id| self.map.node(id).is_some_and(Node::is_group))
+            .filter(|&id| self.session.map().node(id).is_some_and(Node::is_group))
             .collect();
         if ids.is_empty() {
             return false;
         }
         let freed: Vec<Id> = ids
             .iter()
-            .flat_map(|&id| self.map.children(Some(id)).to_vec())
+            .flat_map(|&id| self.session.map().children(Some(id)).to_vec())
             .collect();
         self.run_selecting(Command::Ungroup { ids }, freed).is_ok()
     }
@@ -68,7 +73,7 @@ impl Editor {
     /// Group or Object is locked nothing may move, so this says so in the status bar and
     /// returns `None`.
     pub fn linked_movers(&mut self) -> Option<Vec<Id>> {
-        match self.map.linked_movers(&self.selection) {
+        match self.session.map().linked_movers(self.session.selection()) {
             Ok(movers) => Some(movers),
             Err(err) => {
                 self.refused(&err.into());
@@ -79,9 +84,10 @@ impl Editor {
 
     /// Whether the selection holds two or more Groups or Objects to link.
     pub fn can_link(&self) -> bool {
-        self.selection
+        self.session
+            .selection()
             .iter()
-            .filter(|&&id| self.map.contains(id))
+            .filter(|&&id| self.session.map().contains(id))
             .count()
             > 1
     }
@@ -92,29 +98,33 @@ impl Editor {
         if !self.can_link() {
             return false;
         }
-        let ids = self.selection.clone();
+        let ids = self.session.selection().to_vec();
         self.run(Command::Link { id: Id::new(), ids }).is_ok()
     }
 
     /// Whether any selected Group or Object is linked.
     pub fn can_unlink(&self) -> bool {
-        self.selection.iter().any(|&id| self.map.is_linked(id))
+        self.session
+            .selection()
+            .iter()
+            .any(|&id| self.session.map().is_linked(id))
     }
 
     /// Takes the selected Groups and Objects out of their Link sets. One Undo step.
     pub fn unlink_selection(&mut self) -> bool {
         let ids: Vec<Id> = self
-            .selection
+            .session
+            .selection()
             .iter()
             .copied()
-            .filter(|&id| self.map.is_linked(id))
+            .filter(|&id| self.session.map().is_linked(id))
             .collect();
         !ids.is_empty() && self.run(Command::Unlink { ids }).is_ok()
     }
 
     /// Locks or unlocks everything selected as one Undo step.
     pub fn set_selection_locked(&mut self, locked: bool) {
-        let ids = self.selection.clone();
+        let ids = self.session.selection().to_vec();
         if ids.is_empty() {
             return;
         }
@@ -131,7 +141,7 @@ impl Editor {
 
     /// Pins the selected Objects to the Canvas, or unpins them, as one Undo step.
     pub fn set_selection_pinned(&mut self, pinned: bool) {
-        let ids = self.selection.clone();
+        let ids = self.session.selection().to_vec();
         if ids.is_empty() {
             return;
         }
@@ -152,10 +162,10 @@ impl Editor {
     }
 
     pub fn delete_selection(&mut self) {
-        if self.selection.is_empty() {
+        if self.session.selection().is_empty() {
             return;
         }
-        let ids = self.selection.clone();
+        let ids = self.session.selection().to_vec();
         let count = ids.len();
         if self
             .run_selecting(Command::Delete { ids }, Vec::new())
@@ -177,20 +187,20 @@ impl Editor {
         let mut tops = Vec::new();
         for &id in ids {
             let mut inside = false;
-            let mut above = self.map.parent(id);
+            let mut above = self.session.map().parent(id);
             while let Some(ancestor) = above {
                 inside |= listed.contains(&ancestor);
-                above = self.map.parent(ancestor);
+                above = self.session.map().parent(ancestor);
             }
             if inside || !seen.insert(id) {
                 continue;
             }
             tops.push(Id::new());
             new_ids.push(tops[tops.len() - 1]);
-            let mut pending = self.map.children(Some(id)).to_vec();
+            let mut pending = self.session.map().children(Some(id)).to_vec();
             while let Some(child) = pending.pop() {
                 new_ids.push(Id::new());
-                pending.extend(self.map.children(Some(child)));
+                pending.extend(self.session.map().children(Some(child)));
             }
         }
         let command = Command::Duplicate {
@@ -204,13 +214,13 @@ impl Editor {
     /// Duplicates the selection in place, just above the originals, and selects the copies.
     /// One Undo step. Returns the copies' ids.
     pub fn duplicate_selection(&mut self) -> Option<Vec<Id>> {
-        if self.selection.is_empty() || self.gesture.is_some() {
+        if self.session.selection().is_empty() || self.gesture.is_some() {
             return None;
         }
-        let ids = self.selection.clone();
+        let ids = self.session.selection().to_vec();
         let only_groups = ids
             .iter()
-            .all(|&id| self.map.node(id).is_some_and(Node::is_group));
+            .all(|&id| self.session.map().node(id).is_some_and(Node::is_group));
         let (command, copies) = self.duplicate_command(&ids, [0.0, 0.0]);
         let label = if only_groups {
             "Duplicate Group"
@@ -245,7 +255,7 @@ impl Editor {
         }
         let inverse = objects
             .into_iter()
-            .filter(|id| !self.selection.contains(id))
+            .filter(|id| !self.session.selection().contains(id))
             .collect();
         self.select(inverse);
     }
@@ -257,7 +267,11 @@ impl Editor {
 
     /// Deletes the active Group with what it holds. One Undo step.
     pub fn delete_active_group(&mut self) {
-        if let Some(group) = self.active_group.filter(|&id| self.map.contains(id)) {
+        if let Some(group) = self
+            .session
+            .active_group()
+            .filter(|&id| self.session.map().contains(id))
+        {
             self.select(vec![group]);
             self.delete_selection();
         }

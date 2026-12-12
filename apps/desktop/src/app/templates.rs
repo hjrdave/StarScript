@@ -53,7 +53,7 @@ impl DesktopApp {
         let dialog = &mut self.win.new_map_dialog;
         let saved = starscript_session::save_as_template(
             editor.map(),
-            editor.default_groups,
+            editor.default_groups(),
             name,
             dialog.user_dir(),
         );

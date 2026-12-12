@@ -1,5 +1,5 @@
-//! Editor state around one Map: history, Selection, the active Group and tool, and the
-//! message bar. Every change to the Map goes through a Command here.
+//! Editor state around one Map: its Session (History, Selection, active Group), the active
+//! tool, and the message bar. Every change to the Map goes through a Command here.
 
 mod align;
 mod arrange;
@@ -30,8 +30,8 @@ use starscript_core::land::{self, BrushStroke};
 use starscript_core::scatter::{self, ScatterBrush, ScatterStroke, Terrain, VariantMode};
 use starscript_core::{
     Align, Blob, BrushSettings, Command, CommandError, DefaultGroups, EmbedAsset, EmbedFont,
-    ExecuteError, ExportSettings, History, Id, Label, Map, MultiPolygon, Node, NodeRef, ObjectKind,
-    Op, OpError, PasteGaps, Point, Rect, ResolvedLabel, Selection, Stamp, Subtree,
+    ExecuteError, ExportSettings, Id, Label, Map, MultiPolygon, Node, NodeRef, ObjectKind, Op,
+    OpError, PasteGaps, Point, Rect, ResolvedLabel, Selection, Stamp, Subtree,
 };
 use starscript_fonts::FALLBACK_FAMILY;
 use starscript_render::wgpu;
@@ -39,6 +39,7 @@ use starscript_render::{
     CanvasRenderer, Content, ExportContext, ExportError, ExportJob, ExportStep, Fonts, LabelLayout,
     MapScene, SpriteState, SpriteStore,
 };
+use starscript_session::Session;
 
 use crate::clipboard::Clipboard;
 use crate::handles::Bounds;
@@ -117,17 +118,12 @@ pub enum StampMode {
 }
 
 pub struct Editor {
-    /// Read through [`Editor::map`]. Only Commands change it, through History (ADR 0004).
-    map: Map,
+    /// The Map with its History, Selection and active Group (ADR 0029). Only Commands change
+    /// the Map, through the Session's History (ADR 0004).
+    session: Session,
     /// What the Canvas draws, derived from the Map, and the Label layouts that picking and
     /// handles share with it.
     pub scene: MapScene,
-    history: History,
-    selection: Selection,
-    /// The Group new Objects go into.
-    active_group: Option<Id>,
-    /// Where new Objects go while no Group is active, as the Map's template names them.
-    pub default_groups: DefaultGroups,
     /// Asks the window to draw again, once there is one: set when the background workers are
     /// started.
     repaint: Option<Arc<dyn Fn() + Send + Sync>>,
@@ -168,7 +164,7 @@ pub struct Editor {
     /// Set by Escape for the busy tool to act on.
     pub cancel_tool: bool,
     toasts: Toasts,
-    /// The open gesture. Set and cleared only with History's open transaction, in
+    /// The open gesture. Set and cleared only with the Session's open Undo step, in
     /// `open_gesture` and `close_gesture`.
     gesture: Option<OpenGesture>,
     /// The last arrow-key nudge, which the next one soon after joins in one Undo step.
@@ -249,12 +245,12 @@ impl Editor {
     /// The Map's brush settings, which the tool settings write outside Commands (ADR 0020).
     /// A change marks the Tab unsaved; it makes no Undo step and no journal entry.
     pub fn brush_settings_mut(&mut self) -> &mut BrushSettings {
-        &mut self.map.brush_settings
+        self.session.brush_settings_mut()
     }
 
     /// The Land Brush's settings in the mode that paints (`erase` false) or erases.
     pub fn land_settings(&self, erase: bool) -> &LandSettings {
-        let brushes = &self.map.brush_settings;
+        let brushes = &self.session.map().brush_settings;
         if erase {
             &brushes.land_erase
         } else {
@@ -274,7 +270,7 @@ impl Editor {
 
     /// Raise's settings, or with `lower`, Lower's.
     pub fn sculpt_settings(&self, lower: bool) -> &SculptSettings {
-        let brushes = &self.map.brush_settings;
+        let brushes = &self.session.map().brush_settings;
         if lower {
             &brushes.land_lower
         } else {
@@ -313,7 +309,7 @@ impl Editor {
     /// a box. Does nothing when the Selection is already that.
     pub(crate) fn scope_land_selection(&mut self) {
         let scoped: Vec<Id> = self.land_brush_target().into_iter().collect();
-        if self.selection != scoped {
+        if self.session.selection() != scoped {
             self.select(scoped);
         }
     }
@@ -324,8 +320,8 @@ impl Editor {
         match tool {
             ToolId::LandBrush if self.sculpting() => self.sculpt_settings(erase).size,
             ToolId::LandBrush => self.land_settings(erase).size,
-            ToolId::WaterBrush if erase => self.map.brush_settings.water_erase_size,
-            ToolId::WaterBrush => self.map.brush_settings.water_paint_size,
+            ToolId::WaterBrush if erase => self.session.map().brush_settings.water_erase_size,
+            ToolId::WaterBrush => self.session.map().brush_settings.water_paint_size,
             _ => self.brush_size,
         }
     }
@@ -434,16 +430,10 @@ impl Editor {
     }
 
     pub fn new(map: Map) -> Self {
-        let mut history = History::default();
-        history.set_recording(true);
         Self {
-            map,
+            session: Session::new(map),
             scene: MapScene::new(Fonts::bundled()),
-            history,
-            selection: Vec::new(),
             selected_board: None,
-            active_group: None,
-            default_groups: DefaultGroups::default(),
             repaint: None,
             outlines_checked: 0,
             active_tool: ToolId::Select,
@@ -485,24 +475,45 @@ impl Editor {
 
     /// The Map. Read-only: edits go through Commands.
     pub fn map(&self) -> &Map {
-        &self.map
+        self.session.map()
+    }
+
+    /// The Session: the Map with its History, Selection and active Group.
+    pub fn session(&self) -> &Session {
+        &self.session
     }
 
     /// The Map for a test to build up with raw Ops. Not for production code (ADR 0004).
     #[cfg(test)]
     pub(crate) fn map_mut(&mut self) -> &mut Map {
-        &mut self.map
+        self.session.map_mut()
+    }
+
+    /// The Session, for a test to set up state that only Commands or picks reach otherwise.
+    #[cfg(test)]
+    pub(crate) fn session_mut(&mut self) -> &mut Session {
+        &mut self.session
     }
 
     /// The Map's export settings, which the export dialog and the export-region tool write
     /// outside Commands (ADR 0011).
     pub fn export_settings_mut(&mut self) -> &mut ExportSettings {
-        &mut self.map.export_settings
+        self.session.export_settings_mut()
     }
 
     /// Applies a Recovery journal's Ops to the Map, all or nothing.
     pub fn replay(&mut self, recovered: Recovered) -> Result<(), OpError> {
-        recovered.replay(&mut self.map)
+        self.session.replay(recovered)
+    }
+
+    /// Where new Objects go while no Group is active, as the Map's template names them.
+    pub fn default_groups(&self) -> DefaultGroups {
+        self.session.default_groups
+    }
+
+    /// Sets where new Objects go while no Group is active.
+    pub fn set_default_groups(&mut self, groups: DefaultGroups) {
+        self.session.default_groups = groups;
     }
 
     /// Where Stamp art comes from: it sizes Stamps for picking and handles.
@@ -518,7 +529,7 @@ impl Editor {
         let Some(sprites) = self.caches.sprites() else {
             return;
         };
-        let map = &self.map;
+        let map = &self.session.map();
         let assets: Vec<AssetRef> = map
             .draw_order()
             .into_iter()
@@ -536,7 +547,7 @@ impl Editor {
     /// Points the sprite store at the Assets the Map embeds, which win over the installed
     /// packs'. Run before anything reads sprites, since an Op, Undo or Redo can change them.
     fn sync_embedded(&mut self) {
-        self.caches.sync_embedded(&self.map);
+        self.caches.sync_embedded(self.session.map());
     }
 
     /// The Stamps whose Asset is neither embedded nor installed, with the Asset's name: the
@@ -546,7 +557,7 @@ impl Editor {
             return Vec::new();
         };
         let library = sprites.library();
-        let map = &self.map;
+        let map = &self.session.map();
         map.draw_order()
             .into_iter()
             .filter_map(|id| match map.node(id) {
@@ -571,28 +582,34 @@ impl Editor {
     }
 
     pub fn selection(&self) -> &[Id] {
-        &self.selection
+        self.session.selection()
     }
 
     pub fn active_group(&self) -> Option<Id> {
-        self.active_group
+        self.session.active_group()
     }
 
     /// Replaces the Selection. The active Group follows it: a selected Group, or the Group
     /// holding a selected Object.
     pub fn select(&mut self, ids: Vec<Id>) {
-        if self.node_edit.as_ref().is_some_and(|edit| ids != [edit.id]) {
+        self.session.select(ids);
+        self.selection_replaced();
+    }
+
+    /// What replacing the Selection does to the editor's own state: node editing ends unless
+    /// its Lake or River is still the Selection, no board is selected, and a Land Brush pick
+    /// is forgotten.
+    fn selection_replaced(&mut self) {
+        let selection = self.session.selection();
+        if self
+            .node_edit
+            .as_ref()
+            .is_some_and(|edit| selection != [edit.id])
+        {
             self.node_edit = None;
         }
-        self.selection = ids;
         self.selected_board = None;
         self.picked_land_brush = false;
-        if let Some(&last) = self.selection.last() {
-            self.active_group = match self.map.node(last) {
-                Some(Node::Group(_)) => Some(last),
-                _ => self.map.parent(last),
-            };
-        }
     }
 
     /// Replaces the Selection with what the person picked in the layer tree or with the
@@ -603,13 +620,13 @@ impl Editor {
     /// so choosing Select afterwards sticks, and so does a tool the Export dialog is drawing a
     /// region with. Switching tools is not a Map edit: it makes no Undo step.
     pub(crate) fn pick_selection(&mut self, ids: Vec<Id>) {
-        let changed = self.selection != ids;
+        let changed = self.session.selection() != ids;
         self.select(ids);
         if changed
             && self.active_tool != ToolId::ExportRegion
-            && let [id] = self.selection[..]
+            && let [id] = self.session.selection()[..]
             && matches!(
-                self.map.node(id),
+                self.session.map().node(id),
                 Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_))
             )
         {
@@ -643,7 +660,7 @@ impl Editor {
     /// no longer exists (deleted, or undone away) is not selected.
     pub fn selected_board(&self) -> Option<Id> {
         self.selected_board
-            .filter(|&id| self.map.board(id).is_some())
+            .filter(|&id| self.session.map().board(id).is_some())
     }
 
     /// Selects the board `id`, which empties the Selection; `None` deselects.
@@ -651,35 +668,35 @@ impl Editor {
         if id.is_some() {
             self.select(Vec::new());
         }
-        self.selected_board = id.filter(|&id| self.map.board(id).is_some());
+        self.selected_board = id.filter(|&id| self.session.map().board(id).is_some());
     }
 
     /// Whether the Canvas itself is selected (by the Artboard tool).
     pub fn canvas_selected(&self) -> bool {
-        self.selected_board() == Some(self.map.primary_board())
+        self.selected_board() == Some(self.session.map().primary_board())
     }
 
     /// Selects the Canvas, which empties the Selection; `false` deselects it.
     pub fn select_canvas(&mut self, selected: bool) {
-        let canvas = selected.then(|| self.map.primary_board());
+        let canvas = selected.then(|| self.session.map().primary_board());
         self.select_board(canvas);
     }
 
     /// The topmost unlocked Landmass or Lake drawn at `point`, in Canvas units.
     fn pick_outline(&mut self, point: [f64; 2]) -> Option<Id> {
         self.sync_background_outlines();
-        self.caches.pick_outline(&self.map, point)
+        self.caches.pick_outline(self.session.map(), point)
     }
 
     /// The topmost unlocked Stamp whose Silhouette is under `point`, in Canvas units.
     fn pick_stamp(&mut self, point: [f64; 2]) -> Option<Id> {
         self.sync_embedded();
-        self.caches.pick_stamp(&self.map, point)
+        self.caches.pick_stamp(self.session.map(), point)
     }
 
     /// The Stamp with id `id`, if it is one.
     pub fn stamp(&self, id: Id) -> Option<&Stamp> {
-        match self.map.node(id) {
+        match self.session.map().node(id) {
             Some(Node::Object(object)) => match &object.kind {
                 ObjectKind::Stamp(stamp) => Some(stamp),
                 _ => None,
@@ -697,7 +714,8 @@ impl Editor {
     /// Computes every roughened outline on a thread of its own, so a Map that has just opened
     /// shows at once with its stored outlines. `repaint` is called as each outline completes.
     pub fn start_background_roughness(&mut self, repaint: impl Fn() + Send + 'static) {
-        self.caches.start_background_roughness(&self.map, repaint);
+        self.caches
+            .start_background_roughness(self.session.map(), repaint);
     }
 
     /// Computes the rings shore ripples and shading follow on a thread of their own, so
@@ -718,18 +736,19 @@ impl Editor {
     /// it on a thread of their own, so a Roughness slider never waits for them: until they land,
     /// Objects draw the outlines they had. Does nothing without a window to repaint.
     fn rebuild_outlines_for_defaults(&mut self) {
-        let revision = self.map.revision();
+        let revision = self.session.map().revision();
         let seen = std::mem::replace(&mut self.outlines_checked, revision);
         if seen == revision {
             return;
         }
         let changed = self
-            .map
+            .session
+            .map()
             .changes_since(seen)
             .is_some_and(|changes| changes.defaults);
         if let (true, Some(repaint)) = (changed, self.repaint.clone()) {
             self.caches
-                .start_background_roughness(&self.map, move || repaint());
+                .start_background_roughness(self.session.map(), move || repaint());
         }
     }
 
@@ -750,11 +769,12 @@ impl Editor {
         self.sync_embedded();
         self.rebuild_outlines_for_defaults();
         self.sync_background_outlines();
-        self.caches.retain(&self.map);
+        self.caches.retain(self.session.map());
         // While a gesture is open, a moved Landmass or Lake draws its last meshes moved; the
         // first build after it ends redraws them in full.
         self.scene.set_live(self.gesture_open());
-        self.scene.content(&self.map, self.caches.roughness())
+        self.scene
+            .content(self.session.map(), self.caches.roughness())
     }
 
     /// Advances an export by one step, drawing from this Editor's Map and caches.
@@ -767,36 +787,36 @@ impl Editor {
     ) -> Result<ExportStep, ExportError> {
         self.sync_embedded();
         self.sync_background_outlines();
-        self.caches.retain(&self.map);
+        self.caches.retain(self.session.map());
         job.step(&mut ExportContext {
             device,
             queue,
             renderer,
             scene: &mut self.scene,
-            map: &self.map,
+            map: self.session.map(),
             roughness: self.caches.roughness(),
         })
     }
 
     /// The selected Landmasses and Lakes, which move and resize with the handles.
     pub fn selected_outlines(&self) -> Vec<Id> {
-        self.selection
+        self.session.selection()
             .iter()
             .copied()
             .filter(|&id| {
-                matches!(self.map.node(id), Some(Node::Object(o)) if o.kind.geometry().is_some())
+                matches!(self.session.map().node(id), Some(Node::Object(o)) if o.kind.geometry().is_some())
             })
             .collect()
     }
 
     pub fn is_selected(&self, id: Id) -> bool {
-        self.selection.contains(&id)
+        self.session.selection().contains(&id)
     }
 
     /// Runs one Command as its own Undo step. A refusal shows in the status bar and is
     /// returned too.
     pub fn run(&mut self, command: Command) -> Result<(), ExecuteError> {
-        let selection = self.selection.clone();
+        let selection = self.session.selection().to_vec();
         self.run_selecting(command, selection)
     }
 
@@ -810,22 +830,12 @@ impl Editor {
         if self.gesture.is_some() {
             return self.execute_in_gesture(&command);
         }
-        if let Err(err) = self.history.begin(command.label(), self.selection.clone()) {
-            self.error(err.to_string());
-            return Err(err.into());
-        }
-        match self.history.execute(&mut self.map, &command) {
+        match self.session.run(&command, selection) {
             Ok(()) => {
-                if let Err(err) = self.history.commit(selection.clone()) {
-                    self.error(err.to_string());
-                    return Err(err.into());
-                }
-                self.restore(selection);
+                self.restored();
                 Ok(())
             }
             Err(err) => {
-                // Rolling back fails only when no Undo step is open, and one was opened above.
-                let _ = self.history.rollback(&mut self.map);
                 self.refused(&err);
                 Err(err)
             }
@@ -842,8 +852,14 @@ impl Editor {
             .sprites()
             .map(|sprites| sprites.library().clone())
         {
-            for reference in self.map.used_assets() {
-                if self.map.embedded().assets.contains_key(&reference) {
+            for reference in self.session.map().used_assets() {
+                if self
+                    .session
+                    .map()
+                    .embedded()
+                    .assets
+                    .contains_key(&reference)
+                {
                     continue;
                 }
                 let Some((pack, asset)) = library.asset(&reference) else {
@@ -855,14 +871,14 @@ impl Editor {
                 }
             }
         }
-        let mut families = self.map.used_font_families();
+        let mut families = self.session.map().used_font_families();
         if !families.is_empty() {
             families.insert(FALLBACK_FAMILY.to_owned());
         }
         let fonts: Vec<EmbedFont> = starscript_fonts::FONTS
             .iter()
             .filter(|font| families.contains(font.family))
-            .filter(|font| !self.map.embedded().fonts.contains_key(font.file))
+            .filter(|font| !self.session.map().embedded().fonts.contains_key(font.file))
             .filter_map(|font| {
                 let family = starscript_fonts::FAMILIES
                     .iter()
@@ -889,7 +905,8 @@ impl Editor {
 
     /// Whether the Map keeps its own copy of any Asset of pack `id`.
     pub fn embeds_pack(&self, id: &str) -> bool {
-        self.map
+        self.session
+            .map()
             .embedded()
             .assets
             .keys()
@@ -907,7 +924,7 @@ impl Editor {
         };
         let mut assets = Vec::new();
         let mut errors = Vec::new();
-        for (reference, current) in &self.map.embedded().assets {
+        for (reference, current) in &self.session.map().embedded().assets {
             if only.is_some_and(|id| reference.pack != id) {
                 continue;
             }
@@ -932,12 +949,12 @@ impl Editor {
     /// Takes the Ops that committed steps, undo and redo applied since the last call, for the
     /// Recovery journal.
     pub fn take_applied(&mut self) -> Vec<Op> {
-        self.history.take_applied()
+        self.session.take_applied()
     }
 
     /// Shows why a Command was refused, naming Groups and Objects the way the tree does.
     fn refused(&mut self, err: &ExecuteError) {
-        let name = |id: Id| format!("“{}”", node_name(&self.map, id));
+        let name = |id: Id| format!("“{}”", node_name(self.session.map(), id));
         let text = match err {
             ExecuteError::Command(CommandError::Locked(id)) => format!("{} is locked", name(*id)),
             // The colored selection box already shows the Object is pinned, and a drag repeats
@@ -959,17 +976,16 @@ impl Editor {
         self.error(text);
     }
 
-    /// Restores a recorded Selection, dropping anything that no longer exists.
-    fn restore(&mut self, mut selection: Selection) {
+    /// Brings the editor's own state in line after the Session restored a recorded Selection
+    /// (a Command, undo, redo or a rolled-back gesture).
+    fn restored(&mut self) {
         // Undo and redo can renumber nodes.
         self.select_nodes(Vec::new());
-        selection.retain(|&id| self.map.contains(id));
         // A selected board stays selected through its own edits, and undo and redo of them.
-        let board = self.selected_board().filter(|_| selection.is_empty());
-        self.select(selection);
+        let board = self
+            .selected_board()
+            .filter(|_| self.session.selection().is_empty());
+        self.selection_replaced();
         self.selected_board = board;
-        if self.active_group.is_some_and(|id| !self.map.contains(id)) {
-            self.active_group = None;
-        }
     }
 }
