@@ -108,7 +108,7 @@ pub const ERASE_MODIFIER: &str = if cfg!(target_os = "macos") {
 };
 
 /// The keys and mouse gestures that work while drawing but are not in `ToolId::shortcut` or the
-/// menus, as (keys, what they do). They are handled in `edit_shortcuts` (app/menus.rs), the
+/// menus, as (keys, what they do). They are handled in `edit_shortcuts` (app/menus/shortcuts), the
 /// canvas view and the tools in this module; the Keyboard Shortcuts window lists them.
 pub fn drawing_keys() -> Vec<(String, &'static str)> {
     let erase = ERASE_MODIFIER;
