@@ -76,3 +76,11 @@ unwrap_used = "warn"
 expect_used = "warn"
 too_many_lines = "warn"
 cognitive_complexity = "warn"
+
+# Lighter debug info keeps each worktree's target/ small (issue 1125). Workspace crates keep line
+# tables, so backtraces still show file and line; dependencies get none.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
