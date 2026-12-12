@@ -102,8 +102,8 @@ CI (`.github/workflows/ci.yml`) runs the same checks. Do not edit `.github/`. Wi
 render and window tests skip; see "Without a GPU" in `crates/render/AGENTS.md` and
 `apps/desktop/AGENTS.md`.
 
-- A PR that changes no `.rs` and no Cargo file needs only `scripts/check-fast.sh` plus the scripts it touches.
-- After adding a dependency, every `--locked` command fails until `Cargo.lock` catches up: run one cargo command with `--offline` instead, then go back to `--locked`.
+- A PR that changes only docs or scripts needs only `scripts/check-fast.sh` plus the scripts it touches.
+- After adding a dependency, every `--locked` command fails until `Cargo.lock` catches up: run one cargo command with `--offline` instead (or with neither flag, if the crate was never fetched on this machine), then go back to `--locked`.
 - Benches and the frame-time check read `STARSCRIPT_BENCH_*` env vars; see `crates/*/benches/` and `apps/desktop/tests/frame_time.rs`.
 
 ## Code navigation
@@ -128,8 +128,7 @@ few GB of memory and about 15 to 60 seconds to index this workspace.
 - A `.rs` file under `crates/` or `apps/` stays under 1,000 lines. If a change would push one past
   that, split the file first. Files that were already over it are in `scripts/file-size-allowlist.txt`
   and may not grow; `scripts/check-file-size.sh` checks both. A mechanical rename can grow an
-  allowlisted file through rustfmt rewrapping, so run the script right after such a sweep, and
-  lower a file's count when it shrinks.
+  allowlisted file through rustfmt rewrapping, so run the script right after such a sweep.
 - Match the surrounding code's style, naming and comment density.
 
 ## Lint policy

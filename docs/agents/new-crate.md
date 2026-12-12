@@ -1,16 +1,23 @@
 # Adding a workspace crate
 
-A new crate under `crates/` or `apps/` must appear in every list below. Nothing ties them
-together, so check each one off.
+A new crate under `crates/` or `apps/` is named in several lists that nothing ties together.
+Go through each one.
 
+- [ ] An ADR for the new crate and its dependency rules (`AGENTS.md`, "Language and design"),
+      with a row in `docs/adr/README.md`; name the crate in the **Covers** column of the ADRs
+      that apply to it.
 - [ ] `Cargo.toml`: add the crate to `[workspace] members`, and to `[workspace.dependencies]` if
       other crates depend on it.
-- [ ] `scripts/check-fast.sh`: add its path-to-crate flag, its package name, and its line in the
-      dependents rules, so a change to it also tests the crates that depend on it.
+- [ ] `scripts/check-fast.sh`: add the crate to every list: the flag initialiser, the `--all`
+      line, the path `case`, the workspace-wide inputs line, the dependents rules and the
+      `crates=` package names. A list it misses silently skips the crate.
 - [ ] `scripts/check-core-deps.sh`: add a check if the crate has dependency rules (an ADR that
       forbids egui, wgpu or `render`, say).
-- [ ] `AGENTS.md`: a row in "Where a change goes", the crate in the list of crates with their own
-      `AGENTS.md`, and its place in "Conventions" (errors, dependency direction).
-- [ ] The crate's own `AGENTS.md`, and a `CLAUDE.md` beside it holding only `@AGENTS.md`.
-- [ ] `CODING_STANDARDS.md`: a line pointing at the crate's `AGENTS.md`.
+- [ ] `AGENTS.md`: a row in "Where a change goes", and its place in "Conventions" (errors,
+      dependency direction).
+- [ ] If the crate has rules of its own: its own `AGENTS.md`, a `CLAUDE.md` beside it holding
+      only `@AGENTS.md`, the crate in root `AGENTS.md`'s list of crates with an `AGENTS.md`, and
+      a line in `CODING_STANDARDS.md` pointing at it. Otherwise `CODING_STANDARDS.md` lists it
+      under "the root rules only".
 - [ ] `README.md`: a row in the layout table.
+- [ ] `CONTEXT.md`: if the crate introduces a domain term, its glossary entry.
