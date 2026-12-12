@@ -117,9 +117,9 @@ impl Editor {
     /// The Objects of each unit the selection makes, in selection order.
     fn unit_sets(&self) -> Vec<Vec<Id>> {
         let mut sets: Vec<Vec<Id>> = Vec::new();
-        for &id in &self.selection {
+        for &id in self.session.selection() {
             let mut set = self.objects_under(id);
-            for member in self.map.linked_with(id) {
+            for member in self.session.map().linked_with(id) {
                 set.extend(self.objects_under(member));
             }
             set.sort();
@@ -160,7 +160,7 @@ impl Editor {
 
     /// Whether `id` can't move: it is locked, or pinned to the Canvas.
     fn is_stuck(&self, id: Id) -> bool {
-        self.map.is_locked(id) || self.map.is_pinned(id)
+        self.session.map().is_locked(id) || self.session.map().is_pinned(id)
     }
 
     /// The Objects `id` is or holds.
@@ -168,8 +168,8 @@ impl Editor {
         let mut objects = Vec::new();
         let mut pending = vec![id];
         while let Some(at) = pending.pop() {
-            match self.map.node(at) {
-                Some(Node::Group(_)) => pending.extend(self.map.children(Some(at))),
+            match self.session.map().node(at) {
+                Some(Node::Group(_)) => pending.extend(self.session.map().children(Some(at))),
                 Some(Node::Object(_)) => objects.push(at),
                 None => {}
             }
@@ -179,16 +179,20 @@ impl Editor {
 
     /// The box of the board a lone unit lines up on: its Artboard, or else the Canvas.
     fn board_bounds(&self, unit: &Unit) -> Bounds {
-        let membership = unit.objects.iter().find_map(|&id| match self.map.node(id) {
-            Some(Node::Object(object)) => Some(object.membership),
-            _ => None,
-        });
+        let membership = unit
+            .objects
+            .iter()
+            .find_map(|&id| match self.session.map().node(id) {
+                Some(Node::Object(object)) => Some(object.membership),
+                _ => None,
+            });
         let canvas = match membership {
             Some(Membership::Board(board)) => self
-                .map
+                .session
+                .map()
                 .board(board)
-                .map_or_else(|| self.map.canvas(), |board| &board.canvas),
-            _ => self.map.canvas(),
+                .map_or_else(|| self.session.map().canvas(), |board| &board.canvas),
+            _ => self.session.map().canvas(),
         };
         let rect = canvas.rect();
         Bounds {
@@ -319,8 +323,8 @@ impl Editor {
         match held.as_slice() {
             [] => {}
             [id] => {
-                let name = node_name(&self.map, *id);
-                let why = if self.map.is_locked(*id) {
+                let name = node_name(self.session.map(), *id);
+                let why = if self.session.map().is_locked(*id) {
                     "locked"
                 } else {
                     "pinned to the Canvas"

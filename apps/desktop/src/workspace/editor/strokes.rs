@@ -12,9 +12,9 @@ impl Editor {
     /// Selection, so after the first stroke this is the land being painted. `None` with no
     /// Landmass selected, when a stroke adds to the Landmass under its start or makes a new one.
     pub fn land_brush_target(&self) -> Option<Id> {
-        self.selection.iter().rev().copied().find(|&id| {
+        self.session.selection().iter().rev().copied().find(|&id| {
             matches!(
-                self.map.node(id),
+                self.session.map().node(id),
                 Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_))
             )
         })
@@ -25,8 +25,8 @@ impl Editor {
     /// River; in Erase whichever Lake or River was selected last. `None` when there is none.
     pub fn water_brush_target(&self) -> Option<Id> {
         let mode = self.water_mode();
-        self.selection.iter().rev().copied().find(|&id| {
-            let Some(Node::Object(o)) = self.map.node(id) else {
+        self.session.selection().iter().rev().copied().find(|&id| {
+            let Some(Node::Object(o)) = self.session.map().node(id) else {
                 return false;
             };
             match mode {
@@ -45,9 +45,9 @@ impl Editor {
         let new_id = Id::new();
         let group = self.placement_parent(Placing::Land);
         let planned = land::brush_command(
-            &self.map,
+            self.session.map(),
             self.caches.roughness(),
-            &self.selection,
+            self.session.selection(),
             group,
             stroke,
             new_id,
@@ -109,9 +109,9 @@ impl Editor {
         let group = self.placement_parent(Placing::Land);
         if water {
             let planned = land::water_command(
-                &self.map,
+                self.session.map(),
                 self.caches.roughness(),
-                &self.selection,
+                self.session.selection(),
                 group,
                 stroke,
                 new_id,
@@ -119,12 +119,12 @@ impl Editor {
             if let [planned] = &planned[..] {
                 return self.planned_preview(planned);
             }
-            return land::water_preview(&self.map, self.caches.roughness(), &planned);
+            return land::water_preview(self.session.map(), self.caches.roughness(), &planned);
         }
         let planned = land::brush_command(
-            &self.map,
+            self.session.map(),
             self.caches.roughness(),
-            &self.selection,
+            self.session.selection(),
             group,
             stroke,
             new_id,
@@ -147,7 +147,7 @@ impl Editor {
         }
         // The water preview covers every brush Command, River cuts included.
         land::water_preview(
-            &self.map,
+            self.session.map(),
             self.caches.roughness(),
             std::slice::from_ref(planned),
         )
@@ -168,12 +168,12 @@ impl Editor {
             strength: settings.strength,
             irregularity: settings.irregularity,
             lower,
-            seed: self.map.defaults().roughness.seed,
+            seed: self.session.map().defaults().roughness.seed,
         };
         let group = self.placement_parent(Placing::Land);
         land::Sculpt::new(
-            &self.map,
-            &self.selection,
+            self.session.map(),
+            self.session.selection(),
             group,
             brush,
             canvas_units_per_pixel,
@@ -184,9 +184,9 @@ impl Editor {
     fn plan_sculpt(&mut self, sculpt: &land::Sculpt, new_id: Id) -> Option<Command> {
         let group = self.placement_parent(Placing::Land);
         sculpt.command(
-            &self.map,
+            self.session.map(),
             self.caches.roughness(),
-            &self.selection,
+            self.session.selection(),
             group,
             new_id,
         )
@@ -225,9 +225,9 @@ impl Editor {
         let new_id = Id::new();
         let group = self.placement_parent(Placing::Land);
         let planned = land::water_command(
-            &self.map,
+            self.session.map(),
             self.caches.roughness(),
-            &self.selection,
+            self.session.selection(),
             group,
             stroke,
             new_id,

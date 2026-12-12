@@ -5,18 +5,22 @@ use super::*;
 impl Editor {
     /// The Objects directly in the active Group, or at the top level when no Group is active.
     pub fn active_group_objects(&self) -> Vec<Id> {
-        let group = self.active_group.filter(|&id| self.map.contains(id));
-        self.map
+        let group = self
+            .session
+            .active_group()
+            .filter(|&id| self.session.map().contains(id));
+        self.session
+            .map()
             .children(group)
             .iter()
             .copied()
-            .filter(|&id| matches!(self.map.node(id), Some(Node::Object(_))))
+            .filter(|&id| matches!(self.session.map().node(id), Some(Node::Object(_))))
             .collect()
     }
 
     /// The Label with id `id`, if it is one.
     pub fn label(&self, id: Id) -> Option<&Label> {
-        match self.map.node(id) {
+        match self.session.map().node(id) {
             Some(Node::Object(object)) => match &object.kind {
                 ObjectKind::Label(label) => Some(label),
                 _ => None,
@@ -27,7 +31,7 @@ impl Editor {
 
     /// A Label with its style applied, and its shaped text.
     pub fn label_layout(&mut self, id: Id) -> Option<(ResolvedLabel, Arc<LabelLayout>)> {
-        let label = self.map.resolved_label(id)?;
+        let label = self.session.map().resolved_label(id)?;
         let layout = self.scene.label_layout(id, &label);
         Some((label, layout))
     }
@@ -40,11 +44,11 @@ impl Editor {
         // what's picked.
         let outline = self.pick_outline(point);
         let stamp = self.pick_stamp(point);
-        for id in self.map.draw_order().into_iter().rev() {
+        for id in self.session.map().draw_order().into_iter().rev() {
             if Some(id) == outline || Some(id) == stamp {
                 return Some(id);
             }
-            if !self.map.is_locked(id)
+            if !self.session.map().is_locked(id)
                 && let Some((label, layout)) = self.label_layout(id)
                 && layout.contains(&label, point)
             {
@@ -88,7 +92,9 @@ impl Editor {
         let Some(sprites) = self.caches.sprites() else {
             return Vec::new();
         };
-        let assets = sprites.library().attribution_required_assets(&self.map);
+        let assets = sprites
+            .library()
+            .attribution_required_assets(self.session.map());
         credit_lines(&assets)
     }
 
@@ -98,7 +104,7 @@ impl Editor {
         self.caches.sprites().map_or(0, |sprites| {
             sprites
                 .library()
-                .attribution_required_assets(&self.map)
+                .attribution_required_assets(self.session.map())
                 .len()
         })
     }
@@ -112,8 +118,8 @@ impl Editor {
             return None;
         }
         let (width, height) = (
-            f64::from(self.map.canvas().width),
-            f64::from(self.map.canvas().height),
+            f64::from(self.session.map().canvas().width),
+            f64::from(self.session.map().canvas().height),
         );
         let size = (width.min(height) / 80.0).max(8.0);
         let line_height = 1.3;
@@ -186,8 +192,9 @@ impl Editor {
     /// ([`Self::placement_parent`]), or with none, what the tool last placed into (the Group
     /// a scatter stroke made, or a Stamp at the top level). `None` before anything is placed.
     pub fn stamp_layer(&self) -> Option<Id> {
-        self.placement_parent(Placing::Stamp)
-            .or(self.last_stamp_layer.filter(|&id| self.map.contains(id)))
+        self.placement_parent(Placing::Stamp).or(self
+            .last_stamp_layer
+            .filter(|&id| self.session.map().contains(id)))
     }
 
     /// Finishes a scatter brush stroke: scatters Stamps of the selected Asset, at the Stamp tool's
@@ -207,7 +214,7 @@ impl Editor {
             VariantMode::Random | VariantMode::Cycle => self.variant_group(&selected),
             VariantMode::Fixed => Vec::new(),
         };
-        let terrain = Terrain::of(&self.map, self.caches.roughness());
+        let terrain = Terrain::of(self.session.map(), self.caches.roughness());
         let name = self.asset_card(&selected).0;
         self.end_open_gesture();
         let brush = self.scatter.clone();
@@ -215,7 +222,7 @@ impl Editor {
         let scale = self.stamp_scale;
         let placed = self.in_gesture("Scatter Stamps", |g| {
             let group = Id::new();
-            let count = g.editor.map.next_count(&name, Counted::Groups);
+            let count = g.editor.session.map().next_count(&name, Counted::Groups);
             let created = g.run(Command::CreateEmptyGroup {
                 id: group,
                 parent: g.editor.placement_parent(Placing::Stamp),
@@ -260,8 +267,11 @@ impl Editor {
     /// top level when no Group is active) whose Anchor is inside the brush, as one Undo step.
     /// Stamps in other Groups are never touched.
     pub fn erase_stamps(&mut self, points: &[Point]) -> bool {
-        let group = self.active_group.filter(|&id| self.map.contains(id));
-        match scatter::erase_command(&self.map, group, points, self.brush_size / 2.0) {
+        let group = self
+            .session
+            .active_group()
+            .filter(|&id| self.session.map().contains(id));
+        match scatter::erase_command(self.session.map(), group, points, self.brush_size / 2.0) {
             Some(command) => self.run(command).is_ok(),
             None => false,
         }
@@ -269,12 +279,18 @@ impl Editor {
 
     /// Whether the Selection holds a Stamp, so Shuffle variant has something to work on.
     pub fn can_shuffle(&self) -> bool {
-        self.selection.iter().any(|&id| self.stamp(id).is_some())
+        self.session
+            .selection()
+            .iter()
+            .any(|&id| self.stamp(id).is_some())
     }
 
     /// Whether the Selection holds a Stamp, so Select Same Asset has something to match.
     pub fn can_select_same_asset(&self) -> bool {
-        self.selection.iter().any(|&id| self.stamp(id).is_some())
+        self.session
+            .selection()
+            .iter()
+            .any(|&id| self.stamp(id).is_some())
     }
 
     /// Select Same Asset: selects every Stamp on the Map whose Asset is one of the selected
@@ -284,7 +300,7 @@ impl Editor {
     pub fn select_same_asset(&mut self) -> bool {
         let library = self.caches.sprites().map(SpriteStore::library);
         let mut wanted = std::collections::HashSet::new();
-        for &id in &self.selection {
+        for &id in self.session.selection() {
             let Some(stamp) = self.stamp(id) else {
                 continue;
             };
@@ -297,10 +313,11 @@ impl Editor {
             return false;
         }
         let matching: Vec<Id> = self
-            .map
+            .session
+            .map()
             .draw_order()
             .into_iter()
-            .filter(|&id| !self.map.is_hidden(id) && !self.map.is_locked(id))
+            .filter(|&id| !self.session.map().is_hidden(id) && !self.session.map().is_locked(id))
             .filter(|&id| {
                 self.stamp(id)
                     .is_some_and(|stamp| wanted.contains(&stamp.asset))
@@ -317,8 +334,8 @@ impl Editor {
             return false;
         };
         let commands = scatter::shuffle_commands(
-            &self.map,
-            &self.selection,
+            self.session.map(),
+            self.session.selection(),
             |asset| group_of(&library, asset),
             random_seed(),
         );
@@ -364,7 +381,7 @@ impl Editor {
     /// Names `stamps` `<name>-<count>`, counting on from the highest count `name` has among
     /// the Map's Objects, in order.
     pub(super) fn stamp_names(&self, name: &str, stamps: &mut [PlacedStamp]) {
-        let first = self.map.next_count(name, Counted::Objects);
+        let first = self.session.map().next_count(name, Counted::Objects);
         for (placed, count) in stamps.iter_mut().zip(first..) {
             placed.name = Some(counted_name(name, count));
         }
@@ -401,21 +418,22 @@ impl Editor {
 
     /// The template's Group for what is being placed, if the Map still has it.
     pub(super) fn default_group(&self, placing: Placing) -> Option<Id> {
-        let groups = &self.default_groups;
+        let groups = &self.session.default_groups;
         let group = match placing {
             Placing::Land => groups.land,
             Placing::Stamp => groups.assets,
             Placing::Label => groups.labels,
         };
-        group.filter(|&id| matches!(self.map.node(id), Some(Node::Group(_))))
+        group.filter(|&id| matches!(self.session.map().node(id), Some(Node::Group(_))))
     }
 
     /// The Group new Objects go into: the active Group, else the template's Group for
     /// `placing`. `None` puts them at the top level; tools never create a Group (#640), except a scatter stroke (ADR 0022). Groups
     /// are not categorised (ADR 0014), so what is being placed does not pick the Group.
     pub(super) fn placement_parent(&self, placing: Placing) -> Option<Id> {
-        self.active_group
-            .filter(|&id| self.map.contains(id))
+        self.session
+            .active_group()
+            .filter(|&id| self.session.map().contains(id))
             .or_else(|| self.default_group(placing))
     }
 }

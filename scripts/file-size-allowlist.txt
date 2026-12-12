@@ -6,7 +6,7 @@
 1068 apps/desktop/src/dialogs/new_map.rs
 1618 apps/desktop/src/panels/layer_tree/tests.rs
 1067 apps/desktop/src/panels/properties/label.rs
-2239 apps/desktop/src/workspace/editor/tests.rs
+2232 apps/desktop/src/workspace/editor/tests.rs
 1037 apps/desktop/src/workspace/tools/brush.rs
 1012 apps/desktop/src/workspace/tools/select.rs
 1386 crates/core/src/map.rs

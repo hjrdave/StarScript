@@ -14,5 +14,10 @@ uuid.workspace = true
 [dev-dependencies]
 tempfile.workspace = true
 
+[features]
+# Exposes `Session::map_mut`, so tests can build a Map from raw Ops. Without it only Commands
+# change a Session's Map (ADR 0004).
+test-support = []
+
 [lints]
 workspace = true

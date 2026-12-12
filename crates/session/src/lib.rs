@@ -9,7 +9,9 @@
 pub mod export;
 pub mod handle;
 mod save_state;
+mod session;
 
 pub use export::export_path;
 pub use handle::Handle;
 pub use save_state::{EXTENSION, SaveState, with_extension};
+pub use session::Session;

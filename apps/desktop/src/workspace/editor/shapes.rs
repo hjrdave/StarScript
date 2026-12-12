@@ -13,7 +13,7 @@ impl Editor {
     /// of a Landmass or Lake, or a River's path as one ring, which
     /// [`Self::edited_is_path`] says is open.
     pub fn edited_outline(&self) -> Option<Cow<'_, MultiPolygon>> {
-        match self.map.node(self.node_edit.as_ref()?.id)? {
+        match self.session.map().node(self.node_edit.as_ref()?.id)? {
             Node::Object(object) => match &object.kind {
                 ObjectKind::River(river) => Some(Cow::Owned(MultiPolygon(vec![Polygon {
                     exterior: river.path().iter().map(|p| p.position).collect(),
@@ -29,14 +29,14 @@ impl Editor {
     /// edge runs from the last point back to the first.
     pub fn edited_is_path(&self) -> bool {
         self.node_edit.as_ref().is_some_and(|edit| {
-            matches!(self.map.node(edit.id), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::River(_)))
+            matches!(self.session.map().node(edit.id), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::River(_)))
         })
     }
 
     /// The area of the Object in node-edit mode: its outline, which for a River is the one
     /// generated from its path. A click inside it keeps node-edit mode.
     pub fn edited_area(&self) -> Option<&MultiPolygon> {
-        match self.map.node(self.node_edit.as_ref()?.id)? {
+        match self.session.map().node(self.node_edit.as_ref()?.id)? {
             Node::Object(object) => object.kind.geometry(),
             Node::Group(_) => None,
         }
@@ -47,7 +47,7 @@ impl Editor {
     /// the Land Brush instead.
     pub fn enter_node_edit(&mut self, id: Id) -> bool {
         if matches!(
-            self.map.node(id),
+            self.session.map().node(id),
             Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_))
         ) {
             return false;
@@ -136,13 +136,14 @@ impl Editor {
 
     /// The selected Landmasses, topmost first.
     pub(super) fn selected_landmasses(&self) -> Vec<Id> {
-        let order = self.map.draw_order();
+        let order = self.session.map().draw_order();
         let mut ids: Vec<Id> = self
-            .selection
+            .session
+            .selection()
             .iter()
             .copied()
             .filter(|&id| {
-                matches!(self.map.node(id), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_)))
+                matches!(self.session.map().node(id), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::Landmass(_)))
             })
             .collect();
         ids.sort_by_key(|&id| std::cmp::Reverse(order.iter().position(|&o| o == id)));
@@ -162,7 +163,7 @@ impl Editor {
     }
 
     pub(super) fn part_count(&self, id: Id) -> usize {
-        match self.map.node(id) {
+        match self.session.map().node(id) {
             Some(Node::Object(o)) => o.kind.geometry().map_or(0, |g| g.0.len()),
             _ => 0,
         }
