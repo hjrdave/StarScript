@@ -64,30 +64,19 @@ impl Editor {
             self.cancel_gesture(id);
             return false;
         }
-        let mut creates = false;
-        let mut commands = Vec::with_capacity(planned.len());
-        for mut command in planned {
-            let kind = match &command {
-                Command::CreateLandmass { .. } => Some(DraftKind::Landmass),
-                Command::CreateLake { .. } => Some(DraftKind::Lake),
-                _ => None,
-            };
-            let Some(kind) = kind else {
-                commands.push(command);
-                continue;
-            };
-            creates = true;
-            let draft = self.new_object(kind);
-            if let Command::CreateLandmass { fill, .. } | Command::CreateLake { fill, .. } =
-                &mut command
-                && draft.fill.is_some()
-            {
-                *fill = draft.fill;
-            }
-            let settings = draft.settings_for(new_id);
-            commands.push(command);
-            commands.extend(settings);
-        }
+        let creates = planned.iter().any(creates_land_or_lake);
+        // Only a new Landmass or Lake takes its draft: the River pieces an erase cuts keep
+        // the look of the River they came from.
+        let commands: Vec<Command> = planned
+            .into_iter()
+            .flat_map(|command| {
+                if creates_land_or_lake(&command) {
+                    self.session.with_new_object_settings(command)
+                } else {
+                    vec![command]
+                }
+            })
+            .collect();
         if commands.into_iter().all(|c| self.gesture(&id, c)) {
             if creates {
                 self.select(vec![new_id]);
@@ -236,4 +225,12 @@ impl Editor {
             self.brush_settings_mut().roll_lake_seed();
         }
     }
+}
+
+/// Whether `command` creates a Landmass or Lake, which a brush stroke gives its draft's look.
+fn creates_land_or_lake(command: &Command) -> bool {
+    matches!(
+        command,
+        Command::CreateLandmass { .. } | Command::CreateLake { .. }
+    )
 }

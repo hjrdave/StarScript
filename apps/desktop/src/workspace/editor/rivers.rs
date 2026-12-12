@@ -18,16 +18,11 @@ impl Editor {
             Some(cut) => (cut, true),
             None => (path, false),
         };
-        let draft = self.new_object(DraftKind::River);
-        let mut river = River::new(path)
+        let river = River::new(path)
             .with_meander(self.river_meander)
             .with_seed(seed)
-            .with_open_source(open_source)
-            .with_shore(draft.shore.clone());
-        if let Some(fill) = draft.fill {
-            river = river.with_fill(fill);
-        }
-        river
+            .with_open_source(open_source);
+        self.new_object(DraftKind::River).styled_river(river)
     }
 
     /// Adds the River the tool's `path` makes ([`Self::planned_river`]) where new Objects go
