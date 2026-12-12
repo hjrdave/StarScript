@@ -78,7 +78,8 @@ too_many_lines = "warn"
 cognitive_complexity = "warn"
 
 # Lighter debug info keeps each worktree's target/ small (issue 1125). Workspace crates keep line
-# tables, so backtraces still show file and line; dependencies get none.
+# tables, so backtraces still show file and line; dependencies get none. Debuggers can't show local
+# variables; for a build where they can, set CARGO_PROFILE_DEV_DEBUG=true.
 [profile.dev]
 debug = "line-tables-only"
 
