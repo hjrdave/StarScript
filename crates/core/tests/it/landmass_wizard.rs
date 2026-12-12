@@ -67,6 +67,45 @@ fn crosses((a, b): (Point, Point), (c, d): (Point, Point)) -> bool {
     d1 * d2 < 0.0 && d3 * d4 < 0.0
 }
 
+/// Whether `p` lies inside `ring` (even-odd).
+fn inside([x, y]: Point, ring: &[Point]) -> bool {
+    let mut result = false;
+    for (a, b) in edges(ring) {
+        if (a[1] > y) != (b[1] > y) && x < a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]) {
+            result = !result;
+        }
+    }
+    result
+}
+
+/// FNV-1a over every coordinate's bits, in order.
+fn fingerprint(outlines: &[MultiPolygon]) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    for &[x, y] in rings(outlines).into_iter().flatten() {
+        for byte in x
+            .to_bits()
+            .to_le_bytes()
+            .into_iter()
+            .chain(y.to_bits().to_le_bytes())
+        {
+            hash = (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    hash
+}
+
+#[test]
+fn a_fixed_seed_gives_the_same_outlines_on_every_platform() {
+    // Pinned: a change here means the noise, the simplification or geo's union moved. If it
+    // was meant, update the numbers; if not, the Landmass Wizard lost its determinism.
+    let outlines = wizard(0.4, 0.5, 42).generate();
+    let vertices: usize = rings(&outlines).iter().map(|ring| ring.len()).sum();
+    assert_eq!(
+        (outlines.len(), vertices, fingerprint(&outlines)),
+        (12, 464, 11_791_939_726_428_689_058)
+    );
+}
+
 #[test]
 fn the_same_settings_and_seed_give_the_same_landmasses_and_another_seed_others() {
     let first = wizard(0.4, 0.5, 7).generate();
@@ -77,10 +116,17 @@ fn the_same_settings_and_seed_give_the_same_landmasses_and_another_seed_others()
 
 #[test]
 fn the_land_covers_about_the_fraction_asked_for() {
-    for (land, scale, seed) in [(0.2, 0.2, 1), (0.4, 0.5, 2), (0.6, 0.9, 3), (0.3, 0.0, 4)] {
+    for (land, scale, seed, tolerance) in [
+        (0.05, 0.5, 5, 0.02),
+        (0.2, 0.2, 1, 0.04),
+        (0.4, 0.5, 2, 0.04),
+        (0.6, 0.9, 3, 0.04),
+        (0.3, 0.0, 4, 0.04),
+        (0.9, 0.5, 6, 0.05),
+    ] {
         let share = area(&wizard(land, scale, seed).generate()) / (WIDTH * HEIGHT);
         assert!(
-            (share - land).abs() < 0.04,
+            (share - land).abs() < tolerance,
             "asked for {land} at scale {scale}, got {share}"
         );
     }
@@ -110,6 +156,15 @@ fn outlines_are_closed_counter_clockwise_and_never_cross_themselves_or_each_othe
                 assert!(signed_area(&polygon.exterior) > 0.0);
                 // Stored rings are implicitly closed: the first point is not repeated.
                 assert_ne!(polygon.exterior.first(), polygon.exterior.last());
+            }
+        }
+        // Filling holes never leaves one Landmass inside another.
+        for (k, outline) in outlines.iter().enumerate() {
+            for (m, other) in outlines.iter().enumerate() {
+                assert!(
+                    m == k || !inside(other.0[0].exterior[0], &outline.0[0].exterior),
+                    "Landmass {m} lies inside Landmass {k}"
+                );
             }
         }
         let all: Vec<(Point, Point)> = rings(&outlines).into_iter().flat_map(edges).collect();
@@ -175,6 +230,56 @@ fn the_command_adds_every_landmass_in_one_step_and_undo_removes_them() {
     assert!(map.children(None).is_empty());
     history.redo(&mut map).unwrap();
     assert_eq!(map.children(None), ids.as_slice());
+}
+
+#[test]
+fn generated_names_never_repeat_one_in_the_map_when_numbering_has_gaps() {
+    let mut map = empty_map();
+    let mut history = History::default();
+    let square = |x: f64| {
+        MultiPolygon(vec![starscript_core::Polygon {
+            exterior: vec![[x, 0.0], [x + 10.0, 0.0], [x + 10.0, 10.0], [x, 10.0]],
+            holes: Vec::new(),
+        }])
+    };
+    let ids: Vec<Id> = (0..3).map(|_| Id::new()).collect();
+    for (k, &id) in ids.iter().enumerate() {
+        let command = Command::CreateLandmass {
+            id,
+            parent: None,
+            index: None,
+            geometry: square(20.0 * k as f64),
+            fill: None,
+        };
+        history.execute_step(&mut map, &command, vec![]).unwrap();
+    }
+    // Landmass 001 and 007 left, with gaps below and between.
+    for command in [
+        Command::Delete { ids: vec![ids[1]] },
+        Command::RenameObject {
+            id: ids[2],
+            name: "Landmass 007".into(),
+        },
+    ] {
+        history.execute_step(&mut map, &command, vec![]).unwrap();
+    }
+
+    let outlines = wizard(0.3, 0.2, 2).generate();
+    let command = wizard_command(&outlines, None, Id::new).unwrap();
+    history.execute_step(&mut map, &command, vec![]).unwrap();
+    let names: Vec<String> = map
+        .children(None)
+        .iter()
+        .map(|&id| match map.node(id) {
+            Some(Node::Object(object)) => object.name.clone().unwrap(),
+            other => panic!("not an Object: {other:?}"),
+        })
+        .collect();
+    assert_eq!(names[..3], ["Landmass 001", "Landmass 007", "Landmass 008"]);
+    let mut unique = names.clone();
+    unique.sort();
+    unique.dedup();
+    assert_eq!(unique.len(), names.len(), "{names:?}");
 }
 
 #[test]

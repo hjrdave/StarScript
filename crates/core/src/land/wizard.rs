@@ -1,21 +1,22 @@
-//! The Landmass Wizard: random continents and islands from a land fraction, a feature scale and
-//! a seed. It samples fractal noise over an area, sinks it near the area's edges, picks the sea
-//! level that leaves the asked-for share of samples above water, and traces that contour to
-//! Landmass outlines (ADR 0002: nothing raster is stored).
+//! The Landmass Wizard: random Landmasses from a land fraction, a feature scale and a seed. It
+//! samples fractal noise over an area, sinks it near the area's edges, picks the sea level that
+//! leaves the asked-for share of samples above water, and traces that contour to Landmass
+//! outlines (ADR 0002: nothing raster is stored).
 //!
-//! Holes in the land (inland water) are filled in, and any island inside one is dropped with
-//! it, so every outline is one solid part: Lakes are for the user to add. The same settings
-//! give the same outlines on every platform: the noise, the sea level and the simplification
-//! use only `+ - * /`, `floor` and comparisons, which IEEE 754 rounds the same everywhere.
-
-use geo::BooleanOps;
-
+//! Holes in the land (inland water) are filled in, and any land inside one is dropped with it,
+//! so every outline is one solid part: Lakes are for the user to add.
+//!
+//! The same settings give the same outlines on every platform. The noise, the sea level and the
+//! simplification use only `+ - * /`, `sqrt`, `floor` and comparisons, which IEEE 754 rounds
+//! the same everywhere; geo's union, which cleans the simplified rings, works on integer
+//! coordinates underneath (i_overlay). A test pins the output for a fixed seed, so drift from a
+//! platform or a geo upgrade is caught.
 use crate::command::{Command, NewLandmass};
 use crate::geometry::{MultiPolygon, Point, Polygon, Rect, ring_contains};
 use crate::id::Id;
 
 use super::lake::fbm;
-use super::sculpt::marching_squares;
+use super::sculpt::{marching_squares, segment_distance2};
 use super::{normalised, signed_area, to_geo};
 
 /// Noise samples along the longer side of the area. Sets the finest detail an outline has;
@@ -26,7 +27,7 @@ const RESOLUTION: f64 = 320.0;
 const OCTAVES: u32 = 5;
 
 /// The noise's largest wavelength at the smallest and largest feature scale, as a share of the
-/// area's shorter side: from scattered islands to one or two continents.
+/// area's shorter side: from many small Landmasses to one or two large ones.
 const FEATURE_RANGE: (f64, f64) = (0.06, 0.75);
 
 /// How far in from the area's edges the noise is sunk, as a share of the shorter side, and by
@@ -34,8 +35,8 @@ const FEATURE_RANGE: (f64, f64) = (0.06, 0.75);
 const EDGE_MARGIN: f64 = 0.08;
 const EDGE_DROP: f64 = 1.5;
 
-/// Islands smaller than this many noise samples are dropped as specks.
-const MIN_ISLAND_SAMPLES: f64 = 6.0;
+/// Landmasses smaller than this many noise samples are dropped as specks.
+const MIN_LANDMASS_SAMPLES: f64 = 6.0;
 
 /// How far simplifying may move a coast, in noise samples.
 const SIMPLIFY_SAMPLES: f64 = 0.35;
@@ -45,8 +46,8 @@ const SIMPLIFY_SAMPLES: f64 = 0.35;
 pub struct LandmassWizard {
     /// The share of `area` that is land, from 0 to 1.
     pub land: f64,
-    /// The size of the land's features, from 0 (many small islands) to 1 (a few large
-    /// continents).
+    /// The size of the land's features, from 0 (many small Landmasses) to 1 (a few large
+    /// ones).
     pub scale: f64,
     /// Picks the arrangement of land; each seed gives a different one.
     pub seed: u32,
@@ -77,9 +78,14 @@ impl LandmassWizard {
             .into_iter()
             .map(|ring| ring.into_iter().map(|p| grid.at(p)).collect())
             .collect();
-        let min_area = MIN_ISLAND_SAMPLES * grid.cell[0] * grid.cell[1];
+        let min_area = MIN_LANDMASS_SAMPLES * grid.cell[0] * grid.cell[1];
         let tolerance = SIMPLIFY_SAMPLES * grid.cell[0].min(grid.cell[1]);
-        let coasts = islands(rings, min_area)
+        // Holes run clockwise, so their area is negative and they go with the specks.
+        let coasts = rings
+            .into_iter()
+            .filter(|ring| signed_area(ring) >= min_area)
+            .collect();
+        let coasts = outermost(coasts)
             .into_iter()
             .filter_map(|ring| simplified(&ring, tolerance))
             .collect();
@@ -212,38 +218,22 @@ fn sea_level(heights: &[f64], land: f64) -> f64 {
         .unwrap_or(lowest)
 }
 
-/// The coasts among traced `rings` (counter-clockwise, as land is on their left) that are not
-/// specks and do not lie inside another coast: holes, and islands in them, are dropped.
-fn islands(rings: Vec<Vec<Point>>, min_area: f64) -> Vec<Vec<Point>> {
-    let coasts: Vec<(Vec<Point>, Rect)> = rings
+/// The `rings` that do not lie inside another: land inside a filled hole goes with the hole.
+fn outermost(rings: Vec<Vec<Point>>) -> Vec<Vec<Point>> {
+    let boxed: Vec<(Vec<Point>, Rect)> = rings
         .into_iter()
-        .filter(|ring| signed_area(ring) >= min_area)
-        .filter_map(|ring| bounds(&ring).map(|b| (ring, b)))
+        .filter_map(|ring| Rect::around(ring.iter().copied()).map(|b| (ring, b)))
         .collect();
-    coasts
+    boxed
         .iter()
         .enumerate()
         .filter(|&(k, (ring, b))| {
-            !coasts.iter().enumerate().any(|(m, (other, ob))| {
+            !boxed.iter().enumerate().any(|(m, (other, ob))| {
                 m != k && contains_box(ob, b) && ring_contains(other, ring[0])
             })
         })
         .map(|(_, (ring, _))| ring.clone())
         .collect()
-}
-
-fn bounds(ring: &[Point]) -> Option<Rect> {
-    let first = *ring.first()?;
-    Some(ring.iter().fold(
-        Rect {
-            min: first,
-            max: first,
-        },
-        |b, &[x, y]| Rect {
-            min: [b.min[0].min(x), b.min[1].min(y)],
-            max: [b.max[0].max(x), b.max[1].max(y)],
-        },
-    ))
 }
 
 fn contains_box(outer: &Rect, inner: &Rect) -> bool {
@@ -254,8 +244,10 @@ fn contains_box(outer: &Rect, inner: &Rect) -> bool {
 }
 
 /// `ring` with points dropped while it stays within `tolerance` of the original
-/// (Ramer–Douglas–Peucker, on squared distances so it needs no square roots). `None` if fewer
-/// than three points are left.
+/// (Ramer–Douglas–Peucker). `None` if fewer than three points are left.
+///
+/// Not `geo::Simplify`, as the brushes use: geo measures with `hypot`, which each platform's
+/// libm rounds its own way, and the Wizard promises the same outlines everywhere.
 fn simplified(ring: &[Point], tolerance: f64) -> Option<Vec<Point>> {
     let n = ring.len();
     if n < 4 {
@@ -298,18 +290,9 @@ fn distance2(a: Point, b: Point) -> f64 {
     (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1])
 }
 
-/// The squared distance from `p` to the line through `a` and `b` (to `a` if they meet).
-fn segment_distance2(p: Point, a: Point, b: Point) -> f64 {
-    let length2 = distance2(a, b);
-    if length2 == 0.0 {
-        return distance2(p, a);
-    }
-    let cross = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
-    cross * cross / length2
-}
-
 /// Simplified coasts as valid outlines, one solid part each, inside `area`: simplifying can
-/// make a ring cross itself or touch another, which uniting with nothing sorts out.
+/// make a ring cross itself or overlap another, which uniting them sorts out. Rings that meet
+/// can enclose a hole; it is filled, and any Landmass inside it dropped.
 fn cleaned(rings: Vec<Vec<Point>>, min_area: f64, area: Rect) -> Vec<MultiPolygon> {
     let clamp = |[x, y]: Point| {
         [
@@ -324,15 +307,19 @@ fn cleaned(rings: Vec<Vec<Point>>, min_area: f64, area: Rect) -> Vec<MultiPolygo
             holes: Vec::new(),
         })
         .collect();
-    let united =
-        normalised(to_geo(&MultiPolygon(parts)).union(&geo::MultiPolygon::new(Vec::new())));
-    united
+    // Each ring on its own, so where two overlap is land, not a crossing to cancel out.
+    let united = normalised(geo::unary_union(&to_geo(&MultiPolygon(parts)).0));
+    let exteriors = united
         .0
         .into_iter()
-        .filter(|polygon| signed_area(&polygon.exterior) >= min_area)
-        .map(|polygon| {
+        .map(|polygon| polygon.exterior)
+        .filter(|exterior| signed_area(exterior) >= min_area)
+        .collect();
+    outermost(exteriors)
+        .into_iter()
+        .map(|exterior| {
             MultiPolygon(vec![Polygon {
-                exterior: polygon.exterior,
+                exterior,
                 holes: Vec::new(),
             }])
         })
@@ -365,11 +352,54 @@ mod tests {
     }
 
     #[test]
-    fn an_island_inside_a_hole_is_dropped_with_the_hole() {
-        let square = |min: f64, max: f64| vec![[min, min], [max, min], [max, max], [min, max]];
-        let mut hole = square(2.0, 8.0);
-        hole.reverse();
-        let kept = islands(vec![square(0.0, 10.0), hole, square(4.0, 6.0)], 1.0);
+    fn simplifying_keeps_a_thin_spike_past_the_end_of_a_span() {
+        // The spike at (-5, 0.01) lies near the line through (10, 0) and (0, 0), but far from
+        // the segment between them.
+        let ring = vec![[0.0, 0.0], [20.0, -5.0], [10.0, 0.0], [-5.0, 0.01]];
+        assert_eq!(simplified(&ring, 0.1), Some(ring));
+    }
+
+    fn square(min: f64, max: f64) -> Vec<Point> {
+        vec![[min, min], [max, min], [max, max], [min, max]]
+    }
+
+    #[test]
+    fn land_inside_another_ring_is_dropped() {
+        let kept = outermost(vec![square(0.0, 10.0), square(4.0, 6.0)]);
         assert_eq!(kept, vec![square(0.0, 10.0)]);
+    }
+
+    #[test]
+    fn a_hole_rings_enclose_is_filled_and_land_inside_it_dropped() {
+        // Two U shapes that meet in an O, around a square in the middle.
+        let lower = vec![
+            [0.0, 0.0],
+            [10.0, 0.0],
+            [10.0, 6.0],
+            [8.0, 6.0],
+            [8.0, 2.0],
+            [2.0, 2.0],
+            [2.0, 6.0],
+            [0.0, 6.0],
+        ];
+        let upper = vec![
+            [0.0, 4.0],
+            [2.0, 4.0],
+            [2.0, 8.0],
+            [8.0, 8.0],
+            [8.0, 4.0],
+            [10.0, 4.0],
+            [10.0, 10.0],
+            [0.0, 10.0],
+        ];
+        let area = Rect {
+            min: [0.0, 0.0],
+            max: [10.0, 10.0],
+        };
+        let outlines = cleaned(vec![lower, upper, square(4.0, 6.0)], 1.0, area);
+        assert_eq!(outlines.len(), 1, "{outlines:?}");
+        let polygon = &outlines[0].0[0];
+        assert!(polygon.holes.is_empty());
+        assert_eq!(signed_area(&polygon.exterior), 100.0);
     }
 }

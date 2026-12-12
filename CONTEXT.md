@@ -117,7 +117,7 @@ A Land Brush mode that wears land down a little at a time with a soft brush. Cli
 _Avoid_: Dig, sink, carve
 
 **Landmass Wizard**:
-Generates random Landmasses from settings: how much of the Map is land, a feature scale from many small islands to a few large continents, and a seed. The same settings and seed always give the same Landmasses. Holes in the generated land are filled in, so each Landmass is one solid part; it adds them all as one Undo step.
+Generates random Landmasses from settings: how much of the Map is land, a feature scale from many small Landmasses to a few large ones, and a seed. The same settings and seed always give the same Landmasses. Holes in the generated land are filled in, so each Landmass is one solid part; it adds them all as one Undo step.
 _Avoid_: Terrain generator, random map
 
 **Fill style**:
