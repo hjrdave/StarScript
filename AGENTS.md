@@ -98,7 +98,7 @@ CI (`.github/workflows/ci.yml`) runs the same checks. Do not edit `.github/`. Wi
 render and window tests skip; see "Without a GPU" in `crates/render/AGENTS.md` and
 `apps/desktop/AGENTS.md`.
 
-- A PR that changes `scripts/` also runs `scripts/tests/run.sh` (shell tests with a stub `gh`, `scripts/tests/lib.sh`); one that changes only docs or scripts needs only `scripts/check-fast.sh` plus the scripts it touches.
+- A PR that changes `scripts/` also runs `scripts/tests/run.sh` (shell tests with a stub `gh`, `scripts/tests/lib.sh`) and `shellcheck -x -S warning`, as CI's `scripts` job does; one that changes only docs or scripts needs only `scripts/check-fast.sh` plus the scripts it touches.
 - Benches and the frame-time check read `STARSCRIPT_BENCH_*` env vars; see `crates/*/benches/` and `apps/desktop/tests/frame_time.rs`.
 
 ## Code navigation

@@ -45,6 +45,44 @@ jobs:
         with:
           command: check
 
+  scripts:
+    # The shell tests (scripts/tests/, #1106) and shellcheck, for the scripts agents and hooks
+    # run (#1128). Like `golden`, it runs on every PR so it can be a required check, but only
+    # does the work when the PR touches a script; otherwise it passes in seconds.
+    name: scripts (shell tests, shellcheck)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Does this change touch a script?
+        id: paths
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          # Pushes to master always check.
+          if [ -z "$BASE" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          changed=$(git diff --name-only "$BASE...HEAD")
+          if grep -qE '^(scripts/|\.claude/hooks/|\.github/workflows/ci\.yml$)' <<<"$changed"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "No scripts changed; skipping the shell tests and shellcheck."
+          fi
+      - name: Install shellcheck
+        if: steps.paths.outputs.run == 'true'
+        run: |
+          command -v shellcheck >/dev/null || { sudo apt-get update && sudo apt-get install -y shellcheck; }
+          shellcheck --version
+      - name: Shell tests
+        if: steps.paths.outputs.run == 'true'
+        run: scripts/tests/run.sh
+      - name: shellcheck
+        if: steps.paths.outputs.run == 'true'
+        # Warnings and errors fail; style suggestions don't.
+        run: shellcheck -x -S warning scripts/*.sh scripts/tests/*.sh .claude/hooks/*.sh
+
   test:
     # macOS only, by the author's decision (ADR 0008). macOS has no software adapter, so its
     # render tests are smoke tests only; the `golden` job below compares the golden images.
