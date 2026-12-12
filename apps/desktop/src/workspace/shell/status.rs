@@ -19,6 +19,8 @@ fn kind_noun(map: &Map, id: Id, plural: bool) -> &'static str {
             (ObjectKind::Stamp(_), true) => "Stamps",
             (ObjectKind::Label(_), false) => "Label",
             (ObjectKind::Label(_), true) => "Labels",
+            (ObjectKind::Grid(_), false) => "Grid",
+            (ObjectKind::Grid(_), true) => "Grids",
         },
         (None, false) => "Object",
         (None, true) => "Objects",
@@ -39,7 +41,8 @@ pub fn selection_summary(map: &Map, selection: &[Id], active_group: Option<Id>) 
                     ObjectKind::Label(_)
                     | ObjectKind::Landmass(_)
                     | ObjectKind::Lake(_)
-                    | ObjectKind::River(_) => Some(node_name(map, *id)).filter(|name| name != noun),
+                    | ObjectKind::River(_)
+                    | ObjectKind::Grid(_) => Some(node_name(map, *id)).filter(|name| name != noun),
                 },
                 Some(Node::Group(group)) => Some(group.name.clone()),
                 None => None,

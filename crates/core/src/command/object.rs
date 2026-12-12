@@ -85,6 +85,7 @@ pub(super) fn default_name(map: &Map, kind: &ObjectKind) -> Option<String> {
         ObjectKind::Landmass(_) => "Landmass",
         ObjectKind::Lake(_) => "Lake",
         ObjectKind::River(_) => "River",
+        ObjectKind::Grid(_) => "Grid",
         ObjectKind::Stamp(_) => "Stamp",
         ObjectKind::Label(_) => return None,
     };

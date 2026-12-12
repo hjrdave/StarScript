@@ -9,6 +9,7 @@ use crate::color::Color;
 use crate::extra::Extra;
 use crate::fill::FillStyle;
 use crate::geometry::{MultiPolygon, Point};
+use crate::grid::Grid;
 use crate::id::Id;
 use crate::label::Label;
 use crate::river::River;
@@ -231,6 +232,8 @@ pub enum ObjectKind {
     Label(Box<Label>),
     /// Water along a path from source to mouth. Boxed, as it holds its generated outline.
     River(Box<River>),
+    /// Square or hex cells over the Map (ADR 0032). Boxed, as Maps hold many nodes.
+    Grid(Box<Grid>),
 }
 
 impl ObjectKind {
@@ -240,7 +243,7 @@ impl ObjectKind {
             ObjectKind::Landmass(landmass) => Some(&landmass.geometry),
             ObjectKind::Lake(lake) => Some(&lake.geometry),
             ObjectKind::River(river) => Some(river.outline()),
-            ObjectKind::Stamp(_) | ObjectKind::Label(_) => None,
+            ObjectKind::Stamp(_) | ObjectKind::Label(_) | ObjectKind::Grid(_) => None,
         }
     }
 
@@ -250,7 +253,10 @@ impl ObjectKind {
         match self {
             ObjectKind::Landmass(landmass) => Some(&landmass.geometry),
             ObjectKind::Lake(lake) => Some(&lake.geometry),
-            ObjectKind::River(_) | ObjectKind::Stamp(_) | ObjectKind::Label(_) => None,
+            ObjectKind::River(_)
+            | ObjectKind::Stamp(_)
+            | ObjectKind::Label(_)
+            | ObjectKind::Grid(_) => None,
         }
     }
 
@@ -265,7 +271,7 @@ impl ObjectKind {
             ObjectKind::Landmass(landmass) => Some(landmass.fill),
             ObjectKind::Lake(lake) => Some(lake.fill),
             ObjectKind::River(river) => Some(river.fill()),
-            ObjectKind::Stamp(_) | ObjectKind::Label(_) => None,
+            ObjectKind::Stamp(_) | ObjectKind::Label(_) | ObjectKind::Grid(_) => None,
         }
     }
 
@@ -274,7 +280,7 @@ impl ObjectKind {
             ObjectKind::Landmass(landmass) => Some(&mut landmass.fill),
             ObjectKind::Lake(lake) => Some(&mut lake.fill),
             ObjectKind::River(river) => Some(river.fill_mut()),
-            ObjectKind::Stamp(_) | ObjectKind::Label(_) => None,
+            ObjectKind::Stamp(_) | ObjectKind::Label(_) | ObjectKind::Grid(_) => None,
         }
     }
 
@@ -297,7 +303,10 @@ impl ObjectKind {
         match self {
             ObjectKind::Landmass(landmass) => Some(&mut landmass.geometry),
             ObjectKind::Lake(lake) => Some(&mut lake.geometry),
-            ObjectKind::River(_) | ObjectKind::Stamp(_) | ObjectKind::Label(_) => None,
+            ObjectKind::River(_)
+            | ObjectKind::Stamp(_)
+            | ObjectKind::Label(_)
+            | ObjectKind::Grid(_) => None,
         }
     }
 
@@ -307,7 +316,10 @@ impl ObjectKind {
         match self {
             ObjectKind::Landmass(landmass) => landmass.roughness.as_ref(),
             ObjectKind::Lake(lake) => lake.roughness.as_ref(),
-            ObjectKind::River(_) | ObjectKind::Stamp(_) | ObjectKind::Label(_) => None,
+            ObjectKind::River(_)
+            | ObjectKind::Stamp(_)
+            | ObjectKind::Label(_)
+            | ObjectKind::Grid(_) => None,
         }
     }
 
@@ -315,7 +327,10 @@ impl ObjectKind {
         match self {
             ObjectKind::Landmass(landmass) => Some(&mut landmass.roughness),
             ObjectKind::Lake(lake) => Some(&mut lake.roughness),
-            ObjectKind::River(_) | ObjectKind::Stamp(_) | ObjectKind::Label(_) => None,
+            ObjectKind::River(_)
+            | ObjectKind::Stamp(_)
+            | ObjectKind::Label(_)
+            | ObjectKind::Grid(_) => None,
         }
     }
 
@@ -325,7 +340,10 @@ impl ObjectKind {
         let (stored, geometry) = match self {
             ObjectKind::Landmass(landmass) => (landmass.roughness_origin, &landmass.geometry),
             ObjectKind::Lake(lake) => (lake.roughness_origin, &lake.geometry),
-            ObjectKind::River(_) | ObjectKind::Stamp(_) | ObjectKind::Label(_) => return None,
+            ObjectKind::River(_)
+            | ObjectKind::Stamp(_)
+            | ObjectKind::Label(_)
+            | ObjectKind::Grid(_) => return None,
         };
         Some(stored.map_or_else(|| first_vertex(geometry), canonical))
     }
@@ -336,7 +354,10 @@ impl ObjectKind {
         match self {
             ObjectKind::Landmass(landmass) => Some(landmass.roughness_origin),
             ObjectKind::Lake(lake) => Some(lake.roughness_origin),
-            ObjectKind::River(_) | ObjectKind::Stamp(_) | ObjectKind::Label(_) => None,
+            ObjectKind::River(_)
+            | ObjectKind::Stamp(_)
+            | ObjectKind::Label(_)
+            | ObjectKind::Grid(_) => None,
         }
     }
 
@@ -344,7 +365,10 @@ impl ObjectKind {
         match self {
             ObjectKind::Landmass(landmass) => Some(&mut landmass.roughness_origin),
             ObjectKind::Lake(lake) => Some(&mut lake.roughness_origin),
-            ObjectKind::River(_) | ObjectKind::Stamp(_) | ObjectKind::Label(_) => None,
+            ObjectKind::River(_)
+            | ObjectKind::Stamp(_)
+            | ObjectKind::Label(_)
+            | ObjectKind::Grid(_) => None,
         }
     }
 
@@ -354,7 +378,7 @@ impl ObjectKind {
             ObjectKind::Landmass(landmass) => landmass.shore.as_ref(),
             ObjectKind::Lake(lake) => lake.shore.as_ref(),
             ObjectKind::River(river) => river.shore(),
-            ObjectKind::Stamp(_) | ObjectKind::Label(_) => None,
+            ObjectKind::Stamp(_) | ObjectKind::Label(_) | ObjectKind::Grid(_) => None,
         }
     }
 
@@ -364,7 +388,7 @@ impl ObjectKind {
         match self {
             ObjectKind::Landmass(_) => Some(ShoreKind::Landmass),
             ObjectKind::Lake(_) | ObjectKind::River(_) => Some(ShoreKind::Lake),
-            ObjectKind::Stamp(_) | ObjectKind::Label(_) => None,
+            ObjectKind::Stamp(_) | ObjectKind::Label(_) | ObjectKind::Grid(_) => None,
         }
     }
 
@@ -373,7 +397,7 @@ impl ObjectKind {
             ObjectKind::Landmass(landmass) => Some(&mut landmass.shore),
             ObjectKind::Lake(lake) => Some(&mut lake.shore),
             ObjectKind::River(river) => Some(river.shore_mut()),
-            ObjectKind::Stamp(_) | ObjectKind::Label(_) => None,
+            ObjectKind::Stamp(_) | ObjectKind::Label(_) | ObjectKind::Grid(_) => None,
         }
     }
 
@@ -397,7 +421,10 @@ impl ObjectKind {
                 shore: lake.shore.clone(),
                 extra: lake.extra.clone(),
             }),
-            ObjectKind::River(_) | ObjectKind::Stamp(_) | ObjectKind::Label(_) => self.clone(),
+            ObjectKind::River(_)
+            | ObjectKind::Stamp(_)
+            | ObjectKind::Label(_)
+            | ObjectKind::Grid(_) => self.clone(),
         }
     }
 
@@ -409,6 +436,7 @@ impl ObjectKind {
             ObjectKind::Stamp(_) => "stamp",
             ObjectKind::Label(_) => "label",
             ObjectKind::River(_) => "river",
+            ObjectKind::Grid(_) => "grid",
         }
     }
 }

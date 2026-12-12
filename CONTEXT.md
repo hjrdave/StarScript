@@ -51,7 +51,7 @@ An entry in the Map's tree: a Group or an Object. Used in `core` and the layer t
 _Avoid_: Item (for a single entry), element
 
 **Layer**:
-One row in the Layers panel. Every Landmass, Lake, River, Stamp and Label is its own Layer. In code the container is `Group` (`Node::Group`); files, scripts and templates still spell it `layer` (ADR 0018).
+One row in the Layers panel. Every Landmass, Lake, River, Stamp, Label and Grid is its own Layer. In code the container is `Group` (`Node::Group`); files, scripts and templates still spell it `layer` (ADR 0018).
 _Avoid_: Container, frame
 
 **Group**:
@@ -87,6 +87,10 @@ _Avoid_: Pond, hole
 **River**:
 An Object of fresh water that follows a path of points from source to mouth, each point with its own width, so it tapers and bends between them. Its outline is generated from the path and is never edited directly; it draws with the Lakes and ends square at its mouth where it meets other water.
 _Avoid_: Stream, creek, water line
+
+**Grid**:
+An Object of square or hex cells (pointy-top or flat-top) laid over the Map, for battle maps and hex crawls, with an origin, rotation, cell size, line color, thickness and opacity, and the area it covers (the whole Map by default). Its lines are generated from those settings.
+_Avoid_: Graticule, overlay, tiles
 
 **Roughness**:
 Generated fractal detail added to a Coastline from an amount, a scale and a seed, so a smooth stored outline renders as a jagged coast.
