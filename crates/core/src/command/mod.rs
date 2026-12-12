@@ -475,7 +475,7 @@ pub enum Command {
         /// Its new content.
         label: Box<Label>,
     },
-    /// Sets the line, arc or curve a Label's text follows (ADR 0030).
+    /// Sets the line, arc or curve a Label's text follows (ADR 0031).
     SetLabelBaseline {
         /// The Label to change.
         id: Id,

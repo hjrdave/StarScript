@@ -40,7 +40,7 @@ pub struct Label {
     /// Bends each line along an arc: from -1 to 1, where the sign is the direction (positive
     /// arches up, negative sags down) and 1 sweeps half a circle.
     pub arch: Option<f64>,
-    /// A curve each line follows instead, as points in the Label's frame (ADR 0030): x along
+    /// A curve each line follows instead, as points in the Label's frame (ADR 0031): x along
     /// the text, y down, the origin at `position`, before `rotation`. It wins over `arch`.
     pub curve: Option<Vec<Point>>,
     /// Shows the text in capitals without changing what is stored.

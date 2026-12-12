@@ -1,5 +1,5 @@
 //! Label baselines: the line, arc or curve each line of a Label's text follows, and where each
-//! glyph goes along it (ADR 0030). Core doesn't shape text, so the caller supplies the glyph
+//! glyph goes along it (ADR 0031). Core doesn't shape text, so the caller supplies the glyph
 //! advances, as render's text layout measures them.
 
 use schemars::JsonSchema;
