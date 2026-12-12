@@ -10,7 +10,6 @@
 1037 apps/desktop/src/workspace/tools/brush.rs
 1012 apps/desktop/src/workspace/tools/select.rs
 1270 crates/core/src/river.rs
-1179 crates/render/src/canvas.rs
 1048 crates/render/src/stamp.rs
 1894 crates/render/src/vector/chunk.rs
 1321 crates/render/src/vector/resident.rs
