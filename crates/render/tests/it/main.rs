@@ -1,5 +1,5 @@
 //! Render integration tests, in one test binary so they compile and link against wgpu once.
-//! `golden.rs` stays its own binary: it is run as `cargo test -p starscript-render --test golden`.
+//! `golden/` stays its own binary: it is run as `cargo test -p starscript-render --test golden`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod common;

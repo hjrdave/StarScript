@@ -11,7 +11,7 @@ Rules for `crates/render` only. The root `AGENTS.md` has everything that applies
 
 On a machine with no GPU and no software Vulkan driver (lavapipe, `mesa-vulkan-drivers`), the
 tests in `crates/render` that need an adapter return early and pass without checking anything:
-`crates/render/tests/golden.rs` (it prints `skipping render test`), `it/tiled_export.rs`,
+`crates/render/tests/golden/` (it prints `skipping render test`), `it/tiled_export.rs`,
 `it/membership.rs` and others. To be sure golden images were compared, run
 `STARSCRIPT_REQUIRE_SOFTWARE_GPU=1 cargo test -p starscript-render --test golden`, which fails instead of
 skipping.

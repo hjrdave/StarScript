@@ -15,4 +15,3 @@
 1048 crates/render/src/stamp.rs
 1894 crates/render/src/vector/chunk.rs
 1321 crates/render/src/vector/resident.rs
-1931 crates/render/tests/golden.rs
