@@ -15,6 +15,12 @@ The SessionStart hook also lists worktrees in `.claude/worktrees/` whose PR has 
 with their size. It never removes them: remove one with the worktree-cleanup skill only if your
 session made it.
 
+## Worktree commands
+
+The Bash tool's working directory can reset to the main checkout between calls, so a relative
+command meant for your worktree runs on `master`. Start each worktree command with
+`cd <worktree> &&`.
+
 ## Learnings log
 
 When a local session that edited files stops, the Stop hook (`.claude/hooks/learnings.sh`) asks

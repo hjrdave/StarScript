@@ -49,6 +49,10 @@ The owner sets these to order the queue. They don't change an issue's state.
    comments "Claimed by <session name>." and records the claim. Every session runs as the same
    GitHub user, so the comment says which one took it. An agent without the script checks the
    same things, then runs that `gh issue edit` itself.
+   When the owner asks you to pair on a `ready-for-human` or `claude-skip` issue, the script
+   refuses it, so claim by hand: run `gh pr list --search <n>` for a PR already on it, then
+   `gh issue edit <n> --add-assignee @me --add-label agent:in-progress` and comment
+   "Claimed by <session name>." Two sessions built #1066 in parallel because neither claimed it.
 3. **If the claim fails or the issue is already claimed, pick another issue.** Don't wait for it.
 4. **Work only on your own branch** (a worktree, see below) and open a PR. Never push to
    `master`. The PR body starts with `Closes #<n>`.
@@ -86,7 +90,8 @@ command carries on in the main checkout and commits on `master`.
 
 As soon as your PR merges or closes, remove its worktree, its local branch and its remote branch
 (`git worktree remove <path>`, then `git branch -D <branch>`, then
-`git push origin --delete <branch>`), before you start the next issue. Merging usually deletes
+`git push origin --delete <branch>`), before you start the next issue. Confirm with
+`gh pr view <n> --json state` first: a PR someone calls merged may still be blocked by review. Merging usually deletes
 the remote branch already, so "remote ref does not exist" is fine; a closed PR's branch is never
 deleted for you. If you abandon work without opening a PR, delete the remote branch you pushed.
 Never push a branch that has no PR and isn't meant to get one: screenshots go on the `assets`
@@ -114,7 +119,10 @@ rebase and re-test them in order instead of making each agent catch up by hand.
 A branch built on another agent's PR needs care once that PR is squash-merged. A plain
 `git rebase origin/master` replays the parent's commits, which `master` now holds as one new
 commit. Rebase only your own commits: `git rebase --onto origin/master <old parent tip>`, where
-`<old parent tip>` is the last commit of the parent branch your work started from.
+`<old parent tip>` is the last commit of the parent branch your work started from. If you already pushed the
+stacked branch, merge instead: when `git diff --quiet origin/master <base head>` holds (master's
+tree matches the parent's last head), `git merge -s ours origin/master` keeps your tree, where a
+plain merge reports false conflicts in every file the parent touched.
 
 ## Owner: the learnings log
 

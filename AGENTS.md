@@ -19,6 +19,7 @@ setup lives in that agent's own file (`CLAUDE.md` for Claude Code).
 - `crates/core` must never depend on egui or wgpu (ADR 0001), and `crates/session` never on egui, wgpu or `render` (ADR 0029). `scripts/check-core-deps.sh` enforces both.
 - `apps/cli`, `apps/mcp` and `apps/docs` are placeholders (README only), not workspace members.
 - Built-in Asset packs live in `assets/`. Packaging notes are in `docs/packaging.md`.
+- Adding a workspace crate touches several lists nothing ties together; follow `docs/agents/new-crate.md`.
 
 `crates/core`, `crates/session`, `crates/render` and `apps/desktop` each have an `AGENTS.md` with
 the rules for that crate only (Claude Code loads it through the `CLAUDE.md` beside it). Read it
@@ -101,6 +102,8 @@ CI (`.github/workflows/ci.yml`) runs the same checks. Do not edit `.github/`. Wi
 render and window tests skip; see "Without a GPU" in `crates/render/AGENTS.md` and
 `apps/desktop/AGENTS.md`.
 
+- A PR that changes no `.rs` and no Cargo file needs only `scripts/check-fast.sh` plus the scripts it touches.
+- After adding a dependency, every `--locked` command fails until `Cargo.lock` catches up: run one cargo command with `--offline` instead, then go back to `--locked`.
 - Benches and the frame-time check read `STARSCRIPT_BENCH_*` env vars; see `crates/*/benches/` and `apps/desktop/tests/frame_time.rs`.
 
 ## Code navigation
@@ -124,7 +127,9 @@ few GB of memory and about 15 to 60 seconds to index this workspace.
   If one does, say so in your PR, so the owner can merge them in an order that avoids conflicts.
 - A `.rs` file under `crates/` or `apps/` stays under 1,000 lines. If a change would push one past
   that, split the file first. Files that were already over it are in `scripts/file-size-allowlist.txt`
-  and may not grow; `scripts/check-file-size.sh` checks both.
+  and may not grow; `scripts/check-file-size.sh` checks both. A mechanical rename can grow an
+  allowlisted file through rustfmt rewrapping, so run the script right after such a sweep, and
+  lower a file's count when it shrinks.
 - Match the surrounding code's style, naming and comment density.
 
 ## Lint policy
