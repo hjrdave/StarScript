@@ -202,9 +202,9 @@ pub enum Command {
     /// Creates many Landmasses inside Group `parent` (the top level when `None`) on top, in the
     /// order given, as one edit, each with the default land color and named "Landmass 001" on
     /// from the next free number. The Landmass Wizard adds what it generates with it. It is one
-    /// Command rather than a `CreateLandmass` each in one History step, as `PlaceStamps` is, so
-    /// a script or the MCP server can send the batch as one edit, checked whole before any of
-    /// it applies.
+    /// Command (like `PlaceStamps`) rather than a `CreateLandmass` each in one Undo step, so a
+    /// script or the MCP server can send them as one Command, checked whole before any of it
+    /// applies.
     CreateLandmasses {
         /// The Group to create them in, or `None` for the top level.
         #[serde(default, skip_serializing_if = "Option::is_none")]
