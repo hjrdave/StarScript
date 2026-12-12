@@ -7,8 +7,8 @@ on:
     - cron: "17 4 * * *"
   workflow_dispatch:
 
-# Read-only: no job writes to the repo. Caches and artifacts use the runner's own token,
-# not GITHUB_TOKEN (#805).
+# Read-only by default: no job writes to the repo. Caches and artifacts use the runner's own
+# token, not GITHUB_TOKEN (#805). Only the `report` job may write, and only to issues.
 permissions:
   contents: read
 
@@ -48,6 +48,10 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Install cargo-packager
         run: cargo install cargo-packager --version "$CARGO_PACKAGER_VERSION" --locked
+      - name: AppRun with mode 0755 (Linux)
+        # appimagetool refuses the 0744 AppRun cargo-packager would make (#1127).
+        if: runner.os == 'Linux'
+        run: scripts/fetch-apprun.sh
       - name: Build packages
         working-directory: apps/desktop
         run: cargo packager --release --formats ${{ matrix.formats }}
@@ -126,3 +130,49 @@ jobs:
             target/packages/SHA256SUMS-*.txt
           if-no-files-found: error
           retention-days: 14
+
+  report:
+    # A scheduled run that fails opens one `bug` issue in the agent queue, or comments on the
+    # one already open, so a broken package shows up in the work queue and not only in the
+    # Actions tab (#1127). A scheduled run that passes closes it. Manual runs report nothing.
+    name: report to the issue tracker
+    needs: packages
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the nightly issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ needs.packages.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="Nightly packages build is failing"
+          open=$(gh issue list --state open --label bug --search "\"$title\" in:title" \
+            --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -n1)
+          # A cancelled run (a newer one replaced it) says nothing about the build.
+          if [ "$RESULT" = cancelled ] || [ "$RESULT" = skipped ]; then exit 0; fi
+          if [ "$RESULT" = success ]; then
+            if [ -n "$open" ]; then
+              gh issue close "$open" --comment "Nightly passed again: $RUN_URL"
+            fi
+            exit 0
+          fi
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "Still failing ($RESULT): $RUN_URL"
+          else
+            body=$(printf '%s\n' \
+              "The scheduled nightly run ended with \`$RESULT\`: $RUN_URL" \
+              "" \
+              "Open the run, find the failing job and step in its log, and fix the cause. The nightly" \
+              "builds every package and smoke-tests it (\`.github/workflows/nightly.yml\`," \
+              "\`docs/packaging.md\`). A change to \`.github/\` is the owner's to make, so say so in" \
+              "the PR if the fix needs one." \
+              "" \
+              "This issue was opened by the nightly workflow. Later failures comment here, and the" \
+              "next passing run closes it.")
+            gh issue create --title "$title" --label bug --label ready-for-agent --body "$body"
+          fi
