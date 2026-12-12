@@ -195,6 +195,16 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fill: Option<Color>,
     },
+    /// Creates many Landmasses inside Group `parent` (the top level when `None`) on top, in the
+    /// order given, as one edit, each with the default land color and named "Landmass 001" on
+    /// from the next free number. The Landmass Wizard adds what it generates with it.
+    CreateLandmasses {
+        /// The Group to create them in, or `None` for the top level.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent: Option<Id>,
+        /// The Landmasses to create, each with its id.
+        landmasses: Vec<NewLandmass>,
+    },
     /// Creates a Lake, as `create_landmass` does a Landmass.
     CreateLake {
         /// The id the new Lake gets.
@@ -615,6 +625,15 @@ pub struct PlacedStamp {
     pub name: Option<String>,
 }
 
+/// One Landmass of a [`Command::CreateLandmasses`], with the id it gets.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct NewLandmass {
+    /// The id the Landmass gets.
+    pub id: Id,
+    /// The outline of the Landmass.
+    pub geometry: MultiPolygon,
+}
+
 impl Command {
     /// A short name for menus and the undo history.
     pub fn label(&self) -> &'static str {
@@ -642,6 +661,7 @@ impl Command {
             Command::Unlink { .. } => "Unlink",
             Command::Delete { .. } => "Delete",
             Command::CreateLandmass { .. } => "Create Landmass",
+            Command::CreateLandmasses { .. } => "Generate Landmasses",
             Command::CreateLake { .. } => "Create Lake",
             Command::CreateRiver { .. } => "Add River",
             Command::SetRiver { .. } => "Edit River",
@@ -723,6 +743,9 @@ impl Command {
                 geometry,
                 fill,
             } => object::create_landmass(map, *id, *parent, *index, geometry, *fill),
+            Command::CreateLandmasses { parent, landmasses } => {
+                object::create_landmasses(map, *parent, landmasses)
+            }
             Command::CreateLake {
                 id,
                 parent,

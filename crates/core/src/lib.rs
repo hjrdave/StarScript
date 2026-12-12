@@ -43,7 +43,7 @@ pub use brush_settings::{
 };
 pub use changes::Changes;
 pub use color::{Color, ParseColorError};
-pub use command::{Command, CommandError, PlacedStamp};
+pub use command::{Command, CommandError, NewLandmass, PlacedStamp};
 pub use embedded::{
     Blob, ContentHash, EmbedAsset, EmbedFont, Embedded, EmbeddedAsset, EmbeddedFont, ParseHexError,
 };

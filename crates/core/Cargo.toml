@@ -40,5 +40,9 @@ tempfile.workspace = true
 name = "large_map"
 harness = false
 
+[[bench]]
+name = "landmass_wizard"
+harness = false
+
 [lints]
 workspace = true

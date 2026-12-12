@@ -5,13 +5,13 @@ use std::collections::HashSet;
 use crate::color::Color;
 use crate::geometry::{Affine, MultiPolygon};
 use crate::id::Id;
-use crate::map::{Map, Subtree};
+use crate::map::{Map, Subtree, numbered_name};
 use crate::node::{Lake, Landmass, Membership, Node, Object, ObjectKind};
 use crate::op::{Op, Property};
 
-use super::CommandError;
 use super::check::{collect_branch, container, existing, set, unlocked, unlocked_branch};
 use super::land::{outline, outlined};
+use super::{CommandError, NewLandmass};
 
 pub(super) fn delete(map: &Map, ids: &[Id]) -> Result<Vec<Op>, CommandError> {
     for &id in ids {
@@ -149,6 +149,46 @@ pub(super) fn create_landmass(
         ..Landmass::new(geometry.clone())
     };
     create_object(map, id, parent, index, ObjectKind::Landmass(landmass))
+}
+
+/// Creates `landmasses` on top of Group `parent`, or of the top level when `None`, in order,
+/// numbered on from the next free "Landmass" number.
+pub(super) fn create_landmasses(
+    map: &Map,
+    parent: Option<Id>,
+    landmasses: &[NewLandmass],
+) -> Result<Vec<Op>, CommandError> {
+    container(map, parent)?;
+    let start = map.children(parent).len();
+    let next = map.next_number("Landmass");
+    let mut seen = HashSet::new();
+    let mut ops = Vec::with_capacity(landmasses.len());
+    for (offset, new) in landmasses.iter().enumerate() {
+        let id = new.id;
+        if map.contains(id) || !seen.insert(id) {
+            return Err(CommandError::IdInUse(id));
+        }
+        if let Some(problem) = new.geometry.problem() {
+            return Err(CommandError::InvalidGeometry { id, problem });
+        }
+        let landmass = Landmass {
+            fill: map.defaults.land_fill,
+            ..Landmass::new(new.geometry.clone())
+        };
+        let mut object = Object::new(ObjectKind::Landmass(landmass));
+        let number = u32::try_from(offset).map_or(u32::MAX, |offset| next.saturating_add(offset));
+        object.name = Some(numbered_name("Landmass", number));
+        ops.push(Op::Insert {
+            parent,
+            index: start + offset,
+            subtree: Subtree {
+                id,
+                node: Node::Object(object),
+                children: Vec::new(),
+            },
+        });
+    }
+    Ok(ops)
 }
 
 /// Creates a Lake in Group `parent`, or at the top level when `None`. Without a `fill` it takes the Map's Lake color.

@@ -108,6 +108,10 @@ _Avoid_: Grow, extrude, height brush
 A Land Brush mode that wears land down a little at a time with a soft brush. Clicks wear a spot away a little less each time, stopping inside the brush. A drag scatters pits of water through the land, and further passes join them up: a few passes cut a channel, which can split a Landmass and leave islets behind (ADR 0024). Alt switches it to Raise.
 _Avoid_: Dig, sink, carve
 
+**Landmass Wizard**:
+Generates random Landmasses from settings: how much of the Map is land, a feature scale from many small islands to a few large continents, and a seed. The same settings and seed always give the same Landmasses. Holes in the generated land are filled in, so each Landmass is one solid part; it adds them all as one Undo step.
+_Avoid_: Terrain generator, random map
+
 **Fill style**:
 How a Landmass's fill color is drawn: flat, or with Grain (fine speckle with an amount and a size), Mottle (large soft patches of a second color, with a scale, a contrast and a seed), or both. It is separate from the color, so switching it keeps the color. The Properties panel offers two finishes: Flat, and Aged (a cloudy Mottle with a fine Grain over it, like old paper). The Map has a default (Aged in new Maps) that a Landmass follows until it sets its own. Lakes and Rivers have none.
 _Avoid_: Texture, pattern, Mottled (the finish's old name)
