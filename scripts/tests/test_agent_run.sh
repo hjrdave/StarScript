@@ -33,20 +33,32 @@ test_stats_reports_zero_reviews_when_none_ran() {
   assert_contains "$out" "| Reviews (code-review runs) | 0 |"
 }
 
+# A PR body whose "Agent run" section has a Reviews row of $1.
+agent_run_body() {
+  printf 'Closes #5\n\n## Agent run\n\n| | |\n| --- | --- |\n| Reviews (code-review runs) | %s |\n| Fix rounds | 0 |' "$1"
+}
+
 test_done_warns_when_the_agent_run_section_has_no_reviews() {
   make_repo
-  stub gh 'pr view 7 --json body --jq .body' \
-    $'Closes #5\n\n## Agent run\n\n| | |\n| --- | --- |\n| Reviews (code-review runs) | 0 |\n| Fix rounds | 0 |'
+  stub gh 'pr view 7 --json body --jq .body' "$(agent_run_body 0)"
   run "$REPO/scripts/claim-issue.sh" "done" 5 7
   assert_eq "$status" 0
   assert_contains "$out" "#5 is now agent:pr-open (#7)."
   assert_contains "$err" "PR #7's \"Agent run\" section counts 0 code-review runs"
 }
 
-test_done_is_quiet_when_the_agent_run_section_has_reviews() {
+test_done_ignores_a_reviews_row_outside_the_agent_run_section() {
   make_repo
   stub gh 'pr view 7 --json body --jq .body' \
-    $'Closes #5\n\n## Agent run\n\n| | |\n| --- | --- |\n| Reviews (code-review runs) | 2 |\n| Fix rounds | 0 |'
+    "$(printf '## Summary\n\n| Reviews | 0 |\n\n%s\n\n## Notes\n\n| Reviews (code-review runs) | 0 |' "$(agent_run_body 1)")"
+  run "$REPO/scripts/claim-issue.sh" "done" 5 7
+  assert_eq "$status" 0
+  assert_eq "$err" ""
+}
+
+test_done_is_quiet_when_the_agent_run_section_has_reviews() {
+  make_repo
+  stub gh 'pr view 7 --json body --jq .body' "$(agent_run_body 2)"
   run "$REPO/scripts/claim-issue.sh" "done" 5 7
   assert_eq "$status" 0
   assert_eq "$err" ""
