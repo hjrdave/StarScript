@@ -27,6 +27,7 @@ mod node;
 mod op;
 mod paste_gaps;
 mod pick;
+mod reference;
 mod river;
 mod roughness;
 pub mod scatter;
@@ -50,7 +51,7 @@ pub use embedded::{
 };
 pub use export::{
     CREDITS_CHUNK_KEYWORD, CreditsOptions, CreditsOutput, ExportRegion, ExportSettings, ExportSize,
-    ExportSizeError, MAX_EXPORT_SIDE, SizeMode, WARN_EXPORT_SIDE, credits_file_path,
+    ExportSizeError, MAX_EXPORT_SIDE, SizeMode, WARN_EXPORT_SIDE, credits_file_path, export_view,
     is_plain_file_name,
 };
 pub use extra::Extra;
@@ -77,6 +78,7 @@ pub use node::{
 pub use op::{Op, OpError, Property};
 pub use paste_gaps::PasteGaps;
 pub use pick::PickIndex;
+pub use reference::{ImageFormat, ImageHeader, ReferenceImage, ReferencePlacement};
 pub use river::{
     MAX_MEANDER, MAX_RIVER_POINTS, MAX_RIVER_WIDTH, MIN_RIVER_WIDTH, River, RiverPoint,
     ending_at_shore, starting_at_shore,

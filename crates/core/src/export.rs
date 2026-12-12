@@ -11,7 +11,7 @@ use thiserror::Error;
 
 use crate::extra::Extra;
 use crate::geometry::Rect;
-use crate::map::Canvas;
+use crate::map::{Canvas, Map, MapView};
 
 /// The largest export side in pixels.
 pub const MAX_EXPORT_SIDE: u32 = 32_768;
@@ -110,6 +110,15 @@ pub fn is_plain_file_name(name: &str) -> bool {
     !name.is_empty()
         && !name.contains(['/', '\\'])
         && Path::new(name).file_name().is_some_and(|file| file == name)
+}
+
+/// What an export draws from `map`: its view without the reference image, which is only a
+/// guide for tracing and never exported (ADR 0030).
+pub fn export_view(map: &Map) -> MapView {
+    MapView {
+        reference_image: None,
+        ..map.view()
+    }
 }
 
 /// `<name>.credits.txt` beside the PNG at `png`.

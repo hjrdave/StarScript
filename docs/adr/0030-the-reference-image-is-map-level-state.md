@@ -27,7 +27,7 @@ The picture could be a new Object kind (an Image) or Map-level state beside the 
   chunk or the JPEG start-of-frame segment gives the format and pixel size, so
   `ReferenceImage::rect` can say what area it covers. A Command refuses bytes whose header
   can't be read. Decoding the pixels is left to render.
-- **File.** From format 1.33 the placement is JSON under the `reference_image` meta key and
+- **File.** From format 1.35 the placement is JSON under the `reference_image` meta key and
   the bytes are stored as they are under `reference_image_data` (ADR 0005). A Map without one
   has neither key. A file with only one of them, out-of-range settings or bytes that are not a
   PNG or JPEG is damaged. The bytes are not in the `blobs` table: that holds the files of

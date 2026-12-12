@@ -20,6 +20,7 @@ use crate::geometry::Point;
 use crate::id::Id;
 use crate::label::LabelStyles;
 use crate::node::{Node, ObjectKind};
+use crate::reference::ReferenceImage;
 
 pub(crate) use canvas::is_valid_board_rect;
 pub use canvas::{Board, Canvas, DistanceUnit, MAX_CANVAS_SIDE, Scale};
@@ -87,6 +88,9 @@ pub struct MapView {
     /// The settings of each brush mode. Files saved before they existed get the defaults.
     #[serde(default, skip_serializing_if = "BrushSettings::is_default")]
     pub brush_settings: BrushSettings,
+    /// The picture under the Map for tracing, if there is one (ADR 0030).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_image: Option<ReferenceImage>,
 }
 
 #[derive(Clone, Debug)]
@@ -108,6 +112,8 @@ pub struct Map {
     pub(crate) defaults: MapDefaults,
     /// Changed only by the embed Ops.
     pub(crate) embedded: Embedded,
+    /// Changed only by the reference image Ops (ADR 0030).
+    pub(crate) reference_image: Option<ReferenceImage>,
     /// The last PNG export settings. Not an Op: it is a preference, not map content.
     pub export_settings: ExportSettings,
     /// The settings of each brush mode. Not an Op either: a preference, like the export
@@ -145,6 +151,7 @@ impl Map {
             primary: Board::FIRST_ID,
             defaults: MapDefaults::default(),
             embedded: Embedded::default(),
+            reference_image: None,
             export_settings: ExportSettings::default(),
             brush_settings: BrushSettings::default(),
             root: Vec::new(),
@@ -202,6 +209,7 @@ impl Map {
         map.primary = primary;
         map.defaults = view.defaults;
         map.embedded = view.embedded;
+        map.reference_image = view.reference_image;
         map.export_settings = view.export_settings;
         // A file name with a directory in it would let Re-export write outside the folder.
         map.export_settings.file_name = map
@@ -229,7 +237,13 @@ impl Map {
             embedded: self.embedded.clone(),
             export_settings: self.export_settings.clone(),
             brush_settings: self.brush_settings.clone(),
+            reference_image: self.reference_image.clone(),
         }
+    }
+
+    /// The picture under the Map for tracing, if there is one (ADR 0030).
+    pub fn reference_image(&self) -> Option<&ReferenceImage> {
+        self.reference_image.as_ref()
     }
 
     /// The Assets and fonts embedded in the Map.

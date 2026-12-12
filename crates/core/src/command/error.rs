@@ -207,6 +207,15 @@ pub enum CommandError {
     /// A setting of the background's texture is out of range; see `BackgroundTexture::problem`.
     #[error("a setting of the background's texture is out of range")]
     InvalidBackground,
+    /// The reference image is not a PNG or JPEG whose header can be read.
+    #[error("the reference image must be a PNG or JPEG")]
+    InvalidReferenceImage,
+    /// A setting of the reference image is out of range; see `ReferencePlacement::problem`.
+    #[error("a setting of the reference image is out of range: {0}")]
+    InvalidReferencePlacement(String),
+    /// The Map has no reference image to change.
+    #[error("the Map has no reference image")]
+    NoReferenceImage,
     /// The Assets or fonts to embed are not valid.
     #[error("cannot embed: {0}")]
     InvalidEmbed(String),
