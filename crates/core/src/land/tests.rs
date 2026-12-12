@@ -181,7 +181,8 @@ fn delete_refuses_to_leave_a_ring_with_fewer_than_three_points() {
 }
 
 #[test]
-fn a_big_coastline_stays_quick_to_edit() {
+fn moving_a_node_on_a_big_coastline_keeps_every_point() {
+    // `large_map`'s `move_nodes_big_coastline` bench times this edit.
     let n = 50_000;
     let ring: Vec<Point> = (0..n)
         .map(|i| {
@@ -194,12 +195,8 @@ fn a_big_coastline_stays_quick_to_edit() {
         exterior: ring,
         holes: Vec::new(),
     }]);
-    let started = std::time::Instant::now();
     let edited = move_nodes(&coast, &[node(0, 0, 25_000)], [30.0, 0.0]).unwrap();
     assert_eq!(edited.0[0].exterior.len(), 50_000);
-    let elapsed = started.elapsed();
-    // Generous for debug builds; a drag runs this every frame.
-    assert!(elapsed.as_millis() < 1500, "took {elapsed:?}");
 }
 
 #[test]
