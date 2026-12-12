@@ -21,15 +21,17 @@ allowlist=scripts/file-size-allowlist.txt
 # Rewrites the allowlist in place, keeping its comments and order. A count is never raised: a
 # file that grew keeps its old count, so the check still fails on it.
 prune() {
-  local tmp line n path size
-  tmp="$(mktemp)"
+  local line n path size
+  tmp="$(mktemp)" # global: the EXIT trap runs after prune returns
+  trap 'rm -f "$tmp"' EXIT
   while IFS= read -r line || [ -n "$line" ]; do
     if [[ "$line" =~ ^[[:space:]]*(#|$) ]]; then
       printf '%s\n' "$line" >>"$tmp"
       continue
     fi
     read -r n path <<<"$line"
-    if [ ! -f "$path" ]; then
+    # Gone the same way the check sees it: not on disk, or ignored by git.
+    if [ ! -f "$path" ] || [ -z "$(git ls-files --cached --others --exclude-standard -- "$path")" ]; then
       echo "removed $path: no longer exists"
       continue
     fi
@@ -41,11 +43,12 @@ prune() {
     if [ "$size" -lt "$n" ]; then
       echo "lowered $path: $n to $size lines"
       n="$size"
+    elif [ "$size" -gt "$n" ]; then
+      echo "kept $path at $n: it grew to $size lines; split it instead"
     fi
     printf '%s %s\n' "$n" "$path" >>"$tmp"
   done <"$allowlist"
   cat "$tmp" >"$allowlist"
-  rm -f "$tmp"
 }
 
 case "${1:-}" in
@@ -55,7 +58,7 @@ case "${1:-}" in
     exit 0
     ;;
   *)
-    echo "usage: $0 [--prune]" >&2
+    echo "usage: scripts/check-file-size.sh [--prune]" >&2
     exit 2
     ;;
 esac
