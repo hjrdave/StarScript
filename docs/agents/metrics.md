@@ -31,6 +31,16 @@ step reads the action's result message and appends its own "Agent run" section t
 wall time, cost and tokens. It has no subagent or fix-round counts, and its tokens are the
 result message's totals, so compare them with local runs loosely.
 
+## Reading the numbers
+
+`scripts/agent-run-report.sh [--limit N]` reads the "Agent run" sections of the last N merged PRs
+(default 40) and prints one Markdown table: turns, subagent calls, fix rounds, wall time and
+tokens per PR, with a median row. Bot runs are marked "(bot)" and show `-` for the counts they
+don't have. After the table it lists, by number, the PRs with no section, with a section that
+holds no numbers (a subagent with no transcript) and with a table it couldn't read. Run it before
+and after a change to the agent setup and compare the medians; the first baseline is in the PR
+for #1107.
+
 ## Deeper numbers: OpenTelemetry
 
 Claude Code can export metrics and events over OpenTelemetry. It is off by default, and nothing in
