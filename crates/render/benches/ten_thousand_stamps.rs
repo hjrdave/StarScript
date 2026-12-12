@@ -1,8 +1,9 @@
 //! A frame of 10,000 Stamps, the Map of the `ten_thousand_stamps` golden test.
 //!
-//! Each iteration pans and zooms the view and renders a frame with readback, as the golden test
-//! does. It prefers a software adapter (lavapipe, WARP) and falls back to a real GPU, so on a
-//! Mac the numbers are a hardware GPU's. It skips when there is no adapter at all.
+//! Each iteration pans and zooms the view and renders a frame with readback, cycling through the
+//! golden test's [`FRAMES`] views. The first frame's tessellation and upload happen during
+//! criterion's warm-up, so the time is a steady-state frame's. It renders on a software adapter
+//! (lavapipe, WARP); `STARSCRIPT_BENCH_ALLOW_HARDWARE=1` falls back to a real GPU, as on a Mac.
 //!
 //! Run with `cargo bench -p starscript-render --bench ten_thousand_stamps`.
 #![allow(
@@ -24,6 +25,8 @@ use starscript_render::{
 };
 
 const STAMPS: usize = 10_000;
+/// The golden test renders this many views before it starts over.
+const FRAMES: u32 = 8;
 
 fn ten_thousand_stamps() -> Map {
     let mut map = Map::new(Canvas::new(
@@ -72,8 +75,12 @@ fn sprites() -> SpriteStore {
 }
 
 fn main() {
-    let gpu = match Headless::new(true).or_else(|_| Headless::new(false)) {
+    let gpu = match Headless::new(true) {
         Ok(gpu) => gpu,
+        Err(err) if std::env::var_os("STARSCRIPT_BENCH_ALLOW_HARDWARE").is_some() => {
+            println!("no software adapter ({err}); using a hardware adapter");
+            Headless::new(false).expect("a GPU adapter")
+        }
         Err(err) => {
             println!("skipping: {err}");
             return;
@@ -90,18 +97,18 @@ fn main() {
     let scene = CanvasScene::new(map.canvas()).with_content(content);
     let mut renderer = CanvasRenderer::new(&gpu.device, capabilities);
     renderer.set_sprites(sprites());
-    let start = View::whole_canvas(scene.canvas_size, 960);
+    let first_view = View::whole_canvas(scene.canvas_size, 960);
 
     let mut criterion = Criterion::default().configure_from_args();
     let mut group = criterion.benchmark_group("ten_thousand_stamps");
     group.sample_size(10);
     group.bench_function("frame_with_readback", |b| {
         // The golden test's gesture: pan every frame, zoom in every other one, then start over.
-        let mut view = start;
+        let mut view = first_view;
         let mut frame = 0;
         b.iter(|| {
-            if frame == 8 {
-                (view, frame) = (start, 0);
+            if frame == FRAMES {
+                (view, frame) = (first_view, 0);
             }
             view.pan([12.0, 6.0]);
             if frame % 2 == 0 {

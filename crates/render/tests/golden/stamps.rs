@@ -400,7 +400,8 @@ fn ten_thousand_stamps() {
     let mut renderer = CanvasRenderer::new(&headless.device, capabilities);
     renderer.set_sprites(test_sprites());
     let mut view = View::whole_canvas(canvas.canvas_size, 960);
-    for frame in 0..8 {
+    let frames = 8;
+    for frame in 0..frames {
         view.pan([12.0, 6.0]);
         if frame % 2 == 0 {
             view.zoom_at([480.0, 300.0], 1.1);
@@ -420,7 +421,8 @@ fn ten_thousand_stamps() {
         anchor: [0.5, 1.0],
     };
     let index = starscript_core::StampIndex::build(&map, |_| Some(shape));
-    for i in 0..1000 {
-        index.pick([f64::from(i * 4), f64::from(i * 2)], |_, _| true);
+    let picks = 1000;
+    for i in 0..picks {
+        index.pick([(i * 4) as f64, (i * 2) as f64], |_, _| true);
     }
 }
