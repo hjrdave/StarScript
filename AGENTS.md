@@ -128,8 +128,10 @@ few GB of memory and about 15 to 60 seconds to index this workspace.
   If one does, say so in your PR, so the owner can merge them in an order that avoids conflicts.
 - A `.rs` file under `crates/` or `apps/` stays under 1,000 lines. If a change would push one past
   that, split the file first. Files that were already over it are in `scripts/file-size-allowlist.txt`
-  and may not grow; `scripts/check-file-size.sh` checks both. A mechanical rename can grow an
-  allowlisted file through rustfmt rewrapping, so run the script right after such a sweep.
+  and may not grow; `scripts/check-file-size.sh` checks both. A PR that splits or shrinks one does
+  not edit the allowlist, so parallel splits don't conflict on it; the owner or a cleanup PR runs
+  `scripts/check-file-size.sh --prune` now and then. A mechanical rename can grow an allowlisted
+  file through rustfmt rewrapping, so run the script right after such a sweep.
 - Match the surrounding code's style, naming and comment density.
 
 ## Lint policy
