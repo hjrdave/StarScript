@@ -21,6 +21,8 @@ scripts/agent-run-stats.sh <transcript.jsonl> [<since>] [<fix rounds>]
 - **Fix rounds:** the number of `mattpocock-skills:code-review` runs that ended in a fix commit
   (`AGENTS.md`, "Workflow", step 2). The transcript can't tell those commits from others, so the
   agent gives the number.
+- **Reviews:** counted, not typed: the `Skill` calls of `code-review` (any plugin prefix) since
+  `<since>`. 0 means no review ran, and `scripts/claim-issue.sh done` warns about it.
 
 It counts turns (model responses), tool calls, subagent calls, wall time and the main session's
 tokens (input, cache and output). Subagents keep their own transcripts, so their tokens are not
@@ -34,9 +36,9 @@ result message's totals, so compare them with local runs loosely.
 ## Reading the numbers
 
 `scripts/agent-run-report.sh [--limit N]` reads the "Agent run" sections of the last N merged PRs
-(default 40) and prints one Markdown table: turns, subagent calls, fix rounds, wall time and
-tokens per PR, with a median row. Bot runs are marked "(bot)" and show `-` for the counts they
-don't have. After the table it lists, by number, the PRs with no section, with a section that
+(default 40) and prints one Markdown table: turns, subagent calls, reviews, fix rounds, wall
+time and tokens per PR, with a median row. Bot runs are marked "(bot)" and show `-` for the counts
+they don't have, as do PRs from before the Reviews row for that column. After the table it lists, by number, the PRs with no section, with a section that
 holds no numbers (a subagent with no transcript) and with a table it couldn't read. Run it before
 and after a change to the agent setup and compare the medians; the first baseline is in the PR
 for #1107.
