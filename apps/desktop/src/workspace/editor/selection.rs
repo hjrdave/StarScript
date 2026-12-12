@@ -1,5 +1,5 @@
-//! The Editor's Selection: replacing it, picks that switch tools, and the board the Artboard
-//! tool selects.
+//! The Editor's Selection: replacing it, picks that switch tools, and the Canvas or Artboard
+//! the Artboard tool selects.
 
 use super::*;
 
