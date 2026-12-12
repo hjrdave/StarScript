@@ -356,13 +356,10 @@ fn missing_art_draws_placeholder() {
     assert_eq!(pixel(&empty, 0, 0), pixel(&ghost, 0, 0));
 }
 
-/// 10k Stamps: renders panned and zoomed frames and reports the time per frame and per pick.
-/// The bound is loose (it must hold on a software adapter); the numbers are in the output of
-/// `cargo test -p starscript-render --test golden ten_thousand_stamps -- --nocapture`.
+/// 10k Stamps: renders panned and zoomed frames and picks among them. The `ten_thousand_stamps`
+/// bench times the frame: `cargo bench -p starscript-render --bench ten_thousand_stamps`.
 #[test]
 fn ten_thousand_stamps() {
-    use std::time::Instant;
-
     let Some(gpu) = gpu() else { return };
     let (Gpu::Software(headless) | Gpu::Hardware(headless)) = &gpu;
     let mut map = Map::new(Canvas::new(
@@ -398,15 +395,12 @@ fn ten_thousand_stamps() {
         .unwrap();
     }
 
-    let started = Instant::now();
     let canvas = scene_of(&map);
-    eprintln!("10k Stamps: scene built in {:?}", started.elapsed());
     let capabilities = GpuCapabilities::query(&headless.adapter, &headless.device);
     let mut renderer = CanvasRenderer::new(&headless.device, capabilities);
     renderer.set_sprites(test_sprites());
     let mut view = View::whole_canvas(canvas.canvas_size, 960);
     let frames = 8;
-    let started = Instant::now();
     for frame in 0..frames {
         view.pan([12.0, 6.0]);
         if frame % 2 == 0 {
@@ -421,21 +415,14 @@ fn ten_thousand_stamps() {
         )
         .expect("the readback succeeds");
     }
-    let per_frame = started.elapsed() / frames;
-    eprintln!("10k Stamps: {per_frame:?} per frame (including readback)");
-    assert!(per_frame.as_secs_f64() < 5.0, "{per_frame:?} per frame");
 
     let shape = starscript_core::SpriteShape {
         size: [32.0, 32.0],
         anchor: [0.5, 1.0],
     };
-    let started = Instant::now();
     let index = starscript_core::StampIndex::build(&map, |_| Some(shape));
-    eprintln!("10k Stamps: index built in {:?}", started.elapsed());
-    let started = Instant::now();
     let picks = 1000;
     for i in 0..picks {
         index.pick([(i * 4) as f64, (i * 2) as f64], |_, _| true);
     }
-    eprintln!("10k Stamps: {:?} per pick", started.elapsed() / picks);
 }
