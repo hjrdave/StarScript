@@ -85,6 +85,8 @@
 //!   Format 1.35 adds the optional `reference_image` meta key (JSON: its position, scale and
 //!   opacity) and `reference_image_data` (the PNG or JPEG bytes): the picture the user traces
 //!   over (ADR 0030). A Map without one has neither.
+//!   Format 1.36 adds Path Objects (`kind` `path`): their props hold the points, whether the
+//!   Path is closed, and its Path style. They have no `geometry` blob (ADR 0033).
 //!   Format 1.6 stores Groups: Groups nested inside Groups, with `parent` pointing at the
 //!   enclosing Group. There is no compatibility with older files.
 //!
@@ -139,7 +141,7 @@ use sqlite::{configure, connect, read_meta, read_version, write_meta};
 /// anything else, and needs a migration.
 pub const FORMAT_VERSION: FormatVersion = FormatVersion {
     major: 1,
-    minor: 35,
+    minor: 36,
 };
 
 /// What the `boards` meta key holds.

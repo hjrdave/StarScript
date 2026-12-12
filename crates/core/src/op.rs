@@ -20,6 +20,7 @@ use crate::id::Id;
 use crate::label::Label;
 use crate::map::{Board, InvariantError, Map, MapDefaults, Subtree};
 use crate::node::{Membership, Node, ObjectKind, Stamp};
+use crate::path::Path;
 use crate::reference::{ReferenceImage, ReferencePlacement};
 use crate::river::River;
 use crate::roughness::Roughness;
@@ -216,6 +217,8 @@ pub enum Property {
     River(Box<River>),
     /// Grid Objects only: every setting of the Grid at once.
     Grid(Box<Grid>),
+    /// Path Objects only: every field of the Path at once.
+    Path(Box<Path>),
 }
 
 /// Why an Op did not apply. The Map is left unchanged.
@@ -639,6 +642,7 @@ fn check_property(node: &Node, property: &Property) -> Result<(), &'static str> 
         (Node::Group(_), Property::Stamp(_)) => Err("stamp"),
         (Node::Group(_), Property::River(_)) => Err("river"),
         (Node::Group(_), Property::Grid(_)) => Err("grid"),
+        (Node::Group(_), Property::Path(_)) => Err("path"),
         (Node::Group(_), Property::FillStyle(_)) => Err("fill_style"),
         (Node::Object(object), Property::FillStyle(_))
             if !matches!(object.kind, ObjectKind::Landmass(_)) =>
@@ -676,6 +680,10 @@ fn check_property(node: &Node, property: &Property) -> Result<(), &'static str> 
         (Node::Object(object), Property::Grid(_)) => match object.kind {
             ObjectKind::Grid(_) => Ok(()),
             _ => Err("grid"),
+        },
+        (Node::Object(object), Property::Path(_)) => match object.kind {
+            ObjectKind::Path(_) => Ok(()),
+            _ => Err("path"),
         },
         (Node::Group(_), _)
         | (
@@ -827,6 +835,10 @@ fn set_property(node: &mut Node, property: Property) -> Property {
         },
         (Node::Object(object), Property::Grid(grid)) => match &mut object.kind {
             ObjectKind::Grid(old) => Property::Grid(std::mem::replace(old, grid)),
+            _ => unreachable!("rejected by check_property"),
+        },
+        (Node::Object(object), Property::Path(path)) => match &mut object.kind {
+            ObjectKind::Path(old) => Property::Path(std::mem::replace(old, path)),
             _ => unreachable!("rejected by check_property"),
         },
         (_, _) => unreachable!("rejected by check_property"),

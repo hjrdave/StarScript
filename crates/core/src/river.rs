@@ -677,7 +677,7 @@ fn smoothed(path: &[RiverPoint]) -> Vec<Section> {
 
 /// The point a share `u` of the way from `p1` to `p2` on the centripetal Catmull-Rom curve
 /// through `p0`..`p3` (Barry and Goldman's form).
-fn catmull_rom(p0: Point, p1: Point, p2: Point, p3: Point, u: f64) -> Point {
+pub(crate) fn catmull_rom(p0: Point, p1: Point, p2: Point, p3: Point, u: f64) -> Point {
     // Knot spacing is the square root of the distance; never zero, so nothing divides by it.
     let knot = |a: Point, b: Point| distance(a, b).sqrt().max(1e-6);
     let t1 = knot(p0, p1);
@@ -865,7 +865,7 @@ fn smoothstep(x: f64) -> f64 {
     x * x * (3.0 - 2.0 * x)
 }
 
-fn mirror(end: Point, neighbour: Point) -> Point {
+pub(crate) fn mirror(end: Point, neighbour: Point) -> Point {
     [2.0 * end[0] - neighbour[0], 2.0 * end[1] - neighbour[1]]
 }
 

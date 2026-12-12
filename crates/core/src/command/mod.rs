@@ -18,6 +18,7 @@ mod link;
 mod nodes;
 mod object;
 mod paste;
+mod path;
 mod reference;
 mod river;
 mod stamp;
@@ -38,6 +39,7 @@ use crate::land as outlines;
 use crate::map::{Map, Subtree};
 use crate::node::{Membership, Stamp};
 use crate::op::Op;
+use crate::path::{Path, PathStyle};
 use crate::reference::ReferencePlacement;
 use crate::river::River;
 use crate::roughness::Roughness;
@@ -269,6 +271,35 @@ pub enum Command {
         id: Id,
         /// Its new settings.
         grid: Box<Grid>,
+    },
+    /// Creates a Path with the given id inside Group `parent` (the top level when `None`).
+    /// `index` counts from the bottom of the Stacking order; omitted, the Path goes on top.
+    CreatePath {
+        /// The id the new Path gets.
+        id: Id,
+        /// The Group to create it in, or `None` for the top level.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent: Option<Id>,
+        /// Where the node goes among its siblings, counted from the bottom of the Stacking order.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        index: Option<usize>,
+        /// The Path to create.
+        path: Box<Path>,
+    },
+    /// Replaces every field of a Path, as one edit: its points, whether it is closed, and its
+    /// Path style.
+    SetPath {
+        /// The Path to replace.
+        id: Id,
+        /// Its new content.
+        path: Box<Path>,
+    },
+    /// Gives Paths a Path style, keeping their points.
+    SetPathStyle {
+        /// The Paths to restyle.
+        ids: Vec<Id>,
+        /// The style they all get.
+        style: PathStyle,
     },
     /// Moves the outlines of Landmasses and Lakes, and the paths of Rivers, by `offset` Canvas
     /// units.
@@ -718,6 +749,9 @@ impl Command {
             Command::SetRiver { .. } => "Edit River",
             Command::CreateGrid { .. } => "Add Grid",
             Command::SetGrid { .. } => "Edit Grid",
+            Command::CreatePath { .. } => "Add Path",
+            Command::SetPath { .. } => "Edit Path",
+            Command::SetPathStyle { .. } => "Change Path Style",
             Command::Translate { .. } => "Move",
             Command::Transform { .. } => "Transform",
             Command::AddRegion { .. } => "Add Region",
@@ -837,6 +871,9 @@ impl Command {
             } => river::create_river(map, *id, *parent, *index, new),
             Command::SetRiver { id, river: new } => river::set_river(map, *id, new),
             Command::CreateGrid { .. } | Command::SetGrid { .. } => self.compile_grid(map),
+            Command::CreatePath { .. } | Command::SetPath { .. } | Command::SetPathStyle { .. } => {
+                self.compile_path(map)
+            }
             Command::MoveNodes { id, nodes, offset } if river::river(map, *id).is_some() => {
                 river::move_points(map, *id, nodes, *offset)
             }
@@ -908,6 +945,21 @@ impl Command {
             Command::PlaceStamps { parent, stamps } => stamp::place_stamps(map, *parent, stamps),
             Command::EmbedAssets { assets, fonts } => embed::embed_assets(map, assets, fonts),
             Command::UpdateFromPack { assets } => embed::update_from_pack(map, assets),
+        }
+    }
+
+    /// [`Command::compile`] for the Path Commands.
+    fn compile_path(&self, map: &Map) -> Result<Vec<Op>, CommandError> {
+        match self {
+            Command::CreatePath {
+                id,
+                parent,
+                index,
+                path: new,
+            } => path::create_path(map, *id, *parent, *index, new),
+            Command::SetPath { id, path: new } => path::set_path(map, *id, new),
+            Command::SetPathStyle { ids, style } => path::set_path_style(map, ids, style),
+            _ => unreachable!("compile passes only Path Commands here"),
         }
     }
 
