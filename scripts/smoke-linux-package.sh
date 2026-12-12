@@ -18,7 +18,8 @@ case $kind in
     test -f /usr/lib/starscript/assets/README.md
     # What the file manager runs on a double-click: the .desktop Exec line with %F filled in.
     exec_line=$(sed -n 's/^Exec=//p' /usr/share/applications/starscript.desktop)
-    cmd=(${exec_line% %F} "$map")
+    read -ra cmd <<<"${exec_line% %F}"
+    cmd+=("$map")
     ;;
   appimage)
     export APPIMAGE_EXTRACT_AND_RUN=1
