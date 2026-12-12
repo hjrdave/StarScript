@@ -26,7 +26,6 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::credits::Credits;
-use crate::document::Document;
 use crate::editor::Editor;
 use crate::export_dialog::DialogAction;
 use crate::folders::MapFolders;
@@ -42,6 +41,7 @@ use crate::{
     canvas_view, clipboard, file_actions, home, menu, native_dialog, native_menu, overlay,
     pack_install, shell, tab_strip, theme,
 };
+use starscript_session::SaveState;
 
 pub(crate) use self::close_flow::Pending;
 pub(crate) use self::files::RecoveryPrompt;
@@ -346,13 +346,13 @@ impl DesktopApp {
         &mut self.win.shell
     }
 
-    /// The active tab's Document.
+    /// The active tab's Map file and what it last saved.
     ///
     /// # Panics
     ///
     /// Panics while no Map is open (Home showing with no tabs).
     #[allow(clippy::expect_used, reason = "no Map is open")]
-    pub fn document(&self) -> &Document {
+    pub fn document(&self) -> &SaveState {
         self.tab().expect("no Map is open").document()
     }
 

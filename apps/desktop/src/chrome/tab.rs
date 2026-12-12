@@ -28,16 +28,16 @@ use crate::app::{Pending, RecoveryPrompt};
 use crate::asset_browser::AssetBrowser;
 use crate::board_list::BoardList;
 use crate::canvas_view::CanvasView;
-use crate::document::Document;
 use crate::editor::Editor;
 use crate::label_styles::LabelStylesPanel;
 use crate::layer_tree::LayerTree;
 use crate::properties::PropertiesPanel;
 use crate::recovery::Recovery;
+use starscript_session::SaveState;
 
 pub struct MapTab {
     pub(crate) editor: Editor,
-    pub(crate) document: Document,
+    pub(crate) document: SaveState,
     pub(crate) layer_tree: LayerTree,
     /// The Assets section of the sidebar: its search and filters.
     pub(crate) asset_browser: AssetBrowser,
@@ -68,7 +68,7 @@ impl MapTab {
     pub fn new(map: Map, cache: Option<TessellationCache>, recovery: Recovery) -> Self {
         Self {
             editor: Editor::new(map),
-            document: Document::default(),
+            document: SaveState::default(),
             layer_tree: LayerTree::default(),
             asset_browser: AssetBrowser::default(),
             board_list: BoardList::default(),
@@ -113,7 +113,7 @@ impl MapTab {
         cache: Option<TessellationCache>,
         recovery: Recovery,
     ) -> Result<Self, FileError> {
-        let (document, map) = Document::open(path)?;
+        let (document, map) = SaveState::open(path)?;
         let mut tab = Self::new(map, cache, recovery);
         tab.document = document;
         Ok(tab)
@@ -123,7 +123,7 @@ impl MapTab {
         &self.editor
     }
 
-    pub fn document(&self) -> &Document {
+    pub fn document(&self) -> &SaveState {
         &self.document
     }
 
