@@ -55,27 +55,51 @@ pub(super) fn create_object(
     index: Option<usize>,
     kind: ObjectKind,
 ) -> Result<Vec<Op>, CommandError> {
-    if map.contains(id) {
-        return Err(CommandError::IdInUse(id));
-    }
+    let object = check_outline(id, &kind).map(|()| {
+        let mut object = Object::new(kind);
+        object.name = default_name(map, &object.kind);
+        object
+    });
+    insert_objects(map, parent, index, [(id, object)])
+}
+
+/// Inserts `objects` into Group `parent` (the top level when `None`) in the order given, from
+/// `index` (on top when `None`). Refuses an id already in the Map or given twice, before the
+/// Object's own error.
+pub(super) fn insert_objects(
+    map: &Map,
+    parent: Option<Id>,
+    index: Option<usize>,
+    objects: impl IntoIterator<Item = (Id, Result<Object, CommandError>)>,
+) -> Result<Vec<Op>, CommandError> {
     container(map, parent)?;
-    let geometry = kind.geometry().ok_or(CommandError::NoOutline(id))?;
-    if let Some(problem) = geometry.problem() {
-        return Err(CommandError::InvalidGeometry { id, problem });
+    let start = index.unwrap_or(map.children(parent).len());
+    let mut seen = HashSet::new();
+    let mut ops = Vec::new();
+    for (offset, (id, object)) in objects.into_iter().enumerate() {
+        if map.contains(id) || !seen.insert(id) {
+            return Err(CommandError::IdInUse(id));
+        }
+        ops.push(Op::Insert {
+            parent,
+            index: start + offset,
+            subtree: Subtree {
+                id,
+                node: Node::Object(object?),
+                children: Vec::new(),
+            },
+        });
     }
-    Ok(vec![Op::Insert {
-        parent,
-        index: index.unwrap_or(map.children(parent).len()),
-        subtree: Subtree {
-            id,
-            node: Node::Object({
-                let mut object = Object::new(kind);
-                object.name = default_name(map, &object.kind);
-                object
-            }),
-            children: Vec::new(),
-        },
-    }])
+    Ok(ops)
+}
+
+/// Refuses an Object of `kind` that has no outline, or one that can't be drawn.
+fn check_outline(id: Id, kind: &ObjectKind) -> Result<(), CommandError> {
+    let geometry = kind.geometry().ok_or(CommandError::NoOutline(id))?;
+    match geometry.problem() {
+        Some(problem) => Err(CommandError::InvalidGeometry { id, problem }),
+        None => Ok(()),
+    }
 }
 
 /// The name a new Object gets: its kind and the next free number, "Landmass 001". A Label goes
@@ -145,11 +169,7 @@ pub(super) fn create_landmass(
     geometry: &MultiPolygon,
     fill: Option<Color>,
 ) -> Result<Vec<Op>, CommandError> {
-    let landmass = Landmass {
-        fill: fill.unwrap_or(map.defaults.land_fill),
-        ..Landmass::new(geometry.clone())
-    };
-    create_object(map, id, parent, index, ObjectKind::Landmass(landmass))
+    create_object(map, id, parent, index, landmass(map, geometry, fill))
 }
 
 /// Creates `landmasses` on top of Group `parent`, or of the top level when `None`, in order,
@@ -159,37 +179,26 @@ pub(super) fn create_landmasses(
     parent: Option<Id>,
     landmasses: &[NewLandmass],
 ) -> Result<Vec<Op>, CommandError> {
-    container(map, parent)?;
-    let start = map.children(parent).len();
+    // One above the highest number in the Map, so gaps below it are never filled twice.
     let next = map.next_number("Landmass");
-    let mut seen = HashSet::new();
-    let mut ops = Vec::with_capacity(landmasses.len());
-    for (offset, new) in landmasses.iter().enumerate() {
-        let id = new.id;
-        if map.contains(id) || !seen.insert(id) {
-            return Err(CommandError::IdInUse(id));
-        }
-        if let Some(problem) = new.geometry.problem() {
-            return Err(CommandError::InvalidGeometry { id, problem });
-        }
-        let landmass = Landmass {
-            fill: map.defaults.land_fill,
-            ..Landmass::new(new.geometry.clone())
-        };
-        let mut object = Object::new(ObjectKind::Landmass(landmass));
-        let number = u32::try_from(offset).map_or(u32::MAX, |offset| next.saturating_add(offset));
-        object.name = Some(numbered_name("Landmass", number));
-        ops.push(Op::Insert {
-            parent,
-            index: start + offset,
-            subtree: Subtree {
-                id,
-                node: Node::Object(object),
-                children: Vec::new(),
-            },
+    let objects = (0..).zip(landmasses).map(|(offset, new)| {
+        let kind = landmass(map, &new.geometry, None);
+        let object = check_outline(new.id, &kind).map(|()| {
+            let mut object = Object::new(kind);
+            object.name = Some(numbered_name("Landmass", next.saturating_add(offset)));
+            object
         });
-    }
-    Ok(ops)
+        (new.id, object)
+    });
+    insert_objects(map, parent, None, objects)
+}
+
+/// A Landmass with `geometry`, in `fill` or the Map's land color.
+fn landmass(map: &Map, geometry: &MultiPolygon, fill: Option<Color>) -> ObjectKind {
+    ObjectKind::Landmass(Landmass {
+        fill: fill.unwrap_or(map.defaults.land_fill),
+        ..Landmass::new(geometry.clone())
+    })
 }
 
 /// Creates a Lake in Group `parent`, or at the top level when `None`. Without a `fill` it takes the Map's Lake color.

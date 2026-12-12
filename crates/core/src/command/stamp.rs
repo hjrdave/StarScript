@@ -1,14 +1,12 @@
 //! Stamp Commands.
 
-use std::collections::HashSet;
-
 use crate::id::Id;
-use crate::map::{Map, Subtree};
+use crate::map::Map;
 use crate::node::{Node, Object, ObjectKind, Stamp};
 use crate::op::{Op, Property};
 
-use super::check::{container, existing, set, unlocked};
-use super::object::default_name;
+use super::check::{existing, set, unlocked};
+use super::object::{default_name, insert_objects};
 use super::{CommandError, PlacedStamp};
 use crate::map::numbered_name;
 
@@ -19,24 +17,12 @@ pub(super) fn create_stamp(
     index: Option<usize>,
     stamp: &Stamp,
 ) -> Result<Vec<Op>, CommandError> {
-    if map.contains(id) {
-        return Err(CommandError::IdInUse(id));
-    }
-    container(map, parent)?;
-    check_stamp(stamp)?;
-    Ok(vec![Op::Insert {
-        parent,
-        index: index.unwrap_or(map.children(parent).len()),
-        subtree: Subtree {
-            id,
-            node: Node::Object({
-                let mut object = Object::new(ObjectKind::Stamp(stamp.clone()));
-                object.name = default_name(map, &object.kind);
-                object
-            }),
-            children: Vec::new(),
-        },
-    }])
+    let object = check_stamp(stamp).map(|()| {
+        let mut object = Object::new(ObjectKind::Stamp(stamp.clone()));
+        object.name = default_name(map, &object.kind);
+        object
+    });
+    insert_objects(map, parent, index, [(id, object)])
 }
 
 pub(super) fn set_stamp(map: &Map, id: Id, stamp: &Stamp) -> Result<Vec<Op>, CommandError> {
@@ -57,40 +43,25 @@ pub(super) fn place_stamps(
     parent: Option<Id>,
     stamps: &[PlacedStamp],
 ) -> Result<Vec<Op>, CommandError> {
-    container(map, parent)?;
-    let start = map.children(parent).len();
     // Those without a name are numbered one after another from the next free number.
     let mut next = map.next_number("Stamp");
-    let mut seen = HashSet::new();
-    let mut ops = Vec::with_capacity(stamps.len());
-    for (offset, placed) in stamps.iter().enumerate() {
-        if map.contains(placed.id) || !seen.insert(placed.id) {
-            return Err(CommandError::IdInUse(placed.id));
-        }
-        check_stamp(&placed.stamp)?;
-        ops.push(Op::Insert {
-            parent,
-            index: start + offset,
-            subtree: Subtree {
-                id: placed.id,
-                node: Node::Object({
-                    let mut object = Object::new(ObjectKind::Stamp(placed.stamp.clone()));
-                    // Trimmed as a rename is; an empty name gets a number instead.
-                    let given = placed.name.as_deref().map(str::trim);
-                    object.name = Some(match given.filter(|name| !name.is_empty()) {
-                        Some(name) => name.to_owned(),
-                        None => {
-                            next += 1;
-                            numbered_name("Stamp", next - 1)
-                        }
-                    });
-                    object
-                }),
-                children: Vec::new(),
-            },
+    let objects = stamps.iter().map(|placed| {
+        let object = check_stamp(&placed.stamp).map(|()| {
+            let mut object = Object::new(ObjectKind::Stamp(placed.stamp.clone()));
+            // Trimmed as a rename is; an empty name gets a number instead.
+            let given = placed.name.as_deref().map(str::trim);
+            object.name = Some(match given.filter(|name| !name.is_empty()) {
+                Some(name) => name.to_owned(),
+                None => {
+                    next += 1;
+                    numbered_name("Stamp", next - 1)
+                }
+            });
+            object
         });
-    }
-    Ok(ops)
+        (placed.id, object)
+    });
+    insert_objects(map, parent, None, objects)
 }
 
 /// Checks a Stamp's values are drawable.

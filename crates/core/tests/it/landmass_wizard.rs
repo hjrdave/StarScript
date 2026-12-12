@@ -210,6 +210,7 @@ fn the_command_adds_every_landmass_in_one_step_and_undo_removes_them() {
     let mut history = History::default();
     history.execute_step(&mut map, &command, vec![]).unwrap();
     assert_eq!(history.undo_len(), 1);
+    assert_eq!(history.undo_label(), Some("Create Landmasses"));
     assert_eq!(map.children(None), ids.as_slice());
     for (k, (&id, outline)) in ids.iter().zip(&outlines).enumerate() {
         let Some(Node::Object(object)) = map.node(id) else {
