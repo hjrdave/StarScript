@@ -7,7 +7,9 @@ Rules for `crates/session` only. The root `AGENTS.md` has everything that applie
   Desktop, the StarScript CLI and the StarScript MCP server share. Code that needs a window,
   egui, wgpu or the renderer stays in the app or in `crates/render`.
 - It depends on `starscript-core` and never on `starscript-render`, `starscript-fonts`, egui,
-  eframe or wgpu. `scripts/check-core-deps.sh` enforces it.
+  eframe or wgpu. `scripts/check-core-deps.sh` enforces it. Tests may use `starscript-render`
+  as a dev-dependency, to export a PNG as the CLI would (`tests/headless.rs`), but never egui,
+  eframe or `starscript-desktop`; the same script checks that too.
 - What belongs to the Map itself (model, Commands and Ops, geometry, file format) stays in
   `crates/core`. State about editing, such as the Selection, unsaved changes or the clipboard
   payload, goes here.

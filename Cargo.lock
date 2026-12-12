@@ -4383,9 +4383,11 @@ dependencies = [
 name = "starscript-session"
 version = "0.1.0"
 dependencies = [
+ "png",
  "serde",
  "serde_json",
  "starscript-core",
+ "starscript-render",
  "tempfile",
  "thiserror 2.0.21",
  "uuid",
