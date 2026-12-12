@@ -26,6 +26,7 @@ Finder and Windows taskbar rendering has not been checked on a real machine.
 
 ```sh
 cargo install cargo-packager --version 0.11.8 --locked
+scripts/fetch-apprun.sh                           # Linux, once: see below
 cd apps/desktop
 cargo packager --release --formats deb,appimage   # Linux
 cargo packager --release --formats nsis           # Windows
@@ -34,7 +35,13 @@ cargo packager --release --formats dmg            # macOS (arm64)
 
 Packages land in `target/packages/`. Each OS builds only its own formats. The nightly
 workflow (`.github/workflows/nightly.yml`) builds all of them, installs each one, opens
-a Map file with it, and uploads the packages with SHA-256 checksums.
+a Map file with it, and uploads the packages with SHA-256 checksums. When a scheduled run fails,
+it opens a `bug` issue labelled `ready-for-agent` (or comments on the one already open), and the
+next passing run closes it.
+
+On Linux, run `scripts/fetch-apprun.sh` before building the AppImage. cargo-packager 0.11.8 would
+put its AppRun in the AppDir with mode 0744, and the appimagetool it downloads refuses that
+(#1127). The script puts a checksummed copy with mode 0755 where cargo-packager looks first.
 
 Every package is unsigned (amended ADR 0008). The macOS binary carries only the linker's
 ad-hoc signature.
