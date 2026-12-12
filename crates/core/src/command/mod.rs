@@ -6,6 +6,7 @@
 
 mod board;
 mod check;
+mod compile;
 mod defaults;
 mod embed;
 mod error;
@@ -18,6 +19,7 @@ mod link;
 mod nodes;
 mod object;
 mod paste;
+mod path;
 mod reference;
 mod river;
 mod stamp;
@@ -38,6 +40,7 @@ use crate::land as outlines;
 use crate::map::{Map, Subtree};
 use crate::node::{Membership, Stamp};
 use crate::op::Op;
+use crate::path::{Path, PathStyle};
 use crate::reference::ReferencePlacement;
 use crate::river::River;
 use crate::roughness::Roughness;
@@ -269,6 +272,35 @@ pub enum Command {
         id: Id,
         /// Its new settings.
         grid: Box<Grid>,
+    },
+    /// Creates a Path with the given id inside Group `parent` (the top level when `None`).
+    /// `index` counts from the bottom of the Stacking order; omitted, the Path goes on top.
+    CreatePath {
+        /// The id the new Path gets.
+        id: Id,
+        /// The Group to create it in, or `None` for the top level.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent: Option<Id>,
+        /// Where the node goes among its siblings, counted from the bottom of the Stacking order.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        index: Option<usize>,
+        /// The Path to create.
+        path: Box<Path>,
+    },
+    /// Replaces every field of a Path, as one edit: its points, whether it is closed, and its
+    /// Path style.
+    SetPath {
+        /// The Path to replace.
+        id: Id,
+        /// Its new content.
+        path: Box<Path>,
+    },
+    /// Gives Paths a Path style, keeping their points.
+    SetPathStyle {
+        /// The Paths to restyle.
+        ids: Vec<Id>,
+        /// The style they all get.
+        style: PathStyle,
     },
     /// Moves the outlines of Landmasses and Lakes, and the paths of Rivers, by `offset` Canvas
     /// units.
@@ -718,6 +750,9 @@ impl Command {
             Command::SetRiver { .. } => "Edit River",
             Command::CreateGrid { .. } => "Add Grid",
             Command::SetGrid { .. } => "Edit Grid",
+            Command::CreatePath { .. } => "Add Path",
+            Command::SetPath { .. } => "Edit Path",
+            Command::SetPathStyle { .. } => "Change Path Style",
             Command::Translate { .. } => "Move",
             Command::Transform { .. } => "Transform",
             Command::AddRegion { .. } => "Add Region",
@@ -829,14 +864,11 @@ impl Command {
             Command::Transform { ids, transform: t } => object::transform(map, ids, t),
             Command::AddRegion { id, region } => land::add_region(map, *id, region),
             Command::SubtractRegion { ids, region } => land::subtract_region(map, ids, region),
-            Command::CreateRiver {
-                id,
-                parent,
-                index,
-                river: new,
-            } => river::create_river(map, *id, *parent, *index, new),
-            Command::SetRiver { id, river: new } => river::set_river(map, *id, new),
+            Command::CreateRiver { .. } | Command::SetRiver { .. } => self.compile_river(map),
             Command::CreateGrid { .. } | Command::SetGrid { .. } => self.compile_grid(map),
+            Command::CreatePath { .. } | Command::SetPath { .. } | Command::SetPathStyle { .. } => {
+                self.compile_path(map)
+            }
             Command::MoveNodes { id, nodes, offset } if river::river(map, *id).is_some() => {
                 river::move_points(map, *id, nodes, *offset)
             }
@@ -908,42 +940,6 @@ impl Command {
             Command::PlaceStamps { parent, stamps } => stamp::place_stamps(map, *parent, stamps),
             Command::EmbedAssets { assets, fonts } => embed::embed_assets(map, assets, fonts),
             Command::UpdateFromPack { assets } => embed::update_from_pack(map, assets),
-        }
-    }
-
-    /// [`Command::compile`] for the Grid Commands.
-    fn compile_grid(&self, map: &Map) -> Result<Vec<Op>, CommandError> {
-        match self {
-            Command::CreateGrid {
-                id,
-                parent,
-                index,
-                grid: new,
-            } => grid::create_grid(map, *id, *parent, *index, new),
-            Command::SetGrid { id, grid: new } => grid::set_grid(map, *id, new),
-            _ => unreachable!("compile passes only Grid Commands here"),
-        }
-    }
-
-    /// [`Command::compile`] for the Label and Label style Commands.
-    fn compile_label(&self, map: &Map) -> Result<Vec<Op>, CommandError> {
-        match self {
-            Command::CreateLabel {
-                id,
-                parent,
-                index,
-                label,
-            } => label::create_label(map, *id, *parent, *index, label),
-            Command::SetLabel { id, label } => label::set_label(map, *id, label),
-            Command::SetLabelBaseline { id, baseline } => {
-                label::set_label_baseline(map, *id, baseline)
-            }
-            Command::CreateLabelStyle { style } => label::create_label_style(map, style),
-            Command::RenameLabelStyle { id, name } => label::rename_label_style(map, *id, name),
-            Command::SetLabelStyle { style } => label::set_label_style(map, style),
-            Command::UpdateLabelStyle { id } => label::update_label_style(map, *id),
-            Command::DeleteLabelStyle { id } => label::delete_label_style(map, *id),
-            _ => unreachable!("compile passes only Label Commands here"),
         }
     }
 }

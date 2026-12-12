@@ -344,6 +344,10 @@ fn op_bytes(op: &Op) -> usize {
                 property: Property::Grid(_),
                 ..
             } => std::mem::size_of::<crate::grid::Grid>(),
+            Op::SetProperty {
+                property: Property::Path(path),
+                ..
+            } => path_bytes(path),
             Op::ReplaceGeometry { geometry, .. } => geometry_bytes(geometry),
             Op::SetBlob { data, .. } => data.as_ref().map_or(0, |data| data.len()),
             Op::SetReferenceImage { image } => image.as_ref().map_or(0, |image| image.image.len()),
@@ -373,6 +377,7 @@ fn subtree_bytes(subtree: &Subtree) -> usize {
             ObjectKind::Label(label) => label.text.len(),
             ObjectKind::River(river) => river_bytes(river),
             ObjectKind::Grid(_) => std::mem::size_of::<crate::grid::Grid>(),
+            ObjectKind::Path(path) => path_bytes(path),
             kind => kind.geometry().map_or(0, geometry_bytes),
         },
     };
@@ -384,6 +389,11 @@ fn river_bytes(river: &crate::river::River) -> usize {
     std::mem::size_of::<crate::river::River>()
         + std::mem::size_of_val(river.path())
         + geometry_bytes(river.outline())
+}
+
+/// A Path holds its points; its smoothed line is generated when asked for.
+fn path_bytes(path: &crate::path::Path) -> usize {
+    std::mem::size_of::<crate::path::Path>() + std::mem::size_of_val(path.points.as_slice())
 }
 
 fn geometry_bytes(geometry: &MultiPolygon) -> usize {

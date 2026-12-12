@@ -96,6 +96,14 @@ _Avoid_: Stream, creek, water line
 An Object of square or hex cells (pointy-top or flat-top) laid over the Map, for battle maps and hex crawls, with an origin, rotation, cell size, line color, thickness and opacity, and the area it covers (the whole Map by default). Its lines are generated from those settings.
 _Avoid_: Graticule, overlay, tiles
 
+**Path**:
+An Object that is a line through points, smoothed into a curve between them, for a road, trail, sea route or border. It may be closed (a border), and any segment may be straight. It is drawn in a Path style (ADR 0033).
+_Avoid_: Road (for the Object), polyline, route
+
+**Path style**:
+How a Path is drawn: a pattern (solid, dashed, dotted or double-line), a width and a color, stored with each Path. Named presets (Road, Trail, Sea Route, Border) give a starting style.
+_Avoid_: Line style, stroke
+
 **Roughness**:
 Generated fractal detail added to a Coastline from an amount, a scale and a seed, so a smooth stored outline renders as a jagged coast.
 _Avoid_: Noise, jitter, fractalisation

@@ -26,6 +26,7 @@ mod map;
 mod node;
 mod op;
 mod paste_gaps;
+mod path;
 mod pick;
 mod reference;
 mod river;
@@ -77,6 +78,10 @@ pub use node::{
 };
 pub use op::{Op, OpError, Property};
 pub use paste_gaps::PasteGaps;
+pub use path::{
+    MAX_PATH_POINTS, MAX_PATH_WIDTH, MIN_PATH_WIDTH, Path, PathPattern, PathPoint, PathStroke,
+    PathStyle, paths_in_box, snap_angle,
+};
 pub use pick::PickIndex;
 pub use reference::{ImageHeader, ReferenceImage, ReferenceImageFormat, ReferencePlacement};
 pub use river::{

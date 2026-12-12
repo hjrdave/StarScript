@@ -97,6 +97,17 @@ pub enum CommandError {
         /// What is wrong with it.
         problem: String,
     },
+    /// The node is not a Path.
+    #[error("{0} is not a Path")]
+    NotAPath(Id),
+    /// The Path has a value out of range.
+    #[error("invalid Path {id}: {problem}")]
+    InvalidPath {
+        /// The Path.
+        id: Id,
+        /// What is wrong with it.
+        problem: String,
+    },
     /// The outline is not a valid shape.
     #[error("the outline of {id} is invalid: {problem}")]
     InvalidGeometry {

@@ -45,6 +45,7 @@ mod pack_zip;
 mod packs;
 mod paste;
 mod paste_gaps;
+mod paths;
 mod reference_image;
 mod removed_paint;
 mod rename_object;

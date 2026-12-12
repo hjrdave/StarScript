@@ -12,6 +12,7 @@ use crate::geometry::{MultiPolygon, Point};
 use crate::grid::Grid;
 use crate::id::Id;
 use crate::label::Label;
+use crate::path::Path;
 use crate::river::River;
 use crate::roughness::{Roughness, canonical, first_vertex};
 use crate::shore::{ShoreKind, ShoreStyle};
@@ -234,6 +235,8 @@ pub enum ObjectKind {
     River(Box<River>),
     /// Square or hex cells over the Map (ADR 0032). Boxed, as Maps hold many nodes.
     Grid(Box<Grid>),
+    /// A road, trail, sea route or border: a smoothed line through points, in a Path style.
+    Path(Box<Path>),
 }
 
 impl ObjectKind {
@@ -243,7 +246,10 @@ impl ObjectKind {
             ObjectKind::Landmass(landmass) => Some(&landmass.geometry),
             ObjectKind::Lake(lake) => Some(&lake.geometry),
             ObjectKind::River(river) => Some(river.outline()),
-            ObjectKind::Stamp(_) | ObjectKind::Label(_) | ObjectKind::Grid(_) => None,
+            ObjectKind::Stamp(_)
+            | ObjectKind::Label(_)
+            | ObjectKind::Grid(_)
+            | ObjectKind::Path(_) => None,
         }
     }
 
@@ -256,7 +262,8 @@ impl ObjectKind {
             ObjectKind::River(_)
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_) => None,
+            | ObjectKind::Grid(_)
+            | ObjectKind::Path(_) => None,
         }
     }
 
@@ -271,7 +278,10 @@ impl ObjectKind {
             ObjectKind::Landmass(landmass) => Some(landmass.fill),
             ObjectKind::Lake(lake) => Some(lake.fill),
             ObjectKind::River(river) => Some(river.fill()),
-            ObjectKind::Stamp(_) | ObjectKind::Label(_) | ObjectKind::Grid(_) => None,
+            ObjectKind::Stamp(_)
+            | ObjectKind::Label(_)
+            | ObjectKind::Grid(_)
+            | ObjectKind::Path(_) => None,
         }
     }
 
@@ -280,7 +290,10 @@ impl ObjectKind {
             ObjectKind::Landmass(landmass) => Some(&mut landmass.fill),
             ObjectKind::Lake(lake) => Some(&mut lake.fill),
             ObjectKind::River(river) => Some(river.fill_mut()),
-            ObjectKind::Stamp(_) | ObjectKind::Label(_) | ObjectKind::Grid(_) => None,
+            ObjectKind::Stamp(_)
+            | ObjectKind::Label(_)
+            | ObjectKind::Grid(_)
+            | ObjectKind::Path(_) => None,
         }
     }
 
@@ -306,7 +319,8 @@ impl ObjectKind {
             ObjectKind::River(_)
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_) => None,
+            | ObjectKind::Grid(_)
+            | ObjectKind::Path(_) => None,
         }
     }
 
@@ -319,7 +333,8 @@ impl ObjectKind {
             ObjectKind::River(_)
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_) => None,
+            | ObjectKind::Grid(_)
+            | ObjectKind::Path(_) => None,
         }
     }
 
@@ -330,7 +345,8 @@ impl ObjectKind {
             ObjectKind::River(_)
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_) => None,
+            | ObjectKind::Grid(_)
+            | ObjectKind::Path(_) => None,
         }
     }
 
@@ -343,7 +359,8 @@ impl ObjectKind {
             ObjectKind::River(_)
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_) => return None,
+            | ObjectKind::Grid(_)
+            | ObjectKind::Path(_) => return None,
         };
         Some(stored.map_or_else(|| first_vertex(geometry), canonical))
     }
@@ -357,7 +374,8 @@ impl ObjectKind {
             ObjectKind::River(_)
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_) => None,
+            | ObjectKind::Grid(_)
+            | ObjectKind::Path(_) => None,
         }
     }
 
@@ -368,7 +386,8 @@ impl ObjectKind {
             ObjectKind::River(_)
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_) => None,
+            | ObjectKind::Grid(_)
+            | ObjectKind::Path(_) => None,
         }
     }
 
@@ -378,7 +397,10 @@ impl ObjectKind {
             ObjectKind::Landmass(landmass) => landmass.shore.as_ref(),
             ObjectKind::Lake(lake) => lake.shore.as_ref(),
             ObjectKind::River(river) => river.shore(),
-            ObjectKind::Stamp(_) | ObjectKind::Label(_) | ObjectKind::Grid(_) => None,
+            ObjectKind::Stamp(_)
+            | ObjectKind::Label(_)
+            | ObjectKind::Grid(_)
+            | ObjectKind::Path(_) => None,
         }
     }
 
@@ -388,7 +410,10 @@ impl ObjectKind {
         match self {
             ObjectKind::Landmass(_) => Some(ShoreKind::Landmass),
             ObjectKind::Lake(_) | ObjectKind::River(_) => Some(ShoreKind::Lake),
-            ObjectKind::Stamp(_) | ObjectKind::Label(_) | ObjectKind::Grid(_) => None,
+            ObjectKind::Stamp(_)
+            | ObjectKind::Label(_)
+            | ObjectKind::Grid(_)
+            | ObjectKind::Path(_) => None,
         }
     }
 
@@ -397,7 +422,10 @@ impl ObjectKind {
             ObjectKind::Landmass(landmass) => Some(&mut landmass.shore),
             ObjectKind::Lake(lake) => Some(&mut lake.shore),
             ObjectKind::River(river) => Some(river.shore_mut()),
-            ObjectKind::Stamp(_) | ObjectKind::Label(_) | ObjectKind::Grid(_) => None,
+            ObjectKind::Stamp(_)
+            | ObjectKind::Label(_)
+            | ObjectKind::Grid(_)
+            | ObjectKind::Path(_) => None,
         }
     }
 
@@ -424,7 +452,8 @@ impl ObjectKind {
             ObjectKind::River(_)
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_) => self.clone(),
+            | ObjectKind::Grid(_)
+            | ObjectKind::Path(_) => self.clone(),
         }
     }
 
@@ -437,6 +466,7 @@ impl ObjectKind {
             ObjectKind::Label(_) => "label",
             ObjectKind::River(_) => "river",
             ObjectKind::Grid(_) => "grid",
+            ObjectKind::Path(_) => "path",
         }
     }
 }
