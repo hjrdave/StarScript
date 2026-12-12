@@ -863,13 +863,7 @@ impl Command {
             Command::Transform { ids, transform: t } => object::transform(map, ids, t),
             Command::AddRegion { id, region } => land::add_region(map, *id, region),
             Command::SubtractRegion { ids, region } => land::subtract_region(map, ids, region),
-            Command::CreateRiver {
-                id,
-                parent,
-                index,
-                river: new,
-            } => river::create_river(map, *id, *parent, *index, new),
-            Command::SetRiver { id, river: new } => river::set_river(map, *id, new),
+            Command::CreateRiver { .. } | Command::SetRiver { .. } => self.compile_river(map),
             Command::CreateGrid { .. } | Command::SetGrid { .. } => self.compile_grid(map),
             Command::CreatePath { .. } | Command::SetPath { .. } | Command::SetPathStyle { .. } => {
                 self.compile_path(map)
@@ -945,6 +939,20 @@ impl Command {
             Command::PlaceStamps { parent, stamps } => stamp::place_stamps(map, *parent, stamps),
             Command::EmbedAssets { assets, fonts } => embed::embed_assets(map, assets, fonts),
             Command::UpdateFromPack { assets } => embed::update_from_pack(map, assets),
+        }
+    }
+
+    /// [`Command::compile`] for the Commands that create or replace a River.
+    fn compile_river(&self, map: &Map) -> Result<Vec<Op>, CommandError> {
+        match self {
+            Command::CreateRiver {
+                id,
+                parent,
+                index,
+                river: new,
+            } => river::create_river(map, *id, *parent, *index, new),
+            Command::SetRiver { id, river: new } => river::set_river(map, *id, new),
+            _ => unreachable!("compile passes only River Commands here"),
         }
     }
 
