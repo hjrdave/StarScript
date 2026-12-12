@@ -863,27 +863,13 @@ impl Command {
                 width,
                 height,
             } => nodes::resize_canvas(*origin, *width, *height),
-            Command::CreateBoard {
-                id,
-                name,
-                origin,
-                width,
-                height,
-                index,
-            } => board::create_board(map, *id, name.as_deref(), *origin, *width, *height, *index),
-            Command::ResizeBoard {
-                id,
-                origin,
-                width,
-                height,
-            } => board::resize_board(map, *id, *origin, *width, *height),
-            Command::RenameBoard { id, name } => board::rename_board(map, *id, name.as_deref()),
-            Command::SetBoardBackground { id, background } => {
-                board::set_board_background(map, *id, background)
-            }
-            Command::DeleteBoard { id } => board::delete_board(map, *id),
-            Command::ReorderBoard { id, index } => board::reorder_board(map, *id, *index),
-            Command::SetPrimaryBoard { id } => board::set_primary_board(map, *id),
+            Command::CreateBoard { .. }
+            | Command::ResizeBoard { .. }
+            | Command::RenameBoard { .. }
+            | Command::SetBoardBackground { .. }
+            | Command::DeleteBoard { .. }
+            | Command::ReorderBoard { .. }
+            | Command::SetPrimaryBoard { .. } => board::compile(self, map),
             Command::SetMembership { ids, membership } => {
                 object::set_membership(map, ids, *membership)
             }
