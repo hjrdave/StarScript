@@ -8,7 +8,7 @@
 //! packed into paged textures ([`atlas`]). [`pack_silhouettes`] writes a pack's Silhouettes
 //! to disk for the pack tools.
 
-// Stays `pub`: the atlas packing test in `tests/golden.rs` is an integration test.
+// Stays `pub`: the atlas packing test in `tests/golden/stamps.rs` is an integration test.
 pub mod atlas;
 mod background_thumbnail;
 mod canvas;

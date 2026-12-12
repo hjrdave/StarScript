@@ -1,6 +1,6 @@
 # Golden images
 
-Compared by `crates/render/tests/golden.rs`, only on a software adapter (lavapipe, WARP).
+Compared by the tests in `crates/render/tests/golden/*.rs`, only on a software adapter (lavapipe, WARP).
 
 Last rewritten with Mesa 25.2.8 lavapipe (Vulkan, LLVM 20.1.2), the newest Mesa in Ubuntu 24.04's
 archive. Other Mesa versions differ in the antialiasing of edges and text, and some fail the
