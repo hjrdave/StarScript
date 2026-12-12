@@ -9,6 +9,10 @@ publish.workspace = true
 
 [dependencies]
 starscript-core.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [features]
 # Exposes `Session::map_mut`, so tests can build a Map from raw Ops. Without it only Commands
