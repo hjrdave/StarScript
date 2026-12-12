@@ -253,6 +253,7 @@ fn from_view_rejects_duplicate_ids() {
         embedded: Default::default(),
         export_settings: Default::default(),
         brush_settings: Default::default(),
+        reference_image: None,
     };
     assert!(Map::from_view(view).is_err());
 }

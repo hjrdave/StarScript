@@ -82,6 +82,9 @@
 //!   Older files have none.
 //!   Format 1.34 adds Grid Objects (`kind` `grid`): their props hold the Grid's settings and
 //!   they have no `geometry` blob (ADR 0032). A Grid with settings out of range is damage.
+//!   Format 1.35 adds the optional `reference_image` meta key (JSON: its position, scale and
+//!   opacity) and `reference_image_data` (the PNG or JPEG bytes): the picture the user traces
+//!   over (ADR 0030). A Map without one has neither.
 //!   Format 1.6 stores Groups: Groups nested inside Groups, with `parent` pointing at the
 //!   enclosing Group. There is no compatibility with older files.
 //!
@@ -101,6 +104,7 @@ mod embed;
 mod journal;
 mod migrate;
 mod nodes;
+mod reference;
 mod sqlite;
 
 pub use blob::BlobError;
@@ -126,6 +130,7 @@ use crate::brush_settings::BrushSettings;
 use crate::export::ExportSettings;
 use crate::id::Id;
 use crate::map::{Board, Canvas, Map, MapDefaults, MapView};
+use crate::reference::ReferenceImage;
 
 use nodes::{SavedRow, read_nodes, write_nodes};
 use sqlite::{configure, connect, read_meta, read_version, write_meta};
@@ -134,7 +139,7 @@ use sqlite::{configure, connect, read_meta, read_version, write_meta};
 /// anything else, and needs a migration.
 pub const FORMAT_VERSION: FormatVersion = FormatVersion {
     major: 1,
-    minor: 34,
+    minor: 35,
 };
 
 /// What the `boards` meta key holds.
@@ -284,6 +289,7 @@ pub struct MapFile {
     saved_export: Option<ExportSettings>,
     saved_brushes: Option<BrushSettings>,
     saved_embedded: embed::SavedEmbedded,
+    saved_reference: Option<ReferenceImage>,
     saved_revision: u64,
 }
 
@@ -313,6 +319,7 @@ impl MapFile {
                 saved_export: None,
                 saved_brushes: None,
                 saved_embedded: Default::default(),
+                saved_reference: None,
                 saved_revision: 0,
             })
         })
@@ -382,6 +389,7 @@ impl MapFile {
             .unwrap_or_else(Uuid::nil);
         let (layers, saved) = read_nodes(&conn)?;
         let (embedded, saved_embedded) = embed::read(&conn)?;
+        let saved_reference = reference::read(&conn)?;
         let map = Map::from_view(MapView {
             canvas: canvas.clone(),
             boards: boards.iter().flat_map(|b| b.boards.clone()).collect(),
@@ -391,6 +399,7 @@ impl MapFile {
             embedded,
             export_settings: export_settings.clone(),
             brush_settings,
+            reference_image: saved_reference.clone(),
         })
         .map_err(|err| FileError::Damaged(err.to_string()))?;
         let file = Self {
@@ -406,6 +415,7 @@ impl MapFile {
             saved_export: Some(export_settings),
             saved_brushes: Some(saved_brushes),
             saved_embedded,
+            saved_reference,
             saved_revision: map.revision(),
         };
         Ok((file, map))
@@ -448,6 +458,7 @@ impl MapFile {
         // Paint was removed (ADR 0026): a file that had it loses it on its next save.
         tx.execute("DELETE FROM meta WHERE key = 'strokes'", [])?;
         let saved_embedded = embed::write(&tx, map.embedded(), &self.saved_embedded)?;
+        reference::write(&tx, map.reference_image(), self.saved_reference.as_ref())?;
         write_meta(&tx, "format_version", self.version.to_string())?;
         write_meta(&tx, "save_generation", generation.to_string())?;
         match preview {
@@ -465,6 +476,7 @@ impl MapFile {
         self.saved_export = Some(map.export_settings.clone());
         self.saved_brushes = Some(map.brush_settings.clone());
         self.saved_embedded = saved_embedded;
+        self.saved_reference = map.reference_image().cloned();
         self.generation = generation;
         self.saved_revision = map.revision();
         Ok(stats)
@@ -501,6 +513,7 @@ impl MapFile {
                 saved_export: self.saved_export.clone(),
                 saved_brushes: self.saved_brushes.clone(),
                 saved_embedded: self.saved_embedded.clone(),
+                saved_reference: self.saved_reference.clone(),
                 saved_revision: self.saved_revision,
             })
         })?;
@@ -598,6 +611,7 @@ fn save_via_temp(
         saved_export,
         saved_brushes,
         saved_embedded,
+        saved_reference,
         saved_revision,
         ..
     } = file;
@@ -619,6 +633,7 @@ fn save_via_temp(
         saved_export,
         saved_brushes,
         saved_embedded,
+        saved_reference,
         saved_revision,
     };
     Ok((file, stats))

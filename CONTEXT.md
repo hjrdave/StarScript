@@ -38,6 +38,10 @@ _Avoid_: Board, page
 A secondary area of a Map, separate from the Canvas, that the user draws on and places Assets in. A Map has one Canvas and may have several Artboards, each with its own name, size, position and background. The editor draws every board and clips each Object at the edge of its own board; Export draws the Canvas only. The Artboard tool (key A) selects, moves, resizes and draws them, and New Artboard is in the Map menu. The Artboards section of the left sidebar is the one panel for the Canvas and every Artboard: the list of boards, then the settings of the selected row (name, size, scale, anchor, position, background and actions). It is always available.
 _Avoid_: Art board, Board, page, frame
 
+**Reference image**:
+A PNG or JPEG picture under the Map that the user traces over, as with Wonderdraft's Trace tool. A Map has at most one, with a position, a scale and an opacity. It is not an Object, and Export never includes it.
+_Avoid_: Trace image, background image, underlay
+
 **Off-Canvas**:
 The space outside the Canvas edge. Objects placed there draw in full instead of being clipped at the Canvas edge, and Export leaves them out.
 _Avoid_: Pasteboard, overflow

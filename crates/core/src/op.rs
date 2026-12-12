@@ -20,6 +20,7 @@ use crate::id::Id;
 use crate::label::Label;
 use crate::map::{Board, InvariantError, Map, MapDefaults, Subtree};
 use crate::node::{Membership, Node, ObjectKind, Stamp};
+use crate::reference::{ReferenceImage, ReferencePlacement};
 use crate::river::River;
 use crate::roughness::Roughness;
 use crate::shore::ShoreStyle;
@@ -159,6 +160,16 @@ pub enum Op {
         /// The new record, or `None` to remove it.
         record: Option<Box<EmbeddedFont>>,
     },
+    /// Sets the reference image, or with `None` removes it (ADR 0030).
+    SetReferenceImage {
+        /// The new reference image, or `None` to remove it.
+        image: Option<Box<ReferenceImage>>,
+    },
+    /// Sets where the reference image sits, its scale and opacity. It must have one.
+    SetReferencePlacement {
+        /// The new placement.
+        placement: ReferencePlacement,
+    },
 }
 
 /// A settable property and its new value.
@@ -242,6 +253,9 @@ pub enum OpError {
     /// The embedded file's bytes do not match its content hash.
     #[error("the embedded file does not match its content hash {0}")]
     BlobHashMismatch(ContentHash),
+    /// The Map has no reference image to place.
+    #[error("the Map has no reference image")]
+    NoReferenceImage,
     /// The Op would break a structural rule of the Map.
     #[error(transparent)]
     Invariant(#[from] InvariantError),
@@ -404,9 +418,26 @@ impl Map {
                     record: old.map(Box::new),
                 }
             }
+            op @ (Op::SetReferenceImage { .. } | Op::SetReferencePlacement { .. }) => {
+                self.apply_reference_op(op)
+            }
         };
         self.changes.record(self.revision, change);
         Ok(inverse)
+    }
+
+    /// Applies one of the reference image Ops, which `check` has already passed, and returns
+    /// its inverse.
+    fn apply_reference_op(&mut self, op: Op) -> Op {
+        match (op, &mut self.reference_image) {
+            (Op::SetReferenceImage { image }, slot) => Op::SetReferenceImage {
+                image: std::mem::replace(slot, image.map(|image| *image)).map(Box::new),
+            },
+            (Op::SetReferencePlacement { placement }, Some(image)) => Op::SetReferencePlacement {
+                placement: std::mem::replace(&mut image.placement, placement),
+            },
+            (other, _) => unreachable!("{other:?} is not a reference image Op, or has no image"),
+        }
     }
 
     /// Applies one of the board Ops, which `check` has already passed, and returns its inverse.
@@ -544,7 +575,12 @@ impl Map {
                 self.existing_board(*id)?;
                 check_index(*index, self.boards.len() - 1)?;
             }
+            Op::SetReferencePlacement { .. } if self.reference_image.is_none() => {
+                return Err(OpError::NoReferenceImage);
+            }
             Op::SetDefaults { .. }
+            | Op::SetReferenceImage { .. }
+            | Op::SetReferencePlacement { .. }
             | Op::SetBackground { .. }
             | Op::ResizeCanvas { .. }
             | Op::SetBlob { .. }

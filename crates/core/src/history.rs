@@ -346,6 +346,7 @@ fn op_bytes(op: &Op) -> usize {
             } => std::mem::size_of::<crate::grid::Grid>(),
             Op::ReplaceGeometry { geometry, .. } => geometry_bytes(geometry),
             Op::SetBlob { data, .. } => data.as_ref().map_or(0, |data| data.len()),
+            Op::SetReferenceImage { image } => image.as_ref().map_or(0, |image| image.image.len()),
             Op::Remove { .. }
             | Op::SetProperty { .. }
             | Op::Move { .. }
@@ -360,7 +361,8 @@ fn op_bytes(op: &Op) -> usize {
             | Op::MoveBoard { .. }
             | Op::SetPrimary { .. }
             | Op::SetEmbeddedAsset { .. }
-            | Op::SetEmbeddedFont { .. } => 0,
+            | Op::SetEmbeddedFont { .. }
+            | Op::SetReferencePlacement { .. } => 0,
         }
 }
 

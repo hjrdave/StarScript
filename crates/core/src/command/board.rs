@@ -7,8 +7,36 @@ use crate::map::{Board, Canvas, Map, is_valid_board_rect};
 use crate::node::{Membership, Node};
 use crate::op::{Op, Property};
 
-use super::CommandError;
 use super::check::set;
+use super::{Command, CommandError};
+
+/// [`Command::compile`] for the board Commands.
+pub(super) fn compile(command: &Command, map: &Map) -> Result<Vec<Op>, CommandError> {
+    match command {
+        Command::CreateBoard {
+            id,
+            name,
+            origin,
+            width,
+            height,
+            index,
+        } => create_board(map, *id, name.as_deref(), *origin, *width, *height, *index),
+        Command::ResizeBoard {
+            id,
+            origin,
+            width,
+            height,
+        } => resize_board(map, *id, *origin, *width, *height),
+        Command::RenameBoard { id, name } => rename_board(map, *id, name.as_deref()),
+        Command::SetBoardBackground { id, background } => {
+            set_board_background(map, *id, background)
+        }
+        Command::DeleteBoard { id } => delete_board(map, *id),
+        Command::ReorderBoard { id, index } => reorder_board(map, *id, *index),
+        Command::SetPrimaryBoard { id } => set_primary_board(map, *id),
+        _ => unreachable!("compile passes only board Commands here"),
+    }
+}
 
 fn existing_board(map: &Map, id: Id) -> Result<&Board, CommandError> {
     map.board(id).ok_or(CommandError::NoSuchBoard(id))

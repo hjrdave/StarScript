@@ -18,6 +18,7 @@ mod link;
 mod nodes;
 mod object;
 mod paste;
+mod reference;
 mod river;
 mod stamp;
 
@@ -27,7 +28,7 @@ use serde::{Deserialize, Serialize};
 use crate::background::Background;
 use crate::baseline::Baseline;
 use crate::color::Color;
-use crate::embedded::{EmbedAsset, EmbedFont};
+use crate::embedded::{Blob, EmbedAsset, EmbedFont};
 use crate::fill::FillStyle;
 use crate::geometry::{Affine, MultiPolygon, NodeRef, Point};
 use crate::grid::Grid;
@@ -37,6 +38,7 @@ use crate::land as outlines;
 use crate::map::{Map, Subtree};
 use crate::node::{Membership, Stamp};
 use crate::op::Op;
+use crate::reference::ReferencePlacement;
 use crate::river::River;
 use crate::roughness::Roughness;
 use crate::shore::{ShoreKind, ShoreStyle};
@@ -455,6 +457,31 @@ pub enum Command {
         /// The new background.
         background: Background,
     },
+    /// Sets the reference image for tracing, replacing any other (ADR 0030).
+    SetReferenceImage {
+        /// The encoded bytes of a PNG or JPEG.
+        image: Blob,
+        /// Where it sits, its scale and opacity.
+        #[serde(default)]
+        placement: ReferencePlacement,
+    },
+    /// Moves the reference image's top-left corner to `position`.
+    MoveReferenceImage {
+        /// The new position, in workspace units.
+        position: Point,
+    },
+    /// Sets the reference image's scale, in Canvas units per image pixel.
+    ScaleReferenceImage {
+        /// The new scale, above 0.
+        scale: f64,
+    },
+    /// Sets how strongly the reference image shows.
+    SetReferenceImageOpacity {
+        /// The new opacity, from 0 to 1.
+        opacity: f32,
+    },
+    /// Removes the reference image.
+    RemoveReferenceImage,
     /// Sets the Roughness of every Landmass and Lake without its own.
     SetDefaultRoughness {
         /// The new Map-wide Roughness.
@@ -715,6 +742,11 @@ impl Command {
             Command::SetDefaultFillStyle { .. } => "Change Default Fill Style",
             Command::SetRoughness { .. } => "Change Roughness",
             Command::SetBackground { .. } => "Change Background",
+            Command::SetReferenceImage { .. } => "Set Reference Image",
+            Command::MoveReferenceImage { .. } => "Move Reference Image",
+            Command::ScaleReferenceImage { .. } => "Scale Reference Image",
+            Command::SetReferenceImageOpacity { .. } => "Change Reference Image Opacity",
+            Command::RemoveReferenceImage => "Remove Reference Image",
             Command::SetDefaultRoughness { .. } => "Change Default Roughness",
             Command::SetShore { .. } => "Change Shore Style",
             Command::SetDefaultShore { .. } => "Change Default Shore Style",
@@ -831,27 +863,13 @@ impl Command {
                 width,
                 height,
             } => nodes::resize_canvas(*origin, *width, *height),
-            Command::CreateBoard {
-                id,
-                name,
-                origin,
-                width,
-                height,
-                index,
-            } => board::create_board(map, *id, name.as_deref(), *origin, *width, *height, *index),
-            Command::ResizeBoard {
-                id,
-                origin,
-                width,
-                height,
-            } => board::resize_board(map, *id, *origin, *width, *height),
-            Command::RenameBoard { id, name } => board::rename_board(map, *id, name.as_deref()),
-            Command::SetBoardBackground { id, background } => {
-                board::set_board_background(map, *id, background)
-            }
-            Command::DeleteBoard { id } => board::delete_board(map, *id),
-            Command::ReorderBoard { id, index } => board::reorder_board(map, *id, *index),
-            Command::SetPrimaryBoard { id } => board::set_primary_board(map, *id),
+            Command::CreateBoard { .. }
+            | Command::ResizeBoard { .. }
+            | Command::RenameBoard { .. }
+            | Command::SetBoardBackground { .. }
+            | Command::DeleteBoard { .. }
+            | Command::ReorderBoard { .. }
+            | Command::SetPrimaryBoard { .. } => board::compile(self, map),
             Command::SetMembership { ids, membership } => {
                 object::set_membership(map, ids, *membership)
             }
@@ -864,6 +882,11 @@ impl Command {
                 defaults::set_default_shore(map, *kind, shore)
             }
             Command::SetBackground { background } => defaults::set_background(background),
+            Command::SetReferenceImage { .. }
+            | Command::MoveReferenceImage { .. }
+            | Command::ScaleReferenceImage { .. }
+            | Command::SetReferenceImageOpacity { .. }
+            | Command::RemoveReferenceImage => reference::compile(self, map),
             Command::SetDefaultRoughness { roughness } => {
                 defaults::set_default_roughness(map, roughness)
             }
