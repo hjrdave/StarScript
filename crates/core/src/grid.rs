@@ -24,9 +24,9 @@ pub const MAX_GRID_CELL_SIZE: f64 = 100_000.0;
 /// The thickest a Grid's lines can be, in Canvas units.
 pub const MAX_GRID_THICKNESS: f64 = 1000.0;
 
-/// [`Grid::lines`] draws nothing for an area holding more cells than this: the caller should
-/// ask for a smaller area, such as the part on screen.
-pub const MAX_GRID_CELLS: f64 = 1_000_000.0;
+/// [`Grid::lines`] refuses an area holding more cells than this: the caller should ask for a
+/// smaller area, such as the part on screen, or draw the area in tiles.
+pub const MAX_GRID_CELLS: u32 = 1_000_000;
 
 /// The shape of a Grid's cells.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
@@ -158,11 +158,12 @@ impl Grid {
     }
 
     /// The Grid's line segments inside `view` (and inside its own area, when it has one),
-    /// in Canvas units. Where hex cells share an edge, it is drawn once. Returns none when
-    /// the area would hold more than [`MAX_GRID_CELLS`] cells.
-    pub fn lines(&self, view: Rect) -> Vec<[Point; 2]> {
+    /// in Canvas units. Where hex cells share an edge, it is drawn once. Returns `None` when
+    /// the area would hold more than [`MAX_GRID_CELLS`] cells, so a caller can tell that from
+    /// an area with nothing in it.
+    pub fn lines(&self, view: Rect) -> Option<Vec<[Point; 2]>> {
         let Some(area) = self.covered(view) else {
-            return Vec::new();
+            return Some(Vec::new());
         };
         let corners = [
             area.min,
@@ -171,22 +172,22 @@ impl Grid {
             [area.min[0], area.max[1]],
         ]
         .map(|p| self.map_to_lattice(p));
-        let Some(bounds) = Rect::around(corners) else {
-            return Vec::new();
-        };
+        let bounds = Rect::around(corners)?;
         let size = self.cell_size;
         let cells = (bounds.width() / size + 2.0) * (bounds.height() / size + 2.0);
-        if !cells.is_finite() || cells > MAX_GRID_CELLS {
-            return Vec::new();
+        if !cells.is_finite() || cells > f64::from(MAX_GRID_CELLS) {
+            return None;
         }
         let local = match self.shape {
             GridShape::Square => square_lines(bounds, size),
             GridShape::PointyHex | GridShape::FlatHex => hex_lines(bounds, size),
         };
-        local
-            .into_iter()
-            .filter_map(|[a, b]| clip([self.lattice_to_map(a), self.lattice_to_map(b)], &area))
-            .collect()
+        Some(
+            local
+                .into_iter()
+                .filter_map(|[a, b]| clip([self.lattice_to_map(a), self.lattice_to_map(b)], &area))
+                .collect(),
+        )
     }
 
     /// The cell that holds `point`. A point on an edge goes to either cell.
@@ -212,7 +213,7 @@ impl Grid {
     }
 
     /// The corners of `cell` in order around it, in Canvas units: four for a square, six for
-    /// a hexagon.
+    /// a hexagon. Flat-top hexagons list theirs the other way round, as they are mirrored.
     pub fn cell_vertices(&self, cell: Cell) -> Vec<Point> {
         self.lattice_vertices(cell)
             .into_iter()
@@ -266,7 +267,7 @@ impl Grid {
         };
         offsets
             .iter()
-            .map(|o| [x + o[0] * self.cell_size, y + o[1] * self.cell_size])
+            .map(|&o| scaled_offset([x, y], o, self.cell_size))
             .collect()
     }
 
@@ -318,6 +319,11 @@ const HEX_CORNERS: [Point; 6] = [
     [-0.5, -0.5 / SQRT_3],
 ];
 
+/// `center` moved by `offset` times `size`.
+fn scaled_offset(center: Point, offset: Point, size: f64) -> Point {
+    [center[0] + offset[0] * size, center[1] + offset[1] * size]
+}
+
 /// Lines halfway between square cell centers, across `bounds`.
 fn square_lines(bounds: Rect, size: f64) -> Vec<[Point; 2]> {
     let between = |min: f64, max: f64| {
@@ -346,12 +352,7 @@ fn hex_lines(bounds: Rect, size: f64) -> Vec<[Point; 2]> {
         let last = (bounds.max[0] / size - shift).ceil() as i64 + 1;
         for q in first..=last {
             let center = [size * (q as f64 + shift), row_height * r as f64];
-            let corner = |i: usize| {
-                [
-                    center[0] + HEX_CORNERS[i][0] * size,
-                    center[1] + HEX_CORNERS[i][1] * size,
-                ]
-            };
+            let corner = |i: usize| scaled_offset(center, HEX_CORNERS[i], size);
             lines.push([corner(5), corner(0)]);
             lines.push([corner(0), corner(1)]);
             lines.push([corner(1), corner(2)]);

@@ -57,7 +57,9 @@ fn key([a, b]: [[f64; 2]; 2]) -> [[i64; 2]; 2] {
 fn square_lines_match_their_snapshot() {
     let mut grid = Grid::new(GridShape::Square, 10.0);
     grid.origin = [5.0, 5.0];
-    insta::assert_json_snapshot!(rounded(&grid.lines(rect([0.0, 0.0], [30.0, 20.0]))));
+    insta::assert_json_snapshot!(rounded(
+        &grid.lines(rect([0.0, 0.0], [30.0, 20.0])).unwrap()
+    ));
 }
 
 #[test]
@@ -65,19 +67,25 @@ fn rotated_square_lines_with_an_offset_origin_match_their_snapshot() {
     let mut grid = Grid::new(GridShape::Square, 10.0);
     grid.origin = [3.0, 4.0];
     grid.rotation = 30.0;
-    insta::assert_json_snapshot!(rounded(&grid.lines(rect([0.0, 0.0], [20.0, 20.0]))));
+    insta::assert_json_snapshot!(rounded(
+        &grid.lines(rect([0.0, 0.0], [20.0, 20.0])).unwrap()
+    ));
 }
 
 #[test]
 fn pointy_hex_lines_match_their_snapshot() {
     let grid = Grid::new(GridShape::PointyHex, 10.0);
-    insta::assert_json_snapshot!(rounded(&grid.lines(rect([-5.0, -5.0], [15.0, 12.0]))));
+    insta::assert_json_snapshot!(rounded(
+        &grid.lines(rect([-5.0, -5.0], [15.0, 12.0])).unwrap()
+    ));
 }
 
 #[test]
 fn flat_hex_lines_match_their_snapshot() {
     let grid = Grid::new(GridShape::FlatHex, 10.0);
-    insta::assert_json_snapshot!(rounded(&grid.lines(rect([-5.0, -5.0], [12.0, 15.0]))));
+    insta::assert_json_snapshot!(rounded(
+        &grid.lines(rect([-5.0, -5.0], [12.0, 15.0])).unwrap()
+    ));
 }
 
 #[test]
@@ -85,7 +93,9 @@ fn rotated_hex_lines_with_an_offset_origin_match_their_snapshot() {
     let mut grid = Grid::new(GridShape::PointyHex, 10.0);
     grid.origin = [2.0, -3.0];
     grid.rotation = 15.0;
-    insta::assert_json_snapshot!(rounded(&grid.lines(rect([0.0, 0.0], [16.0, 16.0]))));
+    insta::assert_json_snapshot!(rounded(
+        &grid.lines(rect([0.0, 0.0], [16.0, 16.0])).unwrap()
+    ));
 }
 
 #[test]
@@ -95,7 +105,7 @@ fn every_line_stays_inside_the_area() {
         grid.rotation = 22.0;
         grid.origin = [1.5, 2.5];
         let area = rect([10.0, 20.0], [60.0, 50.0]);
-        let lines = grid.lines(area);
+        let lines = grid.lines(area).unwrap();
         assert!(!lines.is_empty(), "{shape:?}");
         for [a, b] in lines {
             for p in [a, b] {
@@ -116,7 +126,7 @@ fn shared_hex_edges_are_drawn_once() {
     for shape in [GridShape::PointyHex, GridShape::FlatHex] {
         let mut grid = Grid::new(shape, 10.0);
         grid.rotation = 10.0;
-        let lines = rounded(&grid.lines(rect([-40.0, -40.0], [40.0, 40.0])));
+        let lines = rounded(&grid.lines(rect([-40.0, -40.0], [40.0, 40.0])).unwrap());
         let mut keys: Vec<_> = lines.into_iter().map(key).collect();
         let count = keys.len();
         keys.sort_unstable();
@@ -129,18 +139,22 @@ fn shared_hex_edges_are_drawn_once() {
 fn the_grids_own_area_limits_its_lines() {
     let mut grid = Grid::new(GridShape::Square, 10.0);
     grid.area = Some(rect([0.0, 0.0], [20.0, 20.0]));
-    for [a, b] in grid.lines(rect([-100.0, -100.0], [100.0, 100.0])) {
+    for [a, b] in grid.lines(rect([-100.0, -100.0], [100.0, 100.0])).unwrap() {
         for p in [a, b] {
             assert!((0.0..=20.0).contains(&p[0]) && (0.0..=20.0).contains(&p[1]));
         }
     }
-    assert!(grid.lines(rect([50.0, 50.0], [90.0, 90.0])).is_empty());
+    assert!(
+        grid.lines(rect([50.0, 50.0], [90.0, 90.0]))
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[test]
 fn too_many_cells_draws_no_lines() {
     let grid = Grid::new(GridShape::PointyHex, 1.0);
-    assert!(grid.lines(rect([0.0, 0.0], [1e6, 1e6])).is_empty());
+    assert_eq!(grid.lines(rect([0.0, 0.0], [1e6, 1e6])), None);
 }
 
 #[test]

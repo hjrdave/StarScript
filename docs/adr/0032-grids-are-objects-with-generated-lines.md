@@ -10,7 +10,7 @@ Battle maps and hex crawls need a grid over the Map, like Wonderdraft's Grid too
 
 - `cell_size` is the distance between neighbouring cell centers: a square's side, or a hexagon's width across its flat edges. Cell (0, 0) is centered on the origin. Hex cells use axial coordinates (`Cell { col: q, row: r }`).
 - `Grid::lines(view)` returns segments clipped to `view` and to the Grid's `area` (the whole Map when `None`), so render can ask for the part on screen and export for the whole Map. Square lines run the full width of the area. Each hex cell draws only its top-left, top-right and right edges, so a shared edge is drawn once.
-- An area holding more than `MAX_GRID_CELLS` cells gives no lines: the caller should ask for a smaller area.
+- An area holding more than `MAX_GRID_CELLS` cells gives `None` rather than lines: the caller should ask for a smaller area, or draw a large export in tiles. Edges on the border between two tiles are then drawn by both.
 - `cell_at`, `cell_center`, `cell_vertices`, `nearest_center` and `nearest_vertex` are the lookups snapping will use. The nearest vertex is always a corner of the cell that holds the point.
 
 Unlike a River's outline, the lines use `sin` and `cos` for rotations other than quarter turns. That is fine: nothing else (picking, Clip, scatter) depends on them, so a last-bit difference between platforms changes nothing a user can see.
