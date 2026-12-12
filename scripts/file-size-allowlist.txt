@@ -1,5 +1,6 @@
 # Rust files that were over the 1,000-line limit when scripts/check-file-size.sh was added (#1031).
-# Each may not grow past its count. Lower the count when a file shrinks; remove the line once it's split.
+# Each may not grow past its count. A PR that shrinks or splits one leaves this file alone; the owner
+# or a cleanup PR runs `scripts/check-file-size.sh --prune` now and then to lower or drop the lines.
 # <lines> <path>
 1060 apps/desktop/src/app/menus.rs
 1238 apps/desktop/src/canvas/canvas_view.rs

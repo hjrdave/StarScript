@@ -65,3 +65,53 @@ test_notes_an_allowlisted_file_that_shrank() {
   assert_eq "$status" 0
   assert_contains "$out" "note: crates/core/src/big.rs shrank to 1100 lines"
 }
+
+test_prune_removes_a_file_that_no_longer_exists() {
+  file_size_repo "1200 crates/core/src/gone.rs" "1300 crates/core/src/kept.rs"
+  write_lines 1300 crates/core/src/kept.rs
+  run scripts/check-file-size.sh --prune
+  assert_eq "$status" 0
+  assert_eq "$(cat scripts/file-size-allowlist.txt)" "$(printf '%s\n' "# path and line count" "1300 crates/core/src/kept.rs")"
+  assert_contains "$out" "crates/core/src/gone.rs"
+}
+
+test_prune_removes_a_file_now_at_or_under_the_limit() {
+  file_size_repo "1200 crates/core/src/at.rs" "1200 crates/core/src/under.rs" "1300 crates/core/src/kept.rs"
+  write_lines 1000 crates/core/src/at.rs
+  write_lines 400 crates/core/src/under.rs
+  write_lines 1300 crates/core/src/kept.rs
+  run scripts/check-file-size.sh --prune
+  assert_eq "$status" 0
+  assert_eq "$(cat scripts/file-size-allowlist.txt)" "$(printf '%s\n' "# path and line count" "1300 crates/core/src/kept.rs")"
+}
+
+test_prune_lowers_the_count_of_a_file_that_shrank_but_is_still_over() {
+  file_size_repo "1200 apps/desktop/src/a.rs" "1300 crates/core/src/b.rs"
+  write_lines 1100 apps/desktop/src/a.rs
+  write_lines 1300 crates/core/src/b.rs
+  run scripts/check-file-size.sh --prune
+  assert_eq "$status" 0
+  assert_eq "$(cat scripts/file-size-allowlist.txt)" "$(printf '%s\n' "# path and line count" "1100 apps/desktop/src/a.rs" "1300 crates/core/src/b.rs")"
+  run scripts/check-file-size.sh
+  assert_eq "$status" 0
+  assert_eq "$out" "ok: no .rs file over 1000 lines or past its allowlisted count"
+}
+
+test_prune_leaves_an_unchanged_allowlist_as_it_was() {
+  file_size_repo "1200 apps/desktop/src/a.rs" "1300 crates/core/src/b.rs"
+  write_lines 1200 apps/desktop/src/a.rs
+  write_lines 1300 crates/core/src/b.rs
+  before="$(cat scripts/file-size-allowlist.txt)"
+  run scripts/check-file-size.sh --prune
+  assert_eq "$status" 0
+  assert_eq "$(cat scripts/file-size-allowlist.txt)" "$before"
+}
+
+test_prune_does_not_raise_the_count_of_a_file_that_grew() {
+  file_size_repo "1200 crates/core/src/big.rs"
+  write_lines 1250 crates/core/src/big.rs
+  run scripts/check-file-size.sh --prune
+  assert_eq "$(cat scripts/file-size-allowlist.txt)" "$(printf '%s\n' "# path and line count" "1200 crates/core/src/big.rs")"
+  run scripts/check-file-size.sh
+  assert_eq "$status" 1
+}
