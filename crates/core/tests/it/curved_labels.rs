@@ -133,7 +133,7 @@ fn a_resolved_label_places_glyphs_on_the_canvas() {
     };
     let line = TextLine {
         advances: vec![2.0],
-        baseline: 0.0,
+        offset: 0.0,
         top: -3.0,
         bottom: 1.0,
     };
@@ -167,7 +167,7 @@ fn bounds_and_picking_follow_the_curve() {
     };
     let line = TextLine {
         advances: vec![10.0; 30],
-        baseline: 0.0,
+        offset: 0.0,
         top: -4.0,
         bottom: 4.0,
     };
@@ -192,7 +192,7 @@ fn a_straight_label_s_shape_is_its_text_box() {
     };
     let line = TextLine {
         advances: vec![10.0, 10.0],
-        baseline: 2.0,
+        offset: 2.0,
         top: -5.0,
         bottom: 5.0,
     };
@@ -276,6 +276,10 @@ fn bad_baselines_are_refused() {
         Baseline::Curve {
             points: vec![[0.0, 0.0], [f64::NAN, 1.0]],
         },
+        // Finite points whose length overflows to infinity.
+        Baseline::Curve {
+            points: vec![[-f64::MAX, 0.0], [f64::MAX, 0.0]],
+        },
     ] {
         let result = map.execute(&Command::SetLabelBaseline { id, baseline });
         assert!(result.is_err());
@@ -283,21 +287,65 @@ fn bad_baselines_are_refused() {
 }
 
 #[test]
-fn a_curved_label_survives_a_save_and_reopen() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("curved.ssmap");
-    let curve = Baseline::Curve {
-        points: vec![[0.0, 0.0], [40.0, 30.0], [80.0, 0.0]],
+fn a_label_s_curve_overflowing_to_infinity_is_refused() {
+    let label = Label {
+        text: "Name".into(),
+        curve: Some(vec![[-f64::MAX, 0.0], [f64::MAX, 0.0]]),
+        ..Label::default()
     };
-    let (mut map, id) = map_with_label(Label::default());
-    map.execute(&Command::SetLabelBaseline {
-        id,
-        baseline: curve.clone(),
-    })
-    .unwrap();
-    let (mut file, _) = MapFile::create(&path, &map, None).unwrap();
-    file.save(&map, None).unwrap();
+    assert!(label.problem().is_some());
+}
 
-    let (_, reopened) = MapFile::open(&path).unwrap();
-    assert_eq!(reopened.resolved_label(id).unwrap().baseline(), curve);
+#[test]
+fn a_first_line_at_offset_zero_sits_on_the_curve() {
+    // A V: every glyph middle of the first line lies on one of its two segments.
+    let label = ResolvedLabel {
+        curve: Some(vec![[0.0, 0.0], [30.0, 30.0], [60.0, 0.0]]),
+        ..ResolvedLabel::default()
+    };
+    let line = TextLine {
+        advances: vec![5.0; 12],
+        offset: 0.0,
+        top: -4.0,
+        bottom: 1.0,
+    };
+    for glyph in label.place_line(&line) {
+        let [x, y] = glyph.position;
+        let on_curve = if x <= 30.0 { y - x } else { y - (60.0 - x) };
+        assert!(on_curve.abs() < 1e-9, "{glyph:?}");
+    }
+}
+
+#[test]
+fn every_baseline_survives_a_save_and_reopen() {
+    let dir = tempfile::tempdir().unwrap();
+    for (k, baseline) in [
+        Baseline::Straight,
+        Baseline::Arc { bend: 0.4 },
+        Baseline::Arc { bend: -0.25 },
+        Baseline::Curve {
+            points: vec![[0.0, 0.0], [40.0, 30.0], [80.0, 0.0]],
+        },
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let path = dir.path().join(format!("baseline-{k}.ssmap"));
+        // Start arched, so a straight Baseline has an arch to override.
+        let (mut map, id) = map_with_label(Label {
+            arch: Some(0.5),
+            ..Label::default()
+        });
+        map.execute(&Command::SetLabelBaseline {
+            id,
+            baseline: baseline.clone(),
+        })
+        .unwrap();
+        assert_eq!(map.resolved_label(id).unwrap().baseline(), baseline);
+        let (mut file, _) = MapFile::create(&path, &map, None).unwrap();
+        file.save(&map, None).unwrap();
+
+        let (_, reopened) = MapFile::open(&path).unwrap();
+        assert_eq!(reopened.resolved_label(id).unwrap().baseline(), baseline);
+    }
 }

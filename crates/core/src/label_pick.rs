@@ -1,26 +1,32 @@
 //! Where a Label's glyphs land on the Canvas, its bounds and finding it by position. Each
 //! glyph's box is placed along the Label's baseline, so a curved Label is picked along its
 //! curve, not by its straight text box. Core doesn't shape text: the caller measures the lines.
+//!
+//! Built but not wired in yet (ADR 0031): render's text layout (`text/layout.rs`) still picks
+//! and bounds Labels by their straight text box. The types here are public for render to use when it switches over.
 
 use crate::baseline::{Baseline, GlyphPlacement};
 use crate::geometry::{Point, Rect, ring_contains};
 use crate::label::ResolvedLabel;
 
 /// One shaped line of a Label's text, measured in the Label's frame (y down, the origin at
-/// its position, before rotation), as render's text layout lays it out.
+/// its position, before rotation), as render's text layout lays it out. Public for render,
+/// which measures the lines.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct TextLine {
     /// Each glyph's advance along the line, letter spacing included.
     pub advances: Vec<f64>,
-    /// The line's baseline: how far below the reference line it lies.
-    pub baseline: f64,
+    /// How far below the reference line the line's baseline lies, as [`Baseline::place`]
+    /// takes it. The first line's is 0, so its text sits on the curve.
+    pub offset: f64,
     /// The top of the line's box.
     pub top: f64,
     /// The bottom of the line's box.
     pub bottom: f64,
 }
 
-/// A placed Label's glyph boxes on the Canvas.
+/// A placed Label's glyph boxes on the Canvas. Public for render, which will bound and pick
+/// Labels with it.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct LabelShape {
     /// One quad per glyph, clockwise from its top-left.
@@ -30,17 +36,7 @@ pub struct LabelShape {
 impl LabelShape {
     /// The box around every glyph, or `None` for no glyphs.
     pub fn bounds(&self) -> Option<Rect> {
-        let mut corners = self.quads.iter().flatten();
-        let first = *corners.next()?;
-        let mut rect = Rect {
-            min: first,
-            max: first,
-        };
-        for &[x, y] in corners {
-            rect.min = [rect.min[0].min(x), rect.min[1].min(y)];
-            rect.max = [rect.max[0].max(x), rect.max[1].max(y)];
-        }
-        Some(rect)
+        Rect::around(self.quads.iter().flatten().copied())
     }
 
     /// Whether `point` falls in any glyph's box.
@@ -65,7 +61,7 @@ impl ResolvedLabel {
     /// Where each glyph of `line` goes on the Canvas.
     pub fn place_line(&self, line: &TextLine) -> Vec<GlyphPlacement> {
         self.baseline()
-            .place(&line.advances, self.align, line.baseline)
+            .place(&line.advances, self.align, line.offset)
             .into_iter()
             .map(|glyph| GlyphPlacement {
                 position: self.to_canvas(glyph.position),
@@ -80,17 +76,14 @@ impl ResolvedLabel {
         for line in lines {
             let placed = self
                 .baseline()
-                .place(&line.advances, self.align, line.baseline);
+                .place(&line.advances, self.align, line.offset);
             for (glyph, advance) in placed.iter().zip(&line.advances) {
                 let half = advance / 2.0;
-                let (sin, cos) = glyph.rotation.to_radians().sin_cos();
-                let (top, bottom) = (line.top - line.baseline, line.bottom - line.baseline);
+                let (top, bottom) = (line.top - line.offset, line.bottom - line.offset);
                 let quad =
-                    [(-half, top), (half, top), (half, bottom), (-half, bottom)].map(|(x, y)| {
-                        self.to_canvas([
-                            glyph.position[0] + x * cos - y * sin,
-                            glyph.position[1] + x * sin + y * cos,
-                        ])
+                    [[-half, top], [half, top], [half, bottom], [-half, bottom]].map(|corner| {
+                        let [x, y] = turned(corner, glyph.rotation);
+                        self.to_canvas([glyph.position[0] + x, glyph.position[1] + y])
                     });
                 quads.push(quad);
             }
@@ -99,11 +92,14 @@ impl ResolvedLabel {
     }
 
     /// A point in the Label's frame, on the Canvas: turned clockwise about the position.
-    fn to_canvas(&self, [x, y]: Point) -> Point {
-        let (sin, cos) = self.rotation.to_radians().sin_cos();
-        [
-            self.position[0] + x * cos - y * sin,
-            self.position[1] + x * sin + y * cos,
-        ]
+    fn to_canvas(&self, point: Point) -> Point {
+        let [x, y] = turned(point, self.rotation);
+        [self.position[0] + x, self.position[1] + y]
     }
+}
+
+/// `point` turned `degrees` clockwise (y down) about the origin.
+fn turned([x, y]: Point, degrees: f64) -> Point {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    [x * cos - y * sin, x * sin + y * cos]
 }

@@ -3,7 +3,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::baseline::Baseline;
+use crate::baseline::{Baseline, curve_problem};
 use crate::color::Color;
 use crate::extra::Extra;
 use crate::geometry::Point;
@@ -228,12 +228,7 @@ impl Label {
         if !self.position.iter().all(|v| v.is_finite()) || !self.rotation.is_finite() {
             return Some("the position and rotation must be finite");
         }
-        if let Some(points) = &self.curve
-            && let Some(problem) = (Baseline::Curve {
-                points: points.clone(),
-            })
-            .problem()
-        {
+        if let Some(problem) = self.curve.as_deref().and_then(curve_problem) {
             return Some(problem);
         }
         typography_problem(

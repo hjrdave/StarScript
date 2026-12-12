@@ -22,8 +22,10 @@ such a Label goes.
   is a polyline through the points; a tool that wants a smooth curve stores it finely sampled.
 - **Core places glyphs; the caller measures them.** Core doesn't shape text, so
   `Baseline::place` and `ResolvedLabel::place_line` take each glyph's advance (and, for bounds and
-  picking, each line's baseline, top and bottom as `TextLine`) and return each glyph's middle and
-  rotation. Render's text layout supplies the measurements.
+  picking, each line's offset, top and bottom as `TextLine`) and return each glyph's middle and
+  rotation. Render's text layout supplies the measurements. A line's offset is how far its
+  baseline lies below the first line's, so the first line's is 0: that is what puts its text on
+  the curve itself.
 - **Alignment on a curve.** Left starts the text at the curve's first point, Center centers it on
   the curve's length, Right ends it at the last point. Each further line sits its baseline offset
   away across the curve, below the text.
@@ -32,7 +34,9 @@ such a Label goes.
   name, and lengthening the curve never reflows it.
 - **Bounds and picking follow the glyphs.** `ResolvedLabel::shape` gives one quad per glyph along
   the Baseline; `LabelShape::bounds` and `LabelShape::contains` use those, not the straight text
-  box, so the empty middle of a curved Label is not part of it.
+  box, so the empty middle of a curved Label is not part of it. These are built in core but not
+  wired in yet: Labels are still picked and bounded by render's text layout
+  (`crates/render/src/text/layout.rs`), which ignores the curve.
 - **`SetLabelBaseline` changes it** as one undoable Command. A straight line or arc that matches
   the style's arch clears the override; a straight line on an arched style overrides `arch` to 0.
 
@@ -48,4 +52,5 @@ such a Label goes.
 ## Consequences
 
 - Render and the desktop app don't draw or edit curves yet; that comes in later issues. Until
-  then a Label with a curve draws with its arch.
+  then a Label with a curve draws with its arch, and is picked and bounded by its straight text
+  box in render's text layout, not by `ResolvedLabel::shape`.

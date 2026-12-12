@@ -27,7 +27,8 @@ pub enum Baseline {
     },
 }
 
-/// Where one glyph goes: the middle of its advance on the baseline, and its turn.
+/// Where one glyph goes: the middle of its advance on the baseline, and its turn. Public for
+/// render, which will draw and pick Labels from these placements.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct GlyphPlacement {
     /// The middle of the glyph's advance, on its line's baseline.
@@ -44,15 +45,7 @@ impl Baseline {
             Self::Arc { bend } => {
                 (!(-1.0..=1.0).contains(bend)).then_some("the arch must be from -1 to 1")
             }
-            Self::Curve { points } => {
-                if !points.iter().flatten().all(|v| v.is_finite()) {
-                    Some("the curve's points must be finite")
-                } else if points.len() < 2 || length(points) <= 0.0 {
-                    Some("the curve needs at least two different points")
-                } else {
-                    None
-                }
-            }
+            Self::Curve { points } => curve_problem(points),
         }
     }
 
@@ -114,6 +107,22 @@ impl Baseline {
                 })
                 .collect(),
         }
+    }
+}
+
+/// Why a curve through `points` can't be drawn, if it can't: it needs finite points, at least
+/// two of them different, and a length that doesn't overflow.
+pub(crate) fn curve_problem(points: &[Point]) -> Option<&'static str> {
+    if !points.iter().flatten().all(|v| v.is_finite()) {
+        return Some("the curve's points must be finite");
+    }
+    let length = length(points);
+    if points.len() < 2 || length <= 0.0 {
+        Some("the curve needs at least two different points")
+    } else if !length.is_finite() {
+        Some("the curve is too long")
+    } else {
+        None
     }
 }
 
