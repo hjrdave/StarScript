@@ -15,6 +15,7 @@ mod export_path;
 mod export_region;
 mod handle;
 mod headless;
+mod landmass_wizard;
 mod new_object;
 mod nudge;
 mod placement;

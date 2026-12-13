@@ -52,6 +52,12 @@ impl Session {
         &self.map
     }
 
+    /// The Map, leaving the Session and its History behind: for a Map built with Commands that
+    /// opens with no Undo steps, as a new Map does.
+    pub fn into_map(self) -> Map {
+        self.map
+    }
+
     /// The Map for a test to build up with raw Ops. Not for production code (ADR 0004).
     #[cfg(any(test, feature = "test-support"))]
     pub fn map_mut(&mut self) -> &mut Map {
