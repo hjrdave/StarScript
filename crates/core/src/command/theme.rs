@@ -1,4 +1,4 @@
-//! The Apply theme Command (ADR 0037): one Undo step that sets the Map's look from a theme.
+//! The Apply theme Command (ADR 0039): one Undo step that sets the Map's look from a theme.
 
 use crate::label::{Label, LabelStyle, LabelStyles};
 use crate::map::{Map, MapDefaults};

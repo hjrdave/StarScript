@@ -1,4 +1,4 @@
-format_version = "1.40"
+format_version = "1.41"
 name = "Night"
 land_fill = "#3a3f4c"
 lake_fill = "#1c263c"

@@ -31,7 +31,7 @@ pub struct MapDefaults {
     #[serde(default = "deep_fill", skip_serializing_if = "is_deep_fill")]
     pub lake_fill: Color,
     /// The water color of a River drawn without one of its own: [`Lake::DEEP_FILL`] in new
-    /// Maps and in files saved without one (format 1.40).
+    /// Maps and in files saved without one (format 1.41).
     #[serde(default = "deep_fill", skip_serializing_if = "is_deep_fill")]
     pub river_fill: Color,
     /// The Roughness of every Landmass and Lake without its own.
@@ -55,7 +55,7 @@ pub struct MapDefaults {
     #[serde(default)]
     pub label_styles: LabelStyles,
     /// The Path style of a Path drawn without one picked: [`PathStyle::default`] in new Maps
-    /// and in files saved without one (format 1.40).
+    /// and in files saved without one (format 1.41).
     #[serde(default, skip_serializing_if = "is_default_path_style")]
     pub path_style: PathStyle,
     /// Fields from a newer file format that this version keeps without reading.

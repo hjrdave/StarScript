@@ -777,7 +777,7 @@ pub enum Command {
         assets: Vec<EmbedAsset>,
     },
     /// Applies a Map theme as one Undo step: every board's background (keeping its sheet's
-    /// seed), the Map-wide defaults, and the Objects that follow them (ADR 0037).
+    /// seed), the Map-wide defaults, and the Objects that follow them (ADR 0039).
     ApplyTheme {
         /// The theme to apply.
         theme: Box<MapTheme>,

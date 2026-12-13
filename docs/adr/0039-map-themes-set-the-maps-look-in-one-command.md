@@ -8,7 +8,7 @@ People want one choice to change the whole look of a Map they have already drawn
 
 A template already sets a new Map's look through its background and `MapDefaults` (`template.rs`). A theme holds the same types (`Background`, `FillStyle`, `ShoreStyle`, `LabelStyles`, `PathStyle`, `Color`) and `MapTheme::from_parts(name, background, defaults)` builds one from a template (`MapTheme::from_template`) or a Map (`MapTheme::from_map`). The built-in Parchment theme is the starter template's look, and a test keeps the two equal. Roughness is left out: it changes the shape of Coastlines, not their look.
 
-The Map had no default for two of these, so `MapDefaults` gains `river_fill` (`Lake::DEEP_FILL`, what `River::new` uses) and `path_style` (`PathStyle::default()`, what `Path::new` uses). **File format 1.40** stores them in the `defaults` meta key; a file without them reads those values.
+The Map had no default for two of these, so `MapDefaults` gains `river_fill` (`Lake::DEEP_FILL`, what `River::new` uses) and `path_style` (`PathStyle::default()`, what `Path::new` uses). **File format 1.41** stores them in the `defaults` meta key; a file without them reads those values.
 
 ## Apply theme is one Command
 

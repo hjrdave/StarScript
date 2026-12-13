@@ -1,10 +1,10 @@
-//! Map themes: a named set of the Map's look settings that one Command applies (ADR 0037).
+//! Map themes: a named set of the Map's look settings that one Command applies (ADR 0039).
 //!
 //! A theme holds the same pieces a template sets for a new Map (the background and the look
 //! part of [`MapDefaults`]), so it reuses their types. It is saved as a small TOML theme file:
 //!
 //! ```toml
-//! format_version = "1.40"   # the Map file format whose shapes the file follows
+//! format_version = "1.41"   # the Map file format whose shapes the file follows
 //! name = "Night"
 //! land_fill = "#303440"
 //! lake_fill = "#202848"
@@ -39,7 +39,7 @@ use crate::template::MapTemplate;
 
 pub use file::ThemeError;
 
-/// A named set of a Map's look settings (ADR 0037). Applying it sets the background and the
+/// A named set of a Map's look settings (ADR 0039). Applying it sets the background and the
 /// Map-wide defaults, and restyles the Objects that follow them.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct MapTheme {

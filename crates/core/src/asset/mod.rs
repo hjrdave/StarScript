@@ -49,7 +49,7 @@
 //! modified = "2024-05-01"
 //! ```
 //!
-//! A pack can also hold **Map themes** (ADR 0037): theme files, each a `[[theme]]` table.
+//! A pack can also hold **Map themes** (ADR 0039): theme files, each a `[[theme]]` table.
 //! Reading the pack checks that each file is a valid theme:
 //!
 //! ```toml

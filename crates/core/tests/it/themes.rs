@@ -1,5 +1,5 @@
 //! Map themes: applying one, making one from a Map, theme files and the built-in themes
-//! (issue 1161, ADR 0037).
+//! (issue 1161, ADR 0039).
 
 use starscript_core::asset::{PackLibrary, PackRoots, PackSource, parse_manifest, read_pack};
 use starscript_core::file::MapFile;
@@ -446,7 +446,7 @@ fn the_themed_defaults_survive_save_and_open() {
     map.execute(&apply(&night(), false)).unwrap();
     MapFile::create(&path, &map, None).unwrap();
     let (file, opened) = MapFile::open(&path).unwrap();
-    assert_eq!(file.format_version().to_string(), "1.40");
+    assert_eq!(file.format_version().to_string(), "1.41");
     assert_eq!(opened.defaults(), map.defaults());
     assert_eq!(opened.canvas().background, map.canvas().background);
 }

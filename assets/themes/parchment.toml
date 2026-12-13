@@ -1,4 +1,4 @@
-format_version = "1.40"
+format_version = "1.41"
 name = "Parchment"
 land_fill = "#f3d9b0"
 lake_fill = "#abc4bff0"

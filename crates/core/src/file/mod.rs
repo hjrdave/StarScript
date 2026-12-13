@@ -152,7 +152,7 @@ use sqlite::{configure, connect, read_meta, read_version, write_meta};
 /// anything else, and needs a migration.
 pub const FORMAT_VERSION: FormatVersion = FormatVersion {
     major: 1,
-    minor: 40,
+    minor: 41,
 };
 
 /// What the `boards` meta key holds.
