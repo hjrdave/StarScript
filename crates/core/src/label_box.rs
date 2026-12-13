@@ -23,8 +23,8 @@ pub enum LabelBoxShape {
     Banner,
 }
 
-/// A frame or banner drawn behind a Label's text, with its own fill and outline. Its size
-/// follows the text: the text's box, grown by `padding` on every side.
+/// A box or banner drawn behind a Label's text, with its own fill and outline. Its size
+/// follows the text: the text's bounds, grown by `padding` on every side.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
 pub struct LabelBox {
@@ -89,6 +89,27 @@ impl LabelBox {
         }
         None
     }
+
+    /// The box around `text`, the text's bounds in the Label's frame (y down), in that
+    /// frame; `None` when the shape is [`LabelBoxShape::None`].
+    pub(crate) fn geometry_around(&self, text: Rect) -> Option<LabelBoxGeometry> {
+        let pad = self.padding;
+        let body = Rect {
+            min: [text.min[0] - pad, text.min[1] - pad],
+            max: [text.max[0] + pad, text.max[1] + pad],
+        };
+        let (body, ends) = match self.shape {
+            LabelBoxShape::None => return None,
+            LabelBoxShape::Rectangle => (rectangle(body), Vec::new()),
+            LabelBoxShape::Rounded => (rounded(body, self.corner_radius), Vec::new()),
+            LabelBoxShape::Banner => (rectangle(body), banner_ends(body, self.ends)),
+        };
+        Some(LabelBoxGeometry {
+            body,
+            ends,
+            outline_width: self.outline_width,
+        })
+    }
 }
 
 /// How many segments each rounded corner is drawn with.
@@ -135,7 +156,8 @@ impl LabelBoxGeometry {
         })
     }
 
-    /// Whether `point` falls inside the body or an end piece.
+    /// Whether `point` falls inside the body or an end piece. The outer half of the outline
+    /// does not count, so a point there is in [`Self::bounds`] but not picked.
     pub fn contains(&self, point: Point) -> bool {
         self.rings().any(|ring| ring_contains(ring, point))
     }
@@ -158,34 +180,25 @@ impl LabelBoxGeometry {
     }
 }
 
-impl LabelBox {
-    /// The box around `text`, a text box in the Label's frame (y down), in that frame; `None`
-    /// when the shape is [`LabelBoxShape::None`].
-    pub(crate) fn geometry_around(&self, text: Rect) -> Option<LabelBoxGeometry> {
-        let pad = self.padding;
-        let [l, t] = [text.min[0] - pad, text.min[1] - pad];
-        let [r, b] = [text.max[0] + pad, text.max[1] + pad];
-        let rectangle = vec![[l, t], [r, t], [r, b], [l, b]];
-        let (body, ends) = match self.shape {
-            LabelBoxShape::None => return None,
-            LabelBoxShape::Rectangle => (rectangle, Vec::new()),
-            LabelBoxShape::Rounded => (rounded([l, t], [r, b], self.corner_radius), Vec::new()),
-            LabelBoxShape::Banner => (rectangle, banner_ends([l, t], [r, b], self.ends)),
-        };
-        Some(LabelBoxGeometry {
-            body,
-            ends,
-            outline_width: self.outline_width,
-        })
-    }
+/// `rect`'s corners, clockwise from the top-left.
+fn rectangle(rect: Rect) -> Vec<Point> {
+    let Rect {
+        min: [l, t],
+        max: [r, b],
+    } = rect;
+    vec![[l, t], [r, t], [r, b], [l, b]]
 }
 
-/// A rectangle from `[l, t]` to `[r, b]` with corners of `radius`, at most half its height
-/// or width, clockwise from the top edge.
-fn rounded([l, t]: Point, [r, b]: Point, radius: f64) -> Vec<Point> {
-    let radius = radius.min((r - l) / 2.0).min((b - t) / 2.0);
+/// `rect` with corners of `radius`, at most half its height or width, clockwise from the top
+/// edge. Where two corners meet, the ring holds their shared point once.
+fn rounded(rect: Rect, radius: f64) -> Vec<Point> {
+    let Rect {
+        min: [l, t],
+        max: [r, b],
+    } = rect;
+    let radius = radius.min(rect.width() / 2.0).min(rect.height() / 2.0);
     if radius <= 0.0 {
-        return vec![[l, t], [r, t], [r, b], [l, b]];
+        return rectangle(rect);
     }
     let corners = [
         ([r - radius, t + radius], -90.0_f64),
@@ -193,20 +206,34 @@ fn rounded([l, t]: Point, [r, b]: Point, radius: f64) -> Vec<Point> {
         ([l + radius, b - radius], 90.0),
         ([l + radius, t + radius], 180.0),
     ];
-    corners
-        .into_iter()
-        .flat_map(|([cx, cy], start)| {
-            (0..=CORNER_SEGMENTS).map(move |k| {
-                let angle = (start + 90.0 * k as f64 / CORNER_SEGMENTS as f64).to_radians();
-                [cx + radius * angle.cos(), cy + radius * angle.sin()]
-            })
-        })
-        .collect()
+    let mut ring: Vec<Point> = Vec::new();
+    for ([cx, cy], start) in corners {
+        for k in 0..=CORNER_SEGMENTS {
+            let angle = (start + 90.0 * k as f64 / CORNER_SEGMENTS as f64).to_radians();
+            let point = [cx + radius * angle.cos(), cy + radius * angle.sin()];
+            if ring.last().is_none_or(|last| !same(*last, point)) {
+                ring.push(point);
+            }
+        }
+    }
+    if ring.len() > 1 && same(ring[0], ring[ring.len() - 1]) {
+        ring.pop();
+    }
+    ring
 }
 
-/// A banner's left and right ends for a body from `[l, t]` to `[r, b]`: each tail drops a
+/// Whether two points are the same but for rounding.
+fn same(a: Point, b: Point) -> bool {
+    (a[0] - b[0]).abs() < 1e-9 && (a[1] - b[1]).abs() < 1e-9
+}
+
+/// A banner's left and right ends for `body`: each tail drops a
 /// quarter of the body's height, reaches `ends` past the body and is notched a third of that.
-fn banner_ends([l, t]: Point, [r, b]: Point, ends: f64) -> Vec<BannerEnd> {
+fn banner_ends(body: Rect, ends: f64) -> Vec<BannerEnd> {
+    let Rect {
+        min: [l, t],
+        max: [r, b],
+    } = body;
     let drop = (b - t) / 4.0;
     let notch = ends / 3.0;
     let (top, bottom) = (t + drop, b + drop);

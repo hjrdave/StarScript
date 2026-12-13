@@ -166,6 +166,11 @@ fn a_rounded_box_s_radius_is_at_most_half_its_height() {
     let left = body.iter().map(|p| p[0]).fold(f64::INFINITY, f64::min);
     assert!((top + 8.0).abs() < 1e-9 && (bottom - 2.0).abs() < 1e-9);
     assert!((left + 10.0).abs() < 1e-9);
+    // Where corners meet, they share one point: the ring has no zero-length edge.
+    let ring_edges = body.iter().zip(body.iter().cycle().skip(1));
+    for (a, b) in ring_edges {
+        assert!((a[0] - b[0]).hypot(a[1] - b[1]) > 1e-9, "{a:?} repeats");
+    }
 }
 
 #[test]

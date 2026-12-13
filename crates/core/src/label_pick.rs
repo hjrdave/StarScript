@@ -1,6 +1,7 @@
 //! Where a Label's glyphs land on the Canvas, its bounds and finding it by position. Each
 //! glyph's box is placed along the Label's baseline, so a curved Label is picked along its
-//! curve, not by its straight text box. A Label box counts too, in bounds and picking. Core doesn't shape text: the caller measures the lines.
+//! curve, not by its straight text box. A Label box counts too, in bounds and picking. Core
+//! doesn't shape text: the caller measures the lines.
 //!
 //! Built but not wired in yet (ADR 0031): render's text layout (`text/layout.rs`) still picks
 //! and bounds Labels by their straight text box. The types here are public for render to use

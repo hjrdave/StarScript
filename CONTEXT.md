@@ -259,7 +259,7 @@ A named set of typography and color settings stored in a Map, such as "Realm" or
 _Avoid_: Text style, font preset, class
 
 **Label box**:
-A frame drawn behind a Label's text: a rectangle, a rounded rectangle or a banner with folded ends, with its own padding, fill and outline. Set on a Label style, and overridable per Label. None by default.
+A box drawn behind a Label's text: a rectangle, a rounded rectangle or a banner with folded ends, with its own padding, fill and outline. Set on a Label style, and overridable per Label. None by default.
 _Avoid_: Text box, background, plate, cartouche
 
 **Baseline**:
