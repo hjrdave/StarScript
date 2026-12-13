@@ -1,0 +1,176 @@
+//! The Landmass Wizard on the left rail (#1166): its panel previews new land on the Canvas, and
+//! its button replaces the Map's land as one Undo step.
+
+use eframe::egui;
+use egui::accesskit::Role;
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use starscript_core::{Canvas, Command, DistanceUnit, Id, MultiPolygon, Polygon, Scale};
+use starscript_desktop::DesktopApp;
+use starscript_desktop::menu::Command as MenuCommand;
+use starscript_desktop::shell::SidebarSection;
+
+fn app() -> Harness<'static, DesktopApp> {
+    let mut harness = Harness::builder()
+        .with_step_dt(0.25)
+        .with_size(egui::vec2(1440.0, 800.0))
+        .build_eframe(|cc| DesktopApp::with_recovery_dir(cc, None));
+    harness.run();
+    harness.state_mut().new_map(Canvas::new(
+        2048,
+        1536,
+        Scale::new(0.25, DistanceUnit::Miles),
+    ));
+    harness.run();
+    harness
+}
+
+/// The app with one Landmass on its Map.
+fn app_with_land() -> Harness<'static, DesktopApp> {
+    let mut harness = app();
+    let editor = harness.state_mut().active_editor_mut().unwrap();
+    editor
+        .run(Command::CreateLandmass {
+            id: Id::new(),
+            parent: None,
+            index: None,
+            geometry: MultiPolygon(vec![Polygon {
+                exterior: vec![
+                    [100.0, 100.0],
+                    [600.0, 100.0],
+                    [600.0, 500.0],
+                    [100.0, 500.0],
+                ],
+                holes: Vec::new(),
+            }]),
+            fill: None,
+        })
+        .unwrap();
+    harness.run();
+    harness
+}
+
+fn click_rail(harness: &mut Harness<'_, DesktopApp>) {
+    harness
+        .get_by_role_and_label(Role::Button, "Landmass Wizard")
+        .click();
+    harness.run();
+}
+
+fn wizard_open(harness: &Harness<'_, DesktopApp>) -> bool {
+    let shell = harness.state().shell();
+    shell.sidebar_section() == SidebarSection::Wizard && shell.panel_open()
+}
+
+/// The Map's revision and the History's steps: what must not change without the button.
+fn state(harness: &Harness<'_, DesktopApp>) -> (u64, (Vec<String>, usize)) {
+    let editor = harness.state().editor();
+    (editor.map().revision(), editor.history_steps())
+}
+
+fn click_button(harness: &mut Harness<'_, DesktopApp>, label: &str) {
+    harness.get_by_role_and_label(Role::Button, label).click();
+    harness.run();
+}
+
+#[test]
+fn the_rail_item_opens_and_closes_the_panel_with_its_preview() {
+    let mut harness = app_with_land();
+    let before = state(&harness);
+    click_rail(&mut harness);
+    assert!(wizard_open(&harness));
+    assert!(harness.state().editor().wizard_previewing());
+    let summary = harness.state().editor().wizard_summary().unwrap();
+    assert_eq!(summary.replaced, 1);
+    assert!(
+        harness
+            .query_by_label_contains("Replaces the 1 Landmass")
+            .is_some()
+    );
+    assert!(harness.query_by_label_contains(", replacing 1").is_some());
+    harness.get_by_role_and_label(Role::Button, "Replace Land");
+
+    click_rail(&mut harness);
+    assert!(!wizard_open(&harness));
+    assert!(!harness.state().editor().wizard_previewing());
+    assert_eq!(state(&harness), before);
+}
+
+#[test]
+fn the_dice_picks_a_new_seed_and_changes_nothing_on_the_map() {
+    let mut harness = app_with_land();
+    let before = state(&harness);
+    click_rail(&mut harness);
+    let tab = harness.state().active_tab();
+    let seed = harness.state().tabs()[tab].wizard_settings().seed;
+    click_button(&mut harness, "New seed");
+    assert_ne!(harness.state().tabs()[tab].wizard_settings().seed, seed);
+    assert_eq!(state(&harness), before);
+}
+
+#[test]
+fn replace_land_is_one_undo_step_and_the_panel_stays_open() {
+    let mut harness = app_with_land();
+    let (_, (steps, _)) = state(&harness);
+    click_rail(&mut harness);
+    let made = harness.state().editor().wizard_summary().unwrap().made;
+    click_button(&mut harness, "Replace Land");
+    let editor = harness.state().editor();
+    assert_eq!(editor.undo_label(), Some("Generate Landmasses"));
+    assert_eq!(editor.history_steps().0.len(), steps.len() + 1);
+    assert!(wizard_open(&harness));
+    // The preview now replaces the land just made.
+    assert_eq!(
+        harness.state().editor().wizard_summary().unwrap().replaced,
+        made
+    );
+}
+
+#[test]
+fn on_a_map_with_no_land_the_button_adds_land() {
+    let mut harness = app();
+    click_rail(&mut harness);
+    assert!(harness.query_by_label_contains("Replaces the").is_none());
+    click_button(&mut harness, "Add Land");
+    assert_eq!(
+        harness.state().editor().undo_label(),
+        Some("Generate Landmasses")
+    );
+}
+
+#[test]
+fn discard_drops_the_preview_and_closes_the_panel() {
+    let mut harness = app_with_land();
+    let before = state(&harness);
+    click_rail(&mut harness);
+    click_button(&mut harness, "Discard");
+    assert!(!wizard_open(&harness));
+    assert!(!harness.state().editor().wizard_previewing());
+    assert_eq!(state(&harness), before);
+}
+
+#[test]
+fn switching_rail_section_drops_the_preview() {
+    let mut harness = app_with_land();
+    let before = state(&harness);
+    click_rail(&mut harness);
+    harness
+        .get_by_role_and_label(Role::Button, "History (⌘⌥5)")
+        .click();
+    harness.run();
+    assert_eq!(
+        harness.state().shell().sidebar_section(),
+        SidebarSection::History
+    );
+    assert!(!harness.state().editor().wizard_previewing());
+    assert_eq!(state(&harness), before);
+}
+
+#[test]
+fn the_map_menu_item_opens_the_panel() {
+    let mut harness = app_with_land();
+    harness.state_mut().run_command(MenuCommand::LandmassWizard);
+    harness.run();
+    assert!(wizard_open(&harness));
+    assert!(harness.state().editor().wizard_previewing());
+}

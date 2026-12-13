@@ -66,6 +66,8 @@ pub enum Command {
     LabelStyles,
     /// Adds an Artboard the size of the Canvas, beside the other boards.
     NewArtBoard,
+    /// Opens the Landmass Wizard section in the left sidebar (#1166).
+    LandmassWizard,
     EmbedAssets,
     UpdateFromPacks,
     NewGroup,
@@ -567,6 +569,8 @@ pub fn menus(state: &State) -> Vec<Menu> {
                 Separator,
                 item(NewArtBoard, "New Artboard", map),
                 Separator,
+                item(LandmassWizard, "Landmass Wizard…", map),
+                Separator,
                 item(EmbedAssets, "Embed Assets", map),
                 item(UpdateFromPacks, "Update from Packs", map),
             ],
@@ -788,7 +792,7 @@ mod tests {
     }
 
     #[test]
-    fn map_menu_lists_label_styles_embed_and_update() {
+    fn map_menu_lists_label_styles_artboard_wizard_embed_and_update() {
         let m = menus(&open());
         let map = m.iter().find(|menu| menu.title == "Map").unwrap();
         let titles: Vec<_> = map.items().map(|item| item.title.as_str()).collect();
@@ -797,6 +801,7 @@ mod tests {
             [
                 "Label Styles…",
                 "New Artboard",
+                "Landmass Wizard…",
                 "Embed Assets",
                 "Update from Packs"
             ]

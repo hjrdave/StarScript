@@ -18,6 +18,7 @@ impl DesktopApp {
             C::ShowBoards => self.win.shell.show_section(shell::SidebarSection::Boards),
             C::ShowAssets => self.win.asset_picker = true,
             C::ShowHistory => self.win.shell.show_section(shell::SidebarSection::History),
+            C::LandmassWizard => self.win.shell.show_section(shell::SidebarSection::Wizard),
             C::HidePanels => self.win.shell.toggle_panels(),
             C::Tab(n) => self.show_tab_number(n),
             C::ShowTab(index) => self.focus_tab(index),

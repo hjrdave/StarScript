@@ -175,6 +175,11 @@ impl Editor {
         self.wizard_preview.is_some()
     }
 
+    /// What the Wizard's preview shows, while it shows.
+    pub fn wizard_summary(&self) -> Option<WizardSummary> {
+        self.wizard_preview.as_ref().map(|preview| preview.summary)
+    }
+
     /// The Map the Canvas shows while the Wizard's land is previewed.
     #[cfg(test)]
     pub(crate) fn wizard_preview_map(&self) -> Option<&Map> {

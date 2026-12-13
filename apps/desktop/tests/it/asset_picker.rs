@@ -40,14 +40,15 @@ fn open_with_the_shortcut(harness: &mut Harness<'static, DesktopApp>) {
 }
 
 #[test]
-fn the_icon_strip_lists_layers_map_art_boards_and_history_only() {
+fn the_icon_strip_lists_layers_map_art_boards_history_and_the_wizard_only() {
     assert_eq!(
         SidebarSection::ALL,
         [
             SidebarSection::Layers,
             SidebarSection::Map,
             SidebarSection::Boards,
-            SidebarSection::History
+            SidebarSection::History,
+            SidebarSection::Wizard,
         ]
     );
 }

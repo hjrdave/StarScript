@@ -30,6 +30,7 @@ use crate::board_list::BoardList;
 use crate::canvas_view::CanvasView;
 use crate::editor::Editor;
 use crate::label_styles::LabelStylesPanel;
+use crate::landmass_wizard::LandmassWizardPanel;
 use crate::layer_tree::LayerTree;
 use crate::properties::PropertiesPanel;
 use crate::recovery::Recovery;
@@ -44,6 +45,8 @@ pub struct MapTab {
     /// The Artboards section of the sidebar.
     pub(crate) board_list: BoardList,
     pub(crate) properties: PropertiesPanel,
+    /// The Landmass Wizard section of the sidebar: its settings.
+    pub(crate) landmass_wizard: LandmassWizardPanel,
     pub(crate) label_styles: LabelStylesPanel,
     pub(crate) canvas_view: CanvasView,
     pub(crate) recovery: Recovery,
@@ -73,6 +76,7 @@ impl MapTab {
             asset_browser: AssetBrowser::default(),
             board_list: BoardList::default(),
             properties: PropertiesPanel::default(),
+            landmass_wizard: LandmassWizardPanel::default(),
             label_styles: LabelStylesPanel::default(),
             canvas_view: CanvasView::new(cache),
             recovery,
@@ -121,6 +125,11 @@ impl MapTab {
 
     pub fn editor(&self) -> &Editor {
         &self.editor
+    }
+
+    /// What the Landmass Wizard's panel is set to.
+    pub fn wizard_settings(&self) -> crate::editor::WizardSettings {
+        self.landmass_wizard.settings
     }
 
     pub fn document(&self) -> &SaveState {

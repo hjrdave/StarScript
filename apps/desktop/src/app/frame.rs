@@ -34,9 +34,6 @@ impl DesktopApp {
         egui::Panel::bottom("status")
             .exact_size(theme::metrics::STATUS_BAR)
             .show(ui, |ui| self.status_bar(ui));
-        let Some(tab) = self.win.tabs.get_mut(self.win.active) else {
-            return;
-        };
         let layout = self.win.shell.current_layout();
         // The window grew: an overlay for a panel that now shows in full has nothing to open.
         if layout.layers != shell::PanelMode::Rail {
@@ -45,6 +42,16 @@ impl DesktopApp {
         if layout.properties != shell::PanelMode::Rail {
             self.win.shell.set_properties_overlay(false);
         }
+        // The Landmass Wizard's preview shows only while its panel does: closing the panel or
+        // switching section drops it, in every tab.
+        if !self.win.shell.section_open(shell::SidebarSection::Wizard) {
+            for tab in &mut self.win.tabs {
+                tab.editor.end_wizard_preview();
+            }
+        }
+        let Some(tab) = self.win.tabs.get_mut(self.win.active) else {
+            return;
+        };
         let mut layers_divider = None;
         let mut properties_divider = None;
         let mut layers_rail = None;
@@ -113,7 +120,14 @@ impl DesktopApp {
         if let Some(tool) = tool_dock::show(&ctx, canvas.response.rect, tab.editor.active_tool) {
             tab.editor.choose_tool(tool);
         }
-        tab.editor.show_toasts(&ctx, canvas.response.rect);
+        // While the Landmass Wizard previews its land, a notice says so above the toasts.
+        let mut toast_area = canvas.response.rect;
+        if let Some(summary) = tab.editor.wizard_summary() {
+            let text = crate::landmass_wizard::preview_notice(summary);
+            toast_area =
+                crate::toast::banner(&ctx, toast_area, crate::icons::Icon::WizardHat, &text);
+        }
+        tab.editor.show_toasts(&ctx, toast_area);
         // After the Canvas, so the edge lines are drawn over it.
         for (side, rect) in [
             (shell::Side::Left, layers_divider),
