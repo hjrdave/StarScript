@@ -87,6 +87,9 @@
 //!   over (ADR 0030). A Map without one has neither.
 //!   Format 1.36 adds Path Objects (`kind` `path`): their props hold the points, whether the
 //!   Path is closed, and its Path style. They have no `geometry` blob (ADR 0033).
+//!   Format 1.37 adds Frame Objects (`kind` `frame`): their props hold the Frame's settings,
+//!   their `membership` is the board they frame, and they have no `geometry` blob (ADR 0034).
+//!   A Frame with settings out of range is damage.
 //!   Format 1.6 stores Groups: Groups nested inside Groups, with `parent` pointing at the
 //!   enclosing Group. There is no compatibility with older files.
 //!
@@ -141,7 +144,7 @@ use sqlite::{configure, connect, read_meta, read_version, write_meta};
 /// anything else, and needs a migration.
 pub const FORMAT_VERSION: FormatVersion = FormatVersion {
     major: 1,
-    minor: 36,
+    minor: 37,
 };
 
 /// What the `boards` meta key holds.

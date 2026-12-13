@@ -23,6 +23,8 @@ fn kind_noun(map: &Map, id: Id, plural: bool) -> &'static str {
             (ObjectKind::Grid(_), true) => "Grids",
             (ObjectKind::Path(_), false) => "Path",
             (ObjectKind::Path(_), true) => "Paths",
+            (ObjectKind::Frame(_), false) => "Frame",
+            (ObjectKind::Frame(_), true) => "Frames",
         },
         (None, false) => "Object",
         (None, true) => "Objects",
@@ -45,7 +47,8 @@ pub fn selection_summary(map: &Map, selection: &[Id], active_group: Option<Id>) 
                     | ObjectKind::Lake(_)
                     | ObjectKind::River(_)
                     | ObjectKind::Grid(_)
-                    | ObjectKind::Path(_) => Some(node_name(map, *id)).filter(|name| name != noun),
+                    | ObjectKind::Path(_)
+                    | ObjectKind::Frame(_) => Some(node_name(map, *id)).filter(|name| name != noun),
                 },
                 Some(Node::Group(group)) => Some(group.name.clone()),
                 None => None,

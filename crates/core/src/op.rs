@@ -14,6 +14,7 @@ use crate::changes::Change;
 use crate::color::Color;
 use crate::embedded::{Blob, ContentHash, EmbeddedAsset, EmbeddedFont};
 use crate::fill::FillStyle;
+use crate::frame::Frame;
 use crate::geometry::{MultiPolygon, Point};
 use crate::grid::Grid;
 use crate::id::Id;
@@ -219,6 +220,8 @@ pub enum Property {
     Grid(Box<Grid>),
     /// Path Objects only: every field of the Path at once.
     Path(Box<Path>),
+    /// Frame Objects only: every setting of the Frame at once.
+    Frame(Box<Frame>),
 }
 
 /// Why an Op did not apply. The Map is left unchanged.
@@ -643,6 +646,7 @@ fn check_property(node: &Node, property: &Property) -> Result<(), &'static str> 
         (Node::Group(_), Property::River(_)) => Err("river"),
         (Node::Group(_), Property::Grid(_)) => Err("grid"),
         (Node::Group(_), Property::Path(_)) => Err("path"),
+        (Node::Group(_), Property::Frame(_)) => Err("frame"),
         (Node::Group(_), Property::FillStyle(_)) => Err("fill_style"),
         (Node::Object(object), Property::FillStyle(_))
             if !matches!(object.kind, ObjectKind::Landmass(_)) =>
@@ -684,6 +688,10 @@ fn check_property(node: &Node, property: &Property) -> Result<(), &'static str> 
         (Node::Object(object), Property::Path(_)) => match object.kind {
             ObjectKind::Path(_) => Ok(()),
             _ => Err("path"),
+        },
+        (Node::Object(object), Property::Frame(_)) => match object.kind {
+            ObjectKind::Frame(_) => Ok(()),
+            _ => Err("frame"),
         },
         (Node::Group(_), _)
         | (
@@ -839,6 +847,10 @@ fn set_property(node: &mut Node, property: Property) -> Property {
         },
         (Node::Object(object), Property::Path(path)) => match &mut object.kind {
             ObjectKind::Path(old) => Property::Path(std::mem::replace(old, path)),
+            _ => unreachable!("rejected by check_property"),
+        },
+        (Node::Object(object), Property::Frame(frame)) => match &mut object.kind {
+            ObjectKind::Frame(old) => Property::Frame(std::mem::replace(old, frame)),
             _ => unreachable!("rejected by check_property"),
         },
         (_, _) => unreachable!("rejected by check_property"),
