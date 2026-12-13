@@ -1,12 +1,13 @@
 //! Map themes: applying one, making one from a Map, theme files and the built-in themes
 //! (issue 1161, ADR 0037).
 
+use starscript_core::asset::{PackLibrary, PackRoots, PackSource, parse_manifest, read_pack};
 use starscript_core::file::MapFile;
 use starscript_core::{
-    Background, Canvas, Color, Command, CommandError, DistanceUnit, FillStyle, History, Id, Label,
-    LabelStyle, LabelStyles, Lake, Map, MapDefaults, MapTemplate, MapTheme, MultiPolygon, Node,
-    ObjectKind, Path, PathPoint, PathStyle, Polygon, River, RiverPoint, Scale, Selection,
-    ShoreKind, ShoreStyle, ThemeError, WaveMarks,
+    AssetRef, Background, Canvas, Color, Command, CommandError, DistanceUnit, FillStyle, History,
+    Id, Label, LabelStyle, LabelStyles, Lake, Map, MapDefaults, MapTemplate, MapTheme,
+    MultiPolygon, Node, ObjectKind, Path, PathPoint, PathStyle, Polygon, River, RiverPoint, Scale,
+    Selection, ShoreKind, ShoreStyle, ThemeError, WaveMarks,
 };
 
 fn canvas() -> Canvas {
@@ -457,4 +458,79 @@ fn a_map_without_themed_defaults_reads_the_colors_and_style_new_objects_had() {
     assert_eq!(defaults.path_style, PathStyle::default());
     let json = serde_json::to_value(MapDefaults::default()).unwrap();
     assert!(json.get("river_fill").is_none() && json.get("path_style").is_none());
+}
+
+const PACK: &str = r#"
+[pack]
+id = "moods"
+name = "Moods"
+license = "CC0-1.0"
+credits = "Nobody."
+
+[[theme]]
+id = "dusk"
+name = "Dusk"
+file = "themes/dusk.toml"
+"#;
+
+/// A pack folder in `dir` with `manifest` and, if given, `themes/dusk.toml`.
+fn theme_pack(dir: &std::path::Path, manifest: &str, dusk: Option<&str>) -> std::path::PathBuf {
+    let pack = dir.join("moods");
+    std::fs::create_dir_all(pack.join("themes")).unwrap();
+    std::fs::write(pack.join("pack.toml"), manifest).unwrap();
+    if let Some(text) = dusk {
+        std::fs::write(pack.join("themes/dusk.toml"), text).unwrap();
+    }
+    pack
+}
+
+#[test]
+fn an_asset_pack_can_hold_themes_the_library_lists() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut dusk = night();
+    dusk.name = "Dusk".into();
+    theme_pack(dir.path(), PACK, Some(&dusk.to_toml()));
+    let (library, problems) = PackLibrary::load(&PackRoots {
+        built_in: dir.path().to_path_buf(),
+        user: None,
+    });
+    assert!(problems.is_empty(), "{problems:?}");
+    let listed: Vec<(&str, &str, &str)> = library
+        .themes()
+        .map(|(pack, theme)| (pack.id.as_str(), theme.id.as_str(), theme.name.as_str()))
+        .collect();
+    assert_eq!(listed, [("moods", "dusk", "Dusk")]);
+    let reference: AssetRef = "moods/dusk".parse().unwrap();
+    let (pack, theme) = library.theme(&reference).unwrap();
+    assert_eq!(pack.load_theme(theme).unwrap(), dusk);
+}
+
+#[test]
+fn a_pack_theme_that_is_missing_or_bad_is_a_manifest_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let pack = theme_pack(dir.path(), PACK, None);
+    let errors = read_pack(&pack, PackSource::User).unwrap_err();
+    let fields: Vec<_> = errors
+        .0
+        .iter()
+        .map(|e| (e.asset.as_deref(), e.field.as_deref()))
+        .collect();
+    assert_eq!(fields, [(Some("theme dusk"), Some("file"))]);
+
+    std::fs::write(pack.join("themes/dusk.toml"), "name = 3").unwrap();
+    let errors = read_pack(&pack, PackSource::User).unwrap_err().to_string();
+    assert!(
+        errors.contains("theme dusk") && errors.contains("not valid"),
+        "{errors}"
+    );
+
+    let no_id = PACK.replace("id = \"dusk\"\n", "");
+    let errors = parse_manifest(
+        std::path::Path::new("moods/pack.toml"),
+        &no_id,
+        PackSource::User,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(errors.contains("`id`: is missing"), "{errors}");
 }

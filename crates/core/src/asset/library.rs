@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use super::install::{PACK_MANIFEST, built_in_packs_dir, user_packs_dir};
 use super::manifest::{ManifestErrors, read_pack};
-use super::{Asset, AssetRef, Pack, PackSource};
+use super::{Asset, AssetRef, Pack, PackSource, PackTheme};
 
 /// The folders searched for packs. Each holds one folder per pack.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -148,6 +148,19 @@ impl PackLibrary {
     pub fn asset(&self, reference: &AssetRef) -> Option<(&Pack, &Asset)> {
         let pack = self.pack(&reference.pack)?;
         Some((pack, pack.asset(&reference.asset)?))
+    }
+
+    /// Every Map theme of every pack, with its pack, in load order.
+    pub fn themes(&self) -> impl Iterator<Item = (&Pack, &PackTheme)> {
+        self.packs
+            .iter()
+            .flat_map(|pack| pack.themes.iter().map(move |theme| (pack, theme)))
+    }
+
+    /// The pack and Map theme that `reference` (`pack-id/theme-id`) names, if both are loaded.
+    pub fn theme(&self, reference: &AssetRef) -> Option<(&Pack, &PackTheme)> {
+        let pack = self.pack(&reference.pack)?;
+        Some((pack, pack.theme(&reference.asset)?))
     }
 }
 
