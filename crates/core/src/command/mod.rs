@@ -17,6 +17,7 @@ mod group;
 mod label;
 mod land;
 mod link;
+mod menu_label;
 mod nodes;
 mod object;
 mod paste;
@@ -24,6 +25,7 @@ mod path;
 mod reference;
 mod river;
 mod stamp;
+mod windrose;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -47,6 +49,7 @@ use crate::reference::ReferencePlacement;
 use crate::river::River;
 use crate::roughness::Roughness;
 use crate::shore::{ShoreKind, ShoreStyle};
+use crate::windrose::Windrose;
 
 use land::node_edit;
 
@@ -330,6 +333,27 @@ pub enum Command {
         id: Id,
         /// Its new settings.
         frame: Box<Frame>,
+    },
+    /// Creates a Windrose with the given id inside Group `parent`; `index` as for
+    /// [`Command::CreateGrid`].
+    CreateWindrose {
+        /// The id the new Windrose gets.
+        id: Id,
+        /// The Group to create it in, or `None` for the top level.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent: Option<Id>,
+        /// Where the node goes among its siblings, counted from the bottom of the Stacking order.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        index: Option<usize>,
+        /// The Windrose to create.
+        windrose: Box<Windrose>,
+    },
+    /// Replaces every setting of a Windrose, its rose and Rhumb lines included, as one edit.
+    SetWindrose {
+        /// The Windrose to replace.
+        id: Id,
+        /// Its new settings.
+        windrose: Box<Windrose>,
     },
     /// Moves the outlines of Landmasses and Lakes, and the paths of Rivers, by `offset` Canvas
     /// units.
@@ -747,93 +771,6 @@ pub struct NewLandmass {
 }
 
 impl Command {
-    /// A short name for menus and the undo history.
-    pub fn label(&self) -> &'static str {
-        match self {
-            Command::CreateEmptyGroup { .. } => "Create Group",
-            Command::RenameGroup { .. } => "Rename Group",
-            Command::RenameObject { .. } => "Rename Object",
-            Command::Move { .. } => "Move",
-            Command::SetVisible { .. } => "Change Visibility",
-            Command::SetLocked { .. } => "Change Lock",
-            Command::SetMoveLocked { .. } => "Change Move Lock",
-            Command::SetOpacity { .. } => "Change Opacity",
-            Command::SetAttached { attached: true, .. } => "Attach to Layer Below",
-            Command::SetAttached {
-                attached: false, ..
-            } => "Release from Layer Below",
-            Command::SetDepthSort { .. } => "Change Depth Sort",
-            Command::SetClip {
-                target: Some(_), ..
-            } => "Clip to Landmass",
-            Command::SetClip { target: None, .. } => "Clear Clip",
-            Command::CreateGroup { .. } => "Group",
-            Command::Ungroup { .. } => "Ungroup",
-            Command::Link { .. } => "Link",
-            Command::Unlink { .. } => "Unlink",
-            Command::Delete { .. } => "Delete",
-            Command::CreateLandmass { .. } => "Create Landmass",
-            Command::CreateLandmasses { .. } => "Create Landmasses",
-            Command::CreateLake { .. } => "Create Lake",
-            Command::CreateRiver { .. } => "Add River",
-            Command::SetRiver { .. } => "Edit River",
-            Command::CreateGrid { .. } => "Add Grid",
-            Command::SetGrid { .. } => "Edit Grid",
-            Command::CreatePath { .. } => "Add Path",
-            Command::SetPath { .. } => "Edit Path",
-            Command::SetPathStyle { .. } => "Change Path Style",
-            Command::CreateFrame { .. } => "Add Frame",
-            Command::SetFrame { .. } => "Edit Frame",
-            Command::Translate { .. } => "Move",
-            Command::Transform { .. } => "Transform",
-            Command::AddRegion { .. } => "Add Region",
-            Command::SubtractRegion { .. } => "Subtract Region",
-            Command::MoveNodes { .. } => "Move Points",
-            Command::InsertNode { .. } => "Add Point",
-            Command::DeleteNodes { .. } => "Delete Points",
-            Command::Union { .. } => "Union",
-            Command::Subtract { .. } => "Subtract",
-            Command::SplitApart { .. } => "Split Apart",
-            Command::ResizeCanvas { .. } => "Resize Canvas",
-            Command::CreateBoard { .. } => "Add Artboard",
-            Command::ResizeBoard { .. } => "Resize Board",
-            Command::RenameBoard { .. } => "Rename Board",
-            Command::SetBoardBackground { .. } => "Change Board Background",
-            Command::DeleteBoard { .. } => "Delete Board",
-            Command::ReorderBoard { .. } => "Reorder Boards",
-            Command::SetPrimaryBoard { .. } => "Change Canvas",
-            Command::SetMembership { .. } => "Move On or Off Canvas",
-            Command::SetFill { .. } => "Change Fill",
-            Command::SetFillStyle { .. } => "Change Fill Style",
-            Command::SetDefaultFillStyle { .. } => "Change Default Fill Style",
-            Command::SetRoughness { .. } => "Change Roughness",
-            Command::SetBackground { .. } => "Change Background",
-            Command::SetReferenceImage { .. } => "Set Reference Image",
-            Command::MoveReferenceImage { .. } => "Move Reference Image",
-            Command::ScaleReferenceImage { .. } => "Scale Reference Image",
-            Command::SetReferenceImageOpacity { .. } => "Change Reference Image Opacity",
-            Command::RemoveReferenceImage => "Remove Reference Image",
-            Command::SetDefaultRoughness { .. } => "Change Default Roughness",
-            Command::SetShore { .. } => "Change Shore Style",
-            Command::SetDefaultShore { .. } => "Change Default Shore Style",
-            Command::CreateLabel { .. } => "Add Label",
-            Command::SetLabel { .. } => "Edit Label",
-            Command::SetLabelBaseline { .. } => "Change Label Baseline",
-            Command::CreateLabelStyle { .. } => "Add Label Style",
-            Command::RenameLabelStyle { .. } => "Rename Label Style",
-            Command::SetLabelStyle { .. } => "Edit Label Style",
-            Command::UpdateLabelStyle { .. } => "Update Label style",
-            Command::DeleteLabelStyle { .. } => "Delete Label Style",
-            Command::CreateStamp { .. } => "Add Stamp",
-            Command::SetStamp { .. } => "Edit Stamp",
-            Command::PlaceStamps { .. } => "Place Stamps",
-            Command::Duplicate { .. } => "Duplicate",
-            Command::Paste { .. } => "Paste",
-            Command::EmbedAssets { .. } => "Embed Assets",
-            Command::UpdateFromPack { .. } => "Update from Pack",
-        }
-    }
-
     /// Checks the Command against `map` and returns the Ops it applies, in order.
     pub(crate) fn compile(&self, map: &Map) -> Result<Vec<Op>, CommandError> {
         match self {
@@ -898,6 +835,9 @@ impl Command {
             Command::CreateRiver { .. } | Command::SetRiver { .. } => self.compile_river(map),
             Command::CreateGrid { .. } | Command::SetGrid { .. } => self.compile_grid(map),
             Command::CreateFrame { .. } | Command::SetFrame { .. } => self.compile_frame(map),
+            Command::CreateWindrose { .. } | Command::SetWindrose { .. } => {
+                self.compile_windrose(map)
+            }
             Command::CreatePath { .. } | Command::SetPath { .. } | Command::SetPathStyle { .. } => {
                 self.compile_path(map)
             }

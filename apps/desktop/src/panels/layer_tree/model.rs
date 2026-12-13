@@ -154,6 +154,7 @@ pub(crate) fn node_name(map: &Map, id: Id) -> String {
             ObjectKind::Grid(_) => "Grid".to_owned(),
             ObjectKind::Path(_) => "Path".to_owned(),
             ObjectKind::Frame(_) => "Frame".to_owned(),
+            ObjectKind::Windrose(_) => "Windrose".to_owned(),
             ObjectKind::Stamp(_) => "Stamp".to_owned(),
             // A Label goes by its first line.
             ObjectKind::Label(label) => label.text.lines().next().unwrap_or("Label").to_owned(),
@@ -269,8 +270,8 @@ pub(crate) fn kind_icon(node: &Node) -> Icon {
             ObjectKind::Lake(_) => Icon::Lake,
             // Paths have no icon of their own until the Path tool brings one.
             ObjectKind::River(_) | ObjectKind::Path(_) => Icon::River,
-            // No Grid or Frame icon yet: their UI comes in later issues.
-            ObjectKind::Grid(_) | ObjectKind::Frame(_) => Icon::Layer,
+            // No Grid, Frame or Windrose icon yet: their UI comes in later issues.
+            ObjectKind::Grid(_) | ObjectKind::Frame(_) | ObjectKind::Windrose(_) => Icon::Layer,
             ObjectKind::Stamp(_) => Icon::Stamp,
             ObjectKind::Label(_) => Icon::LabelKind,
         },

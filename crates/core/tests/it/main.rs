@@ -64,4 +64,5 @@ mod shore_waves;
 mod template;
 mod top_level;
 mod untrusted_file;
+mod windroses;
 mod wonderdraft;

@@ -100,6 +100,14 @@ _Avoid_: Graticule, overlay, tiles
 An Object that is a line through points, smoothed into a curve between them, for a road, trail, sea route or border. It may be closed (a border), and any segment may be straight. It is drawn in a Path style (ADR 0033).
 _Avoid_: Road (for the Object), polyline, route
 
+**Windrose**:
+An Object that is a compass rose: a star of 4, 8, 16 or 32 points (or an Asset drawn in its place) at a center, with a rotation and size, and its Rhumb lines. The star and the lines are generated from those settings (ADR 0035).
+_Avoid_: Compass, compass rose (for the Object), wind rose
+
+**Rhumb line**:
+One of the lines a Windrose radiates across the Map from its center, evenly spaced, solid or dashed, running to the edge of the Canvas unless given a length.
+_Avoid_: Loxodrome, ray, bearing line
+
 **Path style**:
 How a Path is drawn: a pattern (solid, dashed, dotted or double-line), a width and a color, stored with each Path. Named presets (Road, Trail, Sea Route, Border) give a starting style.
 _Avoid_: Line style, stroke
