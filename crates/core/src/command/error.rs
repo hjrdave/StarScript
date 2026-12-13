@@ -130,6 +130,17 @@ pub enum CommandError {
         /// What is wrong with it.
         problem: String,
     },
+    /// The node is not a Scale bar.
+    #[error("{0} is not a Scale bar")]
+    NotAScaleBar(Id),
+    /// The Scale bar has a value out of range.
+    #[error("invalid Scale bar {id}: {problem}")]
+    InvalidScaleBar {
+        /// The Scale bar.
+        id: Id,
+        /// What is wrong with it.
+        problem: String,
+    },
     /// The outline is not a valid shape.
     #[error("the outline of {id} is invalid: {problem}")]
     InvalidGeometry {

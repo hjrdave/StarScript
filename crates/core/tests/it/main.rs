@@ -53,6 +53,7 @@ mod rename_object;
 mod rivers;
 mod roughness;
 mod roughness_origin;
+mod scale_bars;
 mod scatter;
 mod scripts;
 mod sculpt;

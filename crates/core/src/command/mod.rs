@@ -24,6 +24,7 @@ mod paste;
 mod path;
 mod reference;
 mod river;
+mod scale_bar;
 mod stamp;
 mod windrose;
 
@@ -48,6 +49,7 @@ use crate::path::{Path, PathStyle};
 use crate::reference::ReferencePlacement;
 use crate::river::River;
 use crate::roughness::Roughness;
+use crate::scale_bar::ScaleBar;
 use crate::shore::{ShoreKind, ShoreStyle};
 use crate::windrose::Windrose;
 
@@ -354,6 +356,27 @@ pub enum Command {
         id: Id,
         /// Its new settings.
         windrose: Box<Windrose>,
+    },
+    /// Creates a Scale bar with the given id inside Group `parent` (the top level when `None`).
+    /// `index` counts from the bottom of the Stacking order; omitted, it goes on top.
+    CreateScaleBar {
+        /// The id the new Scale bar gets.
+        id: Id,
+        /// The Group to create it in, or `None` for the top level.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent: Option<Id>,
+        /// Where the node goes among its siblings, counted from the bottom of the Stacking order.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        index: Option<usize>,
+        /// The Scale bar to create.
+        scale_bar: Box<ScaleBar>,
+    },
+    /// Replaces every setting of a Scale bar, as one edit.
+    SetScaleBar {
+        /// The Scale bar to replace.
+        id: Id,
+        /// Its new settings.
+        scale_bar: Box<ScaleBar>,
     },
     /// Moves the outlines of Landmasses and Lakes, and the paths of Rivers, by `offset` Canvas
     /// units.
@@ -837,6 +860,9 @@ impl Command {
             Command::CreateFrame { .. } | Command::SetFrame { .. } => self.compile_frame(map),
             Command::CreateWindrose { .. } | Command::SetWindrose { .. } => {
                 self.compile_windrose(map)
+            }
+            Command::CreateScaleBar { .. } | Command::SetScaleBar { .. } => {
+                self.compile_scale_bar(map)
             }
             Command::CreatePath { .. } | Command::SetPath { .. } | Command::SetPathStyle { .. } => {
                 self.compile_path(map)

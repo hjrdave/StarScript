@@ -1,10 +1,10 @@
 //! The [`Command::compile`] helpers for the Commands of one Object kind each: Rivers, Paths,
-//! Grids, Frames, Windroses and Labels with their Label styles.
+//! Grids, Frames, Windroses, Scale bars and Labels with their Label styles.
 
 use crate::map::Map;
 use crate::op::Op;
 
-use super::{Command, CommandError, frame, grid, label, path, river, windrose};
+use super::{Command, CommandError, frame, grid, label, path, river, scale_bar, windrose};
 
 impl Command {
     /// [`Command::compile`] for the Commands that create or replace a River.
@@ -76,6 +76,20 @@ impl Command {
             } => windrose::create_windrose(map, *id, *parent, *index, new),
             Command::SetWindrose { id, windrose: new } => windrose::set_windrose(map, *id, new),
             _ => unreachable!("compile passes only Windrose Commands here"),
+        }
+    }
+
+    /// [`Command::compile`] for the Scale bar Commands.
+    pub(super) fn compile_scale_bar(&self, map: &Map) -> Result<Vec<Op>, CommandError> {
+        match self {
+            Command::CreateScaleBar {
+                id,
+                parent,
+                index,
+                scale_bar: new,
+            } => scale_bar::create_scale_bar(map, *id, *parent, *index, new),
+            Command::SetScaleBar { id, scale_bar: new } => scale_bar::set_scale_bar(map, *id, new),
+            _ => unreachable!("compile passes only Scale bar Commands here"),
         }
     }
 

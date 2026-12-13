@@ -92,6 +92,8 @@
 //!   A Frame with settings out of range is damage.
 //!   Format 1.38 adds Windrose Objects (`kind` `windrose`): their props hold the Windrose's
 //!   settings and they have no `geometry` blob (ADR 0035). One out of range is damage.
+//!   Format 1.39 adds Scale bar Objects (`kind` `scale_bar`): their props hold the bar's
+//!   settings and they have no `geometry` blob (ADR 0036). Settings out of range are damage.
 //!   Format 1.6 stores Groups: Groups nested inside Groups, with `parent` pointing at the
 //!   enclosing Group. There is no compatibility with older files.
 //!
@@ -146,7 +148,7 @@ use sqlite::{configure, connect, read_meta, read_version, write_meta};
 /// anything else, and needs a migration.
 pub const FORMAT_VERSION: FormatVersion = FormatVersion {
     major: 1,
-    minor: 38,
+    minor: 39,
 };
 
 /// What the `boards` meta key holds.

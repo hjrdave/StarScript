@@ -302,6 +302,7 @@ fn pasted_subtree(
             // A Frame follows its board, so it stays where it is.
             ObjectKind::Frame(_) => {}
             ObjectKind::Windrose(windrose) => **windrose = windrose.translated(offset),
+            ObjectKind::ScaleBar(bar) => **bar = bar.translated(offset),
             ObjectKind::Stamp(stamp) => {
                 stamp.position = [stamp.position[0] + offset[0], stamp.position[1] + offset[1]];
             }
@@ -363,6 +364,7 @@ fn copied_subtree(
             // A Frame follows its board, so it stays where it is.
             ObjectKind::Frame(_) => {}
             ObjectKind::Windrose(windrose) => **windrose = windrose.translated(offset),
+            ObjectKind::ScaleBar(bar) => **bar = bar.translated(offset),
             ObjectKind::Stamp(stamp) => {
                 stamp.position = [stamp.position[0] + offset[0], stamp.position[1] + offset[1]];
             }

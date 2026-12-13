@@ -108,6 +108,10 @@ _Avoid_: Compass, compass rose (for the Object), wind rose
 One of the lines a Windrose radiates across the Map from its center, evenly spaced, solid or dashed, running to the edge of the Canvas unless given a length.
 _Avoid_: Loxodrome, ray, bearing line
 
+**Scale bar**:
+An Object that shows a real-world distance, such as 100 miles, as a bar in divisions with numbers above it, in blocks, ticks or a double line. It stores the distance, not a length on the Canvas, so its drawn length follows the Map's scale (ADR 0036).
+_Avoid_: Scale (for the Object), ruler, legend
+
 **Path style**:
 How a Path is drawn: a pattern (solid, dashed, dotted or double-line), a width and a color, stored with each Path. Named presets (Road, Trail, Sea Route, Border) give a starting style.
 _Avoid_: Line style, stroke

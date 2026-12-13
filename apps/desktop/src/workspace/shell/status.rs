@@ -27,6 +27,8 @@ fn kind_noun(map: &Map, id: Id, plural: bool) -> &'static str {
             (ObjectKind::Frame(_), true) => "Frames",
             (ObjectKind::Windrose(_), false) => "Windrose",
             (ObjectKind::Windrose(_), true) => "Windroses",
+            (ObjectKind::ScaleBar(_), false) => "Scale Bar",
+            (ObjectKind::ScaleBar(_), true) => "Scale Bars",
         },
         (None, false) => "Object",
         (None, true) => "Objects",
@@ -51,7 +53,8 @@ pub fn selection_summary(map: &Map, selection: &[Id], active_group: Option<Id>) 
                     | ObjectKind::Grid(_)
                     | ObjectKind::Path(_)
                     | ObjectKind::Frame(_)
-                    | ObjectKind::Windrose(_) => {
+                    | ObjectKind::Windrose(_)
+                    | ObjectKind::ScaleBar(_) => {
                         Some(node_name(map, *id)).filter(|name| name != noun)
                     }
                 },
