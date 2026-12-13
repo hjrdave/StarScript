@@ -144,6 +144,10 @@ _Avoid_: Dig, sink, carve
 Generates random Landmasses from settings: how much of the Map is land, a feature scale from many small Landmasses to a few large ones, and a seed. The same settings and seed always give the same Landmasses. Holes in the generated land are filled in, so each Landmass is one solid part; it adds them all as one Undo step.
 _Avoid_: Terrain generator, random map
 
+**Heightmap Importer**:
+Turns a grayscale or black-and-white PNG or JPEG into Landmasses, like Wonderdraft's: land is where the image is lighter than a sea level (or darker, if dark is land), stretched over an area of the Canvas, after an optional smoothing, with specks below a minimum size dropped. Water enclosed by land is filled in, as the Landmass Wizard fills its holes; it adds them all as one Undo step (ADR 0037).
+_Avoid_: Heightmap tool, image import
+
 **Fill style**:
 How a Landmass's fill color is drawn: flat, or with Grain (fine speckle with an amount and a size), Mottle (large soft patches of a second color, with a scale, a contrast and a seed), or both. It is separate from the color, so switching it keeps the color. The Properties panel offers two finishes: Flat, and Aged (a cloudy Mottle with a fine Grain over it, like old paper). The Map has a default (Aged in new Maps) that a Landmass follows until it sets its own. Lakes and Rivers have none.
 _Avoid_: Texture, pattern, Mottled (the finish's old name)
