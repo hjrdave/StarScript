@@ -1,6 +1,7 @@
 //! Where a Label's glyphs land on the Canvas, its bounds and finding it by position. Each
 //! glyph's box is placed along the Label's baseline, so a curved Label is picked along its
-//! curve, not by its straight text box. Core doesn't shape text: the caller measures the lines.
+//! curve, not by its straight text box. A Label box counts too, in bounds and picking. Core
+//! doesn't shape text: the caller measures the lines.
 //!
 //! Built but not wired in yet (ADR 0031): render's text layout (`text/layout.rs`) still picks
 //! and bounds Labels by their straight text box. The types here are public for render to use
@@ -9,6 +10,7 @@
 use crate::baseline::{Baseline, GlyphPlacement};
 use crate::geometry::{Point, Rect, ring_contains};
 use crate::label::ResolvedLabel;
+use crate::label_box::LabelBoxGeometry;
 
 /// One shaped line of a Label's text, measured in the Label's frame (y down, the origin at
 /// its position, before rotation), as render's text layout lays it out. Public for render,
@@ -32,17 +34,28 @@ pub struct TextLine {
 pub struct LabelShape {
     /// One quad per glyph, clockwise from its top-left.
     pub quads: Vec<[Point; 4]>,
+    /// The Label box behind the text, if it has one.
+    pub label_box: Option<LabelBoxGeometry>,
 }
 
 impl LabelShape {
-    /// The box around every glyph, or `None` for no glyphs.
+    /// The box around every glyph and the Label box, or `None` for neither.
     pub fn bounds(&self) -> Option<Rect> {
-        Rect::around(self.quads.iter().flatten().copied())
+        let glyphs = Rect::around(self.quads.iter().flatten().copied());
+        let label_box = self.label_box.as_ref().and_then(LabelBoxGeometry::bounds);
+        match (glyphs, label_box) {
+            (Some(a), Some(b)) => Some(a.union(&b)),
+            (a, b) => a.or(b),
+        }
     }
 
-    /// Whether `point` falls in any glyph's box.
+    /// Whether `point` falls in any glyph's box or in the Label box.
     pub fn contains(&self, point: Point) -> bool {
         self.quads.iter().any(|quad| ring_contains(quad, point))
+            || self
+                .label_box
+                .as_ref()
+                .is_some_and(|label_box| label_box.contains(point))
     }
 }
 
@@ -71,8 +84,31 @@ impl ResolvedLabel {
             .collect()
     }
 
-    /// The glyph boxes of `lines` placed along the baseline, on the Canvas.
+    /// The glyph boxes of `lines` placed along the baseline and the Label box around them,
+    /// on the Canvas.
     pub fn shape(&self, lines: &[TextLine]) -> LabelShape {
+        let quads = self
+            .frame_quads(lines)
+            .into_iter()
+            .map(|quad| quad.map(|corner| self.to_canvas(corner)))
+            .collect();
+        LabelShape {
+            quads,
+            label_box: self.box_geometry(lines),
+        }
+    }
+
+    /// The Label box around `lines` on the Canvas, or `None` when it has no shape or there is
+    /// no text. The box is upright in the Label's frame around every glyph's box, so for an
+    /// arched or curved Label it holds the bent text but does not bend with it.
+    pub fn box_geometry(&self, lines: &[TextLine]) -> Option<LabelBoxGeometry> {
+        let text = Rect::around(self.frame_quads(lines).into_iter().flatten())?;
+        let geometry = self.label_box.geometry_around(text)?;
+        Some(geometry.mapped(|point| self.to_canvas(point)))
+    }
+
+    /// The glyph boxes of `lines` placed along the baseline, in the Label's frame.
+    fn frame_quads(&self, lines: &[TextLine]) -> Vec<[Point; 4]> {
         let mut quads = Vec::new();
         for line in lines {
             let placed = self
@@ -84,12 +120,12 @@ impl ResolvedLabel {
                 let quad =
                     [[-half, top], [half, top], [half, bottom], [-half, bottom]].map(|corner| {
                         let [x, y] = turned(corner, glyph.rotation);
-                        self.to_canvas([glyph.position[0] + x, glyph.position[1] + y])
+                        [glyph.position[0] + x, glyph.position[1] + y]
                     });
                 quads.push(quad);
             }
         }
-        LabelShape { quads }
+        quads
     }
 
     /// A point in the Label's frame, on the Canvas: turned clockwise about the position.

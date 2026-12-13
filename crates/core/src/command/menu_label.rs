@@ -80,6 +80,7 @@ impl Command {
             Command::CreateLabel { .. } => "Add Label",
             Command::SetLabel { .. } => "Edit Label",
             Command::SetLabelBaseline { .. } => "Change Label Baseline",
+            Command::SetLabelBox { .. } => "Change Label Box",
             Command::CreateLabelStyle { .. } => "Add Label Style",
             Command::RenameLabelStyle { .. } => "Rename Label Style",
             Command::SetLabelStyle { .. } => "Edit Label Style",

@@ -106,6 +106,7 @@ impl Command {
             Command::SetLabelBaseline { id, baseline } => {
                 label::set_label_baseline(map, *id, baseline)
             }
+            Command::SetLabelBox { id, label_box } => label::set_label_box(map, *id, label_box),
             Command::CreateLabelStyle { style } => label::create_label_style(map, style),
             Command::RenameLabelStyle { id, name } => label::rename_label_style(map, *id, name),
             Command::SetLabelStyle { style } => label::set_label_style(map, style),
