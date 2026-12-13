@@ -5,9 +5,9 @@ use starscript_core::asset::{PackLibrary, PackRoots, PackSource, parse_manifest,
 use starscript_core::file::MapFile;
 use starscript_core::{
     AssetRef, Background, Canvas, Color, Command, CommandError, DistanceUnit, FillStyle, History,
-    Id, Label, LabelStyle, LabelStyles, Lake, Map, MapDefaults, MapTemplate, MapTheme,
-    MultiPolygon, Node, ObjectKind, Path, PathPoint, PathStyle, Polygon, River, RiverPoint, Scale,
-    Selection, ShoreKind, ShoreStyle, ThemeError, WaveMarks,
+    Id, Label, LabelBox, LabelBoxShape, LabelStyle, LabelStyles, Lake, Map, MapDefaults,
+    MapTemplate, MapTheme, MultiPolygon, Node, ObjectKind, Path, PathPoint, PathStyle, Polygon,
+    River, RiverPoint, Scale, Selection, ShoreKind, ShoreStyle, ThemeError, WaveMarks,
 };
 
 fn canvas() -> Canvas {
@@ -579,4 +579,65 @@ fn the_parchment_theme_is_the_starter_templates_look() {
         parchment,
         &MapTheme::from_template(&MapTemplate::starter().unwrap())
     );
+}
+
+fn boxed_realm() -> LabelStyles {
+    let styles = LabelStyles::starter()
+        .iter()
+        .map(|style| match style.name.as_str() {
+            "Realm" => LabelStyle {
+                label_box: LabelBox {
+                    shape: LabelBoxShape::Banner,
+                    fill: Color::rgb(0x80, 0x20, 0x20),
+                    ..LabelBox::default()
+                },
+                ..style.clone()
+            },
+            _ => style.clone(),
+        })
+        .collect();
+    LabelStyles::new(styles)
+}
+
+#[test]
+fn a_themes_label_styles_carry_their_label_box() {
+    let mut theme = night();
+    theme.label_styles = boxed_realm();
+    let realm = theme
+        .label_styles
+        .iter()
+        .find(|s| s.name == "Realm")
+        .unwrap()
+        .id;
+
+    let parsed = MapTheme::parse(&theme.to_toml().unwrap()).unwrap();
+    assert_eq!(parsed, theme);
+
+    let mut map = MapTemplate::starter().unwrap().new_map(canvas());
+    map.execute(&apply(&theme, false)).unwrap();
+    let applied = &map.label_styles().get(realm).unwrap().label_box;
+    assert_eq!(applied.shape, LabelBoxShape::Banner);
+    assert_eq!(
+        MapTheme::from_map("Night", &map).label_styles,
+        theme.label_styles
+    );
+}
+
+#[test]
+fn resetting_overrides_drops_a_labels_own_box() {
+    let (mut map, ids) = styled_map();
+    let mut own = label(&map, ids.label);
+    own.label_box = Some(LabelBox {
+        shape: LabelBoxShape::Rectangle,
+        ..LabelBox::default()
+    });
+    map.execute(&Command::SetLabel {
+        id: ids.label,
+        label: Box::new(own),
+    })
+    .unwrap();
+    map.execute(&apply(&night(), false)).unwrap();
+    assert!(label(&map, ids.label).label_box.is_some());
+    map.execute(&apply(&night(), true)).unwrap();
+    assert_eq!(label(&map, ids.label).label_box, None);
 }

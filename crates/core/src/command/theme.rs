@@ -178,6 +178,7 @@ fn without_look_overrides(label: &Label) -> Label {
         fill: None,
         opacity: None,
         halo: None,
+        label_box: None,
         ..label.clone()
     }
 }
