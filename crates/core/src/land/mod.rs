@@ -10,6 +10,7 @@ use geo::{BooleanOps, Buffer, Intersects, LineString, Orient, Simplify, buffer::
 use crate::geometry::{MultiPolygon, Point, Polygon};
 
 mod brush;
+mod contour;
 mod hugging_lines;
 mod keep_coast;
 mod lake;
