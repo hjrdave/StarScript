@@ -196,7 +196,8 @@ fn cleaned(rings: Vec<Vec<Point>>, min_area: f64, area: Rect) -> Vec<MultiPolygo
     let exteriors = united
         .0
         .into_iter()
-        .map(|polygon| polygon.exterior)
+        // The union rounds through integers, which can nudge a point a hair past the area.
+        .map(|polygon| polygon.exterior.into_iter().map(clamp).collect::<Vec<_>>())
         .filter(|exterior| signed_area(exterior) >= min_area)
         .collect();
     outermost(exteriors)

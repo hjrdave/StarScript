@@ -11,6 +11,7 @@ use crate::geometry::{MultiPolygon, Point, Polygon};
 
 mod brush;
 mod contour;
+mod heightmap;
 mod hugging_lines;
 mod keep_coast;
 mod lake;
@@ -26,6 +27,9 @@ mod wizard;
 pub use brush::{
     BrushStroke, MAX_IRREGULARITY, brush_command, brush_region, irregular_region, lasso_region,
     preview_area, simplify_tolerance, stroke_region, water_command, water_preview,
+};
+pub use heightmap::{
+    Heightmap, HeightmapError, HeightmapLand, HeightmapSettings, MAX_GRID, heightmap_command,
 };
 pub use hugging_lines::{InkLine, InkPoint, MAX_INK_POINTS, hugging_lines};
 pub use lake::{LakeShape, MAX_LAKE_DETAIL, MAX_LAKE_IRREGULARITY, MIN_LAKE_DETAIL, lake_region};

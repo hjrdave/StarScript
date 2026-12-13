@@ -62,6 +62,8 @@ rustls-native-certs = "0.8"
 uuid = { version = "1.28", features = ["v7", "serde"] }
 # Reads Asset packs shared as .zip files (issue 870). Deflate only, through flate2 and zlib-rs.
 zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# Decodes JPEG heightmaps to grayscale in core (ADR 0037); already in the tree through image.
+zune-jpeg = "0.5"
 
 # Must match the wgpu version egui-wgpu uses, so `render` and `app` share one device.
 wgpu = "30.0"

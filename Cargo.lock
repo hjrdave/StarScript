@@ -4307,6 +4307,7 @@ dependencies = [
  "directories",
  "geo",
  "insta",
+ "png",
  "proptest",
  "rstar",
  "rusqlite",
@@ -4320,6 +4321,7 @@ dependencies = [
  "toml_edit",
  "uuid",
  "zip",
+ "zune-jpeg",
 ]
 
 [[package]]

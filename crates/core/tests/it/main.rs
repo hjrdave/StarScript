@@ -20,6 +20,7 @@ mod frames;
 mod fuzzing;
 mod grids;
 mod groups;
+mod heightmap;
 mod history;
 mod inked_coast;
 mod journal;
