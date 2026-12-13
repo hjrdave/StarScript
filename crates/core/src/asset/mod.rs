@@ -49,6 +49,16 @@
 //! modified = "2024-05-01"
 //! ```
 //!
+//! A pack can also hold **Map themes** (ADR 0039): theme files, each a `[[theme]]` table.
+//! Reading the pack checks that each file is a valid theme:
+//!
+//! ```toml
+//! [[theme]]
+//! id = "dusk"
+//! name = "Dusk"                      # the name the theme is listed under
+//! file = "themes/dusk.toml"          # a theme file, relative to the pack folder
+//! ```
+//!
 //! Assets and textures are referenced as `pack-id/asset-id` ([`AssetRef`]); their ids are
 //! separate, so a texture and an Asset in one pack may share an id.
 
@@ -66,6 +76,8 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use crate::theme::{MapTheme, ThemeError};
 
 pub use add::{
     AddPackError, AddStep, AddedPack, ImportError, MakeSilhouettes, StagingDir, TrashPack,
@@ -111,6 +123,8 @@ pub struct Pack {
     pub assets: Vec<Asset>,
     /// The pack's textures, in manifest order.
     pub textures: Vec<Texture>,
+    /// The pack's Map themes, in manifest order.
+    pub themes: Vec<PackTheme>,
 }
 
 impl Pack {
@@ -122,6 +136,16 @@ impl Pack {
     /// The texture with id `id`, if the pack has it.
     pub fn texture(&self, id: &str) -> Option<&Texture> {
         self.textures.iter().find(|texture| texture.id == id)
+    }
+
+    /// The Map theme with id `id`, if the pack has it.
+    pub fn theme(&self, id: &str) -> Option<&PackTheme> {
+        self.themes.iter().find(|theme| theme.id == id)
+    }
+
+    /// Reads the Map theme `theme` of this pack from its theme file.
+    pub fn load_theme(&self, theme: &PackTheme) -> Result<MapTheme, ThemeError> {
+        MapTheme::load(self.path(&theme.file))
     }
 
     /// The Assets in `group`, in manifest order.
@@ -201,6 +225,17 @@ pub struct Texture {
     pub license: String,
     /// `YYYY-MM-DD`.
     pub modified: String,
+}
+
+/// A Map theme in a pack: a theme file listed in the manifest.
+#[derive(Clone, PartialEq, Debug)]
+pub struct PackTheme {
+    /// The theme's id within its pack.
+    pub id: String,
+    /// The name the theme is listed under.
+    pub name: String,
+    /// The theme file, relative to the pack folder.
+    pub file: PathBuf,
 }
 
 /// How an Asset's art is stored, from its file extension.

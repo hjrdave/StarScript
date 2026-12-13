@@ -65,6 +65,7 @@ mod shore_hand_drawn;
 mod shore_preset;
 mod shore_waves;
 mod template;
+mod themes;
 mod top_level;
 mod untrusted_file;
 mod windroses;

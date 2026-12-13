@@ -12,6 +12,7 @@ use crate::fill::FillStyle;
 use crate::id::Id;
 use crate::label::{LabelStyles, ResolvedLabel};
 use crate::node::{Lake, Landmass, Node, Object, ObjectKind};
+use crate::path::PathStyle;
 use crate::roughness::Roughness;
 use crate::shore::{ShoreKind, ShoreStyle};
 
@@ -27,11 +28,12 @@ pub struct MapDefaults {
     /// The fill of a Lake created without one of its own. New Maps start with
     /// [`Lake::DEFAULT_FILL`]; a file saved without one reads with [`Lake::DEEP_FILL`], the
     /// color its Lakes were made with, so a Lake painted in it matches them.
-    #[serde(
-        default = "default_old_lake_fill",
-        skip_serializing_if = "is_old_lake_fill"
-    )]
+    #[serde(default = "deep_fill", skip_serializing_if = "is_deep_fill")]
     pub lake_fill: Color,
+    /// The water color of a River drawn without one of its own: [`Lake::DEEP_FILL`] in new
+    /// Maps and in files saved without one (format 1.41).
+    #[serde(default = "deep_fill", skip_serializing_if = "is_deep_fill")]
+    pub river_fill: Color,
     /// The Roughness of every Landmass and Lake without its own.
     #[serde(default)]
     pub roughness: Roughness,
@@ -52,6 +54,10 @@ pub struct MapDefaults {
     /// The Label styles Labels refer to. Files saved before they existed get the default one.
     #[serde(default)]
     pub label_styles: LabelStyles,
+    /// The Path style of a Path drawn without one picked: [`PathStyle::default`] in new Maps
+    /// and in files saved without one (format 1.41).
+    #[serde(default, skip_serializing_if = "is_default_path_style")]
+    pub path_style: PathStyle,
     /// Fields from a newer file format that this version keeps without reading.
     #[serde(flatten)]
     pub extra: Extra,
@@ -65,12 +71,16 @@ fn is_default_land_fill(fill: &Color) -> bool {
     *fill == Landmass::DEFAULT_FILL
 }
 
-fn default_old_lake_fill() -> Color {
+fn deep_fill() -> Color {
     Lake::DEEP_FILL
 }
 
-fn is_old_lake_fill(fill: &Color) -> bool {
+fn is_deep_fill(fill: &Color) -> bool {
     *fill == Lake::DEEP_FILL
+}
+
+fn is_default_path_style(style: &PathStyle) -> bool {
+    *style == PathStyle::default()
 }
 
 impl Default for MapDefaults {
@@ -78,11 +88,13 @@ impl Default for MapDefaults {
         Self {
             land_fill: default_land_fill(),
             lake_fill: Lake::DEFAULT_FILL,
+            river_fill: Lake::DEEP_FILL,
             roughness: Roughness::default(),
             fill_style: FillStyle::LANDMASS_DEFAULT,
             shore: ShoreStyle::landmass_default(),
             lake_shore: ShoreStyle::lake_default(),
             label_styles: LabelStyles::default(),
+            path_style: PathStyle::default(),
             extra: Extra::new(),
         }
     }

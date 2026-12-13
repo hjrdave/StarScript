@@ -1,0 +1,200 @@
+format_version = "1.41"
+name = "Parchment"
+land_fill = "#f3d9b0"
+lake_fill = "#abc4bff0"
+river_fill = "#3f7aa3"
+
+[background]
+water = "#ded4bc"
+
+[background.texture]
+strength = 0.25
+scale = 1.2
+light = "#f6eedc"
+dark = "#a07a48"
+grain = 0.25
+vignette = 0.6
+vignette_color = "#bc8448"
+vignette_width = 0.3
+stains = 0.7
+
+[fill_style.grain]
+amount = 0.07
+size = 6.0
+
+[fill_style.mottle]
+color = "#dcb98a"
+scale = 680.0
+contrast = 0.45
+seed = 1
+cloudy = true
+
+[shore]
+preset = "Inked"
+
+[shore.outline]
+width = 1.7
+color = "#4a4232"
+
+[shore.ripples]
+count = 0
+spacing = 12.0
+width = 1.5
+color = "#ffffff90"
+fade = 0.6
+
+[shore.shading]
+width = 28.0
+color = "#7d6a5091"
+falloff = 0.45
+bands = 6
+
+[shore.glow]
+width = 45.0
+color = "#9cc6b6d1"
+falloff = 0.4
+
+[shore.lines]
+spacing = 8.5
+length = 47.0
+width = 3.2
+color = "#2e2a20bd"
+taper = 0.5
+variation = 0.75
+length_spread = 0.5
+seed = 1
+hug = 29.5
+wobble = 0.75
+
+[shore.waves]
+density = 0.0
+size = 14.0
+color = "#3a3024b0"
+seed = 1
+
+[lake_shore.outline]
+width = 1.1
+color = "#687a74"
+
+[lake_shore.ripples]
+count = 0
+spacing = 12.0
+width = 1.5
+color = "#ffffff90"
+fade = 0.6
+
+[lake_shore.shading]
+width = 2.5
+color = "#687a7480"
+falloff = 0.8
+
+[lake_shore.glow]
+width = 12.0
+color = "#9670466b"
+falloff = 0.8
+
+[[label_styles]]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Default"
+size = 48.0
+letter_spacing = 0.0
+line_height = 1.2
+arch = 0.0
+all_caps = false
+fill = "#2b2118"
+opacity = 1.0
+
+[label_styles.font]
+family = "Cinzel"
+weight = 400
+italic = false
+
+[label_styles.halo]
+width = 0.0
+color = "#f4ecd8"
+
+[[label_styles]]
+id = "00000000-0000-0000-0000-000000000002"
+name = "Realm"
+size = 120.0
+letter_spacing = 0.2
+line_height = 1.2
+arch = 0.0
+all_caps = true
+fill = "#2b2118"
+opacity = 1.0
+
+[label_styles.font]
+family = "Cinzel"
+weight = 400
+italic = false
+
+[label_styles.halo]
+width = 6.0
+color = "#f4ecd8"
+
+[[label_styles]]
+id = "00000000-0000-0000-0000-000000000003"
+name = "City"
+size = 40.0
+letter_spacing = 0.02
+line_height = 1.2
+arch = 0.0
+all_caps = false
+fill = "#2b2118"
+opacity = 1.0
+
+[label_styles.font]
+family = "Almendra"
+weight = 400
+italic = false
+
+[label_styles.halo]
+width = 0.0
+color = "#f4ecd8"
+
+[[label_styles]]
+id = "00000000-0000-0000-0000-000000000004"
+name = "Sea"
+size = 56.0
+letter_spacing = 0.15
+line_height = 1.2
+arch = 0.0
+all_caps = false
+fill = "#3a5a72"
+opacity = 1.0
+
+[label_styles.font]
+family = "IM Fell Double Pica"
+weight = 400
+italic = false
+
+[label_styles.halo]
+width = 0.0
+color = "#f4ecd8"
+
+[[label_styles]]
+id = "00000000-0000-0000-0000-000000000005"
+name = "Range"
+size = 64.0
+letter_spacing = 0.3
+line_height = 1.2
+arch = 0.0
+all_caps = true
+fill = "#2b2118"
+opacity = 1.0
+
+[label_styles.font]
+family = "Uncial Antiqua"
+weight = 400
+italic = false
+
+[label_styles.halo]
+width = 0.0
+color = "#f4ecd8"
+
+[path_style]
+pattern = "dashed"
+width = 3.0
+color = "#6b4a2b"
+preset = "Trail"

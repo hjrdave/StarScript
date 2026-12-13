@@ -93,6 +93,7 @@ impl Command {
             Command::Paste { .. } => "Paste",
             Command::EmbedAssets { .. } => "Embed Assets",
             Command::UpdateFromPack { .. } => "Update from Pack",
+            Command::ApplyTheme { .. } => "Apply Theme",
         }
     }
 }

@@ -251,6 +251,9 @@ pub enum CommandError {
     /// A setting of the background's texture is out of range; see `BackgroundTexture::problem`.
     #[error("a setting of the background's texture is out of range")]
     InvalidBackground,
+    /// The Map theme has a setting out of range; see `MapTheme::problem`.
+    #[error("the theme is invalid: {0}")]
+    InvalidTheme(String),
     /// The reference image is not a PNG or JPEG whose header can be read.
     #[error("the reference image must be a PNG or JPEG")]
     InvalidReferenceImage,

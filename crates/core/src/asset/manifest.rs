@@ -10,7 +10,7 @@ use thiserror::Error;
 use toml::{Table, Value};
 
 use super::install::PACK_MANIFEST;
-use super::{ArtFormat, Asset, Pack, PackSource, Texture, is_valid_id};
+use super::{ArtFormat, Asset, Pack, PackSource, PackTheme, Texture, is_valid_id};
 
 /// One problem with a pack manifest.
 #[derive(Clone, PartialEq, Eq, Debug, Error)]
@@ -75,6 +75,20 @@ pub fn read_pack(dir: &Path, source: PackSource) -> Result<Pack, ManifestErrors>
             }
         }
     }
+    for theme in &pack.themes {
+        let problem = match pack_file_problem(dir, &theme.file) {
+            Some(problem) => Some(format!("`{}` {problem}", theme.file.display())),
+            None => pack.load_theme(theme).err().map(|err| err.to_string()),
+        };
+        if let Some(message) = problem {
+            errors.push(ManifestError {
+                file: file.clone(),
+                asset: Some(format!("theme {}", theme.id)),
+                field: Some("file".into()),
+                message,
+            });
+        }
+    }
     if errors.is_empty() {
         Ok(pack)
     } else {
@@ -123,11 +137,11 @@ pub fn parse_manifest(file: &Path, text: &str, source: PackSource) -> Result<Pac
         }
     };
     for key in root.keys() {
-        if key != "pack" && key != "asset" && key != "texture" {
+        if !["pack", "asset", "texture", "theme"].contains(&key.as_str()) {
             errors.push(
                 None,
                 Some(key),
-                "unknown field; expected `[pack]`, `[[asset]]` and `[[texture]]`",
+                "unknown field; expected `[pack]`, `[[asset]]`, `[[texture]]` and `[[theme]]`",
             );
         }
     }
@@ -207,6 +221,13 @@ pub fn parse_manifest(file: &Path, text: &str, source: PackSource) -> Result<Pac
         textures.extend(texture);
     }
 
+    let theme_tables = table_list(&mut errors, &root, "theme", "theme #");
+    let mut seen = HashSet::new();
+    let mut themes = Vec::with_capacity(theme_tables.len());
+    for (i, table) in theme_tables {
+        themes.extend(read_theme(&mut errors, i, table, &mut seen));
+    }
+
     let author = defaults.author;
     // Each of these is `None` only if an error says why.
     let (Some(id), Some(name), Some(license), Some(credits), true) =
@@ -227,6 +248,7 @@ pub fn parse_manifest(file: &Path, text: &str, source: PackSource) -> Result<Pac
         source,
         assets,
         textures,
+        themes,
     })
 }
 
@@ -306,6 +328,8 @@ const TEXTURE_FIELDS: &[&str] = &[
     "license",
     "modified",
 ];
+
+const THEME_FIELDS: &[&str] = &["id", "name", "file"];
 
 const INVALID_ID: &str = "must start with a lowercase letter or digit, then use only lowercase letters, digits, `-` and `_`";
 
@@ -471,6 +495,52 @@ fn read_texture(
     })
 }
 
+fn read_theme(
+    errors: &mut Errors<'_>,
+    index: usize,
+    table: &Table,
+    seen: &mut HashSet<String>,
+) -> Option<PackTheme> {
+    let before = errors.list.len();
+    let id = match table.get("id") {
+        Some(Value::String(id)) if is_valid_id(id) => Some(id.clone()),
+        _ => None,
+    };
+    let position = format!("theme #{}", index + 1);
+    let label = match &id {
+        Some(id) if seen.contains(id) => format!("theme {id} ({position})"),
+        Some(id) => format!("theme {id}"),
+        None => position,
+    };
+    let section = Section {
+        table,
+        asset: Some(&label),
+        prefix: "",
+    };
+    section.unknown_fields(errors, THEME_FIELDS);
+    match table.get("id") {
+        None => section.push(errors, "id", "is missing"),
+        Some(Value::String(_)) if id.is_some() => {}
+        Some(Value::String(_)) => section.push(errors, "id", INVALID_ID),
+        Some(_) => section.push(errors, "id", "must be a string"),
+    }
+    if let Some(id) = &id
+        && !seen.insert(id.clone())
+    {
+        section.push(errors, "id", "is used by an earlier theme in this pack");
+    }
+    let name = section.required(errors, "name", Section::string);
+    let file = section.required(errors, "file", Section::theme_path);
+    if errors.list.len() > before {
+        return None;
+    }
+    Some(PackTheme {
+        id: id?,
+        name: name?,
+        file: file?,
+    })
+}
+
 struct Errors<'a> {
     file: &'a Path,
     list: Vec<ManifestError>,
@@ -626,21 +696,28 @@ impl Section<'_> {
         }
     }
 
-    /// A relative path inside the pack folder to an SVG or PNG file.
-    fn art_path(value: &Value) -> Result<(PathBuf, ArtFormat), String> {
-        let text = Self::string(value)?;
+    /// `text` as a relative path inside the pack folder.
+    fn relative(text: &str) -> Result<PathBuf, String> {
         if text.contains('\\') {
             return Err(format!("`{text}` must use `/` between folders"));
         }
-        let path = PathBuf::from(&text);
-        if !path
+        let path = PathBuf::from(text);
+        if path
             .components()
             .all(|component| matches!(component, Component::Normal(_)))
         {
-            return Err(format!(
+            Ok(path)
+        } else {
+            Err(format!(
                 "`{text}` must be a relative path inside the pack folder, without `..`"
-            ));
+            ))
         }
+    }
+
+    /// A relative path inside the pack folder to an SVG or PNG file.
+    fn art_path(value: &Value) -> Result<(PathBuf, ArtFormat), String> {
+        let text = Self::string(value)?;
+        let path = Self::relative(&text)?;
         let format = ArtFormat::from_path(&path)
             .ok_or_else(|| format!("`{text}` must be an `.svg` or `.png` file"))?;
         Ok((path, format))
@@ -653,6 +730,17 @@ impl Section<'_> {
             Ok(path)
         } else {
             Err(format!("`{}` must be a `.png` file", path.display()))
+        }
+    }
+
+    /// A relative path inside the pack folder to a theme file.
+    fn theme_path(value: &Value) -> Result<PathBuf, String> {
+        let text = Self::string(value)?;
+        let path = Self::relative(&text)?;
+        if path.extension().is_some_and(|ext| ext == "toml") {
+            Ok(path)
+        } else {
+            Err(format!("`{text}` must be a `.toml` theme file"))
         }
     }
 

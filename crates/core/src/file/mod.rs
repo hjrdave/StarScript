@@ -96,6 +96,8 @@
 //!   settings and they have no `geometry` blob (ADR 0036). Settings out of range are damage.
 //!   Format 1.40 adds `label_box` to Label styles and the optional `label_box` override to
 //!   Labels: the box or banner drawn behind the text (ADR 0038).
+//!   Format 1.41 adds the Map-wide River color and Path style to the `defaults` meta key
+//!   (`river_fill`, `path_style`), which Map themes set (ADR 0039).
 //!   Format 1.6 stores Groups: Groups nested inside Groups, with `parent` pointing at the
 //!   enclosing Group. There is no compatibility with older files.
 //!
@@ -150,7 +152,7 @@ use sqlite::{configure, connect, read_meta, read_version, write_meta};
 /// anything else, and needs a migration.
 pub const FORMAT_VERSION: FormatVersion = FormatVersion {
     major: 1,
-    minor: 40,
+    minor: 41,
 };
 
 /// What the `boards` meta key holds.
