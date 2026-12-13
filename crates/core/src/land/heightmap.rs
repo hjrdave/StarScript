@@ -97,14 +97,14 @@ impl Heightmap {
     /// Decodes a PNG or JPEG to grayscale and averages it down to at most [`MAX_GRID`] samples
     /// along its longer side. Color is weighed as the eye sees it; transparency is ignored.
     pub fn decode(image: &[u8]) -> Result<Self, HeightmapError> {
-        let (width, height, luma) = if image.starts_with(PNG_SIGNATURE) {
+        let luma = if image.starts_with(PNG_SIGNATURE) {
             decode_png(image)?
         } else if image.starts_with(JPEG_SIGNATURE) {
             decode_jpeg(image)?
         } else {
             return Err(HeightmapError::Unsupported);
         };
-        Ok(Self::averaged(width, height, &luma))
+        Ok(Self::averaged(&luma))
     }
 
     /// The grid's size in samples, across and down.
@@ -119,35 +119,32 @@ impl Heightmap {
         let Some(grid) = Grid::new(settings.area, [self.width, self.height]) else {
             return Vec::new();
         };
-        let sea = if settings.sea_level.is_nan() {
-            0.5
-        } else {
-            settings.sea_level.clamp(0.0, 1.0)
-        };
+        let sea = unit(settings.sea_level, 0.5);
         let heights: Vec<f64> = match settings.land {
             HeightmapLand::Light => self.values.clone(),
             HeightmapLand::Dark => self.values.iter().map(|v| 1.0 - v).collect(),
         };
         let heights = self.smoothed(heights, settings.smoothing);
         let sample = grid.cell[0] * grid.cell[1];
-        let min_area = if settings.min_area.is_nan() {
-            sample
-        } else {
-            settings.min_area.max(sample)
-        };
+        // `max` skips a NaN, so a missing minimum is one sample.
+        let min_area = settings.min_area.max(sample);
         let tolerance = SIMPLIFY_SAMPLES * grid.cell[0].min(grid.cell[1]);
         grid.outlines(&heights, sea, min_area, tolerance)
     }
 
-    /// The `width` by `height` image `luma` (one byte per pixel, row by row), each block of
-    /// pixels averaged to one sample.
-    fn averaged(width: usize, height: usize, luma: &[u8]) -> Self {
+    /// `luma` with each block of pixels averaged to one sample.
+    fn averaged(luma: &Luma) -> Self {
+        let Luma {
+            width,
+            height,
+            ref pixels,
+        } = *luma;
         let step = width.max(height).div_ceil(MAX_GRID).max(1);
-        let (gw, gh) = (width.div_ceil(step), height.div_ceil(step));
-        let mut sums = vec![0u64; gw * gh];
-        let mut counts = vec![0u64; gw * gh];
-        for (y, row) in luma.chunks_exact(width).take(height).enumerate() {
-            let line = (y / step) * gw;
+        let (grid_width, grid_height) = (width.div_ceil(step), height.div_ceil(step));
+        let mut sums = vec![0u64; grid_width * grid_height];
+        let mut counts = vec![0u64; grid_width * grid_height];
+        for (y, row) in pixels.chunks_exact(width.max(1)).take(height).enumerate() {
+            let line = (y / step) * grid_width;
             for (x, &value) in row.iter().enumerate() {
                 sums[line + x / step] += u64::from(value);
                 counts[line + x / step] += 1;
@@ -159,20 +156,15 @@ impl Heightmap {
             .map(|(&sum, &count)| sum as f64 / (count.max(1) as f64 * 255.0))
             .collect();
         Self {
-            width: gw,
-            height: gh,
+            width: grid_width,
+            height: grid_height,
             values,
         }
     }
 
     /// `heights` blurred by a box twice across and down, its radius from `smoothing`.
     fn smoothed(&self, mut heights: Vec<f64>, smoothing: f64) -> Vec<f64> {
-        let amount = if smoothing.is_nan() {
-            0.0
-        } else {
-            smoothing.clamp(0.0, 1.0)
-        };
-        let radius = (amount * MAX_SMOOTHING_SAMPLES).round() as usize;
+        let radius = (unit(smoothing, 0.0) * MAX_SMOOTHING_SAMPLES).round() as usize;
         if radius == 0 {
             return heights;
         }
@@ -195,18 +187,21 @@ fn box_blur(
     [step, stride]: [usize; 2],
 ) -> Vec<f64> {
     let mut out = vec![0.0; values.len()];
+    if len == 0 {
+        return out;
+    }
     let span = (2 * radius + 1) as f64;
     for line in 0..count {
-        let at = |k: isize| {
+        let sample = |k: isize| {
             let k = k.clamp(0, len as isize - 1) as usize;
             values[line * stride + k * step]
         };
         let r = radius as isize;
-        let mut sum: f64 = (-r..=r).map(at).sum();
+        let mut sum: f64 = (-r..=r).map(sample).sum();
         for k in 0..len {
             out[line * stride + k * step] = sum / span;
             let k = k as isize;
-            sum += at(k + r + 1) - at(k - r);
+            sum += sample(k + r + 1) - sample(k - r);
         }
     }
     out
@@ -222,8 +217,24 @@ pub fn heightmap_command(
     wizard_command(outlines, parent, new_id)
 }
 
-/// A PNG's width, height and brightness, one byte per pixel.
-fn decode_png(image: &[u8]) -> Result<(usize, usize, Vec<u8>), HeightmapError> {
+/// `value` clamped to 0 to 1, or `default` if it is not a number.
+fn unit(value: f64, default: f64) -> f64 {
+    if value.is_nan() {
+        default
+    } else {
+        value.clamp(0.0, 1.0)
+    }
+}
+
+/// A decoded image's brightness, one byte per pixel, row by row.
+struct Luma {
+    width: usize,
+    height: usize,
+    pixels: Vec<u8>,
+}
+
+/// A PNG's brightness.
+fn decode_png(image: &[u8]) -> Result<Luma, HeightmapError> {
     let corrupt = |error: png::DecodingError| HeightmapError::Corrupt(error.to_string());
     let mut decoder = png::Decoder::new_with_limits(
         Cursor::new(image),
@@ -249,7 +260,7 @@ fn decode_png(image: &[u8]) -> Result<(usize, usize, Vec<u8>), HeightmapError> {
     let frame = reader.next_frame(&mut buffer).map_err(corrupt)?;
     let channels = frame.color_type.samples();
     let (width, height) = (frame.width as usize, frame.height as usize);
-    let luma = buffer
+    let pixels = buffer
         .chunks_exact(frame.line_size)
         .take(height)
         .flat_map(|line| line.chunks_exact(channels).take(width))
@@ -259,11 +270,15 @@ fn decode_png(image: &[u8]) -> Result<(usize, usize, Vec<u8>), HeightmapError> {
             [] => 0,
         })
         .collect();
-    Ok((width, height, luma))
+    Ok(Luma {
+        width,
+        height,
+        pixels,
+    })
 }
 
-/// A JPEG's width, height and brightness, one byte per pixel.
-fn decode_jpeg(image: &[u8]) -> Result<(usize, usize, Vec<u8>), HeightmapError> {
+/// A JPEG's brightness.
+fn decode_jpeg(image: &[u8]) -> Result<Luma, HeightmapError> {
     let corrupt =
         |error: zune_jpeg::errors::DecodeErrors| HeightmapError::Corrupt(error.to_string());
     let options = DecoderOptions::default()
@@ -276,17 +291,23 @@ fn decode_jpeg(image: &[u8]) -> Result<(usize, usize, Vec<u8>), HeightmapError> 
         return Err(HeightmapError::Corrupt("no image header".into()));
     };
     let (width, height) = (usize::from(info.width), usize::from(info.height));
-    if width == 0 || height == 0 || width * height > MAX_DECODED_BYTES {
+    // Decoding holds every component of each pixel before converting it to brightness.
+    let components = usize::from(info.components).max(1);
+    if width == 0 || height == 0 || width * height * components > MAX_DECODED_BYTES {
         return Err(HeightmapError::Size {
             width: width as u64,
             height: height as u64,
         });
     }
-    let luma = decoder.decode().map_err(corrupt)?;
-    if luma.len() < width * height {
+    let pixels = decoder.decode().map_err(corrupt)?;
+    if pixels.len() < width * height {
         return Err(HeightmapError::Corrupt("fewer pixels than its size".into()));
     }
-    Ok((width, height, luma))
+    Ok(Luma {
+        width,
+        height,
+        pixels,
+    })
 }
 
 /// The brightness of an sRGB color as the eye sees it (Rec. 601 weights), from 0 to 255.

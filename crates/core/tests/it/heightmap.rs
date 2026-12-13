@@ -330,10 +330,17 @@ fn a_corrupt_or_unsupported_image_is_an_error() {
             Heightmap::decode(broken)
         );
     }
-    // A PNG header claiming more pixels than can be decoded.
-    let mut huge = good.clone();
-    huge[16..24].copy_from_slice(&[0, 1, 0, 0, 0, 1, 0, 0]);
-    assert!(Heightmap::decode(&huge).is_err());
+    // A JPEG whose frame header claims 65535 by 65535 pixels: refused before decoding.
+    let mut huge = jpeg.to_vec();
+    let frame = huge.windows(2).position(|w| w == [0xFF, 0xC0]).unwrap();
+    huge[frame + 5..frame + 9].copy_from_slice(&[0xFF, 0xFF, 0xFF, 0xFF]);
+    assert_eq!(
+        Heightmap::decode(&huge),
+        Err(HeightmapError::Size {
+            width: 65535,
+            height: 65535
+        })
+    );
 }
 
 fn empty_map() -> Map {
