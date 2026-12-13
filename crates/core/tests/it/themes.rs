@@ -1,0 +1,342 @@
+//! Map themes: applying one, making one from a Map, theme files and the built-in themes
+//! (issue 1161, ADR 0037).
+
+use starscript_core::{
+    Background, Canvas, Color, Command, CommandError, DistanceUnit, FillStyle, History, Id, Label,
+    LabelStyle, LabelStyles, Map, MapTheme, MultiPolygon, Node, ObjectKind, Path, PathPoint,
+    PathStyle, Polygon, River, RiverPoint, Scale, Selection, ShoreKind, ShoreStyle,
+};
+
+fn canvas() -> Canvas {
+    Canvas::new(800, 600, Scale::new(1.0, DistanceUnit::Miles))
+}
+
+fn square(x: f64) -> MultiPolygon {
+    MultiPolygon(vec![Polygon {
+        exterior: vec![[x, 0.0], [x + 100.0, 0.0], [x + 100.0, 100.0], [x, 100.0]],
+        holes: vec![],
+    }])
+}
+
+/// A theme unlike the defaults of a new Map in every setting.
+fn night() -> MapTheme {
+    let mut theme = MapTheme::from_map("Night", &Map::new(canvas()));
+    theme.background = Background {
+        water: Color::rgb(0x10, 0x18, 0x30),
+        ..Background::default()
+    };
+    theme.land_fill = Color::rgb(0x30, 0x34, 0x40);
+    theme.fill_style = FillStyle::FLAT;
+    theme.shore = ShoreStyle::landmass_waves();
+    theme.lake_fill = Color::rgb(0x20, 0x28, 0x48);
+    theme.lake_shore = ShoreStyle::landmass_gradient();
+    theme.river_fill = Color::rgb(0x22, 0x2a, 0x4a);
+    theme.path_style = PathStyle::picked("Road").unwrap();
+    theme
+}
+
+fn apply(theme: &MapTheme, reset_overrides: bool) -> Command {
+    Command::ApplyTheme {
+        theme: Box::new(theme.clone()),
+        reset_overrides,
+    }
+}
+
+fn step(history: &mut History, map: &mut Map, command: &Command) {
+    history
+        .execute_step(map, command, Selection::default())
+        .unwrap();
+}
+
+#[test]
+fn applying_a_theme_is_one_undo_step() {
+    let mut map = Map::new(canvas());
+    let mut history = History::new(usize::MAX);
+    history
+        .execute_step(
+            &mut map,
+            &Command::CreateLandmass {
+                id: Id::new(),
+                parent: None,
+                index: None,
+                geometry: square(0.0),
+                fill: None,
+            },
+            Selection::default(),
+        )
+        .unwrap();
+    let before = map.view();
+
+    step(&mut history, &mut map, &apply(&night(), false));
+    let after = map.view();
+    assert_ne!(after, before);
+    assert_eq!(history.undo_label(), Some("Apply Theme"));
+
+    history.undo(&mut map).unwrap();
+    assert_eq!(map.view(), before);
+    history.redo(&mut map).unwrap();
+    assert_eq!(map.view(), after);
+}
+
+#[test]
+fn applying_a_theme_sets_the_map_wide_look_but_keeps_the_sheet() {
+    let mut map = Map::new(canvas());
+    let mut history = History::new(usize::MAX);
+    let mut sheet = Background::default();
+    sheet.texture.seed = 42;
+    let set_sheet = Command::SetBackground { background: sheet };
+    step(&mut history, &mut map, &set_sheet);
+    let theme = night();
+    step(&mut history, &mut map, &apply(&theme, false));
+
+    assert_eq!(map.canvas().background.water, Color::rgb(0x10, 0x18, 0x30));
+    assert_eq!(map.canvas().background.texture.seed, 42);
+    let defaults = map.defaults();
+    assert_eq!(defaults.land_fill, theme.land_fill);
+    assert_eq!(defaults.fill_style, FillStyle::FLAT);
+    assert_eq!(defaults.shore_for(ShoreKind::Landmass), &theme.shore);
+    assert_eq!(defaults.lake_fill, theme.lake_fill);
+    assert_eq!(defaults.lake_shore, theme.lake_shore);
+    assert_eq!(defaults.river_fill, theme.river_fill);
+    assert_eq!(defaults.path_style, theme.path_style);
+}
+
+/// Ids of the Objects [`styled_map`] makes.
+struct Styled {
+    land: Id,
+    own_land: Id,
+    lake: Id,
+    own_lake: Id,
+    river: Id,
+    own_river: Id,
+    path: Id,
+    own_path: Id,
+    label: Id,
+}
+
+const OWN: Color = Color::rgb(0xaa, 0x11, 0x22);
+
+/// A Map with one Object of each themed kind that follows the defaults, and one with its own
+/// settings, plus a Label with its own size and arch.
+fn styled_map() -> (Map, Styled) {
+    let mut map = Map::new(canvas());
+    let ids = Styled {
+        land: Id::new(),
+        own_land: Id::new(),
+        lake: Id::new(),
+        own_lake: Id::new(),
+        river: Id::new(),
+        own_river: Id::new(),
+        path: Id::new(),
+        own_path: Id::new(),
+        label: Id::new(),
+    };
+    let landmass = |id, x, fill| Command::CreateLandmass {
+        id,
+        parent: None,
+        index: None,
+        geometry: square(x),
+        fill,
+    };
+    let lake = |id, x, fill| Command::CreateLake {
+        id,
+        parent: None,
+        index: None,
+        geometry: square(x),
+        fill,
+    };
+    let river = |id, fill: Option<Color>| {
+        let river = River::new(vec![
+            RiverPoint::new([0.0, 300.0], 8.0),
+            RiverPoint::new([200.0, 320.0], 8.0),
+        ]);
+        Command::CreateRiver {
+            id,
+            parent: None,
+            index: None,
+            river: Box::new(match fill {
+                Some(fill) => river.with_fill(fill),
+                None => river,
+            }),
+        }
+    };
+    let path = |id, style: PathStyle| Command::CreatePath {
+        id,
+        parent: None,
+        index: None,
+        path: Box::new(
+            Path::new(vec![
+                PathPoint::new([0.0, 500.0]),
+                PathPoint::new([300.0, 500.0]),
+            ])
+            .with_style(style),
+        ),
+    };
+    for command in [
+        landmass(ids.land, 0.0, None),
+        landmass(ids.own_land, 150.0, Some(OWN)),
+        Command::SetFillStyle {
+            ids: vec![ids.own_land],
+            style: Some(FillStyle::FLAT),
+        },
+        Command::SetShore {
+            ids: vec![ids.own_land],
+            shore: Some(ShoreStyle::landmass_gradient()),
+        },
+        lake(ids.lake, 300.0, None),
+        lake(ids.own_lake, 450.0, Some(OWN)),
+        river(ids.river, None),
+        river(ids.own_river, Some(OWN)),
+        path(ids.path, PathStyle::default()),
+        path(ids.own_path, PathStyle::picked("Border").unwrap()),
+        Command::CreateLabel {
+            id: ids.label,
+            parent: None,
+            index: None,
+            label: Box::new(Label {
+                text: "Here".into(),
+                size: Some(99.0),
+                arch: Some(0.5),
+                ..Label::default()
+            }),
+        },
+    ] {
+        map.execute(&command).unwrap();
+    }
+    (map, ids)
+}
+
+fn kind(map: &Map, id: Id) -> &ObjectKind {
+    match map.node(id) {
+        Some(Node::Object(object)) => &object.kind,
+        _ => panic!("{id} is not an Object"),
+    }
+}
+
+fn river_fill(map: &Map, id: Id) -> Color {
+    match kind(map, id) {
+        ObjectKind::River(river) => river.fill(),
+        _ => panic!("not a River"),
+    }
+}
+
+fn path_style(map: &Map, id: Id) -> PathStyle {
+    match kind(map, id) {
+        ObjectKind::Path(path) => path.style.clone(),
+        _ => panic!("not a Path"),
+    }
+}
+
+fn label(map: &Map, id: Id) -> Label {
+    match kind(map, id) {
+        ObjectKind::Label(label) => (**label).clone(),
+        _ => panic!("not a Label"),
+    }
+}
+
+#[test]
+fn objects_that_follow_the_defaults_change_and_objects_with_their_own_keep_them() {
+    let (mut map, ids) = styled_map();
+    let theme = night();
+    map.execute(&apply(&theme, false)).unwrap();
+
+    assert_eq!(kind(&map, ids.land).fill(), Some(theme.land_fill));
+    assert_eq!(map.fill_style(ids.land), FillStyle::FLAT);
+    assert_eq!(map.shore(ids.land), Some(&theme.shore));
+    assert_eq!(kind(&map, ids.lake).fill(), Some(theme.lake_fill));
+    assert_eq!(map.shore(ids.lake), Some(&theme.lake_shore));
+    assert_eq!(river_fill(&map, ids.river), theme.river_fill);
+    assert_eq!(path_style(&map, ids.path), theme.path_style);
+
+    assert_eq!(kind(&map, ids.own_land).fill(), Some(OWN));
+    assert_eq!(
+        map.shore(ids.own_land),
+        Some(&ShoreStyle::landmass_gradient())
+    );
+    assert_eq!(kind(&map, ids.own_lake).fill(), Some(OWN));
+    assert_eq!(river_fill(&map, ids.own_river), OWN);
+    assert_eq!(
+        path_style(&map, ids.own_path),
+        PathStyle::picked("Border").unwrap()
+    );
+    assert_eq!(label(&map, ids.label).size, Some(99.0));
+}
+
+#[test]
+fn resetting_overrides_gives_every_object_the_theme() {
+    let (mut map, ids) = styled_map();
+    let theme = night();
+    map.execute(&apply(&theme, true)).unwrap();
+
+    assert_eq!(kind(&map, ids.own_land).fill(), Some(theme.land_fill));
+    assert_eq!(kind(&map, ids.own_land).fill_style(), None);
+    assert_eq!(map.shore(ids.own_land), Some(&theme.shore));
+    assert_eq!(kind(&map, ids.own_lake).fill(), Some(theme.lake_fill));
+    assert_eq!(river_fill(&map, ids.own_river), theme.river_fill);
+    assert_eq!(path_style(&map, ids.own_path), theme.path_style);
+    let label = label(&map, ids.label);
+    assert_eq!(label.size, None);
+    // The arch places the text rather than styles it, so it stays.
+    assert_eq!(label.arch, Some(0.5));
+}
+
+#[test]
+fn resetting_overrides_leaves_locked_objects_alone() {
+    let (mut map, ids) = styled_map();
+    map.execute(&Command::SetLocked {
+        id: ids.own_land,
+        locked: true,
+    })
+    .unwrap();
+    map.execute(&apply(&night(), true)).unwrap();
+    assert_eq!(kind(&map, ids.own_land).fill(), Some(OWN));
+}
+
+#[test]
+fn theme_label_styles_replace_the_maps_by_id_then_by_name_and_add_the_rest() {
+    let mut map = Map::new(canvas());
+    let mine = LabelStyle::new(Id::new(), "Realm");
+    map.execute(&Command::CreateLabelStyle {
+        style: mine.clone(),
+    })
+    .unwrap();
+    let mut theme = night();
+    theme.label_styles = LabelStyles::starter();
+    map.execute(&apply(&theme, false)).unwrap();
+
+    let names: Vec<&str> = map.label_styles().iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["Default", "Realm", "City", "Sea", "Range"]);
+    let realm = map.label_styles().get(mine.id).unwrap();
+    assert_eq!(realm.size, 120.0);
+}
+
+#[test]
+fn every_artboard_takes_the_theme_background() {
+    let mut map = Map::new(canvas());
+    let board = Id::new();
+    map.execute(&Command::CreateBoard {
+        id: board,
+        name: None,
+        origin: [1000.0, 0.0],
+        width: 400,
+        height: 300,
+        index: None,
+    })
+    .unwrap();
+    map.execute(&apply(&night(), false)).unwrap();
+    assert_eq!(
+        map.board(board).unwrap().canvas.background.water,
+        Color::rgb(0x10, 0x18, 0x30)
+    );
+}
+
+#[test]
+fn an_invalid_theme_is_refused() {
+    let mut map = Map::new(canvas());
+    let mut theme = night();
+    theme.path_style.width = 0.0;
+    assert!(matches!(
+        map.execute(&apply(&theme, false)),
+        Err(CommandError::InvalidTheme(_))
+    ));
+}

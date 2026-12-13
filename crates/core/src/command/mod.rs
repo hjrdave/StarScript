@@ -26,6 +26,7 @@ mod reference;
 mod river;
 mod scale_bar;
 mod stamp;
+mod theme;
 mod windrose;
 
 use schemars::JsonSchema;
@@ -52,6 +53,7 @@ use crate::river::River;
 use crate::roughness::Roughness;
 use crate::scale_bar::ScaleBar;
 use crate::shore::{ShoreKind, ShoreStyle};
+use crate::theme::MapTheme;
 use crate::windrose::Windrose;
 
 use land::node_edit;
@@ -774,6 +776,15 @@ pub enum Command {
         /// The fresh copies of the Assets to replace.
         assets: Vec<EmbedAsset>,
     },
+    /// Applies a Map theme as one Undo step: every board's background (keeping its sheet's
+    /// seed), the Map-wide defaults, and the Objects that follow them (ADR 0037).
+    ApplyTheme {
+        /// The theme to apply.
+        theme: Box<MapTheme>,
+        /// Whether unlocked Objects with their own look settings drop them as well.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        reset_overrides: bool,
+    },
 }
 
 fn is_zero(offset: &[f64; 2]) -> bool {
@@ -948,6 +959,10 @@ impl Command {
             Command::PlaceStamps { parent, stamps } => stamp::place_stamps(map, *parent, stamps),
             Command::EmbedAssets { assets, fonts } => embed::embed_assets(map, assets, fonts),
             Command::UpdateFromPack { assets } => embed::update_from_pack(map, assets),
+            Command::ApplyTheme {
+                theme: new,
+                reset_overrides,
+            } => theme::apply_theme(map, new, *reset_overrides),
         }
     }
 }
