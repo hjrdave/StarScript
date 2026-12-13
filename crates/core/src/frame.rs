@@ -108,11 +108,23 @@ pub struct FrameQuarterCircle {
     pub center: Point,
     /// The circle's radius, in Canvas units.
     pub radius: f64,
-    /// Which quarter: each component is -1 or 1, the direction from the center to the
-    /// quarter's middle (`[-1.0, -1.0]` is the top-left quarter; y points down).
-    pub toward: [f64; 2],
+    /// Which quarter of the circle, which is also the corner of the board it rounds.
+    pub quarter: Quadrant,
     /// Its color.
     pub color: Color,
+}
+
+/// One quarter of a circle, named by its direction from the center (y points down).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Quadrant {
+    /// Up and to the left.
+    TopLeft,
+    /// Up and to the right.
+    TopRight,
+    /// Down and to the right.
+    BottomRight,
+    /// Down and to the left.
+    BottomLeft,
 }
 
 /// What render draws for a Frame: rectangles (lines are thin rectangles) and quarter circles.
@@ -254,16 +266,16 @@ impl Frame {
             FrameCorners::QuarterCircle => {
                 let (x0, y0, x1, y1) = (outer.min[0], outer.min[1], outer.max[0], outer.max[1]);
                 let pieces = [
-                    ([x0 + w, y0 + w], [-1.0, -1.0]),
-                    ([x1 - w, y0 + w], [1.0, -1.0]),
-                    ([x1 - w, y1 - w], [1.0, 1.0]),
-                    ([x0 + w, y1 - w], [-1.0, 1.0]),
+                    ([x0 + w, y0 + w], Quadrant::TopLeft),
+                    ([x1 - w, y0 + w], Quadrant::TopRight),
+                    ([x1 - w, y1 - w], Quadrant::BottomRight),
+                    ([x0 + w, y1 - w], Quadrant::BottomLeft),
                 ];
                 out.quarter_circles
-                    .extend(pieces.map(|(center, toward)| FrameQuarterCircle {
+                    .extend(pieces.map(|(center, quarter)| FrameQuarterCircle {
                         center,
                         radius: w,
-                        toward,
+                        quarter,
                         color: self.color,
                     }));
             }

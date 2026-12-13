@@ -21,10 +21,10 @@ Line QuarterCircle
   rect 384 16 390 284 ink
   rect 16 284 384 290 ink
   rect 10 16 16 284 ink
-  quarter [16.0, 16.0] r6 toward [-1.0, -1.0]
-  quarter [384.0, 16.0] r6 toward [1.0, -1.0]
-  quarter [384.0, 284.0] r6 toward [1.0, 1.0]
-  quarter [16.0, 284.0] r6 toward [-1.0, 1.0]
+  quarter [16.0, 16.0] r6 TopLeft
+  quarter [384.0, 16.0] r6 TopRight
+  quarter [384.0, 284.0] r6 BottomRight
+  quarter [16.0, 284.0] r6 BottomLeft
 DoubleLine None
   rect 10 10 390 13 ink
   rect 387 13 390 287 ink
@@ -56,10 +56,10 @@ DoubleLine QuarterCircle
   rect 384 16 385.5 284 ink
   rect 16 284 384 285.5 ink
   rect 14.5 16 16 284 ink
-  quarter [16.0, 16.0] r6 toward [-1.0, -1.0]
-  quarter [384.0, 16.0] r6 toward [1.0, -1.0]
-  quarter [384.0, 284.0] r6 toward [1.0, 1.0]
-  quarter [16.0, 284.0] r6 toward [-1.0, 1.0]
+  quarter [16.0, 16.0] r6 TopLeft
+  quarter [384.0, 16.0] r6 TopRight
+  quarter [384.0, 284.0] r6 BottomRight
+  quarter [16.0, 284.0] r6 BottomLeft
 Checkered { block_length: 40.0 } None
   rect 16 10 56.889 16 paper
   rect 56.889 10 97.778 16 ink
@@ -167,7 +167,7 @@ Checkered { block_length: 40.0 } QuarterCircle
   rect 10 169.143 16 207.429 paper
   rect 10 207.429 16 245.714 ink
   rect 10 245.714 16 284 paper
-  quarter [16.0, 16.0] r6 toward [-1.0, -1.0]
-  quarter [384.0, 16.0] r6 toward [1.0, -1.0]
-  quarter [384.0, 284.0] r6 toward [1.0, 1.0]
-  quarter [16.0, 284.0] r6 toward [-1.0, 1.0]
+  quarter [16.0, 16.0] r6 TopLeft
+  quarter [384.0, 16.0] r6 TopRight
+  quarter [384.0, 284.0] r6 BottomRight
+  quarter [16.0, 284.0] r6 BottomLeft

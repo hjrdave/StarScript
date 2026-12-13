@@ -9,7 +9,7 @@ use crate::op::{Op, Property};
 
 use super::CommandError;
 use super::check::{container, existing, set, unlocked};
-use super::object::default_name;
+use super::object::{board_membership, default_name};
 
 pub(super) fn create_frame(
     map: &Map,
@@ -26,9 +26,7 @@ pub(super) fn create_frame(
     check_frame(id, frame)?;
     let membership = match board {
         None => Membership::Canvas,
-        Some(board) if board == map.primary_board() => Membership::Canvas,
-        Some(board) if map.board(board).is_some() => Membership::Board(board),
-        Some(board) => return Err(CommandError::NoSuchBoard(board)),
+        Some(board) => board_membership(map, board)?,
     };
     let mut object = Object::new(ObjectKind::Frame(Box::new(frame.clone())));
     object.name = default_name(map, &object.kind);

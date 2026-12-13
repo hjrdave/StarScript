@@ -3,8 +3,9 @@
 
 use starscript_core::file::MapFile;
 use starscript_core::{
-    Canvas, Color, Command, CommandError, DistanceUnit, Frame, FrameCorners, FrameGeometry,
-    FrameQuarterCircle, FrameRect, FrameStyle, History, Id, Map, Node, ObjectKind, Rect, Scale,
+    Affine, Canvas, Color, Command, CommandError, DistanceUnit, Frame, FrameCorners, FrameGeometry,
+    FrameQuarterCircle, FrameRect, FrameStyle, History, Id, Map, Node, ObjectKind, Quadrant, Rect,
+    Scale,
 };
 
 /// A Map with a non-square 400 by 300 Canvas.
@@ -129,19 +130,19 @@ fn quarter_circle_corners_round_the_band_from_its_inner_corner() {
     let geometry = frame(FrameStyle::Line, FrameCorners::QuarterCircle).geometry(BOARD);
     assert_eq!(geometry.rects.len(), 4);
     assert_eq!(geometry.rects[0], ink([16.0, 10.0], [384.0, 16.0]));
-    let corner = |center, toward| FrameQuarterCircle {
+    let corner = |center, quarter| FrameQuarterCircle {
         center,
         radius: 6.0,
-        toward,
+        quarter,
         color: INK,
     };
     assert_eq!(
         geometry.quarter_circles,
         vec![
-            corner([16.0, 16.0], [-1.0, -1.0]),
-            corner([384.0, 16.0], [1.0, -1.0]),
-            corner([384.0, 284.0], [1.0, 1.0]),
-            corner([16.0, 284.0], [-1.0, 1.0]),
+            corner([16.0, 16.0], Quadrant::TopLeft),
+            corner([384.0, 16.0], Quadrant::TopRight),
+            corner([384.0, 284.0], Quadrant::BottomRight),
+            corner([16.0, 284.0], Quadrant::BottomLeft),
         ]
     );
 }
@@ -178,8 +179,8 @@ fn every_style_matches_its_snapshot() {
             }
             for piece in &geometry.quarter_circles {
                 out.push_str(&format!(
-                    "  quarter {:?} r{} toward {:?}\n",
-                    piece.center, piece.radius, piece.toward
+                    "  quarter {:?} r{} {:?}\n",
+                    piece.center, piece.radius, piece.quarter
                 ));
             }
         }
@@ -482,7 +483,7 @@ fn a_frame_survives_saving_and_opening() {
 }
 
 #[test]
-fn a_frame_has_no_outline_to_move() {
+fn a_frame_has_no_outline_to_move_or_transform() {
     let mut map = map();
     let id = create(&mut map, None, Frame::default());
     let before = map.node(id).cloned();
@@ -490,6 +491,14 @@ fn a_frame_has_no_outline_to_move() {
         map.execute(&Command::Translate {
             ids: vec![id],
             offset: [5.0, 5.0],
+        })
+        .is_err()
+    );
+    let doubled = Affine::rect_to_rect(&BOARD, &rect([0.0, 0.0], [800.0, 600.0]));
+    assert!(
+        map.execute(&Command::Transform {
+            ids: vec![id],
+            transform: doubled,
         })
         .is_err()
     );

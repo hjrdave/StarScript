@@ -63,7 +63,7 @@ pub use fill::{
 };
 pub use frame::{
     Frame, FrameCorners, FrameGeometry, FrameQuarterCircle, FrameRect, FrameStyle, MAX_FRAME_WIDTH,
-    MIN_FRAME_BLOCK_LENGTH,
+    MIN_FRAME_BLOCK_LENGTH, Quadrant,
 };
 pub use geometry::{Affine, MultiPolygon, NodeRef, Point, Polygon, Rect};
 pub use grid::{
