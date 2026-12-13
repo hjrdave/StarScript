@@ -36,6 +36,7 @@ pub mod scatter;
 mod shore;
 mod stamp_pick;
 mod template;
+mod windrose;
 
 pub use asset::{AssetRef, Texture};
 pub use background::{Background, BackgroundStyle, BackgroundTexture, WaveMarks};
@@ -101,3 +102,7 @@ pub use shore::{
 };
 pub use stamp_pick::{SpriteShape, StampIndex};
 pub use template::{DefaultGroups, MapTemplate, TemplateError};
+pub use windrose::{
+    MAX_RHUMB_LENGTH, MAX_RHUMB_LINES, MAX_WINDROSE_SIZE, MIN_WINDROSE_SIZE, RhumbLines, RoseStyle,
+    StarPoint, WINDROSE_POINTS, Windrose,
+};

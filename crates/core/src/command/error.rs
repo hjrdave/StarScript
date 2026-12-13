@@ -119,6 +119,17 @@ pub enum CommandError {
         /// What is wrong with it.
         problem: String,
     },
+    /// The node is not a Windrose.
+    #[error("{0} is not a Windrose")]
+    NotAWindrose(Id),
+    /// The Windrose has a value out of range.
+    #[error("invalid Windrose {id}: {problem}")]
+    InvalidWindrose {
+        /// The Windrose.
+        id: Id,
+        /// What is wrong with it.
+        problem: String,
+    },
     /// The outline is not a valid shape.
     #[error("the outline of {id} is invalid: {problem}")]
     InvalidGeometry {

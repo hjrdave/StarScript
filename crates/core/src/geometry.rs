@@ -259,6 +259,37 @@ pub(crate) fn ring_contains(ring: &[Point], [x, y]: Point) -> bool {
     inside
 }
 
+/// The part of `segment` inside `area` (Liang-Barsky), or `None` when no length of it is.
+pub(crate) fn clip([a, b]: [Point; 2], area: &Rect) -> Option<[Point; 2]> {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
+    for (p, q) in [
+        (-dx, a[0] - area.min[0]),
+        (dx, area.max[0] - a[0]),
+        (-dy, a[1] - area.min[1]),
+        (dy, area.max[1] - a[1]),
+    ] {
+        if p == 0.0 {
+            if q < 0.0 {
+                return None;
+            }
+        } else {
+            let t = q / p;
+            if p < 0.0 {
+                t0 = t0.max(t);
+            } else {
+                t1 = t1.min(t);
+            }
+        }
+    }
+    (t0 < t1).then(|| {
+        [
+            [a[0] + t0 * dx, a[1] + t0 * dy],
+            [a[0] + t1 * dx, a[1] + t1 * dy],
+        ]
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

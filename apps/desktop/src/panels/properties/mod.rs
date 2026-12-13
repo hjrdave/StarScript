@@ -750,7 +750,7 @@ fn align_row(ui: &mut egui::Ui, editor: &mut Editor) {
 }
 
 fn selection_summary(map: &Map, ids: &[Id]) -> String {
-    const KINDS: [(&str, &str); 9] = [
+    const KINDS: [(&str, &str); 10] = [
         ("Group", "Groups"),
         ("Landmass", "Landmasses"),
         ("Lake", "Lakes"),
@@ -760,8 +760,9 @@ fn selection_summary(map: &Map, ids: &[Id]) -> String {
         ("Grid", "Grids"),
         ("Path", "Paths"),
         ("Frame", "Frames"),
+        ("Windrose", "Windroses"),
     ];
-    let mut counts = [0usize; 9];
+    let mut counts = [0usize; 10];
     for &id in ids {
         let kind = match map.node(id) {
             Some(Node::Group(_)) => 0,
@@ -774,6 +775,7 @@ fn selection_summary(map: &Map, ids: &[Id]) -> String {
                 ObjectKind::Grid(_) => 6,
                 ObjectKind::Path(_) => 7,
                 ObjectKind::Frame(_) => 8,
+                ObjectKind::Windrose(_) => 9,
             },
             None => continue,
         };

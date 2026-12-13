@@ -17,6 +17,7 @@ use crate::path::Path;
 use crate::river::River;
 use crate::roughness::{Roughness, canonical, first_vertex};
 use crate::shore::{ShoreKind, ShoreStyle};
+use crate::windrose::Windrose;
 
 /// A Group or an Object.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, JsonSchema)]
@@ -240,6 +241,9 @@ pub enum ObjectKind {
     Path(Box<Path>),
     /// A decorative border around its board (ADR 0034). Boxed, as Maps hold many nodes.
     Frame(Box<Frame>),
+    /// A star or Asset with Rhumb lines radiating across the Map (ADR 0035). Boxed, as Maps
+    /// hold many nodes.
+    Windrose(Box<Windrose>),
 }
 
 impl ObjectKind {
@@ -253,7 +257,8 @@ impl ObjectKind {
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
-            | ObjectKind::Frame(_) => None,
+            | ObjectKind::Frame(_)
+            | ObjectKind::Windrose(_) => None,
         }
     }
 
@@ -268,7 +273,8 @@ impl ObjectKind {
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
-            | ObjectKind::Frame(_) => None,
+            | ObjectKind::Frame(_)
+            | ObjectKind::Windrose(_) => None,
         }
     }
 
@@ -287,7 +293,8 @@ impl ObjectKind {
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
-            | ObjectKind::Frame(_) => None,
+            | ObjectKind::Frame(_)
+            | ObjectKind::Windrose(_) => None,
         }
     }
 
@@ -300,7 +307,8 @@ impl ObjectKind {
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
-            | ObjectKind::Frame(_) => None,
+            | ObjectKind::Frame(_)
+            | ObjectKind::Windrose(_) => None,
         }
     }
 
@@ -328,7 +336,8 @@ impl ObjectKind {
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
-            | ObjectKind::Frame(_) => None,
+            | ObjectKind::Frame(_)
+            | ObjectKind::Windrose(_) => None,
         }
     }
 
@@ -343,7 +352,8 @@ impl ObjectKind {
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
-            | ObjectKind::Frame(_) => None,
+            | ObjectKind::Frame(_)
+            | ObjectKind::Windrose(_) => None,
         }
     }
 
@@ -356,7 +366,8 @@ impl ObjectKind {
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
-            | ObjectKind::Frame(_) => None,
+            | ObjectKind::Frame(_)
+            | ObjectKind::Windrose(_) => None,
         }
     }
 
@@ -371,7 +382,8 @@ impl ObjectKind {
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
-            | ObjectKind::Frame(_) => return None,
+            | ObjectKind::Frame(_)
+            | ObjectKind::Windrose(_) => return None,
         };
         Some(stored.map_or_else(|| first_vertex(geometry), canonical))
     }
@@ -387,7 +399,8 @@ impl ObjectKind {
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
-            | ObjectKind::Frame(_) => None,
+            | ObjectKind::Frame(_)
+            | ObjectKind::Windrose(_) => None,
         }
     }
 
@@ -400,7 +413,8 @@ impl ObjectKind {
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
-            | ObjectKind::Frame(_) => None,
+            | ObjectKind::Frame(_)
+            | ObjectKind::Windrose(_) => None,
         }
     }
 
@@ -414,7 +428,8 @@ impl ObjectKind {
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
-            | ObjectKind::Frame(_) => None,
+            | ObjectKind::Frame(_)
+            | ObjectKind::Windrose(_) => None,
         }
     }
 
@@ -428,7 +443,8 @@ impl ObjectKind {
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
-            | ObjectKind::Frame(_) => None,
+            | ObjectKind::Frame(_)
+            | ObjectKind::Windrose(_) => None,
         }
     }
 
@@ -441,7 +457,8 @@ impl ObjectKind {
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
-            | ObjectKind::Frame(_) => None,
+            | ObjectKind::Frame(_)
+            | ObjectKind::Windrose(_) => None,
         }
     }
 
@@ -470,7 +487,8 @@ impl ObjectKind {
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
-            | ObjectKind::Frame(_) => self.clone(),
+            | ObjectKind::Frame(_)
+            | ObjectKind::Windrose(_) => self.clone(),
         }
     }
 
@@ -485,6 +503,7 @@ impl ObjectKind {
             ObjectKind::Grid(_) => "grid",
             ObjectKind::Path(_) => "path",
             ObjectKind::Frame(_) => "frame",
+            ObjectKind::Windrose(_) => "windrose",
         }
     }
 }

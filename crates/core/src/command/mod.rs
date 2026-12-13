@@ -24,6 +24,7 @@ mod path;
 mod reference;
 mod river;
 mod stamp;
+mod windrose;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -47,6 +48,7 @@ use crate::reference::ReferencePlacement;
 use crate::river::River;
 use crate::roughness::Roughness;
 use crate::shore::{ShoreKind, ShoreStyle};
+use crate::windrose::Windrose;
 
 use land::node_edit;
 
@@ -330,6 +332,27 @@ pub enum Command {
         id: Id,
         /// Its new settings.
         frame: Box<Frame>,
+    },
+    /// Creates a Windrose with the given id inside Group `parent`; `index` as for
+    /// [`Command::CreateGrid`].
+    CreateWindrose {
+        /// The id the new Windrose gets.
+        id: Id,
+        /// The Group to create it in, or `None` for the top level.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent: Option<Id>,
+        /// Where the node goes among its siblings, counted from the bottom of the Stacking order.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        index: Option<usize>,
+        /// The Windrose to create.
+        windrose: Box<Windrose>,
+    },
+    /// Replaces every setting of a Windrose, its rose and Rhumb lines included, as one edit.
+    SetWindrose {
+        /// The Windrose to replace.
+        id: Id,
+        /// Its new settings.
+        windrose: Box<Windrose>,
     },
     /// Moves the outlines of Landmasses and Lakes, and the paths of Rivers, by `offset` Canvas
     /// units.
@@ -784,6 +807,8 @@ impl Command {
             Command::SetPathStyle { .. } => "Change Path Style",
             Command::CreateFrame { .. } => "Add Frame",
             Command::SetFrame { .. } => "Edit Frame",
+            Command::CreateWindrose { .. } => "Add Windrose",
+            Command::SetWindrose { .. } => "Edit Windrose",
             Command::Translate { .. } => "Move",
             Command::Transform { .. } => "Transform",
             Command::AddRegion { .. } => "Add Region",
@@ -898,6 +923,9 @@ impl Command {
             Command::CreateRiver { .. } | Command::SetRiver { .. } => self.compile_river(map),
             Command::CreateGrid { .. } | Command::SetGrid { .. } => self.compile_grid(map),
             Command::CreateFrame { .. } | Command::SetFrame { .. } => self.compile_frame(map),
+            Command::CreateWindrose { .. } | Command::SetWindrose { .. } => {
+                self.compile_windrose(map)
+            }
             Command::CreatePath { .. } | Command::SetPath { .. } | Command::SetPathStyle { .. } => {
                 self.compile_path(map)
             }
