@@ -156,6 +156,10 @@ _Avoid_: Texture, pattern, Mottled (the finish's old name)
 The set of effects drawn along a Coastline: outline, ripple lines, inner shading, an outer glow, and for a Landmass short horizontal water lines. A Landmass's glow lies over the water and a Lake's over the land around it; a River draws none. A Map has a default, and each Landmass, Lake or River may override it. Rivers use the Lakes' default. New Maps draw Lakes flat and pale with a soft brown shadow on the land; the deep blue look of older Maps is the Deep preset.
 _Avoid_: Coast effect, border style
 
+**Map theme**:
+A named set of a Map's look settings: the background, the Landmass color and Fill style, the Shore styles, the Lake and River colors, the Label styles and the Path style. Applying one changes the look of the whole Map in one Undo step: Objects that follow the Map's defaults change, and Objects with their own settings keep them unless the reset option is on. Themes are saved as theme files that can be shared on their own or in an Asset pack.
+_Avoid_: Skin, palette, preset (a preset is one style's named settings)
+
 ### Assets
 
 **Asset**:
