@@ -25,6 +25,7 @@ use crate::path::Path;
 use crate::reference::{ReferenceImage, ReferencePlacement};
 use crate::river::River;
 use crate::roughness::Roughness;
+use crate::scale_bar::ScaleBar;
 use crate::shore::ShoreStyle;
 use crate::windrose::Windrose;
 
@@ -225,6 +226,8 @@ pub enum Property {
     Frame(Box<Frame>),
     /// Windrose Objects only: every setting of the Windrose at once.
     Windrose(Box<Windrose>),
+    /// Scale bar Objects only: every setting of the Scale bar at once.
+    ScaleBar(Box<ScaleBar>),
 }
 
 /// Why an Op did not apply. The Map is left unchanged.
@@ -651,6 +654,7 @@ fn check_property(node: &Node, property: &Property) -> Result<(), &'static str> 
         (Node::Group(_), Property::Path(_)) => Err("path"),
         (Node::Group(_), Property::Frame(_)) => Err("frame"),
         (Node::Group(_), Property::Windrose(_)) => Err("windrose"),
+        (Node::Group(_), Property::ScaleBar(_)) => Err("scale_bar"),
         (Node::Group(_), Property::FillStyle(_)) => Err("fill_style"),
         (Node::Object(object), Property::FillStyle(_))
             if !matches!(object.kind, ObjectKind::Landmass(_)) =>
@@ -700,6 +704,10 @@ fn check_property(node: &Node, property: &Property) -> Result<(), &'static str> 
         (Node::Object(object), Property::Windrose(_)) => match object.kind {
             ObjectKind::Windrose(_) => Ok(()),
             _ => Err("windrose"),
+        },
+        (Node::Object(object), Property::ScaleBar(_)) => match object.kind {
+            ObjectKind::ScaleBar(_) => Ok(()),
+            _ => Err("scale_bar"),
         },
         (Node::Group(_), _)
         | (
@@ -863,6 +871,10 @@ fn set_property(node: &mut Node, property: Property) -> Property {
         },
         (Node::Object(object), Property::Windrose(windrose)) => match &mut object.kind {
             ObjectKind::Windrose(old) => Property::Windrose(std::mem::replace(old, windrose)),
+            _ => unreachable!("rejected by check_property"),
+        },
+        (Node::Object(object), Property::ScaleBar(bar)) => match &mut object.kind {
+            ObjectKind::ScaleBar(old) => Property::ScaleBar(std::mem::replace(old, bar)),
             _ => unreachable!("rejected by check_property"),
         },
         (_, _) => unreachable!("rejected by check_property"),

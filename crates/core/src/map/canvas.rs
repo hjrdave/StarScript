@@ -144,6 +144,34 @@ pub enum DistanceUnit {
 /// How many miles make a league.
 pub(crate) const MILES_PER_LEAGUE: f64 = 3.0;
 
+/// How many kilometres make a mile.
+const KILOMETRES_PER_MILE: f64 = 1.609_344;
+
+impl DistanceUnit {
+    /// `distance` in this unit, given in `to`.
+    pub fn convert(self, distance: f64, to: DistanceUnit) -> f64 {
+        distance * self.in_miles() / to.in_miles()
+    }
+
+    /// Its short name: `mi`, `km` or `lea`.
+    pub fn abbreviation(self) -> &'static str {
+        match self {
+            DistanceUnit::Miles => "mi",
+            DistanceUnit::Kilometres => "km",
+            DistanceUnit::Leagues => "lea",
+        }
+    }
+
+    /// How many miles one of this unit is.
+    fn in_miles(self) -> f64 {
+        match self {
+            DistanceUnit::Miles => 1.0,
+            DistanceUnit::Kilometres => 1.0 / KILOMETRES_PER_MILE,
+            DistanceUnit::Leagues => MILES_PER_LEAGUE,
+        }
+    }
+}
+
 /// How a [`Scale`] is written. A scale in leagues is written as miles with the `leagues`
 /// beside it, so apps from before format 1.27 read it as miles. Reading takes `leagues` back
 /// unless an older app has since changed the unit; if it changed only the distance in miles,

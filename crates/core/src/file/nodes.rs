@@ -255,6 +255,14 @@ fn decode_node(
     {
         return Err(damaged(format!("an invalid Windrose: {problem}")));
     }
+    if let Node::Object(Object {
+        kind: ObjectKind::ScaleBar(bar),
+        ..
+    }) = &node
+        && let Some(problem) = bar.problem()
+    {
+        return Err(damaged(format!("an invalid Scale bar: {problem}")));
+    }
     let slot = match &mut node {
         Node::Object(object) => object.kind.geometry_mut(),
         Node::Group(_) => None,

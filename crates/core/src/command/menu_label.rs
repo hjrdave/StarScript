@@ -43,6 +43,8 @@ impl Command {
             Command::SetFrame { .. } => "Edit Frame",
             Command::CreateWindrose { .. } => "Add Windrose",
             Command::SetWindrose { .. } => "Edit Windrose",
+            Command::CreateScaleBar { .. } => "Add Scale Bar",
+            Command::SetScaleBar { .. } => "Edit Scale Bar",
             Command::Translate { .. } => "Move",
             Command::Transform { .. } => "Transform",
             Command::AddRegion { .. } => "Add Region",

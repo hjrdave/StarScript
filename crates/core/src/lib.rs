@@ -32,6 +32,7 @@ mod pick;
 mod reference;
 mod river;
 mod roughness;
+mod scale_bar;
 pub mod scatter;
 mod shore;
 mod stamp_pick;
@@ -95,6 +96,10 @@ pub use river::{
     ending_at_shore, starting_at_shore,
 };
 pub use roughness::{Rebuild, Roughness, RoughnessCache, roughen, roughen_from};
+pub use scale_bar::{
+    MAX_SCALE_BAR_DIVISIONS, MAX_SCALE_BAR_SIZE, MAX_SCALE_BAR_SUBDIVISIONS, ScaleBar,
+    ScaleBarBlock, ScaleBarGeometry, ScaleBarLabel, ScaleBarLabels, ScaleBarStyle, nice_length,
+};
 pub use shore::{
     CLASSIC_GLOW_FALLOFF, MAX_REACH, MAX_RIPPLES, MAX_SHADING_BANDS, MAX_WAVE_DENSITY,
     MAX_WAVE_SIZE, MIN_LINE_SPACING, ShoreGlow, ShoreKind, ShoreLines, ShoreOutline, ShoreRipples,
