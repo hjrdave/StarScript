@@ -1,0 +1,115 @@
+//! The Landmass Wizard: its preview, and the one Undo step that replaces the land (#1166).
+
+use super::*;
+use starscript_session::ReplacedLand;
+
+fn settings(seed: u32) -> WizardSettings {
+    WizardSettings {
+        land: 0.3,
+        scale: 0.5,
+        seed,
+        area: None,
+    }
+}
+
+/// The outlines of the Landmasses on `map`, sorted so two Maps compare.
+fn land_of(map: &Map) -> Vec<MultiPolygon> {
+    let mut outlines: Vec<MultiPolygon> = ReplacedLand::of(map)
+        .landmasses
+        .iter()
+        .filter_map(|&id| match map.node(id) {
+            Some(Node::Object(object)) => object.kind.geometry().cloned(),
+            _ => None,
+        })
+        .collect();
+    outlines.sort_by(|a, b| format!("{a:?}").cmp(&format!("{b:?}")));
+    outlines
+}
+
+#[test]
+fn the_preview_changes_with_the_settings_and_leaves_the_map_and_history_alone() {
+    let (mut editor, square) = editor_with_square();
+    let revision = editor.map().revision();
+    let steps = editor.history_steps();
+
+    let summary = editor.preview_wizard(&settings(1));
+    assert!(editor.wizard_previewing());
+    assert_eq!(summary.replaced, 1);
+    assert!(summary.made > 0);
+    let first = land_of(editor.wizard_preview_map().unwrap());
+    assert_eq!(first.len(), summary.made);
+    // The content the Canvas draws is the preview's.
+    let _ = editor.scene_content();
+
+    editor.preview_wizard(&settings(2));
+    let second = land_of(editor.wizard_preview_map().unwrap());
+    assert_ne!(first, second, "a new seed makes other land");
+    let mut more = settings(2);
+    more.land = 0.6;
+    editor.preview_wizard(&more);
+    assert_ne!(land_of(editor.wizard_preview_map().unwrap()), second);
+
+    assert_eq!(editor.map().revision(), revision);
+    assert_eq!(editor.history_steps(), steps);
+    assert!(editor.map().contains(square));
+
+    editor.end_wizard_preview();
+    assert!(!editor.wizard_previewing());
+    assert_eq!(editor.map().revision(), revision);
+    assert_eq!(editor.history_steps(), steps);
+}
+
+#[test]
+fn applying_is_one_undo_step_with_the_previewed_land() {
+    let (mut editor, square) = editor_with_square();
+    let before = land_of(editor.map());
+    editor.preview_wizard(&settings(5));
+    let previewed = land_of(editor.wizard_preview_map().unwrap());
+
+    assert!(editor.apply_wizard(&settings(5)));
+    assert_eq!(editor.undo_label(), Some("Generate Landmasses"));
+    assert!(!editor.map().contains(square));
+    assert_eq!(land_of(editor.map()), previewed);
+
+    // The panel stays open: the preview follows the new Map and replaces its new land.
+    let summary = editor.preview_wizard(&settings(5));
+    assert_eq!(summary.replaced, previewed.len());
+
+    editor.undo();
+    assert_eq!(land_of(editor.map()), before);
+    editor.redo();
+    assert_eq!(land_of(editor.map()), previewed);
+}
+
+#[test]
+fn the_preview_follows_an_edit_made_while_it_shows() {
+    let (mut editor, _) = editor_with_square();
+    editor.preview_wizard(&settings(3));
+    editor.undo();
+    let summary = editor.preview_wizard(&settings(3));
+    assert_eq!(
+        summary.replaced, 0,
+        "the Landmass the preview replaced was undone"
+    );
+}
+
+#[test]
+fn the_area_is_an_artboard_or_the_canvas() {
+    let mut editor = editor();
+    let board = editor.new_art_board().unwrap();
+    let mut on_board = settings(1);
+    on_board.area = Some(board);
+    let area = on_board.wizard(editor.map()).area;
+    assert_eq!(area, editor.map().board(board).unwrap().canvas.rect());
+    assert_eq!(
+        settings(1).wizard(editor.map()).area,
+        editor.map().canvas().rect()
+    );
+}
+
+#[test]
+fn feature_size_is_named() {
+    assert_eq!(WizardSettings::feature_name(0.1), "Islands");
+    assert_eq!(WizardSettings::feature_name(0.5), "Mixed");
+    assert_eq!(WizardSettings::feature_name(0.9), "Continents");
+}

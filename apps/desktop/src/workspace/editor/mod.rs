@@ -24,6 +24,7 @@ mod structure;
 mod tests;
 mod toasts;
 mod tool_modes;
+mod wizard;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -56,6 +57,7 @@ use clipboard::ClipboardSlot;
 use gesture::OpenGesture;
 pub use gesture::{Gesture, GestureId};
 pub use rivers::DEFAULT_RIVER_WIDTH;
+pub use wizard::{WIZARD_LAND, WizardSettings, WizardSummary, random_wizard_seed};
 
 pub use starscript_core::{DEFAULT_BRUSH_IRREGULARITY, DEFAULT_BRUSH_SIZE};
 
@@ -184,6 +186,8 @@ pub struct Editor {
     clipboard: ClipboardSlot,
     /// A node the Canvas menu asked the Layers panel to start renaming.
     rename_request: Option<Id>,
+    /// The Landmass Wizard's land, drawn in place of the Map's while its panel is open.
+    wizard_preview: Option<wizard::WizardPreview>,
 }
 
 /// Whether the app bundles a font family.
@@ -245,6 +249,7 @@ impl Editor {
             stamp_scale: DEFAULT_STAMP_SCALE,
             clipboard: ClipboardSlot::default(),
             rename_request: None,
+            wizard_preview: None,
             brush_size: DEFAULT_BRUSH_SIZE,
             draw_mode: DrawMode::default(),
             erase_default: false,
