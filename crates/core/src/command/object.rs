@@ -111,6 +111,7 @@ pub(super) fn default_name(map: &Map, kind: &ObjectKind) -> Option<String> {
         ObjectKind::River(_) => "River",
         ObjectKind::Grid(_) => "Grid",
         ObjectKind::Path(_) => "Path",
+        ObjectKind::Frame(_) => "Frame",
         ObjectKind::Stamp(_) => "Stamp",
         ObjectKind::Label(_) => return None,
     };
@@ -218,6 +219,18 @@ pub(super) fn create_lake(
     create_object(map, id, parent, index, ObjectKind::Lake(lake))
 }
 
+/// The membership of an Object on `board`: the Canvas for the primary board. An unknown board
+/// is refused.
+pub(super) fn board_membership(map: &Map, board: Id) -> Result<Membership, CommandError> {
+    if board == map.primary_board() {
+        Ok(Membership::Canvas)
+    } else if map.board(board).is_some() {
+        Ok(Membership::Board(board))
+    } else {
+        Err(CommandError::NoSuchBoard(board))
+    }
+}
+
 /// Sets whether Objects belong to the Canvas or sit off it. Groups are refused, and so are
 /// locked Objects.
 pub(super) fn set_membership(
@@ -226,10 +239,7 @@ pub(super) fn set_membership(
     membership: Membership,
 ) -> Result<Vec<Op>, CommandError> {
     let membership = match membership {
-        Membership::Board(board) if board == map.primary_board() => Membership::Canvas,
-        Membership::Board(board) if map.board(board).is_none() => {
-            return Err(CommandError::NoSuchBoard(board));
-        }
+        Membership::Board(board) => board_membership(map, board)?,
         other => other,
     };
     let mut seen = HashSet::new();

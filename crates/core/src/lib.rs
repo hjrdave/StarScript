@@ -15,6 +15,7 @@ mod export;
 mod extra;
 pub mod file;
 mod fill;
+mod frame;
 mod geometry;
 mod grid;
 mod history;
@@ -59,6 +60,10 @@ pub use extra::Extra;
 pub use fill::{
     FillStyle, FillTexture, Grain, MAX_GRAIN_AMOUNT, MAX_GRAIN_SIZE, MAX_MOTTLE_SCALE,
     MAX_TEXTURE_SCALE, MIN_GRAIN_SIZE, MIN_MOTTLE_SCALE, MIN_TEXTURE_SCALE, Mottle,
+};
+pub use frame::{
+    Frame, FrameCorners, FrameGeometry, FrameQuarterCircle, FrameRect, FrameStyle, MAX_FRAME_WIDTH,
+    MIN_FRAME_BLOCK_LENGTH, Quadrant,
 };
 pub use geometry::{Affine, MultiPolygon, NodeRef, Point, Polygon, Rect};
 pub use grid::{

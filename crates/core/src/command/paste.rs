@@ -299,6 +299,8 @@ fn pasted_subtree(
             ObjectKind::River(river) => **river = river.transformed(translate),
             ObjectKind::Grid(grid) => **grid = grid.translated(offset),
             ObjectKind::Path(path) => **path = path.translated(offset),
+            // A Frame follows its board, so it stays where it is.
+            ObjectKind::Frame(_) => {}
             ObjectKind::Stamp(stamp) => {
                 stamp.position = [stamp.position[0] + offset[0], stamp.position[1] + offset[1]];
             }
@@ -357,6 +359,8 @@ fn copied_subtree(
             ObjectKind::River(river) => **river = river.transformed(translate),
             ObjectKind::Grid(grid) => **grid = grid.translated(offset),
             ObjectKind::Path(path) => **path = path.translated(offset),
+            // A Frame follows its board, so it stays where it is.
+            ObjectKind::Frame(_) => {}
             ObjectKind::Stamp(stamp) => {
                 stamp.position = [stamp.position[0] + offset[0], stamp.position[1] + offset[1]];
             }

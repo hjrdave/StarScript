@@ -55,7 +55,7 @@ An entry in the Map's tree: a Group or an Object. Used in `core` and the layer t
 _Avoid_: Item (for a single entry), element
 
 **Layer**:
-One row in the Layers panel. Every Landmass, Lake, River, Stamp, Label and Grid is its own Layer. In code the container is `Group` (`Node::Group`); files, scripts and templates still spell it `layer` (ADR 0018).
+One row in the Layers panel. Every Landmass, Lake, River, Stamp, Label, Grid, Path and Frame is its own Layer. In code the container is `Group` (`Node::Group`); files, scripts and templates still spell it `layer` (ADR 0018).
 _Avoid_: Container, frame
 
 **Group**:
@@ -103,6 +103,10 @@ _Avoid_: Road (for the Object), polyline, route
 **Path style**:
 How a Path is drawn: a pattern (solid, dashed, dotted or double-line), a width and a color, stored with each Path. Named presets (Road, Trail, Sea Route, Border) give a starting style.
 _Avoid_: Line style, stroke
+
+**Frame**:
+An Object that is a decorative border around the board it belongs to (the Canvas or an Artboard), like Wonderdraft's Frame: a band an inset in from the board's edge, with a width, a style (a line, a thick and thin double line, or checkered blocks), optional square or quarter-circle corner pieces, two colors and an opacity. Its pieces are generated from those settings and the board, so it follows the board when the board is resized (ADR 0034).
+_Avoid_: Border, neatline, margin
 
 **Roughness**:
 Generated fractal detail added to a Coastline from an amount, a scale and a seed, so a smooth stored outline renders as a jagged coast.

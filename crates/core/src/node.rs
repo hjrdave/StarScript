@@ -8,6 +8,7 @@ use crate::asset::AssetRef;
 use crate::color::Color;
 use crate::extra::Extra;
 use crate::fill::FillStyle;
+use crate::frame::Frame;
 use crate::geometry::{MultiPolygon, Point};
 use crate::grid::Grid;
 use crate::id::Id;
@@ -237,6 +238,8 @@ pub enum ObjectKind {
     Grid(Box<Grid>),
     /// A road, trail, sea route or border: a smoothed line through points, in a Path style.
     Path(Box<Path>),
+    /// A decorative border around its board (ADR 0034). Boxed, as Maps hold many nodes.
+    Frame(Box<Frame>),
 }
 
 impl ObjectKind {
@@ -249,7 +252,8 @@ impl ObjectKind {
             ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
-            | ObjectKind::Path(_) => None,
+            | ObjectKind::Path(_)
+            | ObjectKind::Frame(_) => None,
         }
     }
 
@@ -263,7 +267,8 @@ impl ObjectKind {
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
-            | ObjectKind::Path(_) => None,
+            | ObjectKind::Path(_)
+            | ObjectKind::Frame(_) => None,
         }
     }
 
@@ -281,7 +286,8 @@ impl ObjectKind {
             ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
-            | ObjectKind::Path(_) => None,
+            | ObjectKind::Path(_)
+            | ObjectKind::Frame(_) => None,
         }
     }
 
@@ -293,7 +299,8 @@ impl ObjectKind {
             ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
-            | ObjectKind::Path(_) => None,
+            | ObjectKind::Path(_)
+            | ObjectKind::Frame(_) => None,
         }
     }
 
@@ -320,7 +327,8 @@ impl ObjectKind {
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
-            | ObjectKind::Path(_) => None,
+            | ObjectKind::Path(_)
+            | ObjectKind::Frame(_) => None,
         }
     }
 
@@ -334,7 +342,8 @@ impl ObjectKind {
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
-            | ObjectKind::Path(_) => None,
+            | ObjectKind::Path(_)
+            | ObjectKind::Frame(_) => None,
         }
     }
 
@@ -346,7 +355,8 @@ impl ObjectKind {
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
-            | ObjectKind::Path(_) => None,
+            | ObjectKind::Path(_)
+            | ObjectKind::Frame(_) => None,
         }
     }
 
@@ -360,7 +370,8 @@ impl ObjectKind {
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
-            | ObjectKind::Path(_) => return None,
+            | ObjectKind::Path(_)
+            | ObjectKind::Frame(_) => return None,
         };
         Some(stored.map_or_else(|| first_vertex(geometry), canonical))
     }
@@ -375,7 +386,8 @@ impl ObjectKind {
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
-            | ObjectKind::Path(_) => None,
+            | ObjectKind::Path(_)
+            | ObjectKind::Frame(_) => None,
         }
     }
 
@@ -387,7 +399,8 @@ impl ObjectKind {
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
-            | ObjectKind::Path(_) => None,
+            | ObjectKind::Path(_)
+            | ObjectKind::Frame(_) => None,
         }
     }
 
@@ -400,7 +413,8 @@ impl ObjectKind {
             ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
-            | ObjectKind::Path(_) => None,
+            | ObjectKind::Path(_)
+            | ObjectKind::Frame(_) => None,
         }
     }
 
@@ -413,7 +427,8 @@ impl ObjectKind {
             ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
-            | ObjectKind::Path(_) => None,
+            | ObjectKind::Path(_)
+            | ObjectKind::Frame(_) => None,
         }
     }
 
@@ -425,7 +440,8 @@ impl ObjectKind {
             ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
-            | ObjectKind::Path(_) => None,
+            | ObjectKind::Path(_)
+            | ObjectKind::Frame(_) => None,
         }
     }
 
@@ -453,7 +469,8 @@ impl ObjectKind {
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
             | ObjectKind::Grid(_)
-            | ObjectKind::Path(_) => self.clone(),
+            | ObjectKind::Path(_)
+            | ObjectKind::Frame(_) => self.clone(),
         }
     }
 
@@ -467,6 +484,7 @@ impl ObjectKind {
             ObjectKind::River(_) => "river",
             ObjectKind::Grid(_) => "grid",
             ObjectKind::Path(_) => "path",
+            ObjectKind::Frame(_) => "frame",
         }
     }
 }

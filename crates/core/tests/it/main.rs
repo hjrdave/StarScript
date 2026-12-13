@@ -16,6 +16,7 @@ mod embedded;
 mod export_settings;
 mod file;
 mod fill_style;
+mod frames;
 mod fuzzing;
 mod grids;
 mod groups;
