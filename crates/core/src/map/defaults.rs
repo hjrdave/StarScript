@@ -28,17 +28,11 @@ pub struct MapDefaults {
     /// The fill of a Lake created without one of its own. New Maps start with
     /// [`Lake::DEFAULT_FILL`]; a file saved without one reads with [`Lake::DEEP_FILL`], the
     /// color its Lakes were made with, so a Lake painted in it matches them.
-    #[serde(
-        default = "default_old_lake_fill",
-        skip_serializing_if = "is_old_lake_fill"
-    )]
+    #[serde(default = "deep_fill", skip_serializing_if = "is_deep_fill")]
     pub lake_fill: Color,
     /// The water color of a River drawn without one of its own: [`Lake::DEEP_FILL`] in new
     /// Maps and in files saved without one (format 1.40).
-    #[serde(
-        default = "default_old_lake_fill",
-        skip_serializing_if = "is_old_lake_fill"
-    )]
+    #[serde(default = "deep_fill", skip_serializing_if = "is_deep_fill")]
     pub river_fill: Color,
     /// The Roughness of every Landmass and Lake without its own.
     #[serde(default)]
@@ -77,11 +71,11 @@ fn is_default_land_fill(fill: &Color) -> bool {
     *fill == Landmass::DEFAULT_FILL
 }
 
-fn default_old_lake_fill() -> Color {
+fn deep_fill() -> Color {
     Lake::DEEP_FILL
 }
 
-fn is_old_lake_fill(fill: &Color) -> bool {
+fn is_deep_fill(fill: &Color) -> bool {
     *fill == Lake::DEEP_FILL
 }
 

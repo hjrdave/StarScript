@@ -77,6 +77,8 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::theme::{MapTheme, ThemeError};
+
 pub use add::{
     AddPackError, AddStep, AddedPack, ImportError, MakeSilhouettes, StagingDir, TrashPack,
 };
@@ -142,11 +144,8 @@ impl Pack {
     }
 
     /// Reads the Map theme `theme` of this pack from its theme file.
-    pub fn load_theme(
-        &self,
-        theme: &PackTheme,
-    ) -> Result<crate::theme::MapTheme, crate::theme::ThemeError> {
-        crate::theme::MapTheme::load(self.path(&theme.file))
+    pub fn load_theme(&self, theme: &PackTheme) -> Result<MapTheme, ThemeError> {
+        MapTheme::load(self.path(&theme.file))
     }
 
     /// The Assets in `group`, in manifest order.

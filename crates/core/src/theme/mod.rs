@@ -35,6 +35,7 @@ use crate::label::LabelStyles;
 use crate::map::{Map, MapDefaults};
 use crate::path::PathStyle;
 use crate::shore::ShoreStyle;
+use crate::template::MapTemplate;
 
 pub use file::ThemeError;
 
@@ -90,6 +91,11 @@ impl MapTheme {
             label_styles: defaults.label_styles.clone(),
             path_style: defaults.path_style.clone(),
         }
+    }
+
+    /// A theme named after `template` that gives a Map the look new Maps from it get.
+    pub fn from_template(template: &MapTemplate) -> Self {
+        Self::from_parts(template.name(), template.background(), template.defaults())
     }
 
     /// A theme with `name` that gives a Map the look of `map`: its Canvas background and the

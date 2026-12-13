@@ -7,7 +7,13 @@ use thiserror::Error;
 
 use super::MapTheme;
 use crate::asset::assets_dir;
+use crate::background::Background;
+use crate::color::Color;
 use crate::file::{FORMAT_VERSION, FormatVersion};
+use crate::fill::FillStyle;
+use crate::label::LabelStyles;
+use crate::path::PathStyle;
+use crate::shore::ShoreStyle;
 
 /// The folder of built-in themes, inside the assets folder.
 const THEMES_DIR: &str = "themes";
@@ -41,6 +47,12 @@ pub enum ThemeError {
         /// The theme's format version.
         found: FormatVersion,
     },
+    /// The file has a field this version doesn't know, though its format is not newer.
+    #[error("the theme has an unknown field `{0}`")]
+    UnknownField(String),
+    /// The theme could not be written as TOML.
+    #[error("couldn't write the theme as TOML: {0}")]
+    Serialize(#[from] toml::ser::Error),
     /// A setting is out of range; see [`MapTheme::problem`].
     #[error("the theme is not valid: {0}")]
     Invalid(String),
@@ -53,15 +65,23 @@ pub enum ThemeError {
         source: Box<ThemeError>,
     },
     /// The theme could not be written.
-    #[error("couldn't save the theme: {0}")]
-    Write(std::io::Error),
+    #[error("couldn't save the theme to {path}: {source}")]
+    Write {
+        /// The file that could not be written.
+        path: PathBuf,
+        /// Why it failed.
+        source: std::io::Error,
+    },
 }
 
 impl ThemeError {
     /// This error, naming the file it came from when it doesn't already.
     fn in_file(self, path: &Path) -> Self {
         match self {
-            ThemeError::Read { .. } | ThemeError::InFile { .. } | ThemeError::Write(_) => self,
+            ThemeError::Read { .. }
+            | ThemeError::InFile { .. }
+            | ThemeError::Write { .. }
+            | ThemeError::Serialize(_) => self,
             other => ThemeError::InFile {
                 path: path.to_path_buf(),
                 source: Box::new(other),
@@ -73,28 +93,31 @@ impl ThemeError {
 /// A theme file: the format version, then the theme's fields. A field left out takes the
 /// value a new, empty Map has.
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct ThemeIn {
     format_version: String,
     name: String,
     #[serde(default)]
-    background: Option<crate::background::Background>,
+    background: Option<Background>,
     #[serde(default)]
-    land_fill: Option<crate::color::Color>,
+    land_fill: Option<Color>,
     #[serde(default)]
-    fill_style: Option<crate::fill::FillStyle>,
+    fill_style: Option<FillStyle>,
     #[serde(default)]
-    shore: Option<crate::shore::ShoreStyle>,
+    shore: Option<ShoreStyle>,
     #[serde(default)]
-    lake_fill: Option<crate::color::Color>,
+    lake_fill: Option<Color>,
     #[serde(default)]
-    lake_shore: Option<crate::shore::ShoreStyle>,
+    lake_shore: Option<ShoreStyle>,
     #[serde(default)]
-    river_fill: Option<crate::color::Color>,
+    river_fill: Option<Color>,
     #[serde(default)]
-    label_styles: Option<crate::label::LabelStyles>,
+    label_styles: Option<LabelStyles>,
     #[serde(default)]
-    path_style: Option<crate::path::PathStyle>,
+    path_style: Option<PathStyle>,
+    /// Fields this version doesn't know: a misspelling in a file of our format or older, or
+    /// a field a newer minor format added.
+    #[serde(flatten)]
+    unknown: toml::Table,
 }
 
 /// What [`MapTheme::to_toml`] writes.
@@ -107,7 +130,8 @@ struct ThemeOut<'a> {
 
 impl MapTheme {
     /// Reads a theme from theme file text. A minor format version newer than ours is read,
-    /// since minor bumps only add optional fields; a different major is refused, and so is a
+    /// since minor bumps only add optional fields, and fields it adds are ignored; in a file of
+    /// our format or older an unknown field is refused, and so are a different major and a
     /// setting out of range.
     pub fn parse(text: &str) -> Result<Self, ThemeError> {
         let file: ThemeIn = toml::from_str(text)?;
@@ -117,6 +141,11 @@ impl MapTheme {
             .map_err(|()| ThemeError::BadVersion(file.format_version.clone()))?;
         if found.major != FORMAT_VERSION.major {
             return Err(ThemeError::UnsupportedVersion { found });
+        }
+        if found.minor <= FORMAT_VERSION.minor
+            && let Some(field) = file.unknown.keys().next()
+        {
+            return Err(ThemeError::UnknownField(field.clone()));
         }
         let base = MapTheme::default();
         let theme = MapTheme {
@@ -138,13 +167,12 @@ impl MapTheme {
     }
 
     /// The theme as theme file text, in the shape [`parse`](Self::parse) reads.
-    pub fn to_toml(&self) -> String {
+    pub fn to_toml(&self) -> Result<String, ThemeError> {
         let out = ThemeOut {
             format_version: FORMAT_VERSION.to_string(),
             theme: self,
         };
-        // Plain data with string keys and no empty values, so serialising cannot fail.
-        toml::to_string_pretty(&out).unwrap_or_default()
+        Ok(toml::to_string_pretty(&out)?)
     }
 
     /// Reads the theme file at `path`. Errors name the file.
@@ -159,7 +187,11 @@ impl MapTheme {
 
     /// Writes the theme file to `path`, replacing any file there.
     pub fn save(&self, path: impl AsRef<Path>) -> Result<(), ThemeError> {
-        std::fs::write(path, self.to_toml()).map_err(ThemeError::Write)
+        let path = path.as_ref();
+        std::fs::write(path, self.to_toml()?).map_err(|source| ThemeError::Write {
+            path: path.to_path_buf(),
+            source,
+        })
     }
 
     /// The themes that ship with the app, by file name. A theme that can't be loaded is
@@ -170,7 +202,7 @@ impl MapTheme {
 
     /// Every theme file (`*.toml`) in `dir`, by file name, and the problems of those that
     /// can't be loaded.
-    pub fn load_dir(dir: &Path) -> (Vec<Self>, Vec<ThemeError>) {
+    fn load_dir(dir: &Path) -> (Vec<Self>, Vec<ThemeError>) {
         let entries = match std::fs::read_dir(dir) {
             Ok(entries) => entries,
             Err(source) => {

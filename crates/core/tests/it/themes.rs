@@ -362,12 +362,12 @@ fn a_theme_file_round_trips() {
         "Parchment",
         &MapTemplate::starter().unwrap().new_map(canvas()),
     );
-    let text = theme.to_toml();
+    let text = theme.to_toml().unwrap();
     assert!(text.starts_with("format_version = "), "{text}");
     assert_eq!(MapTheme::parse(&text).unwrap(), theme);
     let mut night = night();
     night.background.waves = Some(WaveMarks::default());
-    assert_eq!(MapTheme::parse(&night.to_toml()).unwrap(), night);
+    assert_eq!(MapTheme::parse(&night.to_toml().unwrap()).unwrap(), night);
 
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("parchment.toml");
@@ -489,7 +489,7 @@ fn an_asset_pack_can_hold_themes_the_library_lists() {
     let dir = tempfile::tempdir().unwrap();
     let mut dusk = night();
     dusk.name = "Dusk".into();
-    theme_pack(dir.path(), PACK, Some(&dusk.to_toml()));
+    theme_pack(dir.path(), PACK, Some(&dusk.to_toml().unwrap()));
     let (library, problems) = PackLibrary::load(&PackRoots {
         built_in: dir.path().to_path_buf(),
         user: None,
@@ -533,4 +533,50 @@ fn a_pack_theme_that_is_missing_or_bad_is_a_manifest_error() {
     .unwrap_err()
     .to_string();
     assert!(errors.contains("`id`: is missing"), "{errors}");
+}
+
+#[test]
+fn a_renamed_starter_style_keeps_its_name_and_no_two_styles_share_one() {
+    let mut map = MapTemplate::starter().unwrap().new_map(canvas());
+    let realm = map
+        .label_styles()
+        .iter()
+        .find(|s| s.name == "Realm")
+        .unwrap()
+        .id;
+    map.execute(&Command::RenameLabelStyle {
+        id: realm,
+        name: "Kingdom".into(),
+    })
+    .unwrap();
+    map.execute(&Command::CreateLabelStyle {
+        style: LabelStyle::new(Id::new(), "Realm"),
+    })
+    .unwrap();
+    let mut theme = night();
+    theme.label_styles = LabelStyles::starter();
+    map.execute(&apply(&theme, false)).unwrap();
+
+    let names: Vec<&str> = map.label_styles().iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(
+        names,
+        ["Default", "Kingdom", "City", "Sea", "Range", "Realm"]
+    );
+    assert_eq!(map.label_styles().get(realm).unwrap().size, 120.0);
+}
+
+#[test]
+fn a_theme_file_from_a_newer_minor_format_may_have_fields_this_version_ignores() {
+    let newer = "format_version = \"1.999\"\nname = \"A\"\nsparkle = 3";
+    assert_eq!(MapTheme::parse(newer).unwrap().name, "A");
+}
+
+#[test]
+fn the_parchment_theme_is_the_starter_templates_look() {
+    let (themes, _) = MapTheme::built_in();
+    let parchment = themes.iter().find(|t| t.name == "Parchment").unwrap();
+    assert_eq!(
+        parchment,
+        &MapTheme::from_template(&MapTemplate::starter().unwrap())
+    );
 }

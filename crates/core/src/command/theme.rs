@@ -69,23 +69,42 @@ pub(super) fn apply_theme(
     Ok(ops)
 }
 
-/// The Map's Label styles with the theme's laid over them: a theme style replaces the Map's
-/// style with its id, or else with its name (keeping that style's id, so its Labels follow
-/// it); the rest are added after the Map's.
+/// The Map's Label styles with the theme's laid over them. A theme style gives its look to the
+/// Map's style with its id, which keeps its own name (the user may have renamed it), or else
+/// to the one with its name, which keeps its own id (so its Labels follow it). Each Map style
+/// takes at most one theme style, and the theme styles that match none are added after the
+/// Map's.
 fn merged_styles(map: &LabelStyles, theme: &LabelStyles) -> LabelStyles {
     let mut styles = map.to_vec();
+    let mut taken = vec![false; styles.len()];
     for style in theme.iter() {
-        let same = |own: &&mut LabelStyle| own.id == style.id;
-        let named = |own: &&mut LabelStyle| own.name.trim() == style.name.trim();
-        if let Some(own) = styles.iter_mut().find(same) {
-            *own = style.clone();
-        } else if let Some(own) = styles.iter_mut().find(named) {
-            *own = LabelStyle {
-                id: own.id,
-                ..style.clone()
-            };
-        } else {
-            styles.push(style.clone());
+        let free = |i: &usize| !taken[*i];
+        let by_id = (0..styles.len())
+            .filter(free)
+            .find(|&i| styles[i].id == style.id);
+        let by_name = || {
+            (0..styles.len())
+                .filter(free)
+                .find(|&i| styles[i].name.trim() == style.name.trim())
+        };
+        match by_id.or_else(by_name) {
+            Some(i) => {
+                let own = &styles[i];
+                styles[i] = LabelStyle {
+                    id: own.id,
+                    name: own.name.clone(),
+                    ..style.clone()
+                };
+                taken[i] = true;
+            }
+            // A style the Map renamed may hold the name; the theme style then has no place.
+            None if styles
+                .iter()
+                .any(|own| own.name.trim() == style.name.trim()) => {}
+            None => {
+                styles.push(style.clone());
+                taken.push(true);
+            }
         }
     }
     LabelStyles::new(styles)
