@@ -1,0 +1,152 @@
+format_version = "1.40"
+name = "Atlas"
+land_fill = "#f4efe1"
+lake_fill = "#a8cbdf"
+river_fill = "#8fb9d4"
+
+[background]
+water = "#a8cbdf"
+
+[background.texture]
+strength = 0.0
+scale = 1.0
+light = "#ffffff"
+dark = "#000000"
+
+[fill_style]
+
+[shore.outline]
+width = 1.5
+color = "#5a4628"
+
+[shore.ripples]
+count = 3
+spacing = 12.0
+width = 1.5
+color = "#ffffff90"
+fade = 0.6
+
+[shore.shading]
+width = 18.0
+color = "#8a6a3870"
+
+[lake_shore.outline]
+width = 1.0
+color = "#3a6a8a"
+
+[lake_shore.ripples]
+count = 0
+spacing = 12.0
+width = 1.5
+color = "#ffffff90"
+fade = 0.6
+
+[lake_shore.shading]
+width = 24.0
+color = "#a8d8eab0"
+
+[[label_styles]]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Default"
+size = 48.0
+letter_spacing = 0.0
+line_height = 1.2
+arch = 0.0
+all_caps = false
+fill = "#2b2118"
+opacity = 1.0
+
+[label_styles.font]
+family = "Cinzel"
+weight = 400
+italic = false
+
+[label_styles.halo]
+width = 0.0
+color = "#f4ecd8"
+
+[[label_styles]]
+id = "00000000-0000-0000-0000-000000000002"
+name = "Realm"
+size = 120.0
+letter_spacing = 0.2
+line_height = 1.2
+arch = 0.0
+all_caps = true
+fill = "#2b2118"
+opacity = 1.0
+
+[label_styles.font]
+family = "Cinzel"
+weight = 400
+italic = false
+
+[label_styles.halo]
+width = 6.0
+color = "#f4ecd8"
+
+[[label_styles]]
+id = "00000000-0000-0000-0000-000000000003"
+name = "City"
+size = 40.0
+letter_spacing = 0.02
+line_height = 1.2
+arch = 0.0
+all_caps = false
+fill = "#2b2118"
+opacity = 1.0
+
+[label_styles.font]
+family = "Almendra"
+weight = 400
+italic = false
+
+[label_styles.halo]
+width = 0.0
+color = "#f4ecd8"
+
+[[label_styles]]
+id = "00000000-0000-0000-0000-000000000004"
+name = "Sea"
+size = 56.0
+letter_spacing = 0.15
+line_height = 1.2
+arch = 0.0
+all_caps = false
+fill = "#2e4a64"
+opacity = 1.0
+
+[label_styles.font]
+family = "IM Fell Double Pica"
+weight = 400
+italic = false
+
+[label_styles.halo]
+width = 0.0
+color = "#f4ecd8"
+
+[[label_styles]]
+id = "00000000-0000-0000-0000-000000000005"
+name = "Range"
+size = 64.0
+letter_spacing = 0.3
+line_height = 1.2
+arch = 0.0
+all_caps = true
+fill = "#2b2118"
+opacity = 1.0
+
+[label_styles.font]
+family = "Uncial Antiqua"
+weight = 400
+italic = false
+
+[label_styles.halo]
+width = 0.0
+color = "#f4ecd8"
+
+[path_style]
+pattern = "solid"
+width = 4.0
+color = "#5a3d24"
+preset = "Road"

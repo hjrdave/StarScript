@@ -1,10 +1,12 @@
 //! Map themes: applying one, making one from a Map, theme files and the built-in themes
 //! (issue 1161, ADR 0037).
 
+use starscript_core::file::MapFile;
 use starscript_core::{
     Background, Canvas, Color, Command, CommandError, DistanceUnit, FillStyle, History, Id, Label,
-    LabelStyle, LabelStyles, Map, MapTheme, MultiPolygon, Node, ObjectKind, Path, PathPoint,
-    PathStyle, Polygon, River, RiverPoint, Scale, Selection, ShoreKind, ShoreStyle,
+    LabelStyle, LabelStyles, Lake, Map, MapDefaults, MapTemplate, MapTheme, MultiPolygon, Node,
+    ObjectKind, Path, PathPoint, PathStyle, Polygon, River, RiverPoint, Scale, Selection,
+    ShoreKind, ShoreStyle, ThemeError, WaveMarks,
 };
 
 fn canvas() -> Canvas {
@@ -339,4 +341,120 @@ fn an_invalid_theme_is_refused() {
         map.execute(&apply(&theme, false)),
         Err(CommandError::InvalidTheme(_))
     ));
+}
+
+#[test]
+fn a_theme_made_from_a_map_gives_a_fresh_map_the_same_look() {
+    let source = MapTemplate::starter().unwrap().new_map(canvas());
+    let theme = MapTheme::from_map("Parchment copy", &source);
+    let mut fresh = Map::new(canvas());
+    fresh.execute(&apply(&theme, false)).unwrap();
+    assert_eq!(MapTheme::from_map("Parchment copy", &fresh), theme);
+    let mut water = source.canvas().background.clone();
+    water.texture.seed = fresh.canvas().background.texture.seed;
+    assert_eq!(fresh.canvas().background, water);
+}
+
+#[test]
+fn a_theme_file_round_trips() {
+    let theme = MapTheme::from_map(
+        "Parchment",
+        &MapTemplate::starter().unwrap().new_map(canvas()),
+    );
+    let text = theme.to_toml();
+    assert!(text.starts_with("format_version = "), "{text}");
+    assert_eq!(MapTheme::parse(&text).unwrap(), theme);
+    let mut night = night();
+    night.background.waves = Some(WaveMarks::default());
+    assert_eq!(MapTheme::parse(&night.to_toml()).unwrap(), night);
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("parchment.toml");
+    theme.save(&path).unwrap();
+    assert_eq!(MapTheme::load(&path).unwrap(), theme);
+}
+
+#[test]
+fn a_theme_file_may_leave_settings_out() {
+    let theme = MapTheme::parse(
+        "format_version = \"1.0\"\nname = \"Sea\"\n[background]\nwater = \"#102030\"\n",
+    )
+    .unwrap();
+    assert_eq!(theme.name, "Sea");
+    assert_eq!(theme.background.water, Color::rgb(0x10, 0x20, 0x30));
+    assert_eq!(theme.land_fill, MapTheme::default().land_fill);
+}
+
+#[test]
+fn a_bad_theme_file_is_an_error() {
+    let bad = [
+        ("not toml", "this is = = not toml"),
+        ("no name", "format_version = \"1.0\""),
+        (
+            "unknown field",
+            "format_version = \"1.0\"\nname = \"A\"\ncolour = 3",
+        ),
+        ("bad version", "format_version = \"one\"\nname = \"A\""),
+        ("newer major", "format_version = \"2.0\"\nname = \"A\""),
+        ("empty name", "format_version = \"1.0\"\nname = \" \""),
+        (
+            "bad color",
+            "format_version = \"1.0\"\nname = \"A\"\nland_fill = \"green\"",
+        ),
+        (
+            "out of range",
+            "format_version = \"1.0\"\nname = \"A\"\n[path_style]\nwidth = -1.0\ncolor = \"#000000\"",
+        ),
+    ];
+    for (why, text) in bad {
+        assert!(MapTheme::parse(text).is_err(), "{why} parsed");
+    }
+    assert!(matches!(
+        MapTheme::parse("format_version = \"2.0\"\nname = \"A\""),
+        Err(ThemeError::UnsupportedVersion { .. })
+    ));
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("broken.toml");
+    std::fs::write(&path, "name = 3").unwrap();
+    let err = MapTheme::load(&path).unwrap_err();
+    assert!(err.to_string().contains("broken.toml"), "{err}");
+}
+
+#[test]
+fn the_built_in_themes_all_load_and_apply() {
+    let (themes, problems) = MapTheme::built_in();
+    assert!(problems.is_empty(), "{problems:?}");
+    let names: Vec<&str> = themes.iter().map(|theme| theme.name.as_str()).collect();
+    assert_eq!(names, ["Atlas", "Night", "Parchment"]);
+    for theme in &themes {
+        let (mut map, _) = styled_map();
+        map.execute(&apply(theme, true)).unwrap();
+        assert_eq!(MapTheme::from_map(&theme.name, &map).background, {
+            let mut background = theme.background.clone();
+            background.texture.seed = map.canvas().background.texture.seed;
+            background
+        });
+    }
+}
+
+#[test]
+fn the_themed_defaults_survive_save_and_open() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("themed.ssmap");
+    let mut map = Map::new(canvas());
+    map.execute(&apply(&night(), false)).unwrap();
+    MapFile::create(&path, &map, None).unwrap();
+    let (file, opened) = MapFile::open(&path).unwrap();
+    assert_eq!(file.format_version().to_string(), "1.40");
+    assert_eq!(opened.defaults(), map.defaults());
+    assert_eq!(opened.canvas().background, map.canvas().background);
+}
+
+#[test]
+fn a_map_without_themed_defaults_reads_the_colors_and_style_new_objects_had() {
+    let defaults: MapDefaults = serde_json::from_str("{}").unwrap();
+    assert_eq!(defaults.river_fill, Lake::DEEP_FILL);
+    assert_eq!(defaults.path_style, PathStyle::default());
+    let json = serde_json::to_value(MapDefaults::default()).unwrap();
+    assert!(json.get("river_fill").is_none() && json.get("path_style").is_none());
 }
