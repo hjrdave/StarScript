@@ -8,6 +8,7 @@ use crate::color::Color;
 use crate::extra::Extra;
 use crate::geometry::Point;
 use crate::id::Id;
+use crate::label_box::LabelBox;
 use crate::node::{Align, FontFace, Halo};
 
 /// Text placed on the Map, sized in Canvas units so it is part of the picture (ADR 0006).
@@ -51,6 +52,9 @@ pub struct Label {
     pub opacity: Option<f32>,
     /// Overrides the style's halo; `None` follows the style.
     pub halo: Option<Halo>,
+    /// Overrides the style's Label box; `None` follows the style. A box whose shape is
+    /// [`LabelBoxShape::None`](crate::LabelBoxShape::None) hides the style's box.
+    pub label_box: Option<LabelBox>,
     /// Fields from a newer file format that this version keeps without reading.
     #[serde(flatten)]
     pub extra: Extra,
@@ -75,6 +79,7 @@ impl Default for Label {
             fill: None,
             opacity: None,
             halo: None,
+            label_box: None,
             extra: Extra::new(),
         }
     }
@@ -101,6 +106,10 @@ impl Label {
             fill: self.fill.unwrap_or(style.fill),
             opacity: self.opacity.unwrap_or(style.opacity),
             halo: self.halo.clone().unwrap_or_else(|| style.halo.clone()),
+            label_box: self
+                .label_box
+                .clone()
+                .unwrap_or_else(|| style.label_box.clone()),
         }
     }
 
@@ -136,6 +145,7 @@ impl Label {
             fill: pick(&self.fill, &was.fill, &edited.fill),
             opacity: pick(&self.opacity, &was.opacity, &edited.opacity),
             halo: pick(&self.halo, &was.halo, &edited.halo),
+            label_box: pick(&self.label_box, &was.label_box, &edited.label_box),
             extra: self.extra.clone(),
         }
     }
@@ -172,6 +182,8 @@ impl Label {
         self.fill.get_or_insert(style.fill);
         self.opacity.get_or_insert(style.opacity);
         self.halo.get_or_insert_with(|| style.halo.clone());
+        self.label_box
+            .get_or_insert_with(|| style.label_box.clone());
     }
 
     /// Moves every setting the Label overrides into `style` and stops overriding it, so the
@@ -204,6 +216,9 @@ impl Label {
         if let Some(halo) = self.halo.take() {
             style.halo = halo;
         }
+        if let Some(label_box) = self.label_box.take() {
+            style.label_box = label_box;
+        }
     }
 
     /// Whether the Label overrides any setting of its style.
@@ -217,6 +232,7 @@ impl Label {
             || self.fill.is_some()
             || self.opacity.is_some()
             || self.halo.is_some()
+            || self.label_box.is_some()
     }
 
     /// Why the Label's own values can't be drawn, if they can't. Settings it follows from its
@@ -229,6 +245,9 @@ impl Label {
             return Some("the position and rotation must be finite");
         }
         if let Some(problem) = self.curve.as_deref().and_then(curve_problem) {
+            return Some(problem);
+        }
+        if let Some(problem) = self.label_box.as_ref().and_then(LabelBox::problem) {
             return Some(problem);
         }
         typography_problem(
@@ -274,6 +293,8 @@ pub struct ResolvedLabel {
     pub opacity: f32,
     /// The halo drawn under the text.
     pub halo: Halo,
+    /// The Label box drawn behind the text and its halo.
+    pub label_box: LabelBox,
 }
 
 impl Default for ResolvedLabel {
@@ -321,6 +342,8 @@ pub struct LabelStyle {
     pub opacity: f32,
     /// The halo drawn under the text.
     pub halo: Halo,
+    /// The Label box drawn behind the text; none by default.
+    pub label_box: LabelBox,
     /// Fields from a newer file format that this version keeps without reading.
     #[serde(flatten)]
     pub extra: Extra,
@@ -343,6 +366,9 @@ impl LabelStyle {
     pub fn problem(&self) -> Option<&'static str> {
         if self.name.trim().is_empty() {
             return Some("the name is empty");
+        }
+        if let Some(problem) = self.label_box.problem() {
+            return Some(problem);
         }
         typography_problem(
             Some(self.size),
@@ -371,6 +397,7 @@ impl Default for LabelStyle {
             fill: Color::rgb(0x2b, 0x21, 0x18),
             opacity: 1.0,
             halo: Halo::default(),
+            label_box: LabelBox::default(),
             extra: Extra::new(),
         }
     }

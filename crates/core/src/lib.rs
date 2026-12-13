@@ -21,6 +21,7 @@ mod grid;
 mod history;
 mod id;
 mod label;
+mod label_box;
 mod label_pick;
 pub mod land;
 mod map;
@@ -75,6 +76,7 @@ pub use grid::{
 pub use history::{DEFAULT_BUDGET_BYTES, ExecuteError, History, HistoryError, Selection, UndoStep};
 pub use id::Id;
 pub use label::{Label, LabelStyle, LabelStyles, ResolvedLabel};
+pub use label_box::{BannerEnd, LabelBox, LabelBoxGeometry, LabelBoxShape};
 pub use label_pick::{LabelShape, TextLine};
 pub use map::{
     Board, Canvas, Counted, DistanceUnit, InvariantError, MAX_CANVAS_SIDE, MAX_NESTING, Map,

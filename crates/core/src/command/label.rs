@@ -3,6 +3,7 @@
 use crate::baseline::Baseline;
 use crate::id::Id;
 use crate::label::{Label, LabelStyle, LabelStyles};
+use crate::label_box::LabelBox;
 use crate::map::{Map, MapDefaults, Subtree};
 use crate::node::{Node, Object, ObjectKind};
 use crate::op::{Op, Property};
@@ -62,6 +63,25 @@ pub(super) fn set_label_baseline(
         return Err(CommandError::InvalidLabel(problem));
     }
     let label = label.with_baseline(map.label_styles(), baseline);
+    set_label(map, id, &label)
+}
+
+pub(super) fn set_label_box(
+    map: &Map,
+    id: Id,
+    label_box: &Option<LabelBox>,
+) -> Result<Vec<Op>, CommandError> {
+    let Node::Object(Object {
+        kind: ObjectKind::Label(label),
+        ..
+    }) = existing(map, id)?
+    else {
+        return Err(CommandError::NotALabel(id));
+    };
+    let label = Label {
+        label_box: label_box.clone(),
+        ..(**label).clone()
+    };
     set_label(map, id, &label)
 }
 

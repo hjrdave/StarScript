@@ -101,6 +101,16 @@ input_file: crates/core/tests/scripts/labels.json
                   "width": 0.0
                 },
                 "id": "00000000-0000-0000-0000-000000000001",
+                "label_box": {
+                  "corner_radius": 8.0,
+                  "ends": 24.0,
+                  "fill": "#f4ecd8",
+                  "fill_opacity": 1.0,
+                  "outline": "#2b2118",
+                  "outline_width": 2.0,
+                  "padding": 12.0,
+                  "shape": "none"
+                },
                 "letter_spacing": 0.0,
                 "line_height": 1.2,
                 "name": "Default",
@@ -202,6 +212,7 @@ input_file: crates/core/tests/scripts/labels.json
                       "width": 3.0
                     },
                     "kind": "label",
+                    "label_box": null,
                     "letter_spacing": 0.2,
                     "line_height": 1.1,
                     "opacity": 0.8999999761581421,
@@ -448,6 +459,16 @@ input_file: crates/core/tests/scripts/labels.json
                   "width": 0.0
                 },
                 "id": "00000000-0000-0000-0000-000000000001",
+                "label_box": {
+                  "corner_radius": 8.0,
+                  "ends": 24.0,
+                  "fill": "#f4ecd8",
+                  "fill_opacity": 1.0,
+                  "outline": "#2b2118",
+                  "outline_width": 2.0,
+                  "padding": 12.0,
+                  "shape": "none"
+                },
                 "letter_spacing": 0.0,
                 "line_height": 1.2,
                 "name": "Default",
@@ -549,6 +570,7 @@ input_file: crates/core/tests/scripts/labels.json
                       "width": 3.0
                     },
                     "kind": "label",
+                    "label_box": null,
                     "letter_spacing": 0.2,
                     "line_height": 1.1,
                     "opacity": 0.8999999761581421,
@@ -636,6 +658,16 @@ input_file: crates/core/tests/scripts/labels.json
             "width": 0.0
           },
           "id": "00000000-0000-0000-0000-000000000001",
+          "label_box": {
+            "corner_radius": 8.0,
+            "ends": 24.0,
+            "fill": "#f4ecd8",
+            "fill_opacity": 1.0,
+            "outline": "#2b2118",
+            "outline_width": 2.0,
+            "padding": 12.0,
+            "shape": "none"
+          },
           "letter_spacing": 0.0,
           "line_height": 1.2,
           "name": "Default",

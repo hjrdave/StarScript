@@ -41,6 +41,7 @@ use crate::geometry::{Affine, MultiPolygon, NodeRef, Point};
 use crate::grid::Grid;
 use crate::id::Id;
 use crate::label::{Label, LabelStyle};
+use crate::label_box::LabelBox;
 use crate::land as outlines;
 use crate::map::{Map, Subtree};
 use crate::node::{Membership, Stamp};
@@ -651,6 +652,14 @@ pub enum Command {
         /// What its text follows from now on.
         baseline: Baseline,
     },
+    /// Sets the Label box a Label draws behind its text, or with `None` follows its style's
+    /// box again (ADR 0038). A box whose shape is `none` hides the style's box.
+    SetLabelBox {
+        /// The Label to change.
+        id: Id,
+        /// Its own box, or `None` to follow its style.
+        label_box: Option<LabelBox>,
+    },
     /// Adds a Label style, last in the list. Its name must be new.
     CreateLabelStyle {
         /// The style to add.
@@ -923,6 +932,7 @@ impl Command {
             Command::CreateLabel { .. }
             | Command::SetLabel { .. }
             | Command::SetLabelBaseline { .. }
+            | Command::SetLabelBox { .. }
             | Command::CreateLabelStyle { .. }
             | Command::RenameLabelStyle { .. }
             | Command::SetLabelStyle { .. }

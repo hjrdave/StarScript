@@ -258,6 +258,10 @@ _Avoid_: Text, caption, annotation
 A named set of typography and color settings stored in a Map, such as "Realm" or "City". Each Label uses one and may override any of its settings.
 _Avoid_: Text style, font preset, class
 
+**Label box**:
+A frame drawn behind a Label's text: a rectangle, a rounded rectangle or a banner with folded ends, with its own padding, fill and outline. Set on a Label style, and overridable per Label. None by default.
+_Avoid_: Text box, background, plate, cartouche
+
 **Baseline**:
 The line a Label's text sits on: straight, an arc (its arch) or a curve through points. Text longer than a curve runs on past its ends.
 _Avoid_: Text path, guide

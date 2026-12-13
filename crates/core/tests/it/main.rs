@@ -24,6 +24,7 @@ mod heightmap;
 mod history;
 mod inked_coast;
 mod journal;
+mod label_boxes;
 mod label_styles;
 mod lake_brush;
 mod lake_shore;
