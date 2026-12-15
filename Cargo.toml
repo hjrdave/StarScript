@@ -66,7 +66,7 @@ zip = { version = "9.9", default-features = false, features = ["deflate-flate2-z
 zune-jpeg = "0.5"
 
 # Must match the wgpu version egui-wgpu uses, so `render` and `app` share one device.
-wgpu = "30.0"
+wgpu = "31.0"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
