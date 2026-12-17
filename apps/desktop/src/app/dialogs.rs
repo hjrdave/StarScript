@@ -197,9 +197,10 @@ impl DesktopApp {
                 // The owner's words.
                 ui.label("Your map and assets will be overwritten.");
                 dialog::buttons(ui, |ui| {
-                    let danger = theme::palette(ui.ctx()).danger;
-                    let button =
-                        egui::Button::new(egui::RichText::new("Yes").strong()).fill(danger);
+                    let p = theme::palette(ui.ctx());
+                    // Dark text, as on the primary button: light text can't be read on it.
+                    let text = egui::RichText::new("Yes").color(p.bg_window).strong();
+                    let button = egui::Button::new(text).fill(p.danger);
                     yes = ui.add(button).clicked();
                     no = ui.button("No").clicked();
                 });
