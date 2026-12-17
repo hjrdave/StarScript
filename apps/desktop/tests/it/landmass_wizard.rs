@@ -272,3 +272,44 @@ fn with_locked_land_the_panel_says_why_and_offers_no_replacement() {
     assert!(button.accesskit_node().is_disabled());
     assert_eq!(state(&harness).1.0.len(), before.1.0.len() + 1, "the lock");
 }
+
+#[test]
+fn the_new_map_dialog_keeps_its_buttons_on_screen_in_the_smallest_window() {
+    let mut harness = app_with_new_map_dialog();
+    let [width, height] = starscript_desktop::theme::metrics::MIN_WINDOW;
+    harness.set_size(egui::vec2(width, height));
+    harness.run();
+    harness.get_by_label("Random").scroll_to_me();
+    harness.run();
+    harness.get_by_label("Random").click();
+    harness.run();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, height));
+    for label in ["Create", "Cancel"] {
+        let button = harness.get_by_role_and_label(Role::Button, label).rect();
+        assert!(screen.contains_rect(button), "{label}: {button:?}");
+    }
+    let title = harness.get_by_label("New Map").rect();
+    assert!(screen.contains_rect(title), "title: {title:?}");
+    click_button(&mut harness, "Create");
+    assert!(
+        !ReplacedLand::of(harness.state().editor().map())
+            .landmasses
+            .is_empty()
+    );
+}
+
+#[test]
+fn the_new_map_dialog_shrinks_back_when_the_land_is_none_again() {
+    let mut harness = app_with_new_map_dialog();
+    let gap = |harness: &Harness<'_, DesktopApp>| {
+        let memory = harness.get_by_label_contains("in memory").rect();
+        let create = harness.get_by_role_and_label(Role::Button, "Create").rect();
+        create.top() - memory.bottom()
+    };
+    let before = gap(&harness);
+    harness.get_by_label("Random").click();
+    harness.run();
+    harness.get_by_label("None").click();
+    harness.run();
+    assert!((gap(&harness) - before).abs() < 1.0, "{}", gap(&harness));
+}

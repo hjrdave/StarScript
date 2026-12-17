@@ -162,6 +162,9 @@ const CARD_HEIGHT: f32 = CARD_THUMB_HEIGHT + 26.0;
 /// How many rows of template cards show before the rest scroll.
 const CARD_ROWS_SHOWN: usize = 2;
 const PREVIEW_HEIGHT: f32 = 170.0;
+/// The height of the dialog around its settings: its margins, title and buttons, and some room
+/// to the window's edges.
+const DIALOG_CHROME: f32 = 150.0;
 
 /// What Create makes a Map from.
 pub struct NewMap {
@@ -435,76 +438,16 @@ impl NewMapDialog {
         let mut canceled = false;
         let width = CARD_WIDTH * CARDS_PER_ROW as f32 + CARD_GAP * (CARDS_PER_ROW - 1) as f32;
         let shown = dialog::show(ctx, "new_map", "New Map", width, |ui| {
-            if !self.templates.is_empty() {
-                self.template_picker(ui, width);
-                ui.add_space(12.0);
-            }
-            if !self.problems.is_empty() {
-                let danger = theme::palette(ui.ctx()).danger;
-                for problem in &self.problems {
-                    ui.colored_label(danger, problem);
-                }
-                ui.add_space(12.0);
-            }
-            egui::Grid::new("new map settings")
-                .num_columns(2)
-                .spacing([12.0, 8.0])
-                .show(ui, |ui| {
-                    self.size_rows(ui);
-                    let label = ui.label("Width");
-                    ui.add(
-                        egui::DragValue::new(&mut self.width)
-                            .range(SIDE_RANGE)
-                            .suffix(" px"),
-                    )
-                    .labelled_by(label.id);
-                    ui.end_row();
-                    let label = ui.label("Height");
-                    ui.add(
-                        egui::DragValue::new(&mut self.height)
-                            .range(SIDE_RANGE)
-                            .suffix(" px"),
-                    )
-                    .labelled_by(label.id);
-                    ui.end_row();
-                    let label = ui.label("One pixel is");
-                    ui.horizontal(|ui| {
-                        ui.add(
-                            egui::DragValue::new(&mut self.distance)
-                                .speed(0.01)
-                                .range(0.0001..=100_000.0),
-                        )
-                        .labelled_by(label.id);
-                        egui::ComboBox::from_id_salt("new map unit")
-                            .selected_text(unit_name(self.unit))
-                            .show_ui(ui, |ui| {
-                                for unit in [
-                                    DistanceUnit::Miles,
-                                    DistanceUnit::Kilometres,
-                                    DistanceUnit::Leagues,
-                                ] {
-                                    ui.selectable_value(&mut self.unit, unit, unit_name(unit));
-                                }
-                            })
-                            .response
-                            .accessible_name("Unit");
-                    });
-                    ui.end_row();
-                    self.land.row(ui);
-                });
-            self.land.setting_rows(ui);
-            ui.add_space(8.0);
+            // In a window too short for all of it the settings scroll, so the buttons stay on
+            // screen.
+            let room = (ui.ctx().content_rect().height() - DIALOG_CHROME).max(PREVIEW_HEIGHT);
+            egui::ScrollArea::vertical()
+                .id_salt("new map")
+                .max_height(room)
+                // All of it from the first frame, or the dialog grows over several.
+                .min_scrolled_height(room)
+                .show(ui, |ui| self.settings(ui, width));
             let problem = self.problem();
-            let p = theme::palette(ui.ctx());
-            match &problem {
-                Some(problem) => {
-                    ui.colored_label(p.danger, problem);
-                }
-                None => {
-                    ui.label(egui::RichText::new(self.coverage()).color(p.text_secondary));
-                    ui.label(egui::RichText::new(self.memory()).color(p.text_secondary));
-                }
-            }
             dialog::buttons(ui, |ui| {
                 if dialog::primary_button(ui, problem.is_none(), "Create").clicked() {
                     created = self.canvas();
@@ -564,6 +507,80 @@ impl NewMapDialog {
 }
 
 impl NewMapDialog {
+    /// Everything between the dialog's title and its buttons.
+    fn settings(&mut self, ui: &mut egui::Ui, width: f32) {
+        if !self.templates.is_empty() {
+            self.template_picker(ui, width);
+            ui.add_space(12.0);
+        }
+        if !self.problems.is_empty() {
+            let danger = theme::palette(ui.ctx()).danger;
+            for problem in &self.problems {
+                ui.colored_label(danger, problem);
+            }
+            ui.add_space(12.0);
+        }
+        egui::Grid::new("new map settings")
+            .num_columns(2)
+            .spacing([12.0, 8.0])
+            .show(ui, |ui| {
+                self.size_rows(ui);
+                let label = ui.label("Width");
+                ui.add(
+                    egui::DragValue::new(&mut self.width)
+                        .range(SIDE_RANGE)
+                        .suffix(" px"),
+                )
+                .labelled_by(label.id);
+                ui.end_row();
+                let label = ui.label("Height");
+                ui.add(
+                    egui::DragValue::new(&mut self.height)
+                        .range(SIDE_RANGE)
+                        .suffix(" px"),
+                )
+                .labelled_by(label.id);
+                ui.end_row();
+                let label = ui.label("One pixel is");
+                ui.horizontal(|ui| {
+                    ui.add(
+                        egui::DragValue::new(&mut self.distance)
+                            .speed(0.01)
+                            .range(0.0001..=100_000.0),
+                    )
+                    .labelled_by(label.id);
+                    egui::ComboBox::from_id_salt("new map unit")
+                        .selected_text(unit_name(self.unit))
+                        .show_ui(ui, |ui| {
+                            for unit in [
+                                DistanceUnit::Miles,
+                                DistanceUnit::Kilometres,
+                                DistanceUnit::Leagues,
+                            ] {
+                                ui.selectable_value(&mut self.unit, unit, unit_name(unit));
+                            }
+                        })
+                        .response
+                        .accessible_name("Unit");
+                });
+                ui.end_row();
+                self.land.row(ui);
+            });
+        self.land.setting_rows(ui);
+        ui.add_space(8.0);
+        let problem = self.problem();
+        let p = theme::palette(ui.ctx());
+        match &problem {
+            Some(problem) => {
+                ui.colored_label(p.danger, problem);
+            }
+            None => {
+                ui.label(egui::RichText::new(self.coverage()).color(p.text_secondary));
+                ui.label(egui::RichText::new(self.memory()).color(p.text_secondary));
+            }
+        }
+    }
+
     /// The Preset menu and the Orientation switch, as two rows of the settings grid.
     fn size_rows(&mut self, ui: &mut egui::Ui) {
         let label = ui.label("Preset");

@@ -60,10 +60,12 @@ pub(crate) fn enter_confirms(ctx: &egui::Context) -> bool {
 }
 
 /// The button row: `contents` is laid out right to left, so add the primary button first and
-/// the dismissing ones after it.
+/// the dismissing ones after it. It is one button tall, so a dialog whose contents got shorter
+/// shrinks with them.
 pub(crate) fn buttons<R>(ui: &mut egui::Ui, contents: impl FnOnce(&mut egui::Ui) -> R) -> R {
     ui.add_space(12.0);
-    ui.with_layout(Layout::right_to_left(Align::Center), contents)
+    let row = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+    ui.allocate_ui_with_layout(row, Layout::right_to_left(Align::Center), contents)
         .inner
 }
 
