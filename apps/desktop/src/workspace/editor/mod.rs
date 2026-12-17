@@ -400,12 +400,19 @@ impl Editor {
 
     /// Shows why a Command was refused, naming Groups and Objects the way the tree does.
     fn refused(&mut self, err: &ExecuteError) {
+        if let Some(text) = self.refusal_text(err) {
+            self.error(text);
+        }
+    }
+
+    /// Why a Command was refused, or `None` when it needs no saying.
+    fn refusal_text(&self, err: &ExecuteError) -> Option<String> {
         let name = |id: Id| format!("“{}”", node_name(self.session.map(), id));
         let text = match err {
             ExecuteError::Command(CommandError::Locked(id)) => format!("{} is locked", name(*id)),
             // The colored selection box already shows the Object is pinned, and a drag repeats
             // the attempt, so a toast would only stack up. The Object just stays put.
-            ExecuteError::Command(CommandError::MoveLocked(_)) => return,
+            ExecuteError::Command(CommandError::MoveLocked(_)) => return None,
             ExecuteError::Command(CommandError::InLockedGroup { target, group }) => {
                 format!("{} is inside locked Group {}", name(*target), name(*group))
             }
@@ -419,7 +426,7 @@ impl Editor {
             ),
             other => other.to_string(),
         };
-        self.error(text);
+        Some(text)
     }
 
     /// Brings the editor's own state in line after the Session restored a recorded Selection

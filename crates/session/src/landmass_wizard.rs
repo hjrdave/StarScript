@@ -7,7 +7,7 @@ use starscript_core::{Command, Id, Map, MultiPolygon, Node, ObjectKind};
 use crate::step::run_step;
 use crate::{EditError, Session};
 
-/// The name of the Layer the generated Landmasses go into.
+/// The name of the Group the generated Landmasses go into.
 pub const GENERATED_LAND: &str = "Generated land";
 
 /// The name of the Undo step that replaces the land.
@@ -46,23 +46,18 @@ impl ReplacedLand {
         lakes.sort_unstable();
         Self { landmasses, lakes }
     }
-
-    /// Whether there is no land to replace.
-    pub fn is_empty(&self) -> bool {
-        self.landmasses.is_empty()
-    }
 }
 
 impl Session {
     /// Replaces the Map's land with Landmasses of `outlines` (from
     /// [`LandmassWizard::generate`](starscript_core::land::LandmassWizard::generate)), as one
     /// Undo step named [`GENERATE_LANDMASSES`]: deletes every Landmass and the Lakes in them,
-    /// makes a Layer named [`GENERATED_LAND`] at the bottom of the Group new land goes into, and
-    /// adds the Landmasses to it. Returns the new Layer, or `None` when `outlines` is empty and
-    /// nothing changed.
+    /// with the Group of an earlier run when that leaves it empty, makes a Group named
+    /// [`GENERATED_LAND`] at the bottom of the Group new land goes into, and adds the Landmasses
+    /// to it. Returns the new Group, or `None` when `outlines` is empty and nothing changed.
     pub fn replace_land(&mut self, outlines: &[MultiPolygon]) -> Result<Option<Id>, EditError> {
-        let layer = Id::new();
-        let Some(create) = wizard_command(outlines, Some(layer), Id::new) else {
+        let group = Id::new();
+        let Some(create) = wizard_command(outlines, Some(group), Id::new) else {
             return Ok(None);
         };
         let replaced = ReplacedLand::of(self.map());
@@ -75,23 +70,42 @@ impl Session {
         let parent = self
             .default_groups
             .land
-            .filter(|&group| matches!(self.map().node(group), Some(Node::Group(_))));
+            .filter(|&id| matches!(self.map().node(id), Some(Node::Group(_))));
+        let emptied = self.emptied_by(&deleted, parent);
         let mut commands = Vec::new();
-        if !deleted.is_empty() {
-            commands.push(Command::Delete {
-                ids: deleted.clone(),
-            });
+        for ids in [&deleted, &emptied] {
+            if !ids.is_empty() {
+                commands.push(Command::Delete { ids: ids.clone() });
+            }
         }
         commands.push(Command::CreateEmptyGroup {
-            id: layer,
+            id: group,
             parent,
             index: Some(0),
             name: GENERATED_LAND.to_owned(),
         });
         commands.push(create);
         let mut selection = self.selection().to_vec();
-        selection.retain(|id| !deleted.contains(id));
+        selection.retain(|id| !deleted.contains(id) && !emptied.contains(id));
         run_step(self, GENERATE_LANDMASSES, commands, Some(selection))?;
-        Ok(Some(layer))
+        Ok(Some(group))
+    }
+
+    /// The Groups of earlier runs that deleting `deleted` leaves empty, so runs don't pile up
+    /// Groups. Not `keep`, the Group new land goes into.
+    fn emptied_by(&self, deleted: &[Id], keep: Option<Id>) -> Vec<Id> {
+        let map = self.map();
+        let mut groups: Vec<Id> = deleted.iter().filter_map(|&id| map.parent(id)).collect();
+        groups.sort_unstable();
+        groups.dedup();
+        groups.retain(|&id| {
+            Some(id) != keep
+                && matches!(map.node(id), Some(Node::Group(group)) if group.name == GENERATED_LAND)
+                && map
+                    .children(Some(id))
+                    .iter()
+                    .all(|child| deleted.contains(child))
+        });
+        groups
     }
 }

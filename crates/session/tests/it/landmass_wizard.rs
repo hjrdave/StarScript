@@ -105,7 +105,7 @@ fn replacing_land_is_one_step_that_keeps_rivers_stamps_and_labels() {
 
     let outlines = outlines(&session);
     assert!(!outlines.is_empty());
-    let layer = session.replace_land(&outlines).unwrap().expect("a Layer");
+    let made = session.replace_land(&outlines).unwrap().expect("a Group");
 
     assert_eq!(session.undo_len(), steps + 1);
     assert_eq!(session.undo_label(), Some(GENERATE_LANDMASSES));
@@ -114,11 +114,11 @@ fn replacing_land_is_one_step_that_keeps_rivers_stamps_and_labels() {
     for kept in [river, stamp, label] {
         assert!(map.contains(kept));
     }
-    let Some(Node::Group(made)) = map.node(layer) else {
+    let Some(Node::Group(node)) = map.node(made) else {
         panic!("a Group");
     };
-    assert_eq!(made.name, GENERATED_LAND);
-    let children = map.children(Some(layer));
+    assert_eq!(node.name, GENERATED_LAND);
+    let children = map.children(Some(made));
     assert_eq!(children.len(), outlines.len());
     let generated: Vec<MultiPolygon> = children
         .iter()
@@ -145,11 +145,11 @@ fn on_a_map_with_no_land_it_only_adds() {
     let mut session = session(1000, 800);
     let river = river(&mut session);
     let outlines = outlines(&session);
-    let layer = session.replace_land(&outlines).unwrap().expect("a Layer");
+    let made = session.replace_land(&outlines).unwrap().expect("a Group");
     assert!(session.map().contains(river));
-    assert_eq!(session.map().children(Some(layer)).len(), outlines.len());
-    // The new Layer goes at the bottom, under the River.
-    assert_eq!(session.map().children(None).first(), Some(&layer));
+    assert_eq!(session.map().children(Some(made)).len(), outlines.len());
+    // The new Group goes at the bottom, under the River.
+    assert_eq!(session.map().children(None).first(), Some(&made));
 }
 
 #[test]
@@ -164,18 +164,18 @@ fn nothing_to_add_changes_nothing() {
 }
 
 #[test]
-fn the_new_layer_goes_into_the_group_new_land_goes_into() {
+fn the_new_group_goes_into_the_group_new_land_goes_into() {
     let mut session = session(1000, 800);
     let land_group = group(&mut session);
     session.default_groups = DefaultGroups {
         land: Some(land_group),
         ..DefaultGroups::default()
     };
-    let layer = session
+    let made = session
         .replace_land(&outlines(&session))
         .unwrap()
-        .expect("a Layer");
-    assert_eq!(session.map().parent(layer), Some(land_group));
+        .expect("a Group");
+    assert_eq!(session.map().parent(made), Some(land_group));
 }
 
 #[test]
@@ -185,4 +185,24 @@ fn a_session_gives_up_its_map_with_the_edits() {
     session.replace_land(&outlines).unwrap();
     let map = session.into_map();
     assert_eq!(ReplacedLand::of(&map).landmasses.len(), outlines.len());
+}
+
+#[test]
+fn running_it_again_replaces_the_last_runs_group_too() {
+    let mut session = session(1000, 800);
+    let outlines = outlines(&session);
+    let first = session.replace_land(&outlines).unwrap().expect("a Group");
+    let second = session.replace_land(&outlines).unwrap().expect("a Group");
+    assert!(!session.map().contains(first));
+    assert_eq!(session.map().children(None), [second]);
+
+    // Something else in the Group keeps it.
+    let stamp = stamp(&mut session, second, 100.0, 100.0);
+    session.replace_land(&outlines).unwrap().expect("a Group");
+    assert_eq!(session.map().parent(stamp), Some(second));
+    session.undo().unwrap();
+    assert_eq!(
+        session.map().children(Some(second)).len(),
+        outlines.len() + 1
+    );
 }

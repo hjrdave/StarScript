@@ -182,8 +182,18 @@ impl Shell {
     pub fn load(storage: Option<&dyn eframe::Storage>) -> Self {
         storage
             .and_then(|storage| storage.get_string(STORAGE_KEY))
-            .and_then(|json| serde_json::from_str::<Self>(&json).ok())
+            .and_then(|json| Self::from_saved(&json))
             .unwrap_or_default()
+    }
+
+    /// The layout saved as `json`. The Landmass Wizard is opened on purpose, so a layout saved
+    /// with it open comes back with Layers: a launch never starts with a preview over the Map.
+    fn from_saved(json: &str) -> Option<Self> {
+        let mut shell: Self = serde_json::from_str(json).ok()?;
+        if shell.sidebar_section == SidebarSection::Wizard {
+            shell.sidebar_section = SidebarSection::default();
+        }
+        Some(shell)
     }
 
     /// Whether selecting in the Layers panel draws the selection's box on the Map.

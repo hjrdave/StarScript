@@ -9,7 +9,7 @@
 
 use starscript_core::RoughnessCache;
 use starscript_core::land::LandmassWizard;
-use starscript_session::ReplacedLand;
+use starscript_session::{EditError, ReplacedLand};
 
 use super::*;
 
@@ -93,8 +93,10 @@ pub(super) struct WizardPreview {
     base: u64,
     /// The copy, with the land replaced.
     session: Session,
-    /// Whether the copy's last step is a replacement, which the next setting undoes first.
-    replaced: bool,
+    /// Whether the copy holds a replacement, which the next setting undoes first.
+    has_step: bool,
+    /// Why the land can't be replaced, if it can't: the copy then shows the Map's land.
+    blocked: Option<String>,
     outlines: Vec<MultiPolygon>,
     summary: WizardSummary,
     scene: MapScene,
@@ -126,23 +128,33 @@ impl Editor {
             _ => self.new_wizard_preview(),
         };
         let preview = self.wizard_preview.insert(preview);
-        if std::mem::take(&mut preview.replaced) {
+        if std::mem::take(&mut preview.has_step) {
             // Undoing the copy's own step fails only if it has none, and it has.
             let _ = preview.session.undo();
         }
         let map = preview.session.map();
         let outlines = settings.wizard(map).generate();
         let replaced = ReplacedLand::of(map).landmasses.len();
-        // The copy is a Map like any other, so a refusal (a locked Landmass) shows the land as
-        // it is, which is what applying would leave too.
-        preview.replaced = matches!(preview.session.replace_land(&outlines), Ok(Some(_)));
+        // The copy is a Map like any other, so it refuses (a locked Landmass) what the Map would.
+        let result = preview.session.replace_land(&outlines);
+        preview.has_step = matches!(result, Ok(Some(_)));
         preview.summary = WizardSummary {
             made: outlines.len(),
             replaced,
         };
         preview.outlines = outlines;
         preview.settings = *settings;
-        preview.summary
+        let summary = preview.summary;
+        let blocked = result.err().map(|err| match &err {
+            EditError::Refused(refusal) => self
+                .refusal_text(refusal)
+                .unwrap_or_else(|| err.to_string()),
+            _ => err.to_string(),
+        });
+        if let Some(preview) = &mut self.wizard_preview {
+            preview.blocked = blocked;
+        }
+        summary
     }
 
     fn new_wizard_preview(&self) -> WizardPreview {
@@ -160,7 +172,8 @@ impl Editor {
             },
             base: self.session.map().revision(),
             session,
-            replaced: false,
+            has_step: false,
+            blocked: None,
             outlines: Vec::new(),
             summary: WizardSummary {
                 made: 0,
@@ -180,9 +193,18 @@ impl Editor {
         self.wizard_preview.is_some()
     }
 
-    /// What the Wizard's preview shows, while it shows.
+    /// What the Wizard's preview shows, while it shows new land.
     pub fn wizard_summary(&self) -> Option<WizardSummary> {
-        self.wizard_preview.as_ref().map(|preview| preview.summary)
+        self.wizard_preview
+            .as_ref()
+            .filter(|preview| preview.blocked.is_none())
+            .map(|preview| preview.summary)
+    }
+
+    /// Why the Map's land can't be replaced, such as a locked Landmass, while the Wizard
+    /// previews. The Canvas then keeps showing the Map's land.
+    pub fn wizard_blocked(&self) -> Option<&str> {
+        self.wizard_preview.as_ref()?.blocked.as_deref()
     }
 
     /// The Map the Canvas shows while the Wizard's land is previewed.

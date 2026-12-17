@@ -1,6 +1,6 @@
 //! The New Map dialog's Land row (#1166): None, or random land from the Landmass Wizard, with
 //! its Amount, Feature size and Seed. The land fills the new Canvas, shows in the dialog's
-//! preview, and is in the Map it makes, in a "Generated land" Layer, with no Undo step.
+//! preview, and is in the Map it makes, in a "Generated land" Group, with no Undo step.
 
 use eframe::egui;
 use starscript_core::land::LandmassWizard;
@@ -79,7 +79,7 @@ impl LandChoice {
 }
 
 /// Like [`start_map_from`], with the Landmass Wizard's land on the Canvas when `land` is
-/// given: in a "Generated land" Layer where new land goes, and with no Undo step, as the Map
+/// given: in a "Generated land" Group where new land goes, and with no Undo step, as the Map
 /// opens with an empty History.
 pub(crate) fn start_map_with_land(
     template: Result<MapTemplate, TemplateError>,

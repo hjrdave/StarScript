@@ -47,7 +47,12 @@ fn the_preview_changes_with_the_settings_and_leaves_the_map_and_history_alone() 
     let mut more = settings(2);
     more.land = 0.6;
     editor.preview_wizard(&more);
-    assert_ne!(land_of(editor.wizard_preview_map().unwrap()), second);
+    let larger = land_of(editor.wizard_preview_map().unwrap());
+    assert_ne!(larger, second, "more land");
+    more.scale = 1.0;
+    editor.preview_wizard(&more);
+    let coarser = land_of(editor.wizard_preview_map().unwrap());
+    assert_ne!(coarser, larger, "another Feature size");
 
     assert_eq!(editor.map().revision(), revision);
     assert_eq!(editor.history_steps(), steps);
@@ -112,4 +117,33 @@ fn feature_size_is_named() {
     assert_eq!(WizardSettings::feature_name(0.1), "Islands");
     assert_eq!(WizardSettings::feature_name(0.5), "Mixed");
     assert_eq!(WizardSettings::feature_name(0.9), "Continents");
+}
+
+#[test]
+fn the_picture_saved_with_the_map_is_of_the_map_not_the_preview() {
+    let (mut editor, _) = editor_with_square();
+    let plain = format!("{:?}", editor.map_content());
+    editor.preview_wizard(&settings(1));
+    assert_ne!(format!("{:?}", editor.scene_content()), plain);
+    assert_eq!(format!("{:?}", editor.map_content()), plain);
+}
+
+#[test]
+fn locked_land_says_why_it_cannot_be_replaced_until_it_is_unlocked() {
+    let (mut editor, square) = editor_with_square();
+    editor.select(vec![square]);
+    editor.set_selection_locked(true);
+    editor.preview_wizard(&settings(1));
+    let why = editor.wizard_blocked().unwrap().to_owned();
+    assert!(why.ends_with("is locked"), "{why}");
+    assert_eq!(editor.wizard_summary(), None, "no new land shows");
+    assert_eq!(
+        land_of(editor.wizard_preview_map().unwrap()),
+        land_of(editor.map())
+    );
+
+    editor.set_selection_locked(false);
+    editor.preview_wizard(&settings(1));
+    assert_eq!(editor.wizard_blocked(), None);
+    assert!(editor.wizard_summary().is_some());
 }

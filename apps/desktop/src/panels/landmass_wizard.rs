@@ -50,6 +50,11 @@ pub(crate) fn replace_warning(replaced: usize) -> String {
     )
 }
 
+/// The warning when the Map's land can't be replaced, such as "“Landmass 001” is locked".
+fn blocked_text(why: &str) -> String {
+    format!("{why}, so the Map’s land can’t be replaced. Unlock it first.")
+}
+
 /// "7 Landmasses": how many the Wizard makes.
 pub(crate) fn count_text(made: usize) -> String {
     if made == 1 {
@@ -106,7 +111,10 @@ impl LandmassWizardPanel {
         caption(ui, STYLE_NOTE, palette.text_tertiary);
 
         let summary = editor.preview_wizard(&self.settings);
-        if summary.replaced > 0 {
+        let blocked = editor.wizard_blocked().map(blocked_text);
+        if let Some(blocked) = &blocked {
+            warning(ui, blocked);
+        } else if summary.replaced > 0 {
             warning(ui, &replace_warning(summary.replaced));
         }
 
@@ -121,10 +129,14 @@ impl LandmassWizardPanel {
                 ui.spacing_mut().item_spacing.x = theme::SPACING[1];
                 let primary = crate::dialog::primary_button(
                     ui,
-                    summary.made > 0,
+                    summary.made > 0 && blocked.is_none(),
                     button_text(summary.replaced),
                 )
-                .on_disabled_hover_text("These settings make no land. Raise Land.");
+                .on_disabled_hover_text(
+                    blocked
+                        .as_deref()
+                        .unwrap_or("These settings make no land. Raise Land."),
+                );
                 if primary.clicked() {
                     action = Some(WizardAction::Apply);
                 }
@@ -174,7 +186,7 @@ pub(crate) fn setting_rows(ui: &mut egui::Ui, amount: &str, settings: &mut Wizar
                 &ScrubSpec::new("Seed").range(0.0, f64::from(u32::MAX)),
             );
         });
-        reroll = icons::icon_button(ui, Icon::ReRoll, "New seed").clicked();
+        reroll = icons::icon_button(ui, Icon::ReRoll, "Re-roll").clicked();
     });
     settings.seed = if reroll {
         random_wizard_seed()

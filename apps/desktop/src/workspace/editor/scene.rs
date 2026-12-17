@@ -54,14 +54,29 @@ impl Editor {
     /// outlines of Objects that are gone. While the Landmass Wizard previews its land, the Map
     /// with that land in place of its own.
     pub fn scene_content(&mut self) -> Content {
-        self.sync_embedded();
-        self.rebuild_outlines_for_defaults();
-        self.sync_background_outlines();
+        self.sync_outlines();
         if let Some(preview) = self.wizard_preview.as_mut() {
             // The Roughness cache is shared: the copy's unchanged Objects hit the Map's
             // outlines, and the Wizard's land is dropped once the preview ends.
             return preview.content(self.caches.roughness());
         }
+        self.own_content()
+    }
+
+    /// What the Canvas draws for the Map itself, whatever the Landmass Wizard previews: for the
+    /// picture saved in the Map file.
+    pub fn map_content(&mut self) -> Content {
+        self.sync_outlines();
+        self.own_content()
+    }
+
+    fn sync_outlines(&mut self) {
+        self.sync_embedded();
+        self.rebuild_outlines_for_defaults();
+        self.sync_background_outlines();
+    }
+
+    fn own_content(&mut self) -> Content {
         self.caches.retain(self.session.map());
         // While a gesture is open, a moved Landmass or Lake draws its last meshes moved; the
         // first build after it ends redraws them in full.

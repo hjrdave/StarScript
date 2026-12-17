@@ -106,7 +106,7 @@ pub(crate) fn render_whole_canvas(
     if let Some(cache) = cache {
         resources.renderer.use_tessellation_cache(cache);
     }
-    let mut scene = CanvasScene::new(editor.map().canvas()).with_content(editor.scene_content());
+    let mut scene = CanvasScene::new(editor.map().canvas()).with_content(editor.map_content());
     // The preview is of the Canvas alone, so off-Canvas Objects stay out of it.
     scene.off_canvas_objects = false;
     let view = View::whole_canvas_at(scene.canvas_origin, scene.canvas_size, longest_side);
@@ -149,7 +149,7 @@ pub(crate) fn step_export(
 /// or for a selected Group, it is a plain outline around the selection, Groups included. The selection itself survives
 /// the toggle and other tools; it just isn't painted.
 fn drawn_bounds(editor: &mut Editor, show_bounds: bool) -> Option<(Bounds, handles::Knobs)> {
-    if !show_bounds || editor.node_edit().is_some() {
+    if !show_bounds || editor.node_edit().is_some() || editor.wizard_previewing() {
         return None;
     }
     if editor.selects() {
@@ -494,7 +494,7 @@ impl CanvasView {
         rect: egui::Rect,
         ppp: f64,
     ) {
-        if editor.active_tool != ToolId::Select || editor.node_edit().is_some() {
+        if !editor.has_canvas_menu() {
             return;
         }
         if response.secondary_clicked()

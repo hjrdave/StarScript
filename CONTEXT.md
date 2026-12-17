@@ -59,7 +59,7 @@ One row in the Layers panel. Every Landmass, Lake, River, Stamp, Label, Grid, Pa
 _Avoid_: Container, frame
 
 **Group**:
-A container in the Map's ordered tree that holds Objects and other Groups, and has a name, visibility, lock and opacity. It shows as a folder in the Layers panel. Groups exist only when the user makes one; tools never create a Group, except that each scatter stroke puts its Stamps in a new Group (ADR 0022).
+A container in the Map's ordered tree that holds Objects and other Groups, and has a name, visibility, lock and opacity. It shows as a folder in the Layers panel. Groups exist only when the user makes one; tools never create a Group, except that each scatter stroke puts its Stamps in a new Group (ADR 0022) and the Landmass Wizard puts its land in one (ADR 0040).
 _Avoid_: Folder, collection, Layer (for the container)
 
 **Link**:
@@ -141,7 +141,7 @@ A Land Brush mode that wears land down a little at a time with a soft brush. Cli
 _Avoid_: Dig, sink, carve
 
 **Landmass Wizard**:
-Generates random Landmasses from settings: how much of the Map is land, a feature scale from many small Landmasses to a few large ones, and a seed. The same settings and seed always give the same Landmasses. Holes in the generated land are filled in, so each Landmass is one solid part; it adds them all as one Undo step.
+Generates random Landmasses from settings: how much of the Map is land, a feature scale from many small Landmasses to a few large ones, and a seed. The same settings and seed always give the same Landmasses. Holes in the generated land are filled in, so each Landmass is one solid part; it adds them all as one Undo step. In StarScript Desktop that step also replaces the Map's land: every Landmass and the Lakes in them go, Rivers, Stamps and Labels stay, and the new Landmasses are in a Group named "Generated land" (ADR 0040).
 _Avoid_: Terrain generator, random map
 
 **Heightmap Importer**:

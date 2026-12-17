@@ -4,7 +4,7 @@
 use eframe::egui;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use starscript_core::{Canvas, Command, DistanceUnit, Id, MultiPolygon, Node, Polygon, Scale};
 use starscript_desktop::DesktopApp;
 use starscript_desktop::menu::Command as MenuCommand;
@@ -104,7 +104,7 @@ fn the_dice_picks_a_new_seed_and_changes_nothing_on_the_map() {
     click_rail(&mut harness);
     let tab = harness.state().active_tab();
     let seed = harness.state().tabs()[tab].wizard_settings().seed;
-    click_button(&mut harness, "New seed");
+    click_button(&mut harness, "Re-roll");
     assert_ne!(harness.state().tabs()[tab].wizard_settings().seed, seed);
     assert_eq!(state(&harness), before);
 }
@@ -213,14 +213,14 @@ fn a_new_map_with_random_land_opens_with_the_previewed_land_and_an_empty_history
     assert!(made > 0);
     let noun = if made == 1 { "Landmass" } else { "Landmasses" };
     assert_eq!(caption, format!("Preview: Parchment, {made} {noun}"));
-    let &[layer] = map.children(None) else {
-        panic!("one Layer at the top: {:?}", map.children(None));
+    let &[top] = map.children(None) else {
+        panic!("one Group at the top: {:?}", map.children(None));
     };
-    let Some(Node::Group(group)) = map.node(layer) else {
+    let Some(Node::Group(group)) = map.node(top) else {
         panic!("a Group");
     };
     assert_eq!(group.name, "Generated land");
-    assert_eq!(map.children(Some(layer)).len(), made);
+    assert_eq!(map.children(Some(top)).len(), made);
     assert_eq!(editor.undo_label(), None);
 }
 
@@ -250,8 +250,25 @@ fn the_new_map_dialogs_dice_picks_other_land() {
             .collect()
     };
     let before = fields(&harness);
-    click_button(&mut harness, "New seed");
+    click_button(&mut harness, "Re-roll");
     let after = fields(&harness);
     let changed = before.iter().zip(&after).filter(|(a, b)| a != b).count();
     assert_eq!((after.len(), changed), (before.len(), 1));
+}
+
+#[test]
+fn with_locked_land_the_panel_says_why_and_offers_no_replacement() {
+    let mut harness = app_with_land();
+    let before = state(&harness);
+    let editor = harness.state_mut().active_editor_mut().unwrap();
+    let land = ReplacedLand::of(editor.map()).landmasses;
+    editor.select(land);
+    editor.set_selection_locked(true);
+    harness.run();
+    click_rail(&mut harness);
+    assert!(harness.query_by_label_contains("is locked").is_some());
+    assert!(harness.query_by_label_contains("Preview:").is_none());
+    let button = harness.get_by_role_and_label(Role::Button, "Replace Land");
+    assert!(button.accesskit_node().is_disabled());
+    assert_eq!(state(&harness).1.0.len(), before.1.0.len() + 1, "the lock");
 }
