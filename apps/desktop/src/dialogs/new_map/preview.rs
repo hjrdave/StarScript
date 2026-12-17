@@ -6,7 +6,8 @@ use starscript_core::MapTemplate;
 
 use crate::theme;
 
-/// The size of a template card: its thumbnail, and its name under it.
+/// The size of a template card: its thumbnail, and its name under it. Three and their gaps fill
+/// the settings' column.
 pub(super) const CARD: egui::Vec2 = egui::vec2(109.0, 68.0 + CARD_NAME_HEIGHT);
 const CARD_NAME_HEIGHT: f32 = 26.0;
 
@@ -31,13 +32,13 @@ pub(super) fn template_card(
         egui::WidgetInfo::selected(egui::Role::RadioButton, true, selected, template.name())
     });
     let thumb = egui::Rect::from_min_size(rect.min, egui::vec2(CARD.x, CARD.y - CARD_NAME_HEIGHT));
-    let radius = egui::CornerRadius::same(theme::RADIUS_FIELD);
+    let radius = egui::CornerRadius::same(theme::RADIUS_BUTTON);
     ui.painter().rect_filled(rect, radius, p.bg_field);
     paint_template(ui.painter(), thumb.shrink(2.0), template);
     let stroke = if selected {
         egui::Stroke::new(2.0, p.gold)
     } else if response.hovered() {
-        egui::Stroke::new(1.0, p.gold_ring)
+        egui::Stroke::new(1.0, p.hover_stroke)
     } else {
         egui::Stroke::new(1.0, p.border_strong)
     };

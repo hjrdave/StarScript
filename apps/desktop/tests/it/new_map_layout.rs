@@ -165,7 +165,7 @@ fn a_long_template_name_stays_in_the_previews_column_beside_delete() {
 }
 
 #[test]
-fn unreadable_templates_are_named_under_the_cards_with_every_setting_still_on_screen() {
+fn unreadable_templates_are_reported_under_the_cards_with_every_setting_still_on_screen() {
     let user = user_templates(8);
     for i in 0..12 {
         std::fs::write(user.path().join(format!("broken-{i}.json")), "{}").unwrap();
@@ -186,6 +186,30 @@ fn unreadable_templates_are_named_under_the_cards_with_every_setting_still_on_sc
         click(&mut harness, "Random");
         assert_all_settings_show(&harness, size);
     }
+}
+
+#[test]
+fn a_failed_delete_is_reported_above_the_unreadable_templates() {
+    fn refuse(_: &Path) -> Result<(), starscript_core::asset::TrashError> {
+        Err(std::io::Error::other("no Trash here").into())
+    }
+    let user = user_templates(1);
+    for i in 0..12 {
+        std::fs::write(user.path().join(format!("broken-{i}.json")), "{}").unwrap();
+    }
+    let mut harness = dialog(Some(user.path()), WINDOWS[1]);
+    harness.state_mut().set_trash(refuse);
+    assert!(harness.state_mut().select_named("Atlas 1"));
+    harness.run();
+    let delete = button(&harness, "Delete…");
+    assert!(delete.height() >= 24.0, "{delete:?}");
+    click(&mut harness, "Delete…");
+    click(&mut harness, "Delete");
+    let message = harness
+        .get_by_label_contains("Couldn’t delete “Atlas 1”")
+        .rect();
+    let preset = harness.get_by_role_and_label(Role::ComboBox, "Preset");
+    assert!(message.bottom() <= preset.rect().top(), "{message:?}");
 }
 
 /// The widest sample island painted, in points: the template cards have one each.

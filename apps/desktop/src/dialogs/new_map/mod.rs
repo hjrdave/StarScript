@@ -525,9 +525,10 @@ impl NewMapDialog {
             // The template refuses to be deleted if it is built in.
             match template.delete(self.trash) {
                 Ok(()) => self.reload(),
+                // First, as the messages scroll and this one answers what was just done.
                 Err(err) => self
                     .problems
-                    .push(format!("Couldn’t delete “{name}”: {err}")),
+                    .insert(0, format!("Couldn’t delete “{name}”: {err}")),
             }
         } else if cancel {
             self.delete_prompt = None;

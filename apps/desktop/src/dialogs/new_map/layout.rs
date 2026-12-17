@@ -16,8 +16,11 @@ pub(super) const BODY: egui::Vec2 = egui::vec2(888.0, 480.0);
 /// The width of the preview's column; the settings get the rest, less the gap.
 const PREVIEW_WIDTH: f32 = 520.0;
 const COLUMN_GAP: f32 = theme::SPACING[7];
-/// What is under the preview: its caption, and the line with the size and memory.
-const CAPTIONS_HEIGHT: f32 = 43.0;
+/// What is under the preview: a gap, its caption, and the line with the size and memory, which
+/// is 15 pt.
+const CAPTIONS_HEIGHT: f32 = theme::SPACING[1] + CAPTION_ROW + 15.0;
+/// The caption's row is as tall as its Delete… button, whether or not that shows.
+const CAPTION_ROW: f32 = prop_widgets::ICON_BUTTON.y;
 /// The room the caption leaves for Delete…, however long the template's name is.
 const DELETE_WIDTH: f32 = 80.0;
 
@@ -44,7 +47,7 @@ impl NewMapDialog {
         ui.scope(|ui| self.templates_area(ui));
         ui.add_space(theme::SPACING[4] - ROW_GAP);
         // The menus and number boxes are as tall as the other fields, so every row fits.
-        ui.spacing_mut().button_padding.y = 2.0;
+        ui.spacing_mut().button_padding.y = theme::SPACING[0];
         self.size_rows(ui);
         self.scale_row(ui);
         self.land.rows(ui);
@@ -65,7 +68,8 @@ impl NewMapDialog {
             (None, _) => String::new(),
         };
         ui.horizontal(|ui| {
-            ui.spacing_mut().interact_size.y = 18.0;
+            ui.spacing_mut().interact_size.y = CAPTION_ROW;
+            ui.spacing_mut().button_padding.y = theme::SPACING[0];
             ui.scope(|ui| {
                 ui.set_max_width(PREVIEW_WIDTH - DELETE_WIDTH);
                 let caption = egui::RichText::new(caption).color(p.text_secondary);
@@ -75,11 +79,10 @@ impl NewMapDialog {
                 .templates
                 .get(self.selected)
                 .is_some_and(|t| !t.is_built_in());
-            if user && ui.small_button("Delete…").clicked() {
+            if user && ui.button("Delete…").clicked() {
                 self.delete_prompt = Some(self.selected);
             }
         });
-        ui.add_space(theme::SPACING[1]);
         match self.problem() {
             Some(problem) => ui.colored_label(p.danger, problem),
             None => ui.label(
@@ -174,7 +177,7 @@ impl NewMapDialog {
         let shown = match self.preset() {
             Some(preset) => {
                 let (width, height) = self.size();
-                format!("{} · {width} × {height}", preset.name)
+                preset_text(preset.name, width, height)
             }
             None => "Custom".to_owned(),
         };
@@ -184,8 +187,7 @@ impl NewMapDialog {
                 .width(ui.available_width())
                 .show_ui(ui, |ui| {
                     for preset in SIZE_PRESETS {
-                        let text =
-                            format!("{} · {} × {}", preset.name, preset.width, preset.height);
+                        let text = preset_text(preset.name, preset.width, preset.height);
                         if ui
                             .selectable_label(self.preset() == Some(preset), text)
                             .clicked()
@@ -248,6 +250,11 @@ impl NewMapDialog {
                 .accessible_name("Unit");
         });
     }
+}
+
+/// A preset in the Preset menu, like "Standard · 4096 × 3072".
+fn preset_text(name: &str, width: u32, height: u32) -> String {
+    format!("{name} · {width} × {height}")
 }
 
 /// The number box of one side of the Canvas.
