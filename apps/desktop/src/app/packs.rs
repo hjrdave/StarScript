@@ -270,10 +270,7 @@ impl DesktopApp {
                 ui.add_space(6.0);
                 ui.label(pack_page::stamp_usage_label(stamps));
                 dialog::buttons(ui, |ui| {
-                    let danger = theme::palette(ui.ctx()).danger;
-                    let button =
-                        egui::Button::new(egui::RichText::new("Delete").strong()).fill(danger);
-                    if ui.add(button).clicked() {
+                    if dialog::danger_button(ui, "Delete").clicked() {
                         delete = true;
                     }
                     if ui.button("Cancel").clicked() {

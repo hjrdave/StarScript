@@ -153,10 +153,7 @@ impl DesktopApp {
             |ui| {
                 ui.label("Its Objects are kept and stay where they are, off the boards.");
                 dialog::buttons(ui, |ui| {
-                    let danger = theme::palette(ui.ctx()).danger;
-                    let button =
-                        egui::Button::new(egui::RichText::new("Delete").strong()).fill(danger);
-                    if ui.add(button).clicked() {
+                    if dialog::danger_button(ui, "Delete").clicked() {
                         delete = true;
                     }
                     if ui.button("Cancel").clicked() {
@@ -197,11 +194,7 @@ impl DesktopApp {
                 // The owner's words.
                 ui.label("Your map and assets will be overwritten.");
                 dialog::buttons(ui, |ui| {
-                    let p = theme::palette(ui.ctx());
-                    // Dark text, as on the primary button: light text can't be read on it.
-                    let text = egui::RichText::new("Yes").color(p.bg_window).strong();
-                    let button = egui::Button::new(text).fill(p.danger);
-                    yes = ui.add(button).clicked();
+                    yes = dialog::danger_button(ui, "Yes").clicked();
                     no = ui.button("No").clicked();
                 });
             },
@@ -241,10 +234,7 @@ impl DesktopApp {
                     ui.label("It is open in a tab, which closes without saving.");
                 }
                 dialog::buttons(ui, |ui| {
-                    let danger = theme::palette(ui.ctx()).danger;
-                    let button =
-                        egui::Button::new(egui::RichText::new("Delete").strong()).fill(danger);
-                    if ui.add(button).clicked() {
+                    if dialog::danger_button(ui, "Delete").clicked() {
                         delete = true;
                     }
                     if ui.button("Cancel").clicked() {
@@ -295,10 +285,7 @@ impl DesktopApp {
             |ui| {
                 ui.label("Your unsaved changes will be lost.");
                 dialog::buttons(ui, |ui| {
-                    let danger = theme::palette(ui.ctx()).danger;
-                    let button =
-                        egui::Button::new(egui::RichText::new("Revert").strong()).fill(danger);
-                    if ui.add(button).clicked() {
+                    if dialog::danger_button(ui, "Revert").clicked() {
                         revert = true;
                     }
                     if ui.button("Cancel").clicked() {

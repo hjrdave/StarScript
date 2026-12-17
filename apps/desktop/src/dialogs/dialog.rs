@@ -78,6 +78,14 @@ pub(crate) fn primary_button(ui: &mut egui::Ui, enabled: bool, text: &str) -> eg
     )
 }
 
+/// The action that deletes or overwrites something, in the primary button's place: the `danger`
+/// color. Its text is in the window's color, as the primary button's is: the theme's own text
+/// color can't be read on it.
+pub(crate) fn danger_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    let p = theme::palette(ui.ctx());
+    ui.add(egui::Button::new(RichText::new(text).color(p.bg_window).strong()).fill(p.danger))
+}
+
 /// The primary button with a shortcut hint beside its label ("Save ⌘S").
 pub(crate) fn primary_button_with_shortcut(
     ui: &mut egui::Ui,
@@ -94,4 +102,54 @@ pub(crate) fn primary_button_with_shortcut(
     // Screen readers (and tests) get the action's name, not the hint.
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), text));
     response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::theme::Palette;
+
+    /// The WCAG contrast ratio of two opaque colors.
+    fn contrast(a: egui::Color32, b: egui::Color32) -> f32 {
+        let luminance = |color: egui::Color32| {
+            let [r, g, b, _] = egui::Rgba::from(color).to_array();
+            0.2126 * r + 0.7152 * g + 0.0722 * b
+        };
+        let (a, b) = (luminance(a), luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    /// The text color `button` paints with the app's `theme`.
+    fn text_color(theme: egui::Theme, button: fn(&mut egui::Ui)) -> egui::Color32 {
+        fn find(shape: &egui::Shape) -> Option<egui::Color32> {
+            match shape {
+                egui::Shape::Text(text) => Some(text.galley.job.sections[0].format.color),
+                egui::Shape::Vec(shapes) => shapes.iter().find_map(find),
+                _ => None,
+            }
+        }
+        let ctx = egui::Context::default();
+        ctx.set_theme(theme);
+        let mut output = ctx.run_ui(egui::RawInput::default(), button);
+        output.textures_delta.clear();
+        output
+            .shapes
+            .iter()
+            .find_map(|clipped| find(&clipped.shape))
+            .unwrap()
+    }
+
+    #[test]
+    fn a_danger_buttons_text_can_be_read_in_both_themes() {
+        for (theme, palette) in [
+            (egui::Theme::Dark, &Palette::DARK),
+            (egui::Theme::Light, &Palette::LIGHT),
+        ] {
+            let text = text_color(theme, |ui| {
+                danger_button(ui, "Delete");
+            });
+            let ratio = contrast(text, palette.danger);
+            assert!(ratio >= 4.5, "{theme:?}: {ratio}");
+        }
+    }
 }
