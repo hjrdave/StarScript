@@ -97,6 +97,13 @@ fn opening_the_panel_makes_no_land_until_a_setting_changes() {
         );
     }
 
+    // The button is right under the settings.
+    let area = harness.get_by_role_and_label(Role::ComboBox, "Area").rect();
+    let button = harness
+        .get_by_role_and_label(Role::Button, "Preview Land")
+        .rect();
+    assert!(button.top() - area.bottom() < 80.0, "{button:?}");
+
     harness.get_by_label("Island").click();
     harness.run();
     assert!(harness.state().editor().wizard_previewing());

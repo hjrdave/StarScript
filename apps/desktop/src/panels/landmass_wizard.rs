@@ -117,10 +117,12 @@ impl LandmassWizardPanel {
 
         // Opening the panel leaves the Canvas alone: land is made only when it is asked for.
         if !editor.wizard_previewing() && self.settings == before {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if crate::dialog::primary_button(ui, true, "Preview Land").clicked() {
-                    editor.preview_wizard(&self.settings);
-                }
+            ui.horizontal(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if crate::dialog::primary_button(ui, true, "Preview Land").clicked() {
+                        editor.preview_wizard(&self.settings);
+                    }
+                });
             });
             return None;
         }
