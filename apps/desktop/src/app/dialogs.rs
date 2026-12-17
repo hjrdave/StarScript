@@ -61,6 +61,7 @@ impl DesktopApp {
         self.delete_dialog(ctx);
         self.revert_dialog(ctx);
         self.delete_board_dialog(ctx);
+        self.replace_land_dialog(ctx);
         self.pack_delete_dialog(ctx);
         self.pack_replace_dialog(ctx);
         self.pack_details_dialog(ctx);
@@ -174,6 +175,41 @@ impl DesktopApp {
             }
         } else if cancel {
             self.win.delete_board_prompt = None;
+        }
+    }
+
+    /// Confirms replacing the Map's land with the Landmass Wizard's (#1166). No is the default:
+    /// Enter and Esc leave the land, with the preview still on.
+    fn replace_land_dialog(&mut self, ctx: &egui::Context) {
+        let Some(tab) = self.win.tabs.get_mut(self.win.active) else {
+            return;
+        };
+        if !tab.landmass_wizard.confirming {
+            return;
+        }
+        let (mut yes, mut no) = (false, false);
+        let shown = dialog::show(
+            ctx,
+            "replace_land",
+            "Are you sure you want to do this?",
+            380.0,
+            |ui| {
+                // The owner's words.
+                ui.label("Your map and assets will be overwritten.");
+                dialog::buttons(ui, |ui| {
+                    let danger = theme::palette(ui.ctx()).danger;
+                    let button =
+                        egui::Button::new(egui::RichText::new("Yes").strong()).fill(danger);
+                    yes = ui.add(button).clicked();
+                    no = ui.button("No").clicked();
+                });
+            },
+        );
+        if yes {
+            tab.apply_wizard();
+        }
+        if yes || no || shown.canceled || dialog::enter_confirms(ctx) {
+            tab.landmass_wizard.confirming = false;
         }
     }
 

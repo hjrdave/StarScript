@@ -290,10 +290,7 @@ fn sidebar_section(ui: &mut egui::Ui, shell: &mut shell::Shell, tab: &mut MapTab
             shell::icon_header(ui, icons::Icon::WizardHat, "Landmass Wizard", |_| {});
             match tab.landmass_wizard.show(ui, &mut tab.editor) {
                 Some(crate::landmass_wizard::WizardAction::Apply) => {
-                    let settings = tab.landmass_wizard.settings;
-                    tab.editor.apply_wizard(&settings);
-                    // The Canvas shows the Map again, which now has that land.
-                    tab.editor.end_wizard_preview();
+                    tab.apply_wizard();
                 }
                 Some(crate::landmass_wizard::WizardAction::Discard) => {
                     tab.editor.end_wizard_preview();

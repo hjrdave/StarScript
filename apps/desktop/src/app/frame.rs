@@ -315,7 +315,8 @@ impl DesktopApp {
                             && !properties_rail.is_some_and(|rail| rail.contains(pos))
                     })
             });
-            if outside {
+            // A dialog over the panel, such as the Landmass Wizard's, leaves it open.
+            if outside && !self.dialog_open() {
                 self.win.shell.close_overlays();
             }
         }

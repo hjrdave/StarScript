@@ -24,6 +24,8 @@ pub(crate) enum WizardAction {
 #[derive(Default)]
 pub(crate) struct LandmassWizardPanel {
     pub(crate) settings: WizardSettings,
+    /// Replace Land was clicked, and a dialog asks whether to go on.
+    pub(crate) confirming: bool,
 }
 
 /// The hint under the header.
@@ -155,7 +157,12 @@ impl LandmassWizardPanel {
                         .unwrap_or("These settings make no land. Raise Land."),
                 );
                 if primary.clicked() {
-                    action = Some(WizardAction::Apply);
+                    // On a Map with no land nothing is overwritten, so there is nothing to ask.
+                    if summary.replaced > 0 {
+                        self.confirming = true;
+                    } else {
+                        action = Some(WizardAction::Apply);
+                    }
                 }
                 if ui.button("Discard").clicked() {
                     action = Some(WizardAction::Discard);

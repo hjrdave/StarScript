@@ -132,6 +132,13 @@ impl MapTab {
         self.landmass_wizard.settings
     }
 
+    /// Replaces the Map's land with the Landmass Wizard's. The preview ends, so the Canvas shows
+    /// the Map, which now has that land.
+    pub(crate) fn apply_wizard(&mut self) {
+        self.editor.apply_wizard(&self.landmass_wizard.settings);
+        self.editor.end_wizard_preview();
+    }
+
     pub fn document(&self) -> &SaveState {
         &self.document
     }

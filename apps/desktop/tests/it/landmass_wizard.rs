@@ -167,6 +167,7 @@ fn replace_land_is_one_undo_step_and_ends_the_preview_with_the_panel_open() {
     preview(&mut harness);
     let made = harness.state().editor().wizard_summary().unwrap().made;
     click_button(&mut harness, "Replace Land");
+    click_button(&mut harness, "Yes");
     let editor = harness.state().editor();
     assert_eq!(editor.undo_label(), Some("Generate Landmasses"));
     assert_eq!(editor.history_steps().0.len(), steps.len() + 1);
@@ -176,10 +177,58 @@ fn replace_land_is_one_undo_step_and_ends_the_preview_with_the_panel_open() {
 }
 
 #[test]
+fn replace_land_asks_first_and_no_esc_or_enter_changes_nothing() {
+    let question = "Your map and assets will be overwritten.";
+    let mut harness = app_with_land();
+    let before = state(&harness);
+    preview(&mut harness);
+    for key in [None, Some(egui::Key::Escape), Some(egui::Key::Enter)] {
+        click_button(&mut harness, "Replace Land");
+        harness.get_by_label("Are you sure you want to do this?");
+        harness.get_by_label(question);
+        assert_eq!(state(&harness), before, "nothing happens until Yes");
+        if let Some(key) = key {
+            harness.key_press(key);
+            harness.run();
+        } else {
+            click_button(&mut harness, "No");
+        }
+        assert!(harness.query_by_label(question).is_none());
+        assert_eq!(state(&harness), before);
+        // Still previewing, so the settings can change some more.
+        assert!(harness.state().editor().wizard_previewing());
+    }
+}
+
+#[test]
+fn in_a_narrow_window_yes_still_replaces_the_land() {
+    // The panel is then an overlay, which a press outside it closes.
+    let mut harness = app_with_land();
+    let [width, height] = starscript_desktop::theme::metrics::MIN_WINDOW;
+    harness.set_size(egui::vec2(width, height));
+    harness.run();
+    preview(&mut harness);
+    click_button(&mut harness, "Replace Land");
+    let yes = harness.get_by_role_and_label(Role::Button, "Yes").rect();
+    harness.hover_at(yes.center());
+    harness.run();
+    harness.drag_at(yes.center());
+    harness.run();
+    harness.drop_at(yes.center());
+    harness.run();
+    assert_eq!(
+        harness.state().editor().undo_label(),
+        Some("Generate Landmasses")
+    );
+    assert!(wizard_open(&harness));
+}
+
+#[test]
 fn on_a_map_with_no_land_the_button_adds_land() {
     let mut harness = app();
     preview(&mut harness);
     assert!(harness.query_by_label_contains("Replaces the").is_none());
+    // Nothing is overwritten, so it doesn't ask.
     click_button(&mut harness, "Add Land");
     assert_eq!(
         harness.state().editor().undo_label(),
