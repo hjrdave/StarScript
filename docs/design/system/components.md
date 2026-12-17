@@ -187,6 +187,10 @@ as the Landmass Wizard's "Preview: 7 Landmasses, replacing 3". Toasts show under
 title is in the title style; the button row has the primary action on the right in the accent.
 Escape or a click on the scrim cancels.
 
+An action that deletes or overwrites something uses `dialog::danger_button` in that place: the
+`danger` color with `bg_window` text, like the accent button's. The theme's text color can't be
+read on it.
+
 ![The unsaved changes dialog](../design-system/dialog.png)
 
 ### Asset card and thumbnail
