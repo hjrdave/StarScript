@@ -2,6 +2,8 @@
 //! itself comes from the starter template (see [`start_map`]).
 
 mod land;
+mod layout;
+mod preview;
 
 use std::path::{Path, PathBuf};
 
@@ -16,7 +18,7 @@ use starscript_core::{
 pub(crate) use self::land::start_map_with_land;
 use self::land::{LandChoice, RememberedLand};
 use crate::editor::WizardSettings;
-use crate::{dialog, file_actions, landmass_wizard, theme};
+use crate::{dialog, file_actions};
 
 /// The smallest and largest side of a Canvas, in nominal pixels.
 pub const SIDE_RANGE: std::ops::RangeInclusive<u32> = 256..=16384;
@@ -150,20 +152,6 @@ pub fn start_map_from(
         ),
     }
 }
-
-/// The width of a template card and of the preview above the cards, in points.
-const CARD_WIDTH: f32 = 128.0;
-const CARD_GAP: f32 = 8.0;
-const CARDS_PER_ROW: usize = 3;
-const CARD_THUMB_HEIGHT: f32 = 80.0;
-/// The height of a template card: its thumbnail and its name.
-const CARD_HEIGHT: f32 = CARD_THUMB_HEIGHT + 26.0;
-/// How many rows of template cards show before the rest scroll.
-const CARD_ROWS_SHOWN: usize = 2;
-const PREVIEW_HEIGHT: f32 = 170.0;
-/// The height of the dialog around its settings: its margins, title and buttons, and some room
-/// to the window's edges.
-const DIALOG_CHROME: f32 = 150.0;
 
 /// What Create makes a Map from.
 pub struct NewMap {
@@ -435,17 +423,8 @@ impl NewMapDialog {
         }
         let mut created = None;
         let mut canceled = false;
-        let width = CARD_WIDTH * CARDS_PER_ROW as f32 + CARD_GAP * (CARDS_PER_ROW - 1) as f32;
-        let shown = dialog::show(ctx, "new_map", "New Map", width, |ui| {
-            // In a window too short for all of it the settings scroll, so the buttons stay on
-            // screen.
-            let room = (ui.ctx().content_rect().height() - DIALOG_CHROME).max(PREVIEW_HEIGHT);
-            egui::ScrollArea::vertical()
-                .id_salt("new map")
-                .max_height(room)
-                // All of it from the first frame, or the dialog grows over several.
-                .min_scrolled_height(room)
-                .show(ui, |ui| self.settings(ui, width));
+        let shown = dialog::show(ctx, "new_map", "New Map", layout::BODY.x, |ui| {
+            self.body(ui);
             let problem = self.problem();
             dialog::buttons(ui, |ui| {
                 if dialog::primary_button(ui, problem.is_none(), "Create").clicked() {
@@ -506,125 +485,6 @@ impl NewMapDialog {
 }
 
 impl NewMapDialog {
-    /// Everything between the dialog's title and its buttons.
-    fn settings(&mut self, ui: &mut egui::Ui, width: f32) {
-        if !self.templates.is_empty() {
-            self.template_picker(ui, width);
-            ui.add_space(12.0);
-        }
-        if !self.problems.is_empty() {
-            let danger = theme::palette(ui.ctx()).danger;
-            for problem in &self.problems {
-                ui.colored_label(danger, problem);
-            }
-            ui.add_space(12.0);
-        }
-        egui::Grid::new("new map settings")
-            .num_columns(2)
-            .spacing([12.0, 8.0])
-            .show(ui, |ui| {
-                self.size_rows(ui);
-                let label = ui.label("Width");
-                ui.add(
-                    egui::DragValue::new(&mut self.width)
-                        .range(SIDE_RANGE)
-                        .suffix(" px"),
-                )
-                .labelled_by(label.id);
-                ui.end_row();
-                let label = ui.label("Height");
-                ui.add(
-                    egui::DragValue::new(&mut self.height)
-                        .range(SIDE_RANGE)
-                        .suffix(" px"),
-                )
-                .labelled_by(label.id);
-                ui.end_row();
-                let label = ui.label("One pixel is");
-                ui.horizontal(|ui| {
-                    ui.add(
-                        egui::DragValue::new(&mut self.distance)
-                            .speed(0.01)
-                            .range(0.0001..=100_000.0),
-                    )
-                    .labelled_by(label.id);
-                    egui::ComboBox::from_id_salt("new map unit")
-                        .selected_text(unit_name(self.unit))
-                        .show_ui(ui, |ui| {
-                            for unit in [
-                                DistanceUnit::Miles,
-                                DistanceUnit::Kilometres,
-                                DistanceUnit::Leagues,
-                            ] {
-                                ui.selectable_value(&mut self.unit, unit, unit_name(unit));
-                            }
-                        })
-                        .response
-                        .accessible_name("Unit");
-                });
-                ui.end_row();
-                self.land.row(ui);
-            });
-        self.land.setting_rows(ui);
-        ui.add_space(8.0);
-        let problem = self.problem();
-        let p = theme::palette(ui.ctx());
-        match &problem {
-            Some(problem) => {
-                ui.colored_label(p.danger, problem);
-            }
-            None => {
-                ui.label(egui::RichText::new(self.coverage()).color(p.text_secondary));
-                ui.label(egui::RichText::new(self.memory()).color(p.text_secondary));
-            }
-        }
-    }
-
-    /// The Preset menu and the Orientation switch, as two rows of the settings grid.
-    fn size_rows(&mut self, ui: &mut egui::Ui) {
-        let label = ui.label("Preset");
-        let shown = match self.preset() {
-            Some(preset) => {
-                let (width, height) = self.size();
-                format!("{} · {width} × {height}", preset.name)
-            }
-            None => "Custom".to_owned(),
-        };
-        let mut chosen = None;
-        egui::ComboBox::from_id_salt("new map preset")
-            .selected_text(shown)
-            .width(220.0)
-            .show_ui(ui, |ui| {
-                for preset in SIZE_PRESETS {
-                    let text = format!("{} · {} × {}", preset.name, preset.width, preset.height);
-                    if ui
-                        .selectable_label(self.preset() == Some(preset), text)
-                        .clicked()
-                    {
-                        chosen = Some(preset);
-                    }
-                }
-            })
-            .response
-            .labelled_by(label.id);
-        if let Some(preset) = chosen {
-            self.choose_preset(preset);
-        }
-        ui.end_row();
-
-        ui.label("Orientation");
-        let mut selected = Orientation::ALL
-            .iter()
-            .position(|&o| o == self.orientation())
-            .unwrap_or(0);
-        if crate::prop_widgets::segmented(ui, &Orientation::LABELS, &mut selected)
-            && let Some(&orientation) = Orientation::ALL.get(selected)
-        {
-            self.set_orientation(orientation);
-        }
-        ui.end_row();
-    }
-
     /// The confirmation before a user template is moved to the Trash.
     fn delete_dialog(&mut self, ctx: &egui::Context) {
         let Some(index) = self.delete_prompt else {
@@ -673,180 +533,6 @@ impl NewMapDialog {
             self.delete_prompt = None;
         }
     }
-
-    /// The live preview of the selected template and a card for each template.
-    fn template_picker(&mut self, ui: &mut egui::Ui, width: f32) {
-        let p = theme::palette(ui.ctx());
-        let aspect = self.width as f32 / self.height as f32;
-        let (preview, _) =
-            ui.allocate_exact_size(egui::vec2(width, PREVIEW_HEIGHT), egui::Sense::hover());
-        let canvas = self.canvas();
-        let outlines = canvas.as_ref().and_then(|c| self.land.outlines(c));
-        let made = outlines.map(<[_]>::len);
-        if let Some(template) = self.templates.get(self.selected) {
-            let fitted = fit(preview, aspect);
-            match (&canvas, outlines) {
-                (Some(canvas), Some(outlines)) => {
-                    paint_water(ui.painter(), fitted, template);
-                    land::paint_land(ui.painter(), fitted, canvas, outlines, template);
-                }
-                _ => paint_template(ui.painter(), fitted, template),
-            }
-            ui.painter().rect_stroke(
-                fitted,
-                egui::CornerRadius::same(theme::RADIUS_FIELD),
-                egui::Stroke::new(1.0, p.border_strong),
-                egui::StrokeKind::Outside,
-            );
-        }
-        ui.add_space(4.0);
-        let caption = match (self.selected_name(), made) {
-            (Some(name), Some(made)) => {
-                format!("Preview: {name}, {}", landmass_wizard::count_text(made))
-            }
-            (Some(name), None) => format!("Preview: {name}"),
-            (None, _) => String::new(),
-        };
-        ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(caption).color(p.text_secondary));
-            let user = self
-                .templates
-                .get(self.selected)
-                .is_some_and(|t| !t.is_built_in());
-            if user && ui.small_button("Delete…").clicked() {
-                self.delete_prompt = Some(self.selected);
-            }
-        });
-        ui.add_space(8.0);
-        ui.spacing_mut().item_spacing = egui::vec2(CARD_GAP, CARD_GAP);
-        let mut chosen = self.selected;
-        // At most this many rows show at once; more scroll, so the dialog's buttons stay on
-        // screen however many templates there are.
-        let rows_shown = CARD_ROWS_SHOWN as f32;
-        let max_height = CARD_HEIGHT * rows_shown + CARD_GAP * (rows_shown - 1.0);
-        egui::ScrollArea::vertical()
-            .id_salt("template cards")
-            .max_height(max_height)
-            .show(ui, |ui| {
-                for (row, templates) in self.templates.chunks(CARDS_PER_ROW).enumerate() {
-                    ui.horizontal(|ui| {
-                        for (i, template) in templates.iter().enumerate() {
-                            let index = row * CARDS_PER_ROW + i;
-                            if template_card(ui, template, index == self.selected).clicked() {
-                                chosen = index;
-                            }
-                        }
-                    });
-                }
-            });
-        self.selected = chosen;
-    }
-}
-
-/// The largest rectangle with the given width ÷ height ratio centered in `outer`.
-fn fit(outer: egui::Rect, aspect: f32) -> egui::Rect {
-    let mut size = egui::vec2(outer.width(), outer.width() / aspect);
-    if size.y > outer.height() {
-        size = egui::vec2(outer.height() * aspect, outer.height());
-    }
-    egui::Rect::from_center_size(outer.center(), size)
-}
-
-/// One selectable card: the template's look and its name.
-fn template_card(ui: &mut egui::Ui, template: &MapTemplate, selected: bool) -> egui::Response {
-    let p = theme::palette(ui.ctx());
-    let size = egui::vec2(CARD_WIDTH, CARD_HEIGHT);
-    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
-    response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::Role::RadioButton, true, selected, template.name())
-    });
-    let thumb = egui::Rect::from_min_size(rect.min, egui::vec2(CARD_WIDTH, CARD_THUMB_HEIGHT));
-    let radius = egui::CornerRadius::same(theme::RADIUS_FIELD);
-    ui.painter().rect_filled(rect, radius, p.bg_field);
-    paint_template(ui.painter(), thumb.shrink(2.0), template);
-    let stroke = if selected {
-        egui::Stroke::new(2.0, p.gold)
-    } else if response.hovered() {
-        egui::Stroke::new(1.0, p.gold_ring)
-    } else {
-        egui::Stroke::new(1.0, p.border_strong)
-    };
-    ui.painter()
-        .rect_stroke(rect, radius, stroke, egui::StrokeKind::Inside);
-    ui.painter().text(
-        egui::pos2(rect.center().x, thumb.max.y + 13.0),
-        egui::Align2::CENTER_CENTER,
-        template.name(),
-        egui::FontId::new(theme::BODY, theme::ui_family()),
-        if selected {
-            p.text_primary
-        } else {
-            p.text_secondary
-        },
-    );
-    response
-}
-
-fn color(c: starscript_core::Color) -> egui::Color32 {
-    egui::Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a)
-}
-
-/// Paints the water of a Map of `template` into `rect`, with its texture's light and dark
-/// mottling.
-fn paint_water(painter: &egui::Painter, rect: egui::Rect, template: &MapTemplate) {
-    let painter = painter.with_clip_rect(rect);
-    let background = template.background();
-    painter.rect_filled(rect, 0.0, color(background.water));
-    // Soft blotches stand in for the noise; a fixed pattern, so the preview doesn't flicker.
-    let texture = &background.texture;
-    let strength = texture.strength.clamp(0.0, 1.0);
-    let spread = (rect.width() / 5.0) * texture.scale.clamp(0.25, 4.0);
-    for i in 0..14 {
-        let t = i as f32;
-        let at = egui::pos2(
-            rect.min.x + rect.width() * ((t * 0.37 + 0.11).fract()),
-            rect.min.y + rect.height() * ((t * 0.61 + 0.29).fract()),
-        );
-        let tint = if i % 2 == 0 {
-            texture.light
-        } else {
-            texture.dark
-        };
-        let alpha = (strength * 70.0) as u8;
-        let tint = egui::Color32::from_rgba_unmultiplied(tint.r, tint.g, tint.b, alpha);
-        painter.circle_filled(at, spread * (0.6 + 0.4 * ((t * 0.53).fract())), tint);
-    }
-}
-
-/// Paints a small stand-in for a Map of `template` into `rect`: its water, and an island in the
-/// template's land fill with its shore.
-fn paint_template(painter: &egui::Painter, rect: egui::Rect, template: &MapTemplate) {
-    paint_water(painter, rect, template);
-    let painter = painter.with_clip_rect(rect);
-    let defaults = template.defaults();
-    let shore = &defaults.shore;
-    let center = rect.center();
-    let radius = egui::vec2(rect.width() * 0.3, rect.height() * 0.32);
-    let blob = |grow: f32| -> Vec<egui::Pos2> {
-        (0..48)
-            .map(|k| {
-                let a = k as f32 / 48.0 * std::f32::consts::TAU;
-                let wobble = 1.0 + 0.08 * (3.0 * a).sin() + 0.05 * (5.0 * a + 1.0).sin();
-                center + egui::vec2(a.cos() * radius.x, a.sin() * radius.y) * wobble * grow
-            })
-            .collect()
-    };
-    painter.add(egui::Shape::convex_polygon(
-        blob(1.18),
-        color(shore.shading.color),
-        egui::Stroke::NONE,
-    ));
-    let width = (shore.outline.width as f32).clamp(0.5, 2.0);
-    painter.add(egui::Shape::convex_polygon(
-        blob(1.0),
-        color(defaults.land_fill),
-        egui::Stroke::new(width, color(shore.outline.color)),
-    ));
 }
 
 /// The real-world size of a `width` × `height` px Canvas at `distance` per pixel.
@@ -883,14 +569,6 @@ fn unit_abbreviation(unit: DistanceUnit) -> &'static str {
         DistanceUnit::Miles => "mi",
         DistanceUnit::Kilometres => "km",
         DistanceUnit::Leagues => "lea",
-    }
-}
-
-fn unit_name(unit: DistanceUnit) -> &'static str {
-    match unit {
-        DistanceUnit::Miles => "miles",
-        DistanceUnit::Kilometres => "kilometres",
-        DistanceUnit::Leagues => "leagues",
     }
 }
 

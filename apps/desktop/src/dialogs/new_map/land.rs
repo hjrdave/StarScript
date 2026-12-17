@@ -10,7 +10,7 @@ use starscript_session::Session;
 
 use super::start_map_from;
 use crate::editor::{WizardSettings, random_wizard_seed};
-use crate::landmass_wizard;
+use crate::{landmass_wizard, prop_widgets};
 
 /// The random land "Use these settings next time" keeps. The seed is not kept, so each Map gets
 /// land of its own.
@@ -85,18 +85,14 @@ impl LandChoice {
             .map(|(_, outlines)| outlines.as_slice())
     }
 
-    /// The Land row of the dialog's settings grid.
-    pub(super) fn row(&mut self, ui: &mut egui::Ui) {
-        ui.label("Land");
-        let mut chosen = usize::from(self.random);
-        if crate::prop_widgets::segmented(ui, &["None", "Random"], &mut chosen) {
-            self.random = chosen == 1;
-        }
-        ui.end_row();
-    }
-
-    /// With Random, the Type, Amount, Feature size and Seed rows, under the grid.
-    pub(super) fn setting_rows(&mut self, ui: &mut egui::Ui) {
+    /// The Land row and, with Random, the Type, Amount, Feature size and Seed rows under it.
+    pub(super) fn rows(&mut self, ui: &mut egui::Ui) {
+        prop_widgets::field_row(ui, "Land", prop_widgets::Provenance::Plain, |ui| {
+            let mut chosen = usize::from(self.random);
+            if prop_widgets::segmented(ui, &["None", "Random"], &mut chosen) {
+                self.random = chosen == 1;
+            }
+        });
         if self.random {
             landmass_wizard::setting_rows(ui, "Amount", &mut self.settings);
         }
@@ -139,7 +135,7 @@ pub(super) fn paint_land(
     let shore = &defaults.shore;
     let scale = rect.width() / canvas.width.max(1) as f32;
     let to_screen = |[x, y]: [f64; 2]| rect.min + egui::vec2(x as f32, y as f32) * scale;
-    let color = super::color;
+    let color = super::preview::color;
     let shading = egui::Stroke::new(6.0, color(shore.shading.color));
     let outline = egui::Stroke::new(
         (shore.outline.width as f32).clamp(0.5, 1.5),

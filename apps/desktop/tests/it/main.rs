@@ -25,6 +25,7 @@ mod landmass_wizard;
 mod menu;
 mod mixed_state;
 mod move_between_boards;
+mod new_map_layout;
 mod nudge;
 mod open_tabs;
 mod outline_rebuild;
