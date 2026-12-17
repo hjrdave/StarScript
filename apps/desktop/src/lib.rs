@@ -29,7 +29,7 @@ use canvas::{canvas_controls, canvas_resize, canvas_view, tessellation};
 use chrome::window_buttons;
 use chrome::{tab_strip, tool_dock, tool_section};
 use packs::pack_page;
-use panels::{asset_browser, board_list, label_styles, layer_tree, properties};
+use panels::{asset_browser, board_list, label_styles, landmass_wizard, layer_tree, properties};
 use workspace::{file_actions, folders, recent};
 
 use eframe::egui;

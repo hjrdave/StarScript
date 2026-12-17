@@ -12,6 +12,7 @@ mod selection_and_tools;
 mod stamp_names;
 mod stamp_tool;
 mod undo_and_gestures;
+mod wizard;
 
 use super::*;
 use starscript_core::{Canvas, DistanceUnit, Scale};

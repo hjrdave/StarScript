@@ -38,8 +38,8 @@ impl DesktopApp {
             _ => {}
         }
 
-        if let Some((canvas, template)) = self.win.new_map_dialog.show(ctx) {
-            self.new_map_from(template, canvas);
+        if let Some(new) = self.win.new_map_dialog.show(ctx) {
+            self.new_map_with_land(new.template, new.canvas, new.land);
         }
         if let Some(tab) = self.win.tabs.get_mut(self.win.active) {
             match self.win.export.show_dialog(ctx, tab.editor.map().canvas()) {
@@ -61,6 +61,7 @@ impl DesktopApp {
         self.delete_dialog(ctx);
         self.revert_dialog(ctx);
         self.delete_board_dialog(ctx);
+        self.replace_land_dialog(ctx);
         self.pack_delete_dialog(ctx);
         self.pack_replace_dialog(ctx);
         self.pack_details_dialog(ctx);
@@ -174,6 +175,42 @@ impl DesktopApp {
             }
         } else if cancel {
             self.win.delete_board_prompt = None;
+        }
+    }
+
+    /// Confirms replacing the Map's land with the Landmass Wizard's (#1166). No is the default:
+    /// Enter and Esc leave the land, with the preview still on.
+    fn replace_land_dialog(&mut self, ctx: &egui::Context) {
+        let Some(tab) = self.win.tabs.get_mut(self.win.active) else {
+            return;
+        };
+        if !tab.landmass_wizard.confirming {
+            return;
+        }
+        let (mut yes, mut no) = (false, false);
+        let shown = dialog::show(
+            ctx,
+            "replace_land",
+            "Are you sure you want to do this?",
+            380.0,
+            |ui| {
+                // The owner's words.
+                ui.label("Your map and assets will be overwritten.");
+                dialog::buttons(ui, |ui| {
+                    let p = theme::palette(ui.ctx());
+                    // Dark text, as on the primary button: light text can't be read on it.
+                    let text = egui::RichText::new("Yes").color(p.bg_window).strong();
+                    let button = egui::Button::new(text).fill(p.danger);
+                    yes = ui.add(button).clicked();
+                    no = ui.button("No").clicked();
+                });
+            },
+        );
+        if yes {
+            tab.apply_wizard();
+        }
+        if yes || no || shown.canceled || dialog::enter_confirms(ctx) {
+            tab.landmass_wizard.confirming = false;
         }
     }
 

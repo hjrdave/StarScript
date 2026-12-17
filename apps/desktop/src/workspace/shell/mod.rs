@@ -28,11 +28,20 @@ pub enum SidebarSection {
     Map,
     Boards,
     History,
+    /// The Landmass Wizard (#1166): used far less than the others, so it sits apart at the
+    /// bottom of the rail.
+    Wizard,
 }
 
 impl SidebarSection {
     /// Every section, in the order of the icon strip.
-    pub const ALL: [Self; 4] = [Self::Layers, Self::Map, Self::Boards, Self::History];
+    pub const ALL: [Self; 5] = [
+        Self::Layers,
+        Self::Map,
+        Self::Boards,
+        Self::History,
+        Self::Wizard,
+    ];
 
     pub fn icon(self) -> Icon {
         match self {
@@ -40,6 +49,7 @@ impl SidebarSection {
             Self::Map => Icon::Map,
             Self::Boards => Icon::ExportRegion,
             Self::History => Icon::History,
+            Self::Wizard => Icon::WizardHat,
         }
     }
 
@@ -49,6 +59,7 @@ impl SidebarSection {
             Self::Map => "Map",
             Self::Boards => "Artboards",
             Self::History => "History",
+            Self::Wizard => "Wizard",
         }
     }
 
@@ -59,7 +70,14 @@ impl SidebarSection {
             Self::Map => "Map (⌘⌥6)",
             Self::Boards => "Artboards (⌘⌥3)",
             Self::History => "History (⌘⌥5)",
+            Self::Wizard => "Landmass Wizard",
         }
+    }
+
+    /// Whether a rule sets the section apart from the ones above it on the rail: a tool used
+    /// far less than the panels, at the bottom (#1166).
+    pub fn set_apart(self) -> bool {
+        self == Self::Wizard
     }
 }
 
@@ -164,8 +182,18 @@ impl Shell {
     pub fn load(storage: Option<&dyn eframe::Storage>) -> Self {
         storage
             .and_then(|storage| storage.get_string(STORAGE_KEY))
-            .and_then(|json| serde_json::from_str::<Self>(&json).ok())
+            .and_then(|json| Self::from_saved(&json))
             .unwrap_or_default()
+    }
+
+    /// The layout saved as `json`. The Landmass Wizard is opened on purpose, so a layout saved
+    /// with it open comes back with Layers: a launch never starts with a preview over the Map.
+    fn from_saved(json: &str) -> Option<Self> {
+        let mut shell: Self = serde_json::from_str(json).ok()?;
+        if shell.sidebar_section == SidebarSection::Wizard {
+            shell.sidebar_section = SidebarSection::default();
+        }
+        Some(shell)
     }
 
     /// Whether selecting in the Layers panel draws the selection's box on the Map.
@@ -359,6 +387,21 @@ impl Shell {
     /// over the Canvas, or closes again.
     pub fn click_properties_rail(&mut self) {
         self.set_properties_overlay(!self.properties_overlay);
+    }
+
+    /// Closes the sidebar's panel, leaving the rail: docked, it collapses; over the Canvas, it
+    /// closes.
+    pub fn close_panel(&mut self) {
+        if self.layers_overlay {
+            self.layers_overlay = false;
+        } else {
+            self.layers_collapsed = true;
+        }
+    }
+
+    /// Whether the sidebar shows `section`'s panel.
+    pub fn section_open(&self, section: SidebarSection) -> bool {
+        self.sidebar_section == section && self.panel_open()
     }
 
     pub fn close_overlays(&mut self) {

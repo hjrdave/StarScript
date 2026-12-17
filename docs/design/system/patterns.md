@@ -39,8 +39,23 @@ disabled.
 - An action that can't run is disabled, and its tooltip says why.
 - A Command refused at run time shows an error toast naming what stopped it ("“Group 001” is
   locked").
-- Only an action that loses work asks first, in a dialog: unsaved changes, deleting a Group
+- An action that loses work asks first, in a dialog: unsaved changes, deleting a Group
   with what is in it. Its buttons name the actions ("Don’t Save", "Cancel", "Save").
+- An action that replaces content across the whole Map also asks first, even though one Undo
+  brings it back: the Landmass Wizard's "Replace Land" asks "Are you sure you want to do this?",
+  Yes or No, and Enter and Esc mean No. Its Panel says what it replaces and what stays, in a box
+  in the `warn` color, and its button names the action. "Add Land", when there is nothing to
+  replace, doesn't ask (issue 1166).
+
+### Previews
+
+A Panel that makes new content for the whole Map (the Landmass Wizard) leaves the Canvas alone
+when it opens. From the first change to a setting, or its Preview button, it draws the result
+on the Canvas, with a banner at the top saying it is a preview. The Map and History change only
+when its primary button is clicked (and confirmed), which also ends the preview. Discard ends
+it too, and the Panel stays open after both; closing the Panel or switching section drops it.
+Meanwhile the Canvas only pans and zooms, as the Objects the preview stands in for are hidden,
+and the app never starts with such a Panel open (issue 1166).
 
 ### Toasts or dialogs
 

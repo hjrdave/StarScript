@@ -1,6 +1,8 @@
 //! The New Map dialog: the Canvas size and real-world scale a new Map starts with. The Map
 //! itself comes from the starter template (see [`start_map`]).
 
+mod land;
+
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
@@ -11,7 +13,10 @@ use starscript_core::{
     TemplateError,
 };
 
-use crate::{dialog, file_actions, theme};
+pub(crate) use self::land::start_map_with_land;
+use self::land::{LandChoice, RememberedLand};
+use crate::editor::WizardSettings;
+use crate::{dialog, file_actions, landmass_wizard, theme};
 
 /// The smallest and largest side of a Canvas, in nominal pixels.
 pub const SIDE_RANGE: std::ops::RangeInclusive<u32> = 256..=16384;
@@ -114,6 +119,9 @@ struct Remembered {
     unit: DistanceUnit,
     /// The file-name id of the template; the first one is used if it is gone.
     template: Option<String>,
+    /// The kind of random land, or `None` for no land.
+    #[serde(default)]
+    land: Option<RememberedLand>,
 }
 
 /// A new Map from the starter template, with `canvas`, and the Groups new Objects go into at
@@ -153,6 +161,17 @@ const CARD_HEIGHT: f32 = CARD_THUMB_HEIGHT + 26.0;
 /// How many rows of template cards show before the rest scroll.
 const CARD_ROWS_SHOWN: usize = 2;
 const PREVIEW_HEIGHT: f32 = 170.0;
+/// The height of the dialog around its settings: its margins, title and buttons, and some room
+/// to the window's edges.
+const DIALOG_CHROME: f32 = 150.0;
+
+/// What Create makes a Map from.
+pub struct NewMap {
+    pub canvas: Canvas,
+    pub template: Result<MapTemplate, TemplateError>,
+    /// The random land it starts with, or `None` for none.
+    pub land: Option<WizardSettings>,
+}
 
 pub struct NewMapDialog {
     pub open: bool,
@@ -164,6 +183,8 @@ pub struct NewMapDialog {
     templates: Vec<MapTemplate>,
     /// What went wrong with the template files that could not be loaded.
     problems: Vec<String>,
+    /// The Land row: none, or random land.
+    land: LandChoice,
     /// The index in `templates` of the one the Map will start from.
     selected: usize,
     /// The folder user templates are read from.
@@ -194,6 +215,7 @@ impl NewMapDialog {
             height: DEFAULT_SIDES.1,
             distance: DEFAULT_DISTANCE,
             unit: DEFAULT_UNIT,
+            land: LandChoice::default(),
             templates: Vec::new(),
             problems: Vec::new(),
             selected: 0,
@@ -229,6 +251,9 @@ impl NewMapDialog {
             .is_some_and(|id| self.select(id));
         if !found {
             self.selected = 0;
+        }
+        if let Some(land) = remembered.land {
+            self.land = LandChoice::random(land);
         }
         self.remember = true;
         self.remembered = Some(remembered);
@@ -402,12 +427,9 @@ impl NewMapDialog {
         coverage_text(self.width, self.height, self.distance, self.unit)
     }
 
-    /// Shows the dialog while it is open. Once the user presses Create, returns the Canvas and
-    /// the template to start the Map from.
-    pub fn show(
-        &mut self,
-        ctx: &egui::Context,
-    ) -> Option<(Canvas, Result<MapTemplate, TemplateError>)> {
+    /// Shows the dialog while it is open. Once the user presses Create, returns what to
+    /// make the Map from.
+    pub fn show(&mut self, ctx: &egui::Context) -> Option<NewMap> {
         if !self.open {
             return None;
         }
@@ -415,74 +437,16 @@ impl NewMapDialog {
         let mut canceled = false;
         let width = CARD_WIDTH * CARDS_PER_ROW as f32 + CARD_GAP * (CARDS_PER_ROW - 1) as f32;
         let shown = dialog::show(ctx, "new_map", "New Map", width, |ui| {
-            if !self.templates.is_empty() {
-                self.template_picker(ui, width);
-                ui.add_space(12.0);
-            }
-            if !self.problems.is_empty() {
-                let danger = theme::palette(ui.ctx()).danger;
-                for problem in &self.problems {
-                    ui.colored_label(danger, problem);
-                }
-                ui.add_space(12.0);
-            }
-            egui::Grid::new("new map settings")
-                .num_columns(2)
-                .spacing([12.0, 8.0])
-                .show(ui, |ui| {
-                    self.size_rows(ui);
-                    let label = ui.label("Width");
-                    ui.add(
-                        egui::DragValue::new(&mut self.width)
-                            .range(SIDE_RANGE)
-                            .suffix(" px"),
-                    )
-                    .labelled_by(label.id);
-                    ui.end_row();
-                    let label = ui.label("Height");
-                    ui.add(
-                        egui::DragValue::new(&mut self.height)
-                            .range(SIDE_RANGE)
-                            .suffix(" px"),
-                    )
-                    .labelled_by(label.id);
-                    ui.end_row();
-                    let label = ui.label("One pixel is");
-                    ui.horizontal(|ui| {
-                        ui.add(
-                            egui::DragValue::new(&mut self.distance)
-                                .speed(0.01)
-                                .range(0.0001..=100_000.0),
-                        )
-                        .labelled_by(label.id);
-                        egui::ComboBox::from_id_salt("new map unit")
-                            .selected_text(unit_name(self.unit))
-                            .show_ui(ui, |ui| {
-                                for unit in [
-                                    DistanceUnit::Miles,
-                                    DistanceUnit::Kilometres,
-                                    DistanceUnit::Leagues,
-                                ] {
-                                    ui.selectable_value(&mut self.unit, unit, unit_name(unit));
-                                }
-                            })
-                            .response
-                            .accessible_name("Unit");
-                    });
-                    ui.end_row();
-                });
-            ui.add_space(8.0);
+            // In a window too short for all of it the settings scroll, so the buttons stay on
+            // screen.
+            let room = (ui.ctx().content_rect().height() - DIALOG_CHROME).max(PREVIEW_HEIGHT);
+            egui::ScrollArea::vertical()
+                .id_salt("new map")
+                .max_height(room)
+                // All of it from the first frame, or the dialog grows over several.
+                .min_scrolled_height(room)
+                .show(ui, |ui| self.settings(ui, width));
             let problem = self.problem();
-            let p = theme::palette(ui.ctx());
-            match &problem {
-                Some(problem) => {
-                    ui.colored_label(p.danger, problem);
-                }
-                None => {
-                    ui.label(egui::RichText::new(self.coverage()).color(p.text_secondary));
-                    ui.label(egui::RichText::new(self.memory()).color(p.text_secondary));
-                }
-            }
             dialog::buttons(ui, |ui| {
                 if dialog::primary_button(ui, problem.is_none(), "Create").clicked() {
                     created = self.canvas();
@@ -507,7 +471,13 @@ impl NewMapDialog {
             self.open = false;
         }
         let canvas = created?;
-        Some((canvas, self.create()))
+        // Before `create`, which may put the settings back.
+        let land = self.land.wizard();
+        Some(NewMap {
+            canvas,
+            template: self.create(),
+            land,
+        })
     }
 
     /// What pressing Create does besides making the Canvas: remembers the settings, or forgets
@@ -521,11 +491,14 @@ impl NewMapDialog {
                 distance: self.distance,
                 unit: self.unit,
                 template: self.templates.get(self.selected).map(|t| t.id().to_owned()),
+                land: self.land.remembered(),
             });
+            self.land.new_seed();
         } else {
             self.remembered = None;
             (self.width, self.height) = DEFAULT_SIDES;
             (self.distance, self.unit) = (DEFAULT_DISTANCE, DEFAULT_UNIT);
+            self.land = LandChoice::default();
             self.selected = 0;
         }
         template
@@ -533,6 +506,80 @@ impl NewMapDialog {
 }
 
 impl NewMapDialog {
+    /// Everything between the dialog's title and its buttons.
+    fn settings(&mut self, ui: &mut egui::Ui, width: f32) {
+        if !self.templates.is_empty() {
+            self.template_picker(ui, width);
+            ui.add_space(12.0);
+        }
+        if !self.problems.is_empty() {
+            let danger = theme::palette(ui.ctx()).danger;
+            for problem in &self.problems {
+                ui.colored_label(danger, problem);
+            }
+            ui.add_space(12.0);
+        }
+        egui::Grid::new("new map settings")
+            .num_columns(2)
+            .spacing([12.0, 8.0])
+            .show(ui, |ui| {
+                self.size_rows(ui);
+                let label = ui.label("Width");
+                ui.add(
+                    egui::DragValue::new(&mut self.width)
+                        .range(SIDE_RANGE)
+                        .suffix(" px"),
+                )
+                .labelled_by(label.id);
+                ui.end_row();
+                let label = ui.label("Height");
+                ui.add(
+                    egui::DragValue::new(&mut self.height)
+                        .range(SIDE_RANGE)
+                        .suffix(" px"),
+                )
+                .labelled_by(label.id);
+                ui.end_row();
+                let label = ui.label("One pixel is");
+                ui.horizontal(|ui| {
+                    ui.add(
+                        egui::DragValue::new(&mut self.distance)
+                            .speed(0.01)
+                            .range(0.0001..=100_000.0),
+                    )
+                    .labelled_by(label.id);
+                    egui::ComboBox::from_id_salt("new map unit")
+                        .selected_text(unit_name(self.unit))
+                        .show_ui(ui, |ui| {
+                            for unit in [
+                                DistanceUnit::Miles,
+                                DistanceUnit::Kilometres,
+                                DistanceUnit::Leagues,
+                            ] {
+                                ui.selectable_value(&mut self.unit, unit, unit_name(unit));
+                            }
+                        })
+                        .response
+                        .accessible_name("Unit");
+                });
+                ui.end_row();
+                self.land.row(ui);
+            });
+        self.land.setting_rows(ui);
+        ui.add_space(8.0);
+        let problem = self.problem();
+        let p = theme::palette(ui.ctx());
+        match &problem {
+            Some(problem) => {
+                ui.colored_label(p.danger, problem);
+            }
+            None => {
+                ui.label(egui::RichText::new(self.coverage()).color(p.text_secondary));
+                ui.label(egui::RichText::new(self.memory()).color(p.text_secondary));
+            }
+        }
+    }
+
     /// The Preset menu and the Orientation switch, as two rows of the settings grid.
     fn size_rows(&mut self, ui: &mut egui::Ui) {
         let label = ui.label("Preset");
@@ -636,9 +683,18 @@ impl NewMapDialog {
         let aspect = self.width as f32 / self.height as f32;
         let (preview, _) =
             ui.allocate_exact_size(egui::vec2(width, PREVIEW_HEIGHT), egui::Sense::hover());
+        let canvas = self.canvas();
+        let outlines = canvas.as_ref().and_then(|c| self.land.outlines(c));
+        let made = outlines.map(<[_]>::len);
         if let Some(template) = self.templates.get(self.selected) {
             let fitted = fit(preview, aspect);
-            paint_template(ui.painter(), fitted, template);
+            match (&canvas, outlines) {
+                (Some(canvas), Some(outlines)) => {
+                    paint_water(ui.painter(), fitted, template);
+                    land::paint_land(ui.painter(), fitted, canvas, outlines, template);
+                }
+                _ => paint_template(ui.painter(), fitted, template),
+            }
             ui.painter().rect_stroke(
                 fitted,
                 egui::CornerRadius::same(theme::RADIUS_FIELD),
@@ -647,9 +703,12 @@ impl NewMapDialog {
             );
         }
         ui.add_space(4.0);
-        let caption = match self.selected_name() {
-            Some(name) => format!("Preview: {name}"),
-            None => String::new(),
+        let caption = match (self.selected_name(), made) {
+            (Some(name), Some(made)) => {
+                format!("Preview: {name}, {}", landmass_wizard::count_text(made))
+            }
+            (Some(name), None) => format!("Preview: {name}"),
+            (None, _) => String::new(),
         };
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new(caption).color(p.text_secondary));
@@ -735,9 +794,9 @@ fn color(c: starscript_core::Color) -> egui::Color32 {
     egui::Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a)
 }
 
-/// Paints a small stand-in for a Map of `template` into `rect`: its water with the texture's
-/// light and dark mottling, and an island in the template's land fill with its shore.
-fn paint_template(painter: &egui::Painter, rect: egui::Rect, template: &MapTemplate) {
+/// Paints the water of a Map of `template` into `rect`, with its texture's light and dark
+/// mottling.
+fn paint_water(painter: &egui::Painter, rect: egui::Rect, template: &MapTemplate) {
     let painter = painter.with_clip_rect(rect);
     let background = template.background();
     painter.rect_filled(rect, 0.0, color(background.water));
@@ -760,6 +819,13 @@ fn paint_template(painter: &egui::Painter, rect: egui::Rect, template: &MapTempl
         let tint = egui::Color32::from_rgba_unmultiplied(tint.r, tint.g, tint.b, alpha);
         painter.circle_filled(at, spread * (0.6 + 0.4 * ((t * 0.53).fract())), tint);
     }
+}
+
+/// Paints a small stand-in for a Map of `template` into `rect`: its water, and an island in the
+/// template's land fill with its shore.
+fn paint_template(painter: &egui::Painter, rect: egui::Rect, template: &MapTemplate) {
+    paint_water(painter, rect, template);
+    let painter = painter.with_clip_rect(rect);
     let defaults = template.defaults();
     let shore = &defaults.shore;
     let center = rect.center();
@@ -832,237 +898,4 @@ fn unit_name(unit: DistanceUnit) -> &'static str {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use eframe::Storage as _;
-    use std::collections::HashMap;
-
-    #[derive(Default)]
-    struct MemoryStorage(HashMap<String, String>);
-
-    impl eframe::Storage for MemoryStorage {
-        fn get_string(&self, key: &str) -> Option<String> {
-            self.0.get(key).cloned()
-        }
-        fn set_string(&mut self, key: &str, value: String) {
-            self.0.insert(key.to_owned(), value);
-        }
-        fn remove_string(&mut self, key: &str) {
-            self.0.remove(key);
-        }
-        fn flush(&mut self) {}
-    }
-
-    /// A dialog that starts from what `storage` remembers.
-    fn loaded(storage: &MemoryStorage) -> NewMapDialog {
-        let mut dialog = NewMapDialog::with_user_dir(None);
-        dialog.load_remembered(Some(storage));
-        dialog
-    }
-
-    fn settings(dialog: &NewMapDialog) -> (u32, u32, f64, DistanceUnit, Option<&str>) {
-        let id = dialog.templates.get(dialog.selected).map(MapTemplate::id);
-        (
-            dialog.width,
-            dialog.height,
-            dialog.distance,
-            dialog.unit,
-            id,
-        )
-    }
-
-    /// Create with the box on, after choosing a size, a scale and the Flat Color template.
-    fn remembered_storage() -> MemoryStorage {
-        let mut dialog = NewMapDialog::with_user_dir(None);
-        (dialog.width, dialog.height) = (2000, 1500);
-        (dialog.distance, dialog.unit) = (3.0, DistanceUnit::Kilometres);
-        assert!(dialog.select("flat-color"));
-        dialog.remember = true;
-        assert_eq!(dialog.create().unwrap().id(), "flat-color");
-        let mut storage = MemoryStorage::default();
-        dialog.store(&mut storage);
-        storage
-    }
-
-    #[test]
-    fn create_with_the_box_on_remembers_the_settings() {
-        let mut dialog = NewMapDialog::with_user_dir(None);
-        (dialog.width, dialog.height) = (2000, 1500);
-        dialog.remember = true;
-        dialog.create().unwrap();
-        // The same dialog, opened again in this launch, keeps them and the box stays on.
-        assert_eq!((dialog.width, dialog.height), (2000, 1500));
-        assert!(dialog.remember);
-
-        let storage = remembered_storage();
-        let dialog = loaded(&storage);
-        assert_eq!(
-            settings(&dialog),
-            (
-                2000,
-                1500,
-                3.0,
-                DistanceUnit::Kilometres,
-                Some("flat-color")
-            )
-        );
-        assert!(dialog.remember);
-    }
-
-    #[test]
-    fn create_with_the_box_off_forgets_the_settings() {
-        let mut storage = remembered_storage();
-        let mut dialog = loaded(&storage);
-        dialog.remember = false;
-        assert_eq!(dialog.create().unwrap().id(), "flat-color");
-        let defaults = settings(&NewMapDialog::with_user_dir(None))
-            .4
-            .map(str::to_owned);
-        let defaults = (4096, 3072, 0.25, DistanceUnit::Miles, defaults.as_deref());
-        assert_eq!(settings(&dialog), defaults);
-        dialog.store(&mut storage);
-        assert_eq!(storage.get_string(STORAGE_KEY), None);
-
-        let dialog = loaded(&storage);
-        assert_eq!(settings(&dialog), defaults);
-        assert!(!dialog.remember);
-    }
-
-    #[test]
-    fn a_remembered_template_that_is_gone_selects_the_first() {
-        let mut storage = remembered_storage();
-        let json = storage.get_string(STORAGE_KEY).unwrap();
-        storage.set_string(STORAGE_KEY, json.replace("flat-color", "gone"));
-        let dialog = loaded(&storage);
-        assert_eq!(dialog.selected, 0);
-        assert_eq!((dialog.width, dialog.height), (2000, 1500));
-        assert!(dialog.remember);
-    }
-
-    #[test]
-    fn remembered_settings_that_make_no_canvas_are_ignored() {
-        let mut storage = MemoryStorage::default();
-        storage.set_string(
-            STORAGE_KEY,
-            r#"{"width":10,"height":1500,"distance":1.0,"unit":"miles","template":null}"#.into(),
-        );
-        let dialog = loaded(&storage);
-        assert_eq!((dialog.width, dialog.height), DEFAULT_SIDES);
-        assert!(!dialog.remember);
-        storage.set_string(STORAGE_KEY, "not json".into());
-        assert!(!loaded(&storage).remember);
-    }
-
-    #[test]
-    fn the_defaults_make_a_canvas() {
-        let canvas = NewMapDialog::default().canvas().unwrap();
-        assert_eq!((canvas.width, canvas.height), (4096, 3072));
-        assert_eq!(canvas.scale, Scale::new(0.25, DistanceUnit::Miles));
-    }
-
-    #[test]
-    fn the_coverage_line_is_the_real_world_size() {
-        assert_eq!(NewMapDialog::default().coverage(), "1,024 × 768 mi");
-        assert_eq!(
-            coverage_text(1000, 800, 2.0, DistanceUnit::Kilometres),
-            "2,000 × 1,600 km"
-        );
-        assert_eq!(
-            coverage_text(300, 256, 0.125, DistanceUnit::Miles),
-            "37.5 × 32 mi"
-        );
-        assert_eq!(
-            coverage_text(1000, 800, 0.5, DistanceUnit::Leagues),
-            "500 × 400 lea"
-        );
-    }
-
-    #[test]
-    fn every_preset_makes_a_canvas_and_the_default_is_standard() {
-        for preset in SIZE_PRESETS {
-            assert!(
-                preset.width >= preset.height,
-                "{} is landscape",
-                preset.name
-            );
-            let mut dialog = NewMapDialog::default();
-            dialog.choose_preset(preset);
-            assert!(dialog.canvas().is_some(), "{}", preset.name);
-        }
-        assert_eq!(
-            NewMapDialog::default().preset().map(|p| p.name),
-            Some("Standard")
-        );
-    }
-
-    #[test]
-    fn a_preset_keeps_portrait_and_a_typed_size_is_custom() {
-        let mut dialog = NewMapDialog::default();
-        dialog.set_orientation(Orientation::Portrait);
-        assert_eq!(dialog.size(), (3072, 4096));
-        assert_eq!(dialog.preset().map(|p| p.name), Some("Standard"));
-        dialog.choose_preset(SIZE_PRESETS[0]);
-        assert_eq!(dialog.size(), (1080, 1920));
-        dialog.choose_preset(SIZE_PRESETS[3]);
-        assert_eq!(dialog.size(), (4096, 4096));
-        dialog.width = 4000;
-        assert_eq!(dialog.preset(), None);
-    }
-
-    #[test]
-    fn orientation_follows_the_sides_and_turns_them() {
-        assert_eq!(Orientation::of(4096, 3072), Orientation::Landscape);
-        assert_eq!(Orientation::of(3072, 4096), Orientation::Portrait);
-        assert_eq!(Orientation::of(512, 512), Orientation::Square);
-        assert_eq!(Orientation::Portrait.apply(4096, 3072), (3072, 4096));
-        assert_eq!(Orientation::Landscape.apply(3072, 4096), (4096, 3072));
-        assert_eq!(Orientation::Landscape.apply(4096, 3072), (4096, 3072));
-        assert_eq!(Orientation::Square.apply(4096, 3072), (4096, 4096));
-    }
-
-    #[test]
-    fn the_memory_line_is_four_bytes_a_pixel() {
-        let dialog = NewMapDialog {
-            width: 4096,
-            height: 2880,
-            ..NewMapDialog::default()
-        };
-        // 4096 × 2880 × 4 bytes is 45 MiB.
-        assert_eq!(dialog.memory(), "About 45 MB in memory");
-    }
-
-    #[test]
-    fn sizes_and_scales_out_of_range_are_refused() {
-        let dialog = |width, height, distance| NewMapDialog {
-            width,
-            height,
-            distance,
-            ..NewMapDialog::default()
-        };
-        assert!(dialog(100, 3072, 1.0).canvas().is_none());
-        assert!(dialog(4096, 20_000, 1.0).canvas().is_none());
-        assert!(dialog(4096, 3072, 0.0).problem().is_some());
-        assert!(dialog(4096, 3072, f64::NAN).problem().is_some());
-        assert!(dialog(256, 16384, 3.0).canvas().is_some());
-    }
-
-    #[test]
-    fn a_new_map_has_no_groups_and_the_chosen_canvas() {
-        let canvas = Canvas::new(1000, 800, Scale::new(2.0, DistanceUnit::Kilometres));
-        let (map, groups, problem) = start_map(canvas.clone());
-        assert_eq!(problem, None);
-        assert_eq!(groups, starscript_core::DefaultGroups::default());
-        let mut expected = Canvas {
-            background: MapTemplate::starter().unwrap().background().clone(),
-            template: Some("Parchment".to_owned()),
-            ..canvas
-        };
-        // A new Map rolls its own sheet of the background.
-        let seed = map.canvas().background.texture.seed;
-        assert_ne!(seed, 0);
-        expected.background.texture.seed = seed;
-        assert_eq!(map.canvas(), &expected);
-        assert!(map.children(None).is_empty());
-        assert_eq!(map.label_styles().len(), 5);
-    }
-}
+mod tests;

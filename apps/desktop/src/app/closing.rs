@@ -132,11 +132,9 @@ impl DesktopApp {
 
     /// Whether a dialog has the keyboard, so shortcuts and the tab row wait.
     pub(super) fn dialog_open(&self) -> bool {
-        self.win
-            .tabs
-            .get(self.win.active)
-            .is_some_and(|tab| tab.pending.is_some() || tab.recovery_prompt.is_some())
-            || self.win.tabs.iter().any(|tab| tab.pending.is_some())
+        self.win.tabs.get(self.win.active).is_some_and(|tab| {
+            tab.pending.is_some() || tab.recovery_prompt.is_some() || tab.landmass_wizard.confirming
+        }) || self.win.tabs.iter().any(|tab| tab.pending.is_some())
             || self.win.close.is_awaiting_save()
             || self.app.unsaved.is_asking()
             || self.win.delete_prompt.is_some()

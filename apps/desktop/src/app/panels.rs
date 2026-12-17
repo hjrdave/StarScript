@@ -233,8 +233,8 @@ impl DesktopApp {
     }
 }
 
-/// The sidebar's panel: the section the rail's open icon names (Layers, Map, Artboards, or
-/// History). It has no controls of its own for closing: the rail's icon does that.
+/// The sidebar's panel: the section the rail's open icon names (Layers, Map, Artboards, History
+/// or the Landmass Wizard). It has no controls of its own for closing: the rail's icon does that.
 pub(super) fn layers_panel(ui: &mut egui::Ui, shell: &mut shell::Shell, tab: &mut MapTab) {
     sidebar_section(ui, shell, tab);
 }
@@ -284,6 +284,18 @@ fn sidebar_section(ui: &mut egui::Ui, shell: &mut shell::Shell, tab: &mut MapTab
             let (steps, applied) = tab.editor.history_steps();
             if let Some(target) = shell::history_list(ui, &steps, applied) {
                 tab.editor.jump_to_history(target);
+            }
+        }
+        shell::SidebarSection::Wizard => {
+            shell::icon_header(ui, icons::Icon::WizardHat, "Landmass Wizard", |_| {});
+            match tab.landmass_wizard.show(ui, &mut tab.editor) {
+                Some(crate::landmass_wizard::WizardAction::Apply) => {
+                    tab.apply_wizard();
+                }
+                Some(crate::landmass_wizard::WizardAction::Discard) => {
+                    tab.editor.end_wizard_preview();
+                }
+                None => {}
             }
         }
         shell::SidebarSection::Layers => {

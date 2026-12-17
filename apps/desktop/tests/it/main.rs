@@ -21,6 +21,7 @@ mod label_arch_edit;
 mod label_properties_layout;
 mod label_text_on_canvas;
 mod landmass_selects_land_brush;
+mod landmass_wizard;
 mod menu;
 mod mixed_state;
 mod move_between_boards;

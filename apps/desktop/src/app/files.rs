@@ -3,6 +3,7 @@
 use std::time::SystemTime;
 
 use super::*;
+use crate::editor::WizardSettings;
 use crate::open_tabs::OpenTabs;
 use crate::{dialog, new_map, recovery};
 
@@ -185,7 +186,17 @@ impl DesktopApp {
 
     /// Opens a new Map from `template` in a new tab and shows it.
     pub fn new_map_from(&mut self, template: Result<MapTemplate, TemplateError>, canvas: Canvas) {
-        let (map, groups, problem) = new_map::start_map_from(template, canvas);
+        self.new_map_with_land(template, canvas, None);
+    }
+
+    /// Like [`DesktopApp::new_map_from`], with the random land `land` makes on it.
+    pub(super) fn new_map_with_land(
+        &mut self,
+        template: Result<MapTemplate, TemplateError>,
+        canvas: Canvas,
+        land: Option<WizardSettings>,
+    ) {
+        let (map, groups, problem) = new_map::start_map_with_land(template, canvas, land);
         let mut tab = self.new_tab(map, SaveState::default());
         tab.editor.set_default_groups(groups);
         match problem {

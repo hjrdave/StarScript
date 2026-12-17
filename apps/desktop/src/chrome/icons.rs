@@ -192,6 +192,7 @@ icons! {
     Pencil, "Pencil", "pencil";
     SquareDashed, "Square dashed", "square-dashed";
     Info, "Info", "info";
+    WizardHat, "Wizard hat", "wizard-hat";
 }
 
 /// Hand-hinted 1x replacements, by icon. None yet: the thinned 1 px stroke is crisp enough

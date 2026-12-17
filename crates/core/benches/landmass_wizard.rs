@@ -12,7 +12,7 @@ use std::hint::black_box;
 
 use criterion::Criterion;
 use starscript_core::Rect;
-use starscript_core::land::LandmassWizard;
+use starscript_core::land::{LandForm, LandmassWizard};
 
 fn main() {
     let mut criterion = Criterion::default().configure_from_args();
@@ -22,6 +22,7 @@ fn main() {
             b.iter(|| {
                 seed += 1;
                 let wizard = LandmassWizard {
+                    form: LandForm::Continent,
                     land: 0.4,
                     scale,
                     seed,

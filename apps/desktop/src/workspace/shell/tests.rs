@@ -329,3 +329,17 @@ fn the_panel_beside_the_rail_pushes_the_canvas_over_by_the_rail_and_the_panel() 
         rail + panel
     );
 }
+
+/// The Wizard is opened on purpose: a launch never starts with its preview over a Map (#1166).
+#[test]
+fn a_layout_saved_with_the_wizard_open_comes_back_to_layers() {
+    let mut shell = Shell::default();
+    shell.show_section(SidebarSection::Wizard);
+    let json = serde_json::to_string(&shell).unwrap();
+    let back = Shell::from_saved(&json).unwrap();
+    assert_eq!(back.sidebar_section(), SidebarSection::Layers);
+    shell.show_section(SidebarSection::History);
+    let json = serde_json::to_string(&shell).unwrap();
+    let back = Shell::from_saved(&json).unwrap();
+    assert_eq!(back.sidebar_section(), SidebarSection::History);
+}

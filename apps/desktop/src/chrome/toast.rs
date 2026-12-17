@@ -256,6 +256,49 @@ pub(crate) fn show(
     clicked
 }
 
+/// A notice that stays at the top of `canvas` for as long as it is drawn, in a toast's frame:
+/// what the Canvas shows in place of the Map, such as the Landmass Wizard's preview (#1166).
+/// Returns the area under it, where toasts go.
+pub(crate) fn banner(
+    ctx: &egui::Context,
+    canvas: egui::Rect,
+    icon: Icon,
+    text: &str,
+) -> egui::Rect {
+    let palette = theme::palette(ctx);
+    let area = egui::Area::new(egui::Id::unique("canvas banner"))
+        .order(egui::Order::Foreground)
+        .pivot(egui::Align2::CENTER_TOP)
+        .fixed_pos(egui::pos2(canvas.center().x, canvas.top() + TOP_OFFSET))
+        .interactable(false)
+        .show(ctx, |ui| {
+            egui::Frame::NONE
+                .fill(palette.bg_raised)
+                .stroke(egui::Stroke::new(1.0, palette.border_strong))
+                .corner_radius(theme::RADIUS_POPOVER)
+                .shadow(theme::shadow_e1())
+                .inner_margin(egui::Margin::symmetric(12, 8))
+                .show(ui, |ui| {
+                    ui.set_width(WIDTH - 25.0);
+                    ui.horizontal(|ui| {
+                        let (rect, _) = ui.allocate_exact_size(
+                            egui::Vec2::splat(icons::GRID),
+                            egui::Sense::hover(),
+                        );
+                        icons::paint(ui, rect, icon, icons::GRID, palette.gold_text);
+                        ui.label(
+                            egui::RichText::new(text)
+                                .size(theme::BODY)
+                                .color(palette.text_primary),
+                        );
+                    });
+                });
+        });
+    let mut below = canvas;
+    below.min.y = area.response.rect.bottom() + theme::SPACING[3] - TOP_OFFSET;
+    below
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

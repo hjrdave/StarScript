@@ -66,6 +66,14 @@ impl Editor {
         self.active_tool == ToolId::Select || self.land_selecting()
     }
 
+    /// Whether a right-click on the Canvas opens the menu of what is under it: with the Select
+    /// tool, outside node editing, and not over the Landmass Wizard's preview.
+    pub(crate) fn has_canvas_menu(&self) -> bool {
+        self.active_tool == ToolId::Select
+            && self.node_edit().is_none()
+            && !self.wizard_previewing()
+    }
+
     /// Narrows the Selection to the Landmass the Land Brush paints into, or to nothing when
     /// there is none. Called while the Land Brush is in Select mode, so only that Landmass has
     /// a box. Does nothing when the Selection is already that.

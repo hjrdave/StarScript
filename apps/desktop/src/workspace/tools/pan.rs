@@ -6,10 +6,12 @@ use super::{CanvasFrame, ToolId};
 use crate::editor::Editor;
 
 /// Pans the view for a middle-button drag, a Space-drag, or a drag with the Pan tool, whatever
-/// the active tool. Returns whether the frame was a pan.
+/// the active tool, and for any drag while the Landmass Wizard previews its land. Returns
+/// whether the frame was a pan.
 pub(super) fn pan_tool(editor: &Editor, view: &mut View, input: &CanvasFrame) -> bool {
     let temporary = input.middle_dragging || (input.space_held && input.dragging);
-    if !(temporary || (editor.active_tool == ToolId::Pan && input.any_dragging)) {
+    let pans = editor.active_tool == ToolId::Pan || editor.wizard_previewing();
+    if !(temporary || (pans && input.any_dragging)) {
         return false;
     }
     let ppp = input.pixels_per_point;

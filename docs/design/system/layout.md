@@ -7,7 +7,9 @@ then the left sidebar, the Canvas and the Properties panel, then the status bar
 (`metrics::STATUS_BAR`, 24 pt).
 
 - **Left sidebar**: the rail (`LAYERS_PANEL_RAIL`, 64 pt) with the Layers, Map, Artboards and
-  History sections, and the open section's Panel beside it (`SIDEBAR_WIDTH`, 288 pt).
+  History sections, and the open section's Panel beside it (`SIDEBAR_WIDTH`, 288 pt). A tool
+  used far less than those, such as the one-time Landmass Wizard, goes last on the rail, under
+  a rule that sets it apart (`SidebarSection::set_apart`), not in the tool dock (issue 1166).
 - **Properties** (`PROPERTIES_PANEL_WIDTH`, 288 pt) on the right.
 - Both Panels have a fixed width and can't be resized (issue 941). No row may push a Panel
   wider: text wraps or truncates.

@@ -32,6 +32,7 @@ use self::node_edit::NodeDrag;
 use self::river::RiverDraft;
 use self::select::SelectBox;
 
+pub(crate) use self::brush::region_mesh;
 pub use self::export_region::custom_region;
 pub use self::label::TextEditing;
 pub(crate) use self::select::{selection_knobs, selection_mode, shown_knobs};
@@ -392,6 +393,12 @@ fn frame_input(
     state: &mut ToolState,
     frame: &CanvasFrame,
 ) -> Option<egui::CursorIcon> {
+    if editor.wizard_previewing() {
+        // The Map's land is hidden under the preview, so no tool may act on it: a drag pans.
+        state.cancel_held(editor);
+        pan::pan_tool(editor, view, frame);
+        return frame.hovered.then_some(egui::CursorIcon::Grab);
+    }
     if editor.active_tool != ToolId::Select {
         editor.leave_node_edit();
     }
@@ -486,6 +493,9 @@ pub fn paint_overlay(
     hover: Option<egui::Pos2>,
     ppp: f64,
 ) {
+    if editor.wizard_previewing() {
+        return;
+    }
     if editor.active_tool == ToolId::Canvas {
         canvas_tool::paint_canvas(painter, editor, view, state, origin, ppp);
     }
@@ -518,6 +528,33 @@ mod tests {
             double_clicked: true,
             ..click(x, y)
         }
+    }
+
+    /// The Landmass Wizard's preview hides the Map's land, so nothing on the Canvas may act on
+    /// it (#1166): a drag pans, whatever the tool.
+    #[test]
+    fn while_the_wizard_previews_the_canvas_only_pans() {
+        let mut editor = land_editor();
+        editor.active_tool = ToolId::LandBrush;
+        editor.preview_wizard(&crate::editor::WizardSettings::default());
+        let (mut view, mut state) = (view(), ToolState::default());
+        let revision = editor.map().revision();
+        let before = view.to_canvas([0.0, 0.0]);
+        frame_input(&mut editor, &mut view, &mut state, &click(50.0, 50.0));
+        assert_eq!(view.to_canvas([0.0, 0.0]), before);
+        let drag = CanvasFrame {
+            any_dragging: true,
+            dragging: true,
+            drag_delta: egui::vec2(10.0, 5.0),
+            ..input()
+        };
+        frame_input(&mut editor, &mut view, &mut state, &drag);
+        assert_ne!(view.to_canvas([0.0, 0.0]), before);
+        assert_eq!(editor.map().revision(), revision);
+
+        editor.end_wizard_preview();
+        frame_input(&mut editor, &mut view, &mut state, &click(50.0, 50.0));
+        assert_ne!(editor.map().revision(), revision, "the brush paints again");
     }
 
     #[test]

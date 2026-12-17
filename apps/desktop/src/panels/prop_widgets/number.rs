@@ -28,6 +28,9 @@ pub struct ScrubSpec<'a> {
     /// The scrub handle drawn inside the box (X, S, ↻) in place of the label beside it, for
     /// fields laid out in a [`pair`](super::pair). The label stays the accessible name.
     pub handle: Option<Handle<'a>>,
+    /// A word the box shows in place of the number, such as a slider's Feature size
+    /// ("Small", "Medium", "Large"). Typing still takes a number.
+    pub shown: Option<&'a str>,
 }
 
 /// What the scrub handle inside a compact field shows.
@@ -56,7 +59,14 @@ impl<'a> ScrubSpec<'a> {
             log: false,
             mixed: false,
             handle: None,
+            shown: None,
         }
+    }
+
+    /// Shows `text` in the box in place of the number.
+    pub fn shown_as(mut self, text: &'a str) -> Self {
+        self.shown = Some(text);
+        self
     }
 
     /// Draws the scrub handle inside the box, as `handle`, instead of the label beside it.
@@ -130,6 +140,9 @@ impl<'a> ScrubSpec<'a> {
         if self.mixed {
             return MIXED.to_owned();
         }
+        if let Some(shown) = self.shown {
+            return shown.to_owned();
+        }
         format!("{value:.*}{}", self.decimals, self.unit)
     }
 
@@ -137,6 +150,9 @@ impl<'a> ScrubSpec<'a> {
     fn format_bare(&self, value: f64) -> String {
         if self.mixed {
             return MIXED.to_owned();
+        }
+        if let Some(shown) = self.shown {
+            return shown.to_owned();
         }
         format!("{value:.*}", self.decimals)
     }

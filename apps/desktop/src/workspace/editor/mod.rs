@@ -24,6 +24,7 @@ mod structure;
 mod tests;
 mod toasts;
 mod tool_modes;
+mod wizard;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -56,6 +57,7 @@ use clipboard::ClipboardSlot;
 use gesture::OpenGesture;
 pub use gesture::{Gesture, GestureId};
 pub use rivers::DEFAULT_RIVER_WIDTH;
+pub use wizard::{WIZARD_LAND, WizardSettings, WizardSummary, random_wizard_seed};
 
 pub use starscript_core::{DEFAULT_BRUSH_IRREGULARITY, DEFAULT_BRUSH_SIZE};
 
@@ -184,6 +186,8 @@ pub struct Editor {
     clipboard: ClipboardSlot,
     /// A node the Canvas menu asked the Layers panel to start renaming.
     rename_request: Option<Id>,
+    /// The Landmass Wizard's land, drawn in place of the Map's while its panel is open.
+    wizard_preview: Option<wizard::WizardPreview>,
 }
 
 /// Whether the app bundles a font family.
@@ -245,6 +249,7 @@ impl Editor {
             stamp_scale: DEFAULT_STAMP_SCALE,
             clipboard: ClipboardSlot::default(),
             rename_request: None,
+            wizard_preview: None,
             brush_size: DEFAULT_BRUSH_SIZE,
             draw_mode: DrawMode::default(),
             erase_default: false,
@@ -395,12 +400,19 @@ impl Editor {
 
     /// Shows why a Command was refused, naming Groups and Objects the way the tree does.
     fn refused(&mut self, err: &ExecuteError) {
+        if let Some(text) = self.refusal_text(err) {
+            self.error(text);
+        }
+    }
+
+    /// Why a Command was refused, or `None` when it needs no saying.
+    fn refusal_text(&self, err: &ExecuteError) -> Option<String> {
         let name = |id: Id| format!("“{}”", node_name(self.session.map(), id));
         let text = match err {
             ExecuteError::Command(CommandError::Locked(id)) => format!("{} is locked", name(*id)),
             // The colored selection box already shows the Object is pinned, and a drag repeats
             // the attempt, so a toast would only stack up. The Object just stays put.
-            ExecuteError::Command(CommandError::MoveLocked(_)) => return,
+            ExecuteError::Command(CommandError::MoveLocked(_)) => return None,
             ExecuteError::Command(CommandError::InLockedGroup { target, group }) => {
                 format!("{} is inside locked Group {}", name(*target), name(*group))
             }
@@ -414,7 +426,7 @@ impl Editor {
             ),
             other => other.to_string(),
         };
-        self.error(text);
+        Some(text)
     }
 
     /// Brings the editor's own state in line after the Session restored a recorded Selection

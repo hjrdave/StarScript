@@ -201,6 +201,9 @@ const RAIL_SLOT_HEIGHT: f32 = RAIL_TILE_TOP + RAIL_TILE.y + 18.0;
 /// The click area: the rail less a margin each side, wide enough for the longest caption.
 const RAIL_SLOT: egui::Vec2 = egui::vec2(metrics::LAYERS_PANEL_RAIL - 8.0, RAIL_SLOT_HEIGHT);
 
+/// The extra space around the rule that sets a section apart on the rail.
+const RAIL_APART: f32 = theme::SPACING[4];
+
 /// Height of the cap at the top of the sidebar rail that holds the logo, above the section icons.
 const RAIL_LOGO_CAP: f32 = 56.0;
 /// Height the logo is drawn at in the rail's cap.
@@ -308,9 +311,23 @@ pub fn layers_rail(ui: &mut egui::Ui, shell: &Shell) -> Option<SidebarSection> {
     let step = RAIL_SLOT_HEIGHT + theme::SPACING[1];
     let layers_y = cap.bottom() + theme::SPACING[3] + RAIL_SLOT_HEIGHT / 2.0;
     let mut count = 0.0;
+    let mut apart = 0.0;
     for section in SidebarSection::ALL {
+        if section.set_apart() {
+            // A rule, with a slot gap above and below it, sets a rarely used tool apart.
+            let rule = layers_y + count * step - step / 2.0 + RAIL_APART / 2.0;
+            ui.painter().hline(
+                egui::Rangef::new(
+                    rect.left() + theme::SPACING[4],
+                    rect.right() - theme::SPACING[4],
+                ),
+                rule,
+                egui::Stroke::new(1.0, palette.border_subtle),
+            );
+            apart = RAIL_APART;
+        }
         let slot = egui::Rect::from_center_size(
-            egui::pos2(rect.center().x, layers_y + count * step),
+            egui::pos2(rect.center().x, layers_y + count * step + apart),
             RAIL_SLOT,
         );
         let response = ui.interact(
