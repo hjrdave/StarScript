@@ -1,15 +1,26 @@
 //! The New Map dialog's Land row (#1166): None, or random land from the Landmass Wizard, with
-//! its Amount, Feature size and Seed. The land fills the new Canvas, shows in the dialog's
+//! its Type, Amount, Feature size and Seed. The land fills the new Canvas, shows in the dialog's
 //! preview, and is in the Map it makes, in a "Generated land" Group, with no Undo step.
 
 use eframe::egui;
-use starscript_core::land::LandmassWizard;
+use serde::{Deserialize, Serialize};
+use starscript_core::land::{LandForm, LandmassWizard};
 use starscript_core::{Canvas, DefaultGroups, Map, MapTemplate, MultiPolygon, TemplateError};
 use starscript_session::Session;
 
 use super::start_map_from;
 use crate::editor::{WizardSettings, random_wizard_seed};
 use crate::landmass_wizard;
+
+/// The random land "Use these settings next time" keeps. The seed is not kept, so each Map gets
+/// land of its own.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub(super) struct RememberedLand {
+    /// An Island; otherwise a Continent.
+    pub(super) island: bool,
+    pub(super) amount: f64,
+    pub(super) feature_size: f64,
+}
 
 /// The Land row's choice and the Wizard's settings, with the land last made for the preview.
 #[derive(Default)]
@@ -22,17 +33,31 @@ pub(super) struct LandChoice {
 }
 
 impl LandChoice {
-    /// Random land with the given Amount and Feature size, and a new seed.
-    pub(super) fn random(land: f64, scale: f64) -> Self {
+    /// Random land of the kind `remembered`, with a new seed.
+    pub(super) fn random(remembered: RememberedLand) -> Self {
         Self {
             random: true,
             settings: WizardSettings {
-                land,
-                scale,
+                form: if remembered.island {
+                    LandForm::Island
+                } else {
+                    LandForm::Continent
+                },
+                land: remembered.amount,
+                scale: remembered.feature_size,
                 ..WizardSettings::default()
             },
             preview: None,
         }
+    }
+
+    /// What to remember of the land: `None` for none.
+    pub(super) fn remembered(&self) -> Option<RememberedLand> {
+        self.wizard().map(|settings| RememberedLand {
+            island: settings.form == LandForm::Island,
+            amount: settings.land,
+            feature_size: settings.scale,
+        })
     }
 
     /// Picks a new seed, so the next Map gets other land.
@@ -70,7 +95,7 @@ impl LandChoice {
         ui.end_row();
     }
 
-    /// With Random, the Amount, Feature size and Seed rows, under the grid.
+    /// With Random, the Type, Amount, Feature size and Seed rows, under the grid.
     pub(super) fn setting_rows(&mut self, ui: &mut egui::Ui) {
         if self.random {
             landmass_wizard::setting_rows(ui, "Amount", &mut self.settings);

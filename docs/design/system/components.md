@@ -89,8 +89,8 @@ Every search control looks like the Layers search (owner's reference), and is dr
   so the picture has no Mixed state.
 - The label is painted at the row's left edge, at the Panel's inset.
 - `ScrubSpec::shown_as` shows a word in the box in place of the number, for a setting whose
-  number means nothing on its own: the Landmass Wizard's Feature size ("Islands", "Mixed",
-  "Continents"). Typing still takes a number (issue 1166).
+  number means nothing on its own: the Landmass Wizard's Feature size ("Small", "Medium",
+  "Large"). Typing still takes a number (issue 1166).
 
 ### Color swatch and picker
 

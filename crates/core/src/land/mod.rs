@@ -37,7 +37,7 @@ pub use nodes::{NodeEditError, delete_nodes, insert_node, move_nodes, signed_are
 pub use sculpt::{Sculpt, SculptBrush, sculpt_command};
 pub use shore_lines::{DrawnLine, MAX_LINE_ROWS, ShoreLine, hand_drawn, shore_lines};
 pub use wave_marks::{MAX_WAVE_MARKS, WaveMark, wave_marks};
-pub use wizard::{LandmassWizard, wizard_command};
+pub use wizard::{LandForm, LandmassWizard, wizard_command};
 
 /// `outline` with `region` added. The coast away from `region` keeps its vertices exactly, so
 /// its rough detail stays as it was (#729).

@@ -29,7 +29,7 @@ pub struct ScrubSpec<'a> {
     /// fields laid out in a [`pair`](super::pair). The label stays the accessible name.
     pub handle: Option<Handle<'a>>,
     /// A word the box shows in place of the number, such as a slider's Feature size
-    /// ("Islands", "Mixed", "Continents"). Typing still takes a number.
+    /// ("Small", "Medium", "Large"). Typing still takes a number.
     pub shown: Option<&'a str>,
 }
 

@@ -1,8 +1,10 @@
-//! The Landmass Wizard's panel in the sidebar (#1166): Land, Feature size, Seed and Area, what
-//! the new land replaces, and the button that replaces it. While the panel shows, the Canvas
-//! draws the land these settings make in place of the Map's.
+//! The Landmass Wizard's panel in the sidebar (#1166): Type, Land, Feature size, Seed and Area, what
+//! the new land replaces, and the button that replaces it. Opening it changes nothing on the
+//! Canvas. Once a setting changes, the Canvas draws the land the settings make in place of the
+//! Map's, until it replaces the Map's land or is discarded.
 
 use eframe::egui;
+use starscript_core::land::LandForm;
 
 use crate::editor::{Editor, WIZARD_LAND, WizardSettings, WizardSummary, random_wizard_seed};
 use crate::icons::{self, Icon};
@@ -14,7 +16,7 @@ use crate::theme;
 pub(crate) enum WizardAction {
     /// Replace the Map's land with the previewed land.
     Apply,
-    /// Drop the preview and close the panel.
+    /// Drop the preview. The panel stays open.
     Discard,
 }
 
@@ -25,8 +27,8 @@ pub(crate) struct LandmassWizardPanel {
 }
 
 /// The hint under the header.
-const HINT: &str = "Makes new land for the whole Map from a seed. The new land shows on the \
-                    Canvas as you change these.";
+const HINT: &str = "Makes new land for the whole Map from a seed. Change a setting to preview \
+                    it on the Canvas.";
 
 /// The note on how the new land looks.
 const STYLE_NOTE: &str =
@@ -87,7 +89,8 @@ pub(crate) fn preview_notice(summary: WizardSummary) -> String {
 }
 
 impl LandmassWizardPanel {
-    /// The panel, below its header. Previews the settings on the Canvas as they stand.
+    /// The panel, below its header. Previews the settings on the Canvas from the first change
+    /// to one, or the Preview Land button, on.
     pub(crate) fn show(&mut self, ui: &mut egui::Ui, editor: &mut Editor) -> Option<WizardAction> {
         let mut action = None;
         egui::ScrollArea::vertical()
@@ -105,10 +108,22 @@ impl LandmassWizardPanel {
         let palette = theme::palette(ui.ctx());
         info_hint(ui, HINT);
 
+        self.drop_missing_area(editor);
+        let before = self.settings;
         setting_rows(ui, "Land", &mut self.settings);
         area_row(ui, editor, &mut self.settings);
 
         caption(ui, STYLE_NOTE, palette.text_tertiary);
+
+        // Opening the panel leaves the Canvas alone: land is made only when it is asked for.
+        if !editor.wizard_previewing() && self.settings == before {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if crate::dialog::primary_button(ui, true, "Preview Land").clicked() {
+                    editor.preview_wizard(&self.settings);
+                }
+            });
+            return None;
+        }
 
         let summary = editor.preview_wizard(&self.settings);
         let blocked = editor.wizard_blocked().map(blocked_text);
@@ -147,11 +162,27 @@ impl LandmassWizardPanel {
         });
         action
     }
+
+    /// An Artboard that was deleted (or became the Canvas) falls back to the Canvas.
+    fn drop_missing_area(&mut self, editor: &Editor) {
+        let map = editor.map();
+        let area = &mut self.settings.area;
+        if area.is_some_and(|id| id == map.primary_board() || map.board(id).is_none()) {
+            *area = None;
+        }
+    }
 }
 
-/// The rows that shape the land: how much of it, under the name `amount`, the Feature size, and
+/// The rows that shape the land: Continent or Island, how much of it, under the name `amount`, the Feature size, and
 /// the Seed with its dice. The New Map dialog's Land row shows them too.
 pub(crate) fn setting_rows(ui: &mut egui::Ui, amount: &str, settings: &mut WizardSettings) {
+    prop_widgets::field_row(ui, "Type", prop_widgets::Provenance::Plain, |ui| {
+        let mut chosen = usize::from(settings.form == LandForm::Island);
+        if prop_widgets::segmented(ui, &["Continent", "Island"], &mut chosen) {
+            settings.form = [LandForm::Continent, LandForm::Island][chosen.min(1)];
+        }
+    });
+
     let mut land = settings.land * 100.0;
     prop_widgets::slider(
         ui,
@@ -199,13 +230,6 @@ pub(crate) fn setting_rows(ui: &mut egui::Ui, amount: &str, settings: &mut Wizar
 fn area_row(ui: &mut egui::Ui, editor: &Editor, settings: &mut WizardSettings) {
     let map = editor.map();
     let primary = map.primary_board();
-    // An Artboard that was deleted (or became the Canvas) falls back to the Canvas.
-    if settings
-        .area
-        .is_some_and(|id| id == primary || map.board(id).is_none())
-    {
-        settings.area = None;
-    }
     let name = |id: Option<starscript_core::Id>| match id {
         None => "Canvas".to_owned(),
         Some(id) => map.board_label(id).unwrap_or_default(),

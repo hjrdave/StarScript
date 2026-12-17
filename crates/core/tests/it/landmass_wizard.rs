@@ -6,17 +6,19 @@
     reason = "tests and benches may panic on failure"
 )]
 
-use starscript_core::land::{LandmassWizard, signed_area, wizard_command};
+use starscript_core::land::{LandForm, LandmassWizard, signed_area, wizard_command};
 use starscript_core::{
-    Canvas, Command, DistanceUnit, History, Id, Map, MultiPolygon, Node, ObjectKind, Point, Rect,
-    Scale,
+    Canvas, Command, DistanceUnit, History, Id, Map, Membership, MultiPolygon, Node, ObjectKind,
+    Point, Rect, Scale,
 };
 
 const WIDTH: f64 = 1920.0;
 const HEIGHT: f64 = 1080.0;
 
+/// An Island wizard, whose land is all inside the area.
 fn wizard(land: f64, scale: f64, seed: u32) -> LandmassWizard {
     LandmassWizard {
+        form: LandForm::Island,
         land,
         scale,
         seed,
@@ -24,6 +26,13 @@ fn wizard(land: f64, scale: f64, seed: u32) -> LandmassWizard {
             min: [0.0, 0.0],
             max: [WIDTH, HEIGHT],
         },
+    }
+}
+
+fn continent(land: f64, scale: f64, seed: u32) -> LandmassWizard {
+    LandmassWizard {
+        form: LandForm::Continent,
+        ..wizard(land, scale, seed)
     }
 }
 
@@ -98,11 +107,17 @@ fn fingerprint(outlines: &[MultiPolygon]) -> u64 {
 fn a_fixed_seed_gives_the_same_outlines_on_every_platform() {
     // Pinned: a change here means the noise, the simplification or geo's union moved. If it
     // was meant, update the numbers; if not, the Landmass Wizard lost its determinism.
-    let outlines = wizard(0.4, 0.5, 42).generate();
-    let vertices: usize = rings(&outlines).iter().map(|ring| ring.len()).sum();
+    let pin = |wizard: LandmassWizard| {
+        let outlines = wizard.generate();
+        let vertices: usize = rings(&outlines).iter().map(|ring| ring.len()).sum();
+        (outlines.len(), vertices, fingerprint(&outlines))
+    };
     assert_eq!(
-        (outlines.len(), vertices, fingerprint(&outlines)),
-        (12, 464, 11_791_939_726_428_689_058)
+        [pin(wizard(0.4, 0.5, 42)), pin(continent(0.4, 0.5, 42))],
+        [
+            (3, 170, 17_328_868_882_494_973_393),
+            (2, 329, 14_916_453_217_726_945_354)
+        ]
     );
 }
 
@@ -121,12 +136,96 @@ fn the_land_covers_about_the_fraction_asked_for() {
         (0.2, 0.2, 1, 0.04),
         (0.4, 0.5, 2, 0.04),
         (0.6, 0.9, 3, 0.04),
-        (0.3, 0.0, 4, 0.04),
+        // Small features enclose more water, which is filled in.
+        (0.3, 0.0, 4, 0.06),
         (0.9, 0.5, 6, 0.05),
     ] {
         let share = area(&wizard(land, scale, seed).generate()) / (WIDTH * HEIGHT);
         assert!(
             (share - land).abs() < tolerance,
+            "asked for {land} at scale {scale}, got {share}"
+        );
+    }
+}
+
+#[test]
+fn a_continent_runs_past_the_edges_of_the_area_so_no_coast_shows_along_them() {
+    for seed in 0..20 {
+        for (land, scale) in [(0.05, 0.5), (0.3, 0.0), (0.3, 0.5), (0.5, 1.0)] {
+            let outlines = continent(land, scale, seed).generate();
+            let mut crossing = 0;
+            for (a, b) in rings(&outlines).into_iter().flat_map(edges) {
+                let within = |[x, y]: Point| x > 0.0 && x < WIDTH && y > 0.0 && y < HEIGHT;
+                crossing += usize::from(within(a) != within(b));
+                // Where the land is cut off, the cut is well outside, with its shore.
+                let on_edge =
+                    |k: usize, at: f64| (a[k] - at).abs() < 1.0 && (b[k] - at).abs() < 1.0;
+                assert!(
+                    !(on_edge(0, 0.0)
+                        || on_edge(0, WIDTH)
+                        || on_edge(1, 0.0)
+                        || on_edge(1, HEIGHT))
+                        || (a[0] - b[0]).abs() + (a[1] - b[1]).abs() < 100.0,
+                    "seed {seed}: a coast from {a:?} to {b:?} runs along the edge"
+                );
+            }
+            assert!(
+                crossing >= 2,
+                "seed {seed}, land {land}, scale {scale}: no land leaves the area"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_continents_landmasses_all_belong_to_the_canvas_which_clips_them() {
+    for seed in 0..20 {
+        let mut map = empty_map();
+        let outlines = continent(0.3, 0.0, seed).generate();
+        let command = wizard_command(&outlines, None, Id::new).unwrap();
+        History::default()
+            .execute_step(&mut map, &command, vec![])
+            .unwrap();
+        for &id in map.children(None) {
+            let Some(Node::Object(object)) = map.node(id) else {
+                panic!("no Landmass {id:?}");
+            };
+            assert_eq!(object.membership, Membership::Canvas, "seed {seed}");
+        }
+    }
+}
+
+#[test]
+fn an_island_has_water_all_around_it_however_much_land_there_is() {
+    for seed in 0..20 {
+        for (land, scale) in [(0.05, 0.5), (0.3, 0.0), (0.5, 1.0), (0.7, 0.5), (1.0, 0.5)] {
+            for &[x, y] in rings(&wizard(land, scale, seed).generate())
+                .into_iter()
+                .flatten()
+            {
+                let gap = x.min(y).min(WIDTH - x).min(HEIGHT - y);
+                assert!(gap > 10.0, "seed {seed}, land {land}: {gap} from the edge");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_continent_covers_about_the_fraction_asked_for_inside_the_area() {
+    for (land, scale, seed) in [(0.05, 0.5, 5), (0.3, 0.2, 1), (0.4, 0.5, 2), (0.6, 0.9, 3)] {
+        let outlines = continent(land, scale, seed).generate();
+        let (mut inside_count, mut all) = (0, 0);
+        for i in 0..96 {
+            for j in 0..54 {
+                let p = [f64::from(i) * 20.0 + 10.0, f64::from(j) * 20.0 + 10.0];
+                all += 1;
+                inside_count +=
+                    usize::from(rings(&outlines).into_iter().any(|ring| inside(p, ring)));
+            }
+        }
+        let share = inside_count as f64 / f64::from(all);
+        assert!(
+            (share - land).abs() < 0.06,
             "asked for {land} at scale {scale}, got {share}"
         );
     }

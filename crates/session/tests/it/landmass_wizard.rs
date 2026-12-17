@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use crate::common::{group, label, land, rect, run, session, stamp};
-use starscript_core::land::LandmassWizard;
+use starscript_core::land::{LandForm, LandmassWizard};
 use starscript_core::{
     Command, DefaultGroups, Id, Map, MultiPolygon, Node, ObjectKind, River, RiverPoint,
 };
@@ -28,6 +28,7 @@ fn snapshot(map: &Map) -> Vec<(Id, Option<Id>, Vec<Id>, Node)> {
 fn outlines(session: &Session) -> Vec<MultiPolygon> {
     let canvas = session.map().canvas();
     LandmassWizard {
+        form: LandForm::Continent,
         land: 0.3,
         scale: 0.5,
         seed: 7,

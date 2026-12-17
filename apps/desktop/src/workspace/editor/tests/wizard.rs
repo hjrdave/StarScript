@@ -1,10 +1,12 @@
 //! The Landmass Wizard: its preview, and the one Undo step that replaces the land (#1166).
 
 use super::*;
+use starscript_core::land::LandForm;
 use starscript_session::ReplacedLand;
 
 fn settings(seed: u32) -> WizardSettings {
     WizardSettings {
+        form: LandForm::Continent,
         land: 0.3,
         scale: 0.5,
         seed,
@@ -53,6 +55,10 @@ fn the_preview_changes_with_the_settings_and_leaves_the_map_and_history_alone() 
     editor.preview_wizard(&more);
     let coarser = land_of(editor.wizard_preview_map().unwrap());
     assert_ne!(coarser, larger, "another Feature size");
+    more.form = LandForm::Island;
+    editor.preview_wizard(&more);
+    let island = land_of(editor.wizard_preview_map().unwrap());
+    assert_ne!(island, coarser, "another Type");
 
     assert_eq!(editor.map().revision(), revision);
     assert_eq!(editor.history_steps(), steps);
@@ -114,9 +120,9 @@ fn the_area_is_an_artboard_or_the_canvas() {
 
 #[test]
 fn feature_size_is_named() {
-    assert_eq!(WizardSettings::feature_name(0.1), "Islands");
-    assert_eq!(WizardSettings::feature_name(0.5), "Mixed");
-    assert_eq!(WizardSettings::feature_name(0.9), "Continents");
+    assert_eq!(WizardSettings::feature_name(0.1), "Small");
+    assert_eq!(WizardSettings::feature_name(0.5), "Medium");
+    assert_eq!(WizardSettings::feature_name(0.9), "Large");
 }
 
 #[test]

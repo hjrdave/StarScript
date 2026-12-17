@@ -13,8 +13,8 @@ use starscript_core::{
     TemplateError,
 };
 
-use self::land::LandChoice;
 pub(crate) use self::land::start_map_with_land;
+use self::land::{LandChoice, RememberedLand};
 use crate::editor::WizardSettings;
 use crate::{dialog, file_actions, landmass_wizard, theme};
 
@@ -119,10 +119,9 @@ struct Remembered {
     unit: DistanceUnit,
     /// The file-name id of the template; the first one is used if it is gone.
     template: Option<String>,
-    /// The Amount and Feature size of random land, or `None` for no land. The seed is not kept,
-    /// so each Map gets land of its own.
+    /// The kind of random land, or `None` for no land.
     #[serde(default)]
-    land: Option<(f64, f64)>,
+    land: Option<RememberedLand>,
 }
 
 /// A new Map from the starter template, with `canvas`, and the Groups new Objects go into at
@@ -253,8 +252,8 @@ impl NewMapDialog {
         if !found {
             self.selected = 0;
         }
-        if let Some((land, scale)) = remembered.land {
-            self.land = LandChoice::random(land, scale);
+        if let Some(land) = remembered.land {
+            self.land = LandChoice::random(land);
         }
         self.remember = true;
         self.remembered = Some(remembered);
@@ -492,7 +491,7 @@ impl NewMapDialog {
                 distance: self.distance,
                 unit: self.unit,
                 template: self.templates.get(self.selected).map(|t| t.id().to_owned()),
-                land: self.land.wizard().map(|w| (w.land, w.scale)),
+                land: self.land.remembered(),
             });
             self.land.new_seed();
         } else {

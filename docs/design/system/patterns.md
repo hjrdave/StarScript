@@ -48,11 +48,13 @@ disabled.
 
 ### Previews
 
-A Panel that makes new content for the whole Map (the Landmass Wizard) draws the result on the
-Canvas while it is open, with a banner at the top saying it is a preview. The Map and History
-change only when its primary button is clicked. Discard, closing the Panel or switching section
-drops the preview. Meanwhile the Canvas only pans and zooms, as the Objects the preview stands
-in for are hidden, and the app never starts with such a Panel open (issue 1166).
+A Panel that makes new content for the whole Map (the Landmass Wizard) leaves the Canvas alone
+when it opens. From the first change to a setting, or its Preview button, it draws the result on
+the Canvas, with a banner at the top saying it is a preview. The Map and History change only when
+its primary button is clicked, which also ends the preview. Discard ends it too, and the Panel
+stays open after both; closing the Panel or switching section drops it. Meanwhile the Canvas only
+pans and zooms, as the Objects the preview stands in for are hidden, and the app never starts with
+such a Panel open (issue 1166).
 
 ### Toasts or dialogs
 

@@ -1,5 +1,5 @@
 //! The Landmass Wizard from the editor's side (#1166): its settings, the preview the Canvas
-//! draws in place of the Map's land while the Wizard's panel is open, and the one Undo step
+//! draws in place of the Map's land once a setting changes in the Wizard's panel, and the one Undo step
 //! that replaces the land.
 //!
 //! The preview never touches the Map or its History. It is a copy of the Map in a Session of
@@ -8,7 +8,7 @@
 //! land, as it would after an edit.
 
 use starscript_core::RoughnessCache;
-use starscript_core::land::LandmassWizard;
+use starscript_core::land::{LandForm, LandmassWizard};
 use starscript_session::{EditError, ReplacedLand};
 
 use super::*;
@@ -16,10 +16,12 @@ use super::*;
 /// The Wizard's Land slider, as a share of the area.
 pub const WIZARD_LAND: std::ops::RangeInclusive<f64> = 0.05..=0.7;
 
-/// What the Landmass Wizard makes: how much land, how large its features, the seed, and the
+/// What the Landmass Wizard makes: a Continent or an Island, how much land, how large its features, the seed, and the
 /// board it fills.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct WizardSettings {
+    /// Whether the land runs off the edges or has water all around.
+    pub form: LandForm,
     /// The share of the area that is land, within [`WIZARD_LAND`].
     pub land: f64,
     /// From 0 (many small Landmasses) to 1 (a few large ones).
@@ -32,6 +34,7 @@ pub struct WizardSettings {
 impl Default for WizardSettings {
     fn default() -> Self {
         Self {
+            form: LandForm::default(),
             land: 0.3,
             scale: 0.5,
             seed: random_wizard_seed(),
@@ -59,6 +62,7 @@ impl WizardSettings {
     /// The Wizard filling `area`, whatever the settings' own area is.
     pub(crate) fn wizard_over(&self, area: Rect) -> LandmassWizard {
         LandmassWizard {
+            form: self.form,
             land: self.land.clamp(*WIZARD_LAND.start(), *WIZARD_LAND.end()),
             scale: self.scale.clamp(0.0, 1.0),
             seed: self.seed,
@@ -69,11 +73,11 @@ impl WizardSettings {
     /// What the Feature size field shows for `scale`.
     pub fn feature_name(scale: f64) -> &'static str {
         if scale < 1.0 / 3.0 {
-            "Islands"
+            "Small"
         } else if scale < 2.0 / 3.0 {
-            "Mixed"
+            "Medium"
         } else {
-            "Continents"
+            "Large"
         }
     }
 }

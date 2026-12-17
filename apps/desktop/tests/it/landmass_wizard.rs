@@ -5,6 +5,7 @@ use eframe::egui;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use starscript_core::land::LandForm;
 use starscript_core::{Canvas, Command, DistanceUnit, Id, MultiPolygon, Node, Polygon, Scale};
 use starscript_desktop::DesktopApp;
 use starscript_desktop::menu::Command as MenuCommand;
@@ -58,6 +59,12 @@ fn click_rail(harness: &mut Harness<'_, DesktopApp>) {
     harness.run();
 }
 
+/// Opens the panel and previews the settings as they are.
+fn preview(harness: &mut Harness<'_, DesktopApp>) {
+    click_rail(harness);
+    click_button(harness, "Preview Land");
+}
+
 fn wizard_open(harness: &Harness<'_, DesktopApp>) -> bool {
     let shell = harness.state().shell();
     shell.sidebar_section() == SidebarSection::Wizard && shell.panel_open()
@@ -75,12 +82,47 @@ fn click_button(harness: &mut Harness<'_, DesktopApp>, label: &str) {
 }
 
 #[test]
-fn the_rail_item_opens_and_closes_the_panel_with_its_preview() {
+fn opening_the_panel_makes_no_land_until_a_setting_changes() {
     let mut harness = app_with_land();
     let before = state(&harness);
     click_rail(&mut harness);
     assert!(wizard_open(&harness));
+    assert!(!harness.state().editor().wizard_previewing());
+    for label in ["Replace Land", "Discard"] {
+        assert!(
+            harness
+                .query_by_role_and_label(Role::Button, label)
+                .is_none(),
+            "{label}"
+        );
+    }
+
+    harness.get_by_label("Island").click();
+    harness.run();
     assert!(harness.state().editor().wizard_previewing());
+    harness.get_by_role_and_label(Role::Button, "Replace Land");
+    assert_eq!(state(&harness), before);
+}
+
+#[test]
+fn the_type_is_continent_until_island_is_picked() {
+    let mut harness = app_with_land();
+    click_rail(&mut harness);
+    let form = |harness: &Harness<'_, DesktopApp>| {
+        let tab = harness.state().active_tab();
+        harness.state().tabs()[tab].wizard_settings().form
+    };
+    assert_eq!(form(&harness), LandForm::Continent);
+    harness.get_by_label("Island").click();
+    harness.run();
+    assert_eq!(form(&harness), LandForm::Island);
+}
+
+#[test]
+fn closing_the_panel_drops_the_preview_and_opening_it_again_starts_none() {
+    let mut harness = app_with_land();
+    let before = state(&harness);
+    preview(&mut harness);
     let summary = harness.state().editor().wizard_summary().unwrap();
     assert_eq!(summary.replaced, 1);
     assert!(
@@ -89,16 +131,17 @@ fn the_rail_item_opens_and_closes_the_panel_with_its_preview() {
             .is_some()
     );
     assert!(harness.query_by_label_contains(", replacing 1").is_some());
-    harness.get_by_role_and_label(Role::Button, "Replace Land");
 
     click_rail(&mut harness);
     assert!(!wizard_open(&harness));
+    assert!(!harness.state().editor().wizard_previewing());
+    click_rail(&mut harness);
     assert!(!harness.state().editor().wizard_previewing());
     assert_eq!(state(&harness), before);
 }
 
 #[test]
-fn the_dice_picks_a_new_seed_and_changes_nothing_on_the_map() {
+fn the_dice_previews_a_new_seed_and_changes_nothing_on_the_map() {
     let mut harness = app_with_land();
     let before = state(&harness);
     click_rail(&mut harness);
@@ -106,31 +149,29 @@ fn the_dice_picks_a_new_seed_and_changes_nothing_on_the_map() {
     let seed = harness.state().tabs()[tab].wizard_settings().seed;
     click_button(&mut harness, "Re-roll");
     assert_ne!(harness.state().tabs()[tab].wizard_settings().seed, seed);
+    assert!(harness.state().editor().wizard_previewing());
     assert_eq!(state(&harness), before);
 }
 
 #[test]
-fn replace_land_is_one_undo_step_and_the_panel_stays_open() {
+fn replace_land_is_one_undo_step_and_ends_the_preview_with_the_panel_open() {
     let mut harness = app_with_land();
     let (_, (steps, _)) = state(&harness);
-    click_rail(&mut harness);
+    preview(&mut harness);
     let made = harness.state().editor().wizard_summary().unwrap().made;
     click_button(&mut harness, "Replace Land");
     let editor = harness.state().editor();
     assert_eq!(editor.undo_label(), Some("Generate Landmasses"));
     assert_eq!(editor.history_steps().0.len(), steps.len() + 1);
+    assert_eq!(ReplacedLand::of(editor.map()).landmasses.len(), made);
+    assert!(!editor.wizard_previewing());
     assert!(wizard_open(&harness));
-    // The preview now replaces the land just made.
-    assert_eq!(
-        harness.state().editor().wizard_summary().unwrap().replaced,
-        made
-    );
 }
 
 #[test]
 fn on_a_map_with_no_land_the_button_adds_land() {
     let mut harness = app();
-    click_rail(&mut harness);
+    preview(&mut harness);
     assert!(harness.query_by_label_contains("Replaces the").is_none());
     click_button(&mut harness, "Add Land");
     assert_eq!(
@@ -140,12 +181,12 @@ fn on_a_map_with_no_land_the_button_adds_land() {
 }
 
 #[test]
-fn discard_drops_the_preview_and_closes_the_panel() {
+fn discard_drops_the_preview_and_leaves_the_panel_open() {
     let mut harness = app_with_land();
     let before = state(&harness);
-    click_rail(&mut harness);
+    preview(&mut harness);
     click_button(&mut harness, "Discard");
-    assert!(!wizard_open(&harness));
+    assert!(wizard_open(&harness));
     assert!(!harness.state().editor().wizard_previewing());
     assert_eq!(state(&harness), before);
 }
@@ -154,7 +195,7 @@ fn discard_drops_the_preview_and_closes_the_panel() {
 fn switching_rail_section_drops_the_preview() {
     let mut harness = app_with_land();
     let before = state(&harness);
-    click_rail(&mut harness);
+    preview(&mut harness);
     harness
         .get_by_role_and_label(Role::Button, "History (⌘⌥5)")
         .click();
@@ -173,7 +214,6 @@ fn the_map_menu_item_opens_the_panel() {
     harness.state_mut().run_command(MenuCommand::LandmassWizard);
     harness.run();
     assert!(wizard_open(&harness));
-    assert!(harness.state().editor().wizard_previewing());
 }
 
 /// The app on Home with the New Map dialog open.
@@ -197,7 +237,7 @@ fn a_new_map_with_random_land_opens_with_the_previewed_land_and_an_empty_history
 
     harness.get_by_label("Random").click();
     harness.run();
-    for row in ["Amount", "Feature size", "Seed"] {
+    for row in ["Type", "Amount", "Feature size", "Seed"] {
         assert!(harness.query_all_by_label(row).next().is_some(), "{row}");
     }
     assert!(harness.query_by_label("Area").is_none());
@@ -265,7 +305,7 @@ fn with_locked_land_the_panel_says_why_and_offers_no_replacement() {
     editor.select(land);
     editor.set_selection_locked(true);
     harness.run();
-    click_rail(&mut harness);
+    preview(&mut harness);
     assert!(harness.query_by_label_contains("is locked").is_some());
     assert!(harness.query_by_label_contains("Preview:").is_none());
     let button = harness.get_by_role_and_label(Role::Button, "Replace Land");

@@ -97,21 +97,26 @@ fn create_with_the_box_off_forgets_the_settings() {
 
 #[test]
 fn the_land_row_is_remembered_with_the_box_on_and_back_to_none_with_it_off() {
-    let choice = |dialog: &NewMapDialog| dialog.land.wizard().map(|w| (w.land, w.scale));
+    let choice = |dialog: &NewMapDialog| dialog.land.remembered();
     let mut dialog = NewMapDialog::with_user_dir(None);
     assert_eq!(choice(&dialog), None, "None is the default");
-    dialog.land = LandChoice::random(0.4, 0.9);
+    let land = RememberedLand {
+        island: true,
+        amount: 0.4,
+        feature_size: 0.9,
+    };
+    dialog.land = LandChoice::random(land);
     let seed = dialog.land.wizard().unwrap().seed;
     dialog.remember = true;
     dialog.create().unwrap();
     // The next Map gets the same kind of land, not the same land.
-    assert_eq!(choice(&dialog), Some((0.4, 0.9)));
+    assert_eq!(choice(&dialog), Some(land));
     assert_ne!(dialog.land.wizard().unwrap().seed, seed);
 
     let mut storage = MemoryStorage::default();
     dialog.store(&mut storage);
     let mut dialog = loaded(&storage);
-    assert_eq!(choice(&dialog), Some((0.4, 0.9)));
+    assert_eq!(choice(&dialog), Some(land));
     dialog.remember = false;
     dialog.create().unwrap();
     assert_eq!(choice(&dialog), None);
