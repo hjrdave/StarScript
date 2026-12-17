@@ -42,6 +42,18 @@ disabled.
 - Only an action that loses work asks first, in a dialog: unsaved changes, deleting a Group
   with what is in it. Its buttons name the actions ("Don’t Save", "Cancel", "Save").
 
+- An action that replaces content and can be undone in one step doesn't ask first. Its Panel
+  says what it replaces and what stays, in a box in the `warn` color, and its button names the
+  action: the Landmass Wizard's "Replace Land", or "Add Land" when there is nothing to replace
+  (issue 1166).
+
+### Previews
+
+A Panel that makes new content for the whole Map (the Landmass Wizard) draws the result on the
+Canvas while it is open, with a banner at the top saying it is a preview. The Map and History
+change only when its primary button is clicked. Discard, closing the Panel or switching section
+drops the preview (issue 1166).
+
 ### Toasts or dialogs
 
 A toast for something that happened (saved, exported, an edit was refused). A dialog only for a

@@ -1,6 +1,8 @@
 //! The New Map dialog: the Canvas size and real-world scale a new Map starts with. The Map
 //! itself comes from the starter template (see [`start_map`]).
 
+mod land;
+
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
@@ -11,7 +13,10 @@ use starscript_core::{
     TemplateError,
 };
 
-use crate::{dialog, file_actions, theme};
+use self::land::LandChoice;
+pub(crate) use self::land::start_map_with_land;
+use crate::editor::WizardSettings;
+use crate::{dialog, file_actions, landmass_wizard, theme};
 
 /// The smallest and largest side of a Canvas, in nominal pixels.
 pub const SIDE_RANGE: std::ops::RangeInclusive<u32> = 256..=16384;
@@ -114,6 +119,10 @@ struct Remembered {
     unit: DistanceUnit,
     /// The file-name id of the template; the first one is used if it is gone.
     template: Option<String>,
+    /// The Amount and Feature size of random land, or `None` for no land. The seed is not kept,
+    /// so each Map gets land of its own.
+    #[serde(default)]
+    land: Option<(f64, f64)>,
 }
 
 /// A new Map from the starter template, with `canvas`, and the Groups new Objects go into at
@@ -154,6 +163,14 @@ const CARD_HEIGHT: f32 = CARD_THUMB_HEIGHT + 26.0;
 const CARD_ROWS_SHOWN: usize = 2;
 const PREVIEW_HEIGHT: f32 = 170.0;
 
+/// What Create makes a Map from.
+pub struct NewMap {
+    pub canvas: Canvas,
+    pub template: Result<MapTemplate, TemplateError>,
+    /// The random land it starts with, or `None` for none.
+    pub land: Option<WizardSettings>,
+}
+
 pub struct NewMapDialog {
     pub open: bool,
     width: u32,
@@ -164,6 +181,8 @@ pub struct NewMapDialog {
     templates: Vec<MapTemplate>,
     /// What went wrong with the template files that could not be loaded.
     problems: Vec<String>,
+    /// The Land row: none, or random land.
+    land: LandChoice,
     /// The index in `templates` of the one the Map will start from.
     selected: usize,
     /// The folder user templates are read from.
@@ -194,6 +213,7 @@ impl NewMapDialog {
             height: DEFAULT_SIDES.1,
             distance: DEFAULT_DISTANCE,
             unit: DEFAULT_UNIT,
+            land: LandChoice::default(),
             templates: Vec::new(),
             problems: Vec::new(),
             selected: 0,
@@ -229,6 +249,9 @@ impl NewMapDialog {
             .is_some_and(|id| self.select(id));
         if !found {
             self.selected = 0;
+        }
+        if let Some((land, scale)) = remembered.land {
+            self.land = LandChoice::random(land, scale);
         }
         self.remember = true;
         self.remembered = Some(remembered);
@@ -402,12 +425,9 @@ impl NewMapDialog {
         coverage_text(self.width, self.height, self.distance, self.unit)
     }
 
-    /// Shows the dialog while it is open. Once the user presses Create, returns the Canvas and
-    /// the template to start the Map from.
-    pub fn show(
-        &mut self,
-        ctx: &egui::Context,
-    ) -> Option<(Canvas, Result<MapTemplate, TemplateError>)> {
+    /// Shows the dialog while it is open. Once the user presses Create, returns what to
+    /// make the Map from.
+    pub fn show(&mut self, ctx: &egui::Context) -> Option<NewMap> {
         if !self.open {
             return None;
         }
@@ -470,7 +490,9 @@ impl NewMapDialog {
                             .accessible_name("Unit");
                     });
                     ui.end_row();
+                    self.land.row(ui);
                 });
+            self.land.setting_rows(ui);
             ui.add_space(8.0);
             let problem = self.problem();
             let p = theme::palette(ui.ctx());
@@ -507,7 +529,13 @@ impl NewMapDialog {
             self.open = false;
         }
         let canvas = created?;
-        Some((canvas, self.create()))
+        // Before `create`, which may put the settings back.
+        let land = self.land.wizard();
+        Some(NewMap {
+            canvas,
+            template: self.create(),
+            land,
+        })
     }
 
     /// What pressing Create does besides making the Canvas: remembers the settings, or forgets
@@ -521,11 +549,14 @@ impl NewMapDialog {
                 distance: self.distance,
                 unit: self.unit,
                 template: self.templates.get(self.selected).map(|t| t.id().to_owned()),
+                land: self.land.wizard().map(|w| (w.land, w.scale)),
             });
+            self.land.new_seed();
         } else {
             self.remembered = None;
             (self.width, self.height) = DEFAULT_SIDES;
             (self.distance, self.unit) = (DEFAULT_DISTANCE, DEFAULT_UNIT);
+            self.land = LandChoice::default();
             self.selected = 0;
         }
         template
@@ -636,9 +667,18 @@ impl NewMapDialog {
         let aspect = self.width as f32 / self.height as f32;
         let (preview, _) =
             ui.allocate_exact_size(egui::vec2(width, PREVIEW_HEIGHT), egui::Sense::hover());
+        let canvas = self.canvas();
+        let outlines = canvas.as_ref().and_then(|c| self.land.outlines(c));
+        let made = outlines.map(<[_]>::len);
         if let Some(template) = self.templates.get(self.selected) {
             let fitted = fit(preview, aspect);
-            paint_template(ui.painter(), fitted, template);
+            match (&canvas, outlines) {
+                (Some(canvas), Some(outlines)) => {
+                    paint_water(ui.painter(), fitted, template);
+                    land::paint_land(ui.painter(), fitted, canvas, outlines, template);
+                }
+                _ => paint_template(ui.painter(), fitted, template),
+            }
             ui.painter().rect_stroke(
                 fitted,
                 egui::CornerRadius::same(theme::RADIUS_FIELD),
@@ -647,9 +687,12 @@ impl NewMapDialog {
             );
         }
         ui.add_space(4.0);
-        let caption = match self.selected_name() {
-            Some(name) => format!("Preview: {name}"),
-            None => String::new(),
+        let caption = match (self.selected_name(), made) {
+            (Some(name), Some(made)) => {
+                format!("Preview: {name}, {}", landmass_wizard::count_text(made))
+            }
+            (Some(name), None) => format!("Preview: {name}"),
+            (None, _) => String::new(),
         };
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new(caption).color(p.text_secondary));
@@ -735,9 +778,9 @@ fn color(c: starscript_core::Color) -> egui::Color32 {
     egui::Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a)
 }
 
-/// Paints a small stand-in for a Map of `template` into `rect`: its water with the texture's
-/// light and dark mottling, and an island in the template's land fill with its shore.
-fn paint_template(painter: &egui::Painter, rect: egui::Rect, template: &MapTemplate) {
+/// Paints the water of a Map of `template` into `rect`, with its texture's light and dark
+/// mottling.
+fn paint_water(painter: &egui::Painter, rect: egui::Rect, template: &MapTemplate) {
     let painter = painter.with_clip_rect(rect);
     let background = template.background();
     painter.rect_filled(rect, 0.0, color(background.water));
@@ -760,6 +803,13 @@ fn paint_template(painter: &egui::Painter, rect: egui::Rect, template: &MapTempl
         let tint = egui::Color32::from_rgba_unmultiplied(tint.r, tint.g, tint.b, alpha);
         painter.circle_filled(at, spread * (0.6 + 0.4 * ((t * 0.53).fract())), tint);
     }
+}
+
+/// Paints a small stand-in for a Map of `template` into `rect`: its water, and an island in the
+/// template's land fill with its shore.
+fn paint_template(painter: &egui::Painter, rect: egui::Rect, template: &MapTemplate) {
+    paint_water(painter, rect, template);
+    let painter = painter.with_clip_rect(rect);
     let defaults = template.defaults();
     let shore = &defaults.shore;
     let center = rect.center();

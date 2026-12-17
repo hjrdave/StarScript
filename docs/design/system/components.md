@@ -88,6 +88,9 @@ Every search control looks like the Layers search (owner's reference), and is dr
 - `slider` can show Mixed, but no slider in the app is shared by several selected Objects yet,
   so the picture has no Mixed state.
 - The label is painted at the row's left edge, at the Panel's inset.
+- `ScrubSpec::shown_as` shows a word in the box in place of the number, for a setting whose
+  number means nothing on its own: the Landmass Wizard's Feature size ("Islands", "Mixed",
+  "Continents"). Typing still takes a number (issue 1166).
 
 ### Color swatch and picker
 
@@ -173,6 +176,9 @@ action. Use a toast for something that happened and needs no answer (see
 [Toasts or dialogs](patterns.md#toasts-or-dialogs)).
 
 ![Toasts: a notice, an error, and one with an action](../design-system/toast.png)
+
+`toast::banner` draws in a toast's frame a notice that stays for as long as a state lasts, such
+as the Landmass Wizard's "Preview: 7 Landmasses, replacing 3". Toasts show under it (issue 1166).
 
 ### Dialog
 

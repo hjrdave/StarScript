@@ -5,10 +5,11 @@ use eframe::egui;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use starscript_core::{Canvas, Command, DistanceUnit, Id, MultiPolygon, Polygon, Scale};
+use starscript_core::{Canvas, Command, DistanceUnit, Id, MultiPolygon, Node, Polygon, Scale};
 use starscript_desktop::DesktopApp;
 use starscript_desktop::menu::Command as MenuCommand;
 use starscript_desktop::shell::SidebarSection;
+use starscript_session::ReplacedLand;
 
 fn app() -> Harness<'static, DesktopApp> {
     let mut harness = Harness::builder()
@@ -173,4 +174,84 @@ fn the_map_menu_item_opens_the_panel() {
     harness.run();
     assert!(wizard_open(&harness));
     assert!(harness.state().editor().wizard_previewing());
+}
+
+/// The app on Home with the New Map dialog open.
+fn app_with_new_map_dialog() -> Harness<'static, DesktopApp> {
+    let mut harness = Harness::builder()
+        .with_step_dt(0.25)
+        .with_size(egui::vec2(1440.0, 900.0))
+        .build_eframe(|cc| DesktopApp::with_recovery_dir(cc, None));
+    harness.run();
+    harness.state_mut().run_command(MenuCommand::NewMap);
+    harness.run();
+    harness
+}
+
+#[test]
+fn a_new_map_with_random_land_opens_with_the_previewed_land_and_an_empty_history() {
+    let mut harness = app_with_new_map_dialog();
+    // None is the default: no settings for the land, and no count in the caption.
+    assert!(harness.query_by_label("Amount").is_none());
+    harness.get_by_label("Preview: Parchment");
+
+    harness.get_by_label("Random").click();
+    harness.run();
+    for row in ["Amount", "Feature size", "Seed"] {
+        assert!(harness.query_all_by_label(row).next().is_some(), "{row}");
+    }
+    assert!(harness.query_by_label("Area").is_none());
+    let caption = harness
+        .get_by_label_contains("Preview: Parchment, ")
+        .value()
+        .unwrap();
+    click_button(&mut harness, "Create");
+
+    let editor = harness.state().editor();
+    let map = editor.map();
+    let made = ReplacedLand::of(map).landmasses.len();
+    assert!(made > 0);
+    let noun = if made == 1 { "Landmass" } else { "Landmasses" };
+    assert_eq!(caption, format!("Preview: Parchment, {made} {noun}"));
+    let &[layer] = map.children(None) else {
+        panic!("one Layer at the top: {:?}", map.children(None));
+    };
+    let Some(Node::Group(group)) = map.node(layer) else {
+        panic!("a Group");
+    };
+    assert_eq!(group.name, "Generated land");
+    assert_eq!(map.children(Some(layer)).len(), made);
+    assert_eq!(editor.undo_label(), None);
+}
+
+#[test]
+fn a_new_map_with_no_land_is_as_before() {
+    let mut harness = app_with_new_map_dialog();
+    harness.get_by_label("Random").click();
+    harness.run();
+    harness.get_by_label("None").click();
+    harness.run();
+    click_button(&mut harness, "Create");
+    let editor = harness.state().editor();
+    assert!(editor.map().children(None).is_empty());
+    assert_eq!(editor.undo_label(), None);
+}
+
+#[test]
+fn the_new_map_dialogs_dice_picks_other_land() {
+    let mut harness = app_with_new_map_dialog();
+    harness.get_by_label("Random").click();
+    harness.run();
+    // The fields' text: only the Seed's is changed by the dice.
+    let fields = |harness: &Harness<'_, DesktopApp>| -> Vec<Option<String>> {
+        harness
+            .query_all_by(|node| node.role() == Role::TextInput)
+            .map(|node| node.value())
+            .collect()
+    };
+    let before = fields(&harness);
+    click_button(&mut harness, "New seed");
+    let after = fields(&harness);
+    let changed = before.iter().zip(&after).filter(|(a, b)| a != b).count();
+    assert_eq!((after.len(), changed), (before.len(), 1));
 }

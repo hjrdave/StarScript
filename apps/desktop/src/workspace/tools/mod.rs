@@ -32,6 +32,7 @@ use self::node_edit::NodeDrag;
 use self::river::RiverDraft;
 use self::select::SelectBox;
 
+pub(crate) use self::brush::region_mesh;
 pub use self::export_region::custom_region;
 pub use self::label::TextEditing;
 pub(crate) use self::select::{selection_knobs, selection_mode, shown_knobs};

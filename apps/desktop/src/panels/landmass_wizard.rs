@@ -100,51 +100,8 @@ impl LandmassWizardPanel {
         let palette = theme::palette(ui.ctx());
         info_hint(ui, HINT);
 
-        let settings = &mut self.settings;
-        let mut land = settings.land * 100.0;
-        prop_widgets::slider(
-            ui,
-            &mut land,
-            &ScrubSpec::new("Land")
-                .range(WIZARD_LAND.start() * 100.0, WIZARD_LAND.end() * 100.0)
-                .unit("%")
-                .default_value(30.0),
-        );
-        settings.land = land / 100.0;
-
-        let mut scale = settings.scale * 100.0;
-        prop_widgets::slider(
-            ui,
-            &mut scale,
-            &ScrubSpec::new("Feature size")
-                .range(0.0, 100.0)
-                .default_value(50.0)
-                .shown_as(WizardSettings::feature_name(settings.scale)),
-        );
-        settings.scale = scale / 100.0;
-
-        let mut seed = f64::from(settings.seed);
-        let mut reroll = false;
-        // The seed field with the dice beside it, as a River's Seed row.
-        ui.horizontal(|ui| {
-            let room =
-                ui.available_width() - prop_widgets::ICON_BUTTON.x - ui.spacing().item_spacing.x;
-            ui.allocate_ui(egui::vec2(room, theme::metrics::FIELD[0]), |ui| {
-                prop_widgets::scrub_field(
-                    ui,
-                    &mut seed,
-                    &ScrubSpec::new("Seed").range(0.0, f64::from(u32::MAX)),
-                );
-            });
-            reroll = icons::icon_button(ui, Icon::ReRoll, "New seed").clicked();
-        });
-        settings.seed = if reroll {
-            random_wizard_seed()
-        } else {
-            seed as u32
-        };
-
-        area_row(ui, editor, settings);
+        setting_rows(ui, "Land", &mut self.settings);
+        area_row(ui, editor, &mut self.settings);
 
         caption(ui, STYLE_NOTE, palette.text_tertiary);
 
@@ -178,6 +135,52 @@ impl LandmassWizardPanel {
         });
         action
     }
+}
+
+/// The rows that shape the land: how much of it, under the name `amount`, the Feature size, and
+/// the Seed with its dice. The New Map dialog's Land row shows them too.
+pub(crate) fn setting_rows(ui: &mut egui::Ui, amount: &str, settings: &mut WizardSettings) {
+    let mut land = settings.land * 100.0;
+    prop_widgets::slider(
+        ui,
+        &mut land,
+        &ScrubSpec::new(amount)
+            .range(WIZARD_LAND.start() * 100.0, WIZARD_LAND.end() * 100.0)
+            .unit("%")
+            .default_value(30.0),
+    );
+    settings.land = land / 100.0;
+
+    let mut scale = settings.scale * 100.0;
+    prop_widgets::slider(
+        ui,
+        &mut scale,
+        &ScrubSpec::new("Feature size")
+            .range(0.0, 100.0)
+            .default_value(50.0)
+            .shown_as(WizardSettings::feature_name(settings.scale)),
+    );
+    settings.scale = scale / 100.0;
+
+    let mut seed = f64::from(settings.seed);
+    let mut reroll = false;
+    // The seed field with the dice beside it, as a River's Seed row.
+    ui.horizontal(|ui| {
+        let room = ui.available_width() - prop_widgets::ICON_BUTTON.x - ui.spacing().item_spacing.x;
+        ui.allocate_ui(egui::vec2(room, theme::metrics::FIELD[0]), |ui| {
+            prop_widgets::scrub_field(
+                ui,
+                &mut seed,
+                &ScrubSpec::new("Seed").range(0.0, f64::from(u32::MAX)),
+            );
+        });
+        reroll = icons::icon_button(ui, Icon::ReRoll, "New seed").clicked();
+    });
+    settings.seed = if reroll {
+        random_wizard_seed()
+    } else {
+        seed as u32
+    };
 }
 
 /// Area: the Canvas or one of the Artboards.

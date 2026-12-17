@@ -96,6 +96,28 @@ fn create_with_the_box_off_forgets_the_settings() {
 }
 
 #[test]
+fn the_land_row_is_remembered_with_the_box_on_and_back_to_none_with_it_off() {
+    let choice = |dialog: &NewMapDialog| dialog.land.wizard().map(|w| (w.land, w.scale));
+    let mut dialog = NewMapDialog::with_user_dir(None);
+    assert_eq!(choice(&dialog), None, "None is the default");
+    dialog.land = LandChoice::random(0.4, 0.9);
+    let seed = dialog.land.wizard().unwrap().seed;
+    dialog.remember = true;
+    dialog.create().unwrap();
+    // The next Map gets the same kind of land, not the same land.
+    assert_eq!(choice(&dialog), Some((0.4, 0.9)));
+    assert_ne!(dialog.land.wizard().unwrap().seed, seed);
+
+    let mut storage = MemoryStorage::default();
+    dialog.store(&mut storage);
+    let mut dialog = loaded(&storage);
+    assert_eq!(choice(&dialog), Some((0.4, 0.9)));
+    dialog.remember = false;
+    dialog.create().unwrap();
+    assert_eq!(choice(&dialog), None);
+}
+
+#[test]
 fn a_remembered_template_that_is_gone_selects_the_first() {
     let mut storage = remembered_storage();
     let json = storage.get_string(STORAGE_KEY).unwrap();

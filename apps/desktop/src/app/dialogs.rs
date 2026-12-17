@@ -38,8 +38,8 @@ impl DesktopApp {
             _ => {}
         }
 
-        if let Some((canvas, template)) = self.win.new_map_dialog.show(ctx) {
-            self.new_map_from(template, canvas);
+        if let Some(new) = self.win.new_map_dialog.show(ctx) {
+            self.new_map_with_land(new.template, new.canvas, new.land);
         }
         if let Some(tab) = self.win.tabs.get_mut(self.win.active) {
             match self.win.export.show_dialog(ctx, tab.editor.map().canvas()) {

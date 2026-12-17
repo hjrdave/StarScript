@@ -53,6 +53,11 @@ impl WizardSettings {
             .area
             .and_then(|id| map.board(id))
             .map_or_else(|| map.canvas().rect(), |board| board.canvas.rect());
+        self.wizard_over(area)
+    }
+
+    /// The Wizard filling `area`, whatever the settings' own area is.
+    pub(crate) fn wizard_over(&self, area: Rect) -> LandmassWizard {
         LandmassWizard {
             land: self.land.clamp(*WIZARD_LAND.start(), *WIZARD_LAND.end()),
             scale: self.scale.clamp(0.0, 1.0),
