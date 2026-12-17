@@ -245,6 +245,7 @@ impl MapTemplate {
         view.export_settings = Default::default();
         view.brush_settings = Default::default();
         view.reference_image = None;
+        view.frame = None;
         view.layers = view.layers.into_iter().map(groups_only).collect();
         let keep = |id: Option<Id>| id.filter(|&id| map.contains(id));
         Self {

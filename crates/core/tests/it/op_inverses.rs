@@ -165,6 +165,7 @@ fn map() -> impl Strategy<Value = Map> {
             export_settings: Default::default(),
             brush_settings: Default::default(),
             reference_image: None,
+            frame: None,
         })
         .expect("generated trees are valid")
     })

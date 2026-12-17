@@ -349,10 +349,6 @@ fn op_bytes(op: &Op) -> usize {
                 ..
             } => path_bytes(path),
             Op::SetProperty {
-                property: Property::Frame(_),
-                ..
-            } => std::mem::size_of::<crate::frame::Frame>(),
-            Op::SetProperty {
                 property: Property::Windrose(_),
                 ..
             } => std::mem::size_of::<crate::windrose::Windrose>(),
@@ -362,6 +358,7 @@ fn op_bytes(op: &Op) -> usize {
             } => std::mem::size_of::<crate::scale_bar::ScaleBar>(),
             Op::ReplaceGeometry { geometry, .. } => geometry_bytes(geometry),
             Op::SetBlob { data, .. } => data.as_ref().map_or(0, |data| data.len()),
+            Op::SetFrame { .. } => std::mem::size_of::<crate::frame::Frame>(),
             Op::SetReferenceImage { image } => image.as_ref().map_or(0, |image| image.image.len()),
             Op::Remove { .. }
             | Op::SetProperty { .. }
@@ -390,7 +387,6 @@ fn subtree_bytes(subtree: &Subtree) -> usize {
             ObjectKind::River(river) => river_bytes(river),
             ObjectKind::Grid(_) => std::mem::size_of::<crate::grid::Grid>(),
             ObjectKind::Path(path) => path_bytes(path),
-            ObjectKind::Frame(_) => std::mem::size_of::<crate::frame::Frame>(),
             ObjectKind::Windrose(_) => std::mem::size_of::<crate::windrose::Windrose>(),
             ObjectKind::ScaleBar(_) => std::mem::size_of::<crate::scale_bar::ScaleBar>(),
             kind => kind.geometry().map_or(0, geometry_bytes),

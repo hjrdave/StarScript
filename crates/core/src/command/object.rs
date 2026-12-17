@@ -111,7 +111,6 @@ pub(super) fn default_name(map: &Map, kind: &ObjectKind) -> Option<String> {
         ObjectKind::River(_) => "River",
         ObjectKind::Grid(_) => "Grid",
         ObjectKind::Path(_) => "Path",
-        ObjectKind::Frame(_) => "Frame",
         ObjectKind::Windrose(_) => "Windrose",
         ObjectKind::ScaleBar(_) => "Scale Bar",
         ObjectKind::Stamp(_) => "Stamp",

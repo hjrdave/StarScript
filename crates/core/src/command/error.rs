@@ -108,17 +108,9 @@ pub enum CommandError {
         /// What is wrong with it.
         problem: String,
     },
-    /// The node is not a Frame.
-    #[error("{0} is not a Frame")]
-    NotAFrame(Id),
-    /// The Frame has a value out of range.
-    #[error("invalid Frame {id}: {problem}")]
-    InvalidFrame {
-        /// The Frame.
-        id: Id,
-        /// What is wrong with it.
-        problem: String,
-    },
+    /// A setting of the Frame is out of range; see `Frame::problem`.
+    #[error("invalid Frame: {0}")]
+    InvalidFrame(String),
     /// The node is not a Windrose.
     #[error("{0} is not a Windrose")]
     NotAWindrose(Id),

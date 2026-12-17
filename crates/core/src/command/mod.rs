@@ -315,30 +315,6 @@ pub enum Command {
         /// The style they all get.
         style: PathStyle,
     },
-    /// Creates a Frame around `board` (the Canvas when `None`) with the given id inside Group
-    /// `parent`; `index` as for [`Command::CreateGrid`]. The Frame belongs to that board.
-    CreateFrame {
-        /// The id the new Frame gets.
-        id: Id,
-        /// The Group to create it in, or `None` for the top level.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        parent: Option<Id>,
-        /// Where the node goes among its siblings, counted from the bottom of the Stacking order.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        index: Option<usize>,
-        /// The board to frame, or `None` for the Canvas.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        board: Option<Id>,
-        /// The Frame to create.
-        frame: Box<Frame>,
-    },
-    /// Replaces every setting of a Frame, as one edit.
-    SetFrame {
-        /// The Frame to replace.
-        id: Id,
-        /// Its new settings.
-        frame: Box<Frame>,
-    },
     /// Creates a Windrose with the given id inside Group `parent`; `index` as for
     /// [`Command::CreateGrid`].
     CreateWindrose {
@@ -567,6 +543,12 @@ pub enum Command {
     SetBackground {
         /// The new background.
         background: Background,
+    },
+    /// Sets the Frame around the Canvas, replacing any other, or with `None` removes it
+    /// (ADR 0041).
+    SetFrame {
+        /// The new Frame, or `None` to remove it.
+        frame: Option<Box<Frame>>,
     },
     /// Sets the reference image for tracing, replacing any other (ADR 0030).
     SetReferenceImage {
@@ -877,7 +859,7 @@ impl Command {
             Command::SubtractRegion { ids, region } => land::subtract_region(map, ids, region),
             Command::CreateRiver { .. } | Command::SetRiver { .. } => self.compile_river(map),
             Command::CreateGrid { .. } | Command::SetGrid { .. } => self.compile_grid(map),
-            Command::CreateFrame { .. } | Command::SetFrame { .. } => self.compile_frame(map),
+            Command::SetFrame { frame: new } => frame::set_frame(new.as_deref()),
             Command::CreateWindrose { .. } | Command::SetWindrose { .. } => {
                 self.compile_windrose(map)
             }

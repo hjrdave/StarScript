@@ -16,6 +16,7 @@ use crate::brush_settings::BrushSettings;
 use crate::changes::{ChangeLog, Changes};
 use crate::embedded::{ContentHash, Embedded};
 use crate::export::ExportSettings;
+use crate::frame::Frame;
 use crate::geometry::Point;
 use crate::id::Id;
 use crate::label::LabelStyles;
@@ -91,6 +92,9 @@ pub struct MapView {
     /// The picture under the Map for tracing, if there is one (ADR 0030).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reference_image: Option<ReferenceImage>,
+    /// The border around the Canvas, if there is one (ADR 0041).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame: Option<Frame>,
 }
 
 #[derive(Clone, Debug)]
@@ -114,6 +118,8 @@ pub struct Map {
     pub(crate) embedded: Embedded,
     /// Changed only by the reference image Ops (ADR 0030).
     pub(crate) reference_image: Option<ReferenceImage>,
+    /// Changed only by [`Op::SetFrame`](crate::Op::SetFrame).
+    pub(crate) frame: Option<Frame>,
     /// The last PNG export settings. Not an Op: it is a preference, not map content.
     pub export_settings: ExportSettings,
     /// The settings of each brush mode. Not an Op either: a preference, like the export
@@ -152,6 +158,7 @@ impl Map {
             defaults: MapDefaults::default(),
             embedded: Embedded::default(),
             reference_image: None,
+            frame: None,
             export_settings: ExportSettings::default(),
             brush_settings: BrushSettings::default(),
             root: Vec::new(),
@@ -210,6 +217,7 @@ impl Map {
         map.defaults = view.defaults;
         map.embedded = view.embedded;
         map.reference_image = view.reference_image;
+        map.frame = view.frame;
         map.export_settings = view.export_settings;
         // A file name with a directory in it would let Re-export write outside the folder.
         map.export_settings.file_name = map
@@ -238,6 +246,7 @@ impl Map {
             export_settings: self.export_settings.clone(),
             brush_settings: self.brush_settings.clone(),
             reference_image: self.reference_image.clone(),
+            frame: self.frame.clone(),
         }
     }
 

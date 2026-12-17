@@ -240,14 +240,6 @@ fn decode_node(
         return Err(damaged(format!("an invalid Grid: {problem}")));
     }
     if let Node::Object(Object {
-        kind: ObjectKind::Frame(frame),
-        ..
-    }) = &node
-        && let Some(problem) = frame.problem()
-    {
-        return Err(damaged(format!("an invalid Frame: {problem}")));
-    }
-    if let Node::Object(Object {
         kind: ObjectKind::Windrose(windrose),
         ..
     }) = &node
