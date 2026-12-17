@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use crate::common;
 use eframe::egui;
+use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
@@ -34,7 +35,7 @@ fn app(recovery_dir: &Path) -> Harness<'static, DesktopApp> {
 }
 
 /// A harness drawing one dialog with the app's theme, which the dialogs' text styles need.
-fn dialog_harness<'a, S>(
+pub(crate) fn dialog_harness<'a, S>(
     mut app: impl FnMut(&mut egui::Ui, &mut S) + 'a,
     state: S,
 ) -> Harness<'a, S> {
@@ -132,7 +133,7 @@ fn new_map_shows_the_real_world_coverage() {
         dialog,
     );
     harness.run();
-    harness.get_by_label("1,024 × 768 mi");
+    harness.get_by_label_contains("1,024 × 768 mi");
 }
 
 #[test]
@@ -147,14 +148,16 @@ fn new_map_presets_and_orientation_set_the_size() {
     );
     harness.run();
     assert_eq!(preset_shown(&harness), "Standard · 4096 × 3072");
-    harness.get_by_label("About 48 MB in memory");
+    harness.get_by_label_contains("About 48 MB in memory");
 
     harness.get_by_label("Portrait").click();
     harness.run();
     assert_eq!(harness.state().size(), (3072, 4096));
 
     assert_eq!(preset_shown(&harness), "Standard · 3072 × 4096");
-    harness.get_by_label("Preset").click();
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Preset")
+        .click();
     harness.run();
     harness.get_by_label("HD · 1920 × 1080").click();
     harness.run();
@@ -169,7 +172,7 @@ fn new_map_presets_and_orientation_set_the_size() {
 
 /// What the Preset menu shows as chosen.
 fn preset_shown(harness: &Harness<'_, NewMapDialog>) -> String {
-    let preset = harness.get_by_label("Preset");
+    let preset = harness.get_by_role_and_label(Role::ComboBox, "Preset");
     preset
         .value()
         .unwrap_or_else(|| panic!("the Preset menu has no value: {preset:?}"))
@@ -537,8 +540,7 @@ fn export_progress_shows_the_waiting_state() {
 #[test]
 fn use_these_settings_next_time_takes_effect_only_on_create() {
     let mut harness = template_dialog();
-    // Tall enough for the buttons under the template cards.
-    harness.set_size(egui::vec2(1280.0, 900.0));
+    harness.set_size(egui::vec2(1280.0, 800.0));
     harness.run();
     harness.get_by_label("Use these settings next time").click();
     harness.run();

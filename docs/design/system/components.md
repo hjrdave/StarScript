@@ -193,6 +193,20 @@ read on it.
 
 ![The unsaved changes dialog](../design-system/dialog.png)
 
+A large dialog, one with a preview or more settings than fit in a single column, has two columns
+instead of scrolling (issue 1174). New Map (`dialogs/new_map/layout.rs`) is the example:
+
+- The preview has the left column, as tall as the dialog allows, on `bg_canvas`, with its caption
+  and figures under it. Choices and settings go on the right, as `field_row`s in the shared 80 pt
+  label column, 8 pt apart. The columns are 24 pt apart.
+- The contents have one size, whatever is chosen, made for every row showing at
+  `metrics::MIN_WINDOW` (1024 × 640) with the button row on screen. A setting that shows more
+  rows never resizes the dialog.
+- Only a list of unknown length scrolls, in its own area: the template cards show two rows.
+- An error goes by what it is about and takes room from that, not from the settings or the
+  button row: an unreadable template's message takes the second row of cards, and a size or
+  scale that isn't valid replaces the figures under the preview.
+
 ### Asset card and thumbnail
 
 - `asset_browser::asset_card`: the chosen Asset in a Panel. A 40 pt thumbnail on `thumb_bg`,
