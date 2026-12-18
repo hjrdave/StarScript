@@ -40,7 +40,7 @@ pub use self::section::{
     SectionHeader, disclosure_open, divider_section, panel_section, plain_section, section,
     toggle_disclosure,
 };
-pub use self::segmented::{segmented, segmented_tabs, tab_bar};
+pub use self::segmented::{segmented, segmented_stack, segmented_tabs, tab_bar};
 pub use self::swatch::{
     SwatchChange, SwatchResponse, swatch, swatch_beside_opacity, swatch_field, swatch_named,
     swatch_shown_as, swatch_unlabelled,

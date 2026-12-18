@@ -144,6 +144,12 @@ like the Land Brush's Fill and Shore.
 - A preset row under a heading has no caption: the heading names it. The thumbnails sit straight
   under the heading, then the Customize row, each 8 pt apart (issue 1004). Captions inside an
   open Customize dropdown, such as the Background's field groups, stay.
+- A setting with no presets and one thing to set up, like the Map panel's Grid tab
+  (`properties/map/grid.rs`, issue 1184), starts with a checkbox that turns it on ("Show Grid")
+  and lists its fields straight under it, with no heading and no Customize dropdown. The first
+  tick adds the setting in its defaults; unticking hides it and keeps its values, and the fields
+  stay on show so it can be set up while hidden. A point that has a natural home ("Origin") sits
+  beside a button that puts it back there ("Center"), and reads 0, 0 there.
 
 #### Customize dropdowns
 

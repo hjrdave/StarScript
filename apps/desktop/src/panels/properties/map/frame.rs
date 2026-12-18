@@ -141,9 +141,9 @@ fn frame_fields(ui: &mut egui::Ui, frame: &mut Frame, canvas: &Canvas) -> Edit {
     frame.inset = inset.max(0.0);
     frame.opacity = (opacity / 100.0).clamp(0.0, 1.0) as f32;
     let mut edit = edits.into_iter().fold(Edit::default(), super::merge_edits);
-    edit = super::merge_edits(edit, color_row(ui, "Color", &mut frame.color));
+    edit = super::merge_edits(edit, super::color_row(ui, "Color", &mut frame.color));
     if frame.style.uses_second_color() {
-        let second = color_row(ui, "Second color", &mut frame.second_color);
+        let second = super::color_row(ui, "Second color", &mut frame.second_color);
         edit = super::merge_edits(edit, second);
     }
     let mut margin = frame.margin.color_on(canvas);
@@ -155,13 +155,6 @@ fn frame_fields(ui: &mut egui::Ui, frame: &mut Frame, canvas: &Canvas) -> Edit {
         };
     }
     super::merge_edits(edit, response.edit)
-}
-
-fn color_row(ui: &mut egui::Ui, label: &str, color: &mut Color) -> Edit {
-    let mut value = Some(*color);
-    let edit = prop_widgets::swatch(ui, label, &mut value, false, Provenance::Plain).edit;
-    *color = value.unwrap_or(*color);
-    edit
 }
 
 /// A small parchment Canvas with `style`'s Frame on it, or bare for None.
