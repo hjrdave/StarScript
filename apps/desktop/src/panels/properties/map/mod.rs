@@ -36,8 +36,8 @@ impl PropertiesPanel {
     }
 
     /// Three tabs: Fills (the Background and the Landmass fill), Shores (the Roughness and the
-    /// shore styles that Landmasses and Lakes inherit), and Frame (the border around the Canvas). The Canvas is in the Artboards section.
-    /// The tab is remembered for the session.
+    /// shore styles that Landmasses and Lakes inherit), and Frame (the border around the
+    /// Canvas). The Canvas is in the Artboards section. The tab is remembered for the session.
     fn map_fields(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
         let canvas = editor.map().canvas().clone();
         let primary = editor.map().primary_board();

@@ -12,7 +12,7 @@ use starscript_core::{
 };
 
 use super::super::PropertiesPanel;
-use super::super::shore_presets::{thumbnail_button_with, thumbnail_grid};
+use super::super::shore_presets::{thumbnail_button_with, thumbnail_grid, thumbnail_size};
 use crate::editor::Editor;
 use crate::prop_widgets::{self, Edit, Provenance, ScrubSpec};
 use crate::theme;
@@ -57,7 +57,7 @@ impl PropertiesPanel {
         let mut picked: Option<Option<FrameStyle>> = None;
         let mut reset = false;
         prop_widgets::plain_section(ui, "Frame", |ui| {
-            let size = thumbnail_size(ui);
+            let size = thumbnail_size(ui, THUMBNAIL_CANVAS);
             let style = current.as_ref().map(|frame| frame.style);
             thumbnail_grid(ui, |ui| {
                 if thumbnail_button_with(ui, "None", size, style.is_none(), false, |ui, rect| {
@@ -80,7 +80,9 @@ impl PropertiesPanel {
                         |ui, rect| paint_thumbnail(ui, rect, Some(each)),
                     );
                     if clicked {
-                        if on && !modified {
+                        // The chosen thumbnail opens or closes Customize; only the reset puts
+                        // the preset back (docs/design/presets.md).
+                        if on {
                             prop_widgets::toggle_disclosure(ui, customize);
                         } else {
                             picked = Some(Some(each));
@@ -98,42 +100,37 @@ impl PropertiesPanel {
             if row.open {
                 let mut next = frame.clone();
                 let edit = frame_fields(ui, &mut next, &canvas);
-                self.live
-                    .apply(editor, edit, "Change Frame", || set(Some(next.clone())));
+                self.live.apply(editor, edit, "Change Frame", || {
+                    set_frame(Some(next.clone()))
+                });
             }
         });
         let style = current.as_ref().map(|frame| frame.style);
         let picked = picked.or(reset.then_some(style));
         if let Some(style) = picked {
             let frame = style.map(|style| Frame::preset(style, &canvas));
-            let _ = editor.run(set(frame));
+            let _ = editor.run(set_frame(frame));
         }
     }
 }
 
-fn set(frame: Option<Frame>) -> Command {
+fn set_frame(frame: Option<Frame>) -> Command {
     Command::SetFrame {
         frame: frame.map(Box::new),
     }
 }
 
-/// Three thumbnails to a row, each as tall as the Canvas they draw is wide.
-fn thumbnail_size(ui: &egui::Ui) -> egui::Vec2 {
-    let gap = theme::SPACING[1];
-    let width = ((ui.available_width() - 2.0 * gap) / 3.0).max(24.0);
-    let [w, h] = THUMBNAIL_CANVAS.map(|n| n as f32);
-    egui::vec2(width, width * h / w)
-}
-
 /// Width, Inset, Opacity, Color, the second color in the styles that have one, and the Margin.
+/// Width and Inset reach further on a Canvas large enough that the presets grow past them.
 fn frame_fields(ui: &mut egui::Ui, frame: &mut Frame, canvas: &Canvas) -> Edit {
+    let reach = Frame::size_scale(canvas).max(1.0);
     let mut width = frame.width;
     let mut inset = frame.inset;
     let mut opacity = f64::from(frame.opacity) * 100.0;
     let spec = |label| ScrubSpec::new(label).step(1.0).decimals(0);
     let edits = [
-        prop_widgets::scrub_field(ui, &mut width, &spec("Width").range(8.0, 240.0)),
-        prop_widgets::scrub_field(ui, &mut inset, &spec("Inset").range(0.0, 240.0)),
+        prop_widgets::scrub_field(ui, &mut width, &spec("Width").range(8.0, 240.0 * reach)),
+        prop_widgets::scrub_field(ui, &mut inset, &spec("Inset").range(0.0, 240.0 * reach)),
         prop_widgets::scrub_field(
             ui,
             &mut opacity,

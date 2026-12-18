@@ -20,21 +20,96 @@ fn set(frame: Option<Frame>) -> Command {
     }
 }
 
+/// Whether `[x, y]` lies in the band of `frame` on a `width` by `height` Canvas: no further out
+/// than the inset, and no further in than the band's inner edge.
+fn in_band(frame: &Frame, [width, height]: [f64; 2], [x, y]: [f64; 2]) -> bool {
+    let near = 1e-6;
+    let (outer, inner) = (frame.inset - near, frame.inset + frame.width + near);
+    let inside_outer = x >= outer && x <= width - outer && y >= outer && y <= height - outer;
+    let inside_inner = x > inner && x < width - inner && y > inner && y < height - inner;
+    inside_outer && !inside_inner
+}
+
+/// Whether `[x, y]` lies in a corner of the styles whose corners reach in past the band: the
+/// stepped and scooped corners, and the Rope's corner rings.
+fn in_corner(frame: &Frame, [width, height]: [f64; 2], [x, y]: [f64; 2]) -> bool {
+    let stepped = matches!(
+        frame.style,
+        FrameStyle::SteppedCorners | FrameStyle::ScoopedCorners | FrameStyle::Rope
+    );
+    let reach = frame.inset + 3.6 * frame.width;
+    let near = |v: f64, side: f64| v <= reach || v >= side - reach;
+    stepped && near(x, width) && near(y, height)
+}
+
 #[test]
-fn every_style_draws_finite_shapes_inside_the_canvas() {
+fn every_style_draws_finite_shapes_inside_its_band() {
+    // A Canvas that isn't square, so the long and short sides both get checked.
     let map = map();
     for style in FrameStyle::ALL {
         let frame = Frame::preset(style, map.canvas());
         let geometry = frame.geometry(map.canvas()).unwrap();
         assert!(geometry.margin.is_some(), "{style:?}");
         assert!(!geometry.band.is_empty(), "{style:?}");
-        for [x, y] in geometry.band.iter().flat_map(|p| p.rings.iter().flatten()) {
+        for &[x, y] in geometry.band.iter().flat_map(|p| p.rings.iter().flatten()) {
+            assert!(x.is_finite() && y.is_finite(), "{style:?}");
             assert!(
-                (0.0..=3600.0).contains(x) && (0.0..=2400.0).contains(y),
+                in_band(&frame, [3600.0, 2400.0], [x, y])
+                    || in_corner(&frame, [3600.0, 2400.0], [x, y]),
                 "{style:?}: {x}, {y}"
             );
         }
     }
+}
+
+#[test]
+fn the_margin_runs_from_the_canvas_edge_to_the_band_s_inner_edge() {
+    let map = map();
+    let frame = Frame::preset(FrameStyle::Line, map.canvas());
+    let margin = frame.geometry(map.canvas()).unwrap().margin.unwrap();
+    let points: Vec<[f64; 2]> = margin.rings.iter().flatten().copied().collect();
+    let extent = |axis: usize| {
+        points
+            .iter()
+            .map(|p| p[axis])
+            .fold((f64::MAX, f64::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)))
+    };
+    assert_eq!(extent(0), (0.0, 3600.0));
+    assert_eq!(extent(1), (0.0, 2400.0));
+    // Its hole is the band's inner edge, so nothing inside the band is covered.
+    let inner = Frame {
+        inset: 0.0,
+        width: frame.inset + frame.width,
+        ..frame.clone()
+    };
+    assert!(
+        points.iter().all(|&p| in_band(&inner, [3600.0, 2400.0], p)),
+        "{points:?}"
+    );
+    assert!(points.contains(&[frame.inset + frame.width, frame.inset + frame.width]));
+}
+
+#[test]
+fn the_frame_follows_the_canvas_when_it_is_resized() {
+    let mut map = map();
+    let frame = Frame::preset(FrameStyle::Line, map.canvas());
+    map.execute(&set(Some(frame.clone()))).unwrap();
+    map.execute(&Command::ResizeCanvas {
+        origin: [0.0, 0.0],
+        width: 1000,
+        height: 800,
+    })
+    .unwrap();
+    let geometry = map.frame().unwrap().geometry(map.canvas()).unwrap();
+    for &point in geometry.band.iter().flat_map(|p| p.rings.iter().flatten()) {
+        assert!(in_band(&frame, [1000.0, 800.0], point), "{point:?}");
+    }
+    let far = geometry
+        .band
+        .iter()
+        .flat_map(|p| p.rings.iter().flatten())
+        .fold(0.0_f64, |far, p| far.max(p[0]));
+    assert_eq!(far, 1000.0 - frame.inset);
 }
 
 #[test]

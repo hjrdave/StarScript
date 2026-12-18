@@ -22,7 +22,7 @@ const TOLERANCE: f64 = 0.05;
 pub struct FramePiece {
     /// Its color, with the Frame's opacity in its alpha.
     pub color: Color,
-    /// Its rings, in workspace units.
+    /// Its rings, in Canvas units.
     pub rings: Vec<Vec<Point>>,
 }
 

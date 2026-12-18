@@ -89,7 +89,6 @@
 //!   Path is closed, and its Path style. They have no `geometry` blob (ADR 0033).
 //!   Format 1.37 adds Frame Objects (`kind` `frame`): their props hold the Frame's settings,
 //!   their `membership` is the board they frame, and they have no `geometry` blob (ADR 0034).
-//!   Format 1.42 replaced them.
 //!   Format 1.38 adds Windrose Objects (`kind` `windrose`): their props hold the Windrose's
 //!   settings and they have no `geometry` blob (ADR 0035). One out of range is damage.
 //!   Format 1.39 adds Scale bar Objects (`kind` `scale_bar`): their props hold the bar's

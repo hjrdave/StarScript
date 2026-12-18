@@ -433,28 +433,28 @@ impl Map {
                     record: old.map(Box::new),
                 }
             }
-            Op::SetFrame { frame } => Op::SetFrame {
-                frame: std::mem::replace(&mut self.frame, frame.map(|frame| *frame)).map(Box::new),
-            },
-            op @ (Op::SetReferenceImage { .. } | Op::SetReferencePlacement { .. }) => {
-                self.apply_reference_op(op)
-            }
+            op @ (Op::SetFrame { .. }
+            | Op::SetReferenceImage { .. }
+            | Op::SetReferencePlacement { .. }) => self.apply_canvas_setting_op(op),
         };
         self.changes.record(self.revision, change);
         Ok(inverse)
     }
 
-    /// Applies one of the reference image Ops, which `check` has already passed, and returns
-    /// its inverse.
-    fn apply_reference_op(&mut self, op: Op) -> Op {
+    /// Applies the Frame Op or one of the reference image Ops, which `check` has already
+    /// passed, and returns its inverse.
+    fn apply_canvas_setting_op(&mut self, op: Op) -> Op {
         match (op, &mut self.reference_image) {
+            (Op::SetFrame { frame }, _) => Op::SetFrame {
+                frame: std::mem::replace(&mut self.frame, frame.map(|frame| *frame)).map(Box::new),
+            },
             (Op::SetReferenceImage { image }, slot) => Op::SetReferenceImage {
                 image: std::mem::replace(slot, image.map(|image| *image)).map(Box::new),
             },
             (Op::SetReferencePlacement { placement }, Some(image)) => Op::SetReferencePlacement {
                 placement: std::mem::replace(&mut image.placement, placement),
             },
-            (other, _) => unreachable!("{other:?} is not a reference image Op, or has no image"),
+            (other, _) => unreachable!("{other:?} is not a Canvas setting Op, or has no image"),
         }
     }
 

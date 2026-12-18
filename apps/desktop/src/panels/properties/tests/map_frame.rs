@@ -59,3 +59,25 @@ fn customize_shows_the_frame_s_fields_and_the_second_color_only_where_it_is_used
     open_customize(&mut harness);
     assert!(harness.get_all_by_label("Second color").count() >= 1);
 }
+
+#[test]
+fn the_chosen_thumbnail_opens_customize_and_only_the_reset_puts_the_preset_back() {
+    let mut harness = map_harness(parchment_fixture());
+    click(&mut harness, "Frame");
+    pick_preset(&mut harness, "Line");
+    let preset = frame(&harness).expect("a Frame");
+    // Clicking the chosen thumbnail opens Customize.
+    pick_preset(&mut harness, "Line");
+    let width = format!("{}", preset.width);
+    type_into_nth(&mut harness, &width, 0, "9");
+    assert_eq!(frame(&harness).map(|frame| frame.width), Some(9.0));
+    harness.get_by_label("Customized");
+    // Clicking it again closes Customize and keeps the change.
+    pick_preset(&mut harness, "Line");
+    assert!(harness.query_by_label("Width").is_none());
+    assert_eq!(frame(&harness).map(|frame| frame.width), Some(9.0));
+    harness.get_by_label("Customized");
+    click(&mut harness, "Reset Line");
+    assert_eq!(frame(&harness), Some(preset));
+    assert!(harness.query_by_label("Customized").is_none());
+}

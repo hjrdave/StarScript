@@ -141,6 +141,12 @@ impl Default for Frame {
 }
 
 impl Frame {
+    /// How much larger the presets are on `canvas` than on a Canvas whose shorter side is
+    /// 2400 units, so a Frame looks the same on a Map of any size.
+    pub fn size_scale(canvas: &Canvas) -> f64 {
+        f64::from(canvas.width.min(canvas.height)) / PRESET_SIDE
+    }
+
     /// The Frame `style` starts as on `canvas`: its usual width, inset and colors, sized to
     /// the Canvas.
     pub fn preset(style: FrameStyle, canvas: &Canvas) -> Self {
@@ -152,7 +158,7 @@ impl Frame {
             FrameStyle::Diamonds | FrameStyle::GreekKey | FrameStyle::Waves => 96.0,
             FrameStyle::GildedMolding => 130.0,
         };
-        let scale = f64::from(canvas.width.min(canvas.height)) / PRESET_SIDE;
+        let scale = Self::size_scale(canvas);
         let sized = |units: f64| (units * scale).round().max(1.0);
         let frame = Self {
             style,
