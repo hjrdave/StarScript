@@ -18,6 +18,8 @@ pub(super) fn step_icon(label: &str) -> Option<Icon> {
         "Move Points" | "Add Point" | "Delete Points" => Icon::Nodes,
         "Add Stamp" | "Edit Stamp" | "Place Stamps" => Icon::Stamp,
         "Add Label" | "Edit Label" => Icon::Label,
+        "Add Windrose" | "Edit Windrose" => Icon::Windrose,
+        "Add Scale Bar" | "Edit Scale Bar" => Icon::ScaleBar,
         "Create Group" | "Rename Group" => Icon::Layer,
         "Group" | "Ungroup" => Icon::LayerGroup,
         "Link" | "Unlink" => Icon::Link,
@@ -41,6 +43,14 @@ mod tests {
         assert_eq!(step_icon("Paint Land"), Some(Icon::Landmass));
         assert_eq!(step_icon("Clip to Landmass"), Some(Icon::Clip));
         assert_eq!(step_icon("Group"), Some(Icon::LayerGroup));
+    }
+
+    #[test]
+    fn creating_and_editing_a_windrose_or_scale_bar_use_its_icon() {
+        assert_eq!(step_icon("Add Windrose"), Some(Icon::Windrose));
+        assert_eq!(step_icon("Edit Windrose"), Some(Icon::Windrose));
+        assert_eq!(step_icon("Add Scale Bar"), Some(Icon::ScaleBar));
+        assert_eq!(step_icon("Edit Scale Bar"), Some(Icon::ScaleBar));
     }
 
     #[test]
