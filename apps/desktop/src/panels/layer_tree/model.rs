@@ -269,10 +269,33 @@ pub(crate) fn kind_icon(node: &Node) -> Icon {
             ObjectKind::Lake(_) => Icon::Lake,
             // Paths have no icon of their own until the Path tool brings one.
             ObjectKind::River(_) | ObjectKind::Path(_) => Icon::River,
-            // No Windrose or Scale bar icon yet: their UI comes in later issues.
-            ObjectKind::Windrose(_) | ObjectKind::ScaleBar(_) => Icon::Layer,
+            ObjectKind::Windrose(_) => Icon::Windrose,
+            ObjectKind::ScaleBar(_) => Icon::ScaleBar,
             ObjectKind::Stamp(_) => Icon::Stamp,
             ObjectKind::Label(_) => Icon::LabelKind,
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use starscript_core::{ScaleBar, Windrose};
+
+    use super::*;
+
+    fn object(kind: ObjectKind) -> Node {
+        Node::Object(Object::new(kind))
+    }
+
+    #[test]
+    fn a_windrose_row_shows_the_windrose_icon() {
+        let node = object(ObjectKind::Windrose(Box::<Windrose>::default()));
+        assert_eq!(kind_icon(&node), Icon::Windrose);
+    }
+
+    #[test]
+    fn a_scale_bar_row_shows_the_scale_bar_icon() {
+        let node = object(ObjectKind::ScaleBar(Box::<ScaleBar>::default()));
+        assert_eq!(kind_icon(&node), Icon::ScaleBar);
     }
 }

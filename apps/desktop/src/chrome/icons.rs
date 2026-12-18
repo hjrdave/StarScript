@@ -195,6 +195,8 @@ icons! {
     GridLines, "Grid", "grid";
     Info, "Info", "info";
     WizardHat, "Wizard hat", "wizard-hat";
+    Windrose, "Windrose", "windrose";
+    ScaleBar, "Scale bar", "scale-bar";
 }
 
 /// Hand-hinted 1x replacements, by icon. None yet: the thinned 1 px stroke is crisp enough
