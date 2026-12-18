@@ -106,6 +106,9 @@ the picker; a drag in the picker is one gesture. With `optional`, the popover al
 - `prop_widgets::segmented`: two to four short text choices in a field-height track: the
   Stamp tool's Place on ("Land / Water / Both") and Variant ("Random / Cycle / Fixed")
   (issue 1007).
+- `prop_widgets::segmented_stack`: the same options one under another, each the full field
+  width, for choices too long to sit side by side: the Grid's Draws ("Over everything / Under
+  Labels / Under Stamps", issue 1184).
 - `prop_widgets::segmented_tabs`: a Panel's pages, with an icon on each tab. The track spans the
   content width; the selected tab is a raised thumb that slides (see [Tabs](layout.md#tabs)).
 

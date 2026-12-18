@@ -191,58 +191,85 @@ fn slide_position(ui: &egui::Ui, target: usize) -> f32 {
 /// A row of mutually exclusive options (Paint / Erase, Land / Water / Any). Returns whether
 /// the selection changed.
 pub fn segmented(ui: &mut egui::Ui, options: &[&str], selected: &mut usize) -> bool {
-    let palette = theme::palette(ui.ctx());
-    let enabled = ui.is_enabled();
     let mut changed = false;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
         let width = (ui.available_width() / options.len() as f32).max(48.0);
         for (i, option) in options.iter().enumerate() {
-            let (rect, response) = ui.allocate_exact_size(
-                Vec2::new(width, metrics::FIELD[0]),
-                if enabled {
-                    Sense::click()
-                } else {
-                    Sense::hover()
-                },
-            );
-            let is_selected = *selected == i;
-            response.widget_info(|| {
-                egui::WidgetInfo::selected(egui::Role::RadioButton, enabled, is_selected, *option)
-            });
-            let (fill, text) = if !enabled {
-                (palette.bg_field, palette.text_tertiary)
-            } else if is_selected {
-                (palette.bg_raised, palette.text_primary)
-            } else if response.hovered() {
-                (palette.hover_fill, palette.text_primary)
-            } else {
-                (palette.bg_field, palette.text_secondary)
-            };
-            let outline = if is_selected && enabled {
-                palette.gold
-            } else {
-                palette.border_subtle
-            };
-            ui.painter().rect(
-                rect,
-                theme::RADIUS_FIELD,
-                fill,
-                Stroke::new(1.0, outline),
-                StrokeKind::Inside,
-            );
-            ui.painter().text(
-                rect.center(),
-                egui::Align2::CENTER_CENTER,
-                *option,
-                egui::FontId::proportional(theme::BODY),
-                text,
-            );
-            if response.clicked() && !is_selected {
-                *selected = i;
-                changed = true;
-            }
+            changed |= segment(ui, width, option, i, selected);
         }
     });
     changed
+}
+
+/// [`segmented`] with the options one under another, each the full width: for choices too
+/// long to sit side by side (the Grid's Draws, issue 1184).
+pub fn segmented_stack(ui: &mut egui::Ui, options: &[&str], selected: &mut usize) -> bool {
+    let mut changed = false;
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 2.0;
+        let width = ui.available_width();
+        for (i, option) in options.iter().enumerate() {
+            changed |= segment(ui, width, option, i, selected);
+        }
+    });
+    changed
+}
+
+/// One option of a segmented control, `width` wide: the `index`th. Returns whether a click
+/// chose it.
+fn segment(
+    ui: &mut egui::Ui,
+    width: f32,
+    option: &str,
+    index: usize,
+    selected: &mut usize,
+) -> bool {
+    let palette = theme::palette(ui.ctx());
+    let enabled = ui.is_enabled();
+    let (rect, response) = ui.allocate_exact_size(
+        Vec2::new(width, metrics::FIELD[0]),
+        if enabled {
+            Sense::click()
+        } else {
+            Sense::hover()
+        },
+    );
+    let is_selected = *selected == index;
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::Role::RadioButton, enabled, is_selected, option)
+    });
+    let (fill, text) = if !enabled {
+        (palette.bg_field, palette.text_tertiary)
+    } else if is_selected {
+        (palette.bg_raised, palette.text_primary)
+    } else if response.hovered() {
+        (palette.hover_fill, palette.text_primary)
+    } else {
+        (palette.bg_field, palette.text_secondary)
+    };
+    let outline = if is_selected && enabled {
+        palette.gold
+    } else {
+        palette.border_subtle
+    };
+    ui.painter().rect(
+        rect,
+        theme::RADIUS_FIELD,
+        fill,
+        Stroke::new(1.0, outline),
+        StrokeKind::Inside,
+    );
+    ui.painter().text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        option,
+        egui::FontId::proportional(theme::BODY),
+        text,
+    );
+    if response.clicked() && !is_selected {
+        *selected = index;
+        return true;
+    }
+    false
 }

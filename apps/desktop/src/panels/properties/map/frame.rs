@@ -157,7 +157,7 @@ fn frame_fields(ui: &mut egui::Ui, frame: &mut Frame, canvas: &Canvas) -> Edit {
     super::merge_edits(edit, response.edit)
 }
 
-fn color_row(ui: &mut egui::Ui, label: &str, color: &mut Color) -> Edit {
+pub(super) fn color_row(ui: &mut egui::Ui, label: &str, color: &mut Color) -> Edit {
     let mut value = Some(*color);
     let edit = prop_widgets::swatch(ui, label, &mut value, false, Provenance::Plain).edit;
     *color = value.unwrap_or(*color);
