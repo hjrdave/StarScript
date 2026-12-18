@@ -439,7 +439,7 @@ impl Map {
             op @ (Op::SetFrame { .. }
             | Op::SetGrid { .. }
             | Op::SetReferenceImage { .. }
-            | Op::SetReferencePlacement { .. }) => self.apply_canvas_setting_op(op),
+            | Op::SetReferencePlacement { .. }) => self.apply_map_setting_op(op),
         };
         self.changes.record(self.revision, change);
         Ok(inverse)
@@ -447,7 +447,7 @@ impl Map {
 
     /// Applies the Frame or Grid Op, or one of the reference image Ops, which `check` has
     /// already passed, and returns its inverse.
-    fn apply_canvas_setting_op(&mut self, op: Op) -> Op {
+    fn apply_map_setting_op(&mut self, op: Op) -> Op {
         match (op, &mut self.reference_image) {
             (Op::SetFrame { frame }, _) => Op::SetFrame {
                 frame: std::mem::replace(&mut self.frame, frame.map(|frame| *frame)).map(Box::new),
@@ -461,7 +461,7 @@ impl Map {
             (Op::SetReferencePlacement { placement }, Some(image)) => Op::SetReferencePlacement {
                 placement: std::mem::replace(&mut image.placement, placement),
             },
-            (other, _) => unreachable!("{other:?} is not a Canvas setting Op, or has no image"),
+            (other, _) => unreachable!("{other:?} is not a Map setting Op, or has no image"),
         }
     }
 

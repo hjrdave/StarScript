@@ -207,7 +207,13 @@ fn a_new_grid_is_centered_on_the_canvas() {
     assert_eq!(grid.origin, [100.0, 200.0]);
     assert!(grid.shown);
     assert_eq!(grid.draws, GridDraws::UnderLabels);
-    assert_eq!(Grid { origin: [0.0, 0.0], ..grid }, Grid::default());
+    assert_eq!(
+        Grid {
+            origin: [0.0, 0.0],
+            ..grid
+        },
+        Grid::default()
+    );
 }
 
 #[test]
@@ -266,20 +272,31 @@ fn hiding_the_grid_keeps_its_settings() {
     let mut shown = Grid::new(GridShape::PointyHex, 40.0);
     shown.rotation = 30.0;
     shown.draws = GridDraws::OverEverything;
-    map.execute(&set(Some(shown.clone()))).unwrap();
+    let mut history = History::new(usize::MAX);
+    let mut step = |map: &mut Map, grid: Grid| {
+        history
+            .execute_step(map, &set(Some(grid)), Vec::new())
+            .unwrap();
+    };
+    step(&mut map, shown.clone());
 
     let hidden = Grid {
         shown: false,
         ..shown.clone()
     };
-    map.execute(&set(Some(hidden.clone()))).unwrap();
+    step(&mut map, hidden.clone());
     assert_eq!(map.grid(), Some(&hidden));
 
-    map.execute(&set(Some(Grid {
+    let again = Grid {
         shown: true,
         ..map.grid().unwrap().clone()
-    })))
-    .unwrap();
+    };
+    step(&mut map, again);
+    assert_eq!(map.grid(), Some(&shown));
+
+    history.undo(&mut map).unwrap();
+    assert_eq!(map.grid(), Some(&hidden));
+    history.undo(&mut map).unwrap();
     assert_eq!(map.grid(), Some(&shown));
 }
 

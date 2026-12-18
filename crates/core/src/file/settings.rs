@@ -51,7 +51,7 @@ pub(super) fn read<T: Setting>(conn: &Connection) -> Result<Option<T>, FileError
 }
 
 /// Writes the setting if it changed since `saved`.
-#[allow(clippy::expect_used, reason = "a Frame and a Grid serialise")]
+#[allow(clippy::expect_used, reason = "a Setting serialises")]
 pub(super) fn write<T: Setting>(
     tx: &Transaction<'_>,
     value: Option<&T>,
@@ -62,7 +62,7 @@ pub(super) fn write<T: Setting>(
     }
     match value {
         Some(value) => {
-            let json = serde_json::to_string(value).expect("a Frame and a Grid serialise");
+            let json = serde_json::to_string(value).expect("a Setting serialises");
             write_meta(tx, T::KEY, &json)?;
         }
         None => {

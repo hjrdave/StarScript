@@ -121,8 +121,8 @@ mod embed;
 mod journal;
 mod migrate;
 mod nodes;
-mod settings;
 mod reference;
+mod settings;
 mod sqlite;
 
 pub use blob::BlobError;
