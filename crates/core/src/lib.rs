@@ -65,10 +65,7 @@ pub use fill::{
     FillStyle, FillTexture, Grain, MAX_GRAIN_AMOUNT, MAX_GRAIN_SIZE, MAX_MOTTLE_SCALE,
     MAX_TEXTURE_SCALE, MIN_GRAIN_SIZE, MIN_MOTTLE_SCALE, MIN_TEXTURE_SCALE, Mottle,
 };
-pub use frame::{
-    Frame, FrameCorners, FrameGeometry, FrameQuarterCircle, FrameRect, FrameStyle, MAX_FRAME_WIDTH,
-    MIN_FRAME_BLOCK_LENGTH, Quadrant,
-};
+pub use frame::{Frame, FrameGeometry, FrameMargin, FramePiece, FrameStyle, MAX_FRAME_WIDTH};
 pub use geometry::{Affine, MultiPolygon, NodeRef, Point, Polygon, Rect};
 pub use grid::{
     Cell, Grid, GridShape, MAX_GRID_CELL_SIZE, MAX_GRID_CELLS, MAX_GRID_THICKNESS,

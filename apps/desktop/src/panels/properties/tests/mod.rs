@@ -15,6 +15,7 @@ mod label;
 mod land_brush;
 mod layout;
 mod map;
+mod map_frame;
 mod map_shores;
 mod object_style;
 mod presets;

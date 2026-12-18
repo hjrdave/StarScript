@@ -55,7 +55,7 @@ An entry in the Map's tree: a Group or an Object. Used in `core` and the layer t
 _Avoid_: Item (for a single entry), element
 
 **Layer**:
-One row in the Layers panel. Every Landmass, Lake, River, Stamp, Label, Grid, Path and Frame is its own Layer. In code the container is `Group` (`Node::Group`); files, scripts and templates still spell it `layer` (ADR 0018).
+One row in the Layers panel. Every Landmass, Lake, River, Stamp, Label, Grid and Path is its own Layer. In code the container is `Group` (`Node::Group`); files, scripts and templates still spell it `layer` (ADR 0018).
 _Avoid_: Container, frame
 
 **Group**:
@@ -117,8 +117,12 @@ How a Path is drawn: a pattern (solid, dashed, dotted or double-line), a width a
 _Avoid_: Line style, stroke
 
 **Frame**:
-An Object that is a decorative border around the board it belongs to (the Canvas or an Artboard), like Wonderdraft's Frame: a band an inset in from the board's edge, with a width, a style (a line, a thick and thin double line, or checkered blocks), optional square or quarter-circle corner pieces, two colors and an opacity. Its pieces are generated from those settings and the board, so it follows the board when the board is resized (ADR 0034).
-_Avoid_: Border, neatline, margin
+The decorative border around the Canvas, like Wonderdraft's Frame. A Map has at most one, and Artboards never get one. It is a Map setting, not an Object or a Layer: a band an inset in from the Canvas edge, with a width, one of ten styles (Line, Double Line, Checkered, Stepped Corners, Scooped Corners, Diamonds, Greek Key, Rope, Waves, Gilded Molding), a color, a second color, an opacity and a margin. Its pieces are generated from those settings and the Canvas, so it follows the Canvas when it is resized, and it draws above everything on the Canvas (ADR 0041).
+_Avoid_: Border, neatline
+
+**Frame margin**:
+The strip of a Frame from the Canvas edge to the band's inner edge, filled with the Canvas's water color, a color of its own, or nothing, so the Map shows through. The Frame's opacity doesn't fade it.
+_Avoid_: Matte, padding
 
 **Roughness**:
 Generated fractal detail added to a Coastline from an amount, a scale and a seed, so a smooth stored outline renders as a jagged coast.

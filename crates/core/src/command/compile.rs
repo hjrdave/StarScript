@@ -4,7 +4,7 @@
 use crate::map::Map;
 use crate::op::Op;
 
-use super::{Command, CommandError, frame, grid, label, path, river, scale_bar, windrose};
+use super::{Command, CommandError, grid, label, path, river, scale_bar, windrose};
 
 impl Command {
     /// [`Command::compile`] for the Commands that create or replace a River.
@@ -47,21 +47,6 @@ impl Command {
             } => grid::create_grid(map, *id, *parent, *index, new),
             Command::SetGrid { id, grid: new } => grid::set_grid(map, *id, new),
             _ => unreachable!("compile passes only Grid Commands here"),
-        }
-    }
-
-    /// [`Command::compile`] for the Frame Commands.
-    pub(super) fn compile_frame(&self, map: &Map) -> Result<Vec<Op>, CommandError> {
-        match self {
-            Command::CreateFrame {
-                id,
-                parent,
-                index,
-                board,
-                frame: new,
-            } => frame::create_frame(map, *id, *parent, *index, *board, new),
-            Command::SetFrame { id, frame: new } => frame::set_frame(map, *id, new),
-            _ => unreachable!("compile passes only Frame Commands here"),
         }
     }
 

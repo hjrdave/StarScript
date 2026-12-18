@@ -1,6 +1,6 @@
 # Frames are Objects around their board
 
-Status: accepted
+Status: superseded by [ADR 0041](0041-one-frame-around-the-canvas-is-a-map-setting.md) (the Frame is one Map setting around the Canvas). The code it describes is gone.
 
 Maps often have a decorative border, like Wonderdraft's Frame tool. A **Frame** is its own Object kind (`ObjectKind::Frame`, `kind` `frame` in the Map file) that stores only its settings: an `inset` from the board's edge, the band's `width`, a `style`, its `corners`, a `color` and `second_color`, and an `opacity`. Its geometry is generated from those settings and the board it frames, never stored.
 

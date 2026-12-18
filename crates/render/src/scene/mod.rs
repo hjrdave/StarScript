@@ -3,6 +3,7 @@
 //! [`RoughnessCache`], which picking shares.
 
 mod draw;
+mod frame;
 mod patch;
 mod paths;
 mod scope;
@@ -74,6 +75,8 @@ pub struct MapScene {
     seen: HashSet<Id>,
     /// Counts builds, to tell the entries of `stamps` the last build used from the rest.
     build: u64,
+    /// The Frame's groups, drawn after every Object.
+    frame: frame::FrameCache,
     /// Set while a gesture is live: a Landmass or Lake that has only moved since it was drawn
     /// draws its last groups moved (see [`MapScene::set_live`]).
     live: bool,
@@ -296,6 +299,7 @@ impl MapScene {
             runs: HashMap::new(),
             scopes: Vec::new(),
             build: 0,
+            frame: frame::FrameCache::default(),
             live: false,
             drawn: HashMap::new(),
             offset_ids: HashSet::new(),
@@ -559,6 +563,8 @@ impl MapScene {
         self.ends = ends;
         self.runs = runs;
         self.scopes = scopes;
+        // Over everything else, and outside every clip scope.
+        groups.extend(self.frame.groups(map));
         let content = Content::with_clips(groups, stamps, clips);
         self.built = Some(Built {
             revision: map.revision(),

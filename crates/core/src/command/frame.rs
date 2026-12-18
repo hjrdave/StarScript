@@ -1,66 +1,16 @@
-//! Frame Commands: creating Frames and replacing their settings (ADR 0034). Delete removes
-//! them as it does any Object, and `SetMembership` moves one to another board.
+//! The Command that sets, changes or removes the Frame (ADR 0041).
 
 use crate::frame::Frame;
-use crate::id::Id;
-use crate::map::{Map, Subtree};
-use crate::node::{Membership, Node, Object, ObjectKind};
-use crate::op::{Op, Property};
+use crate::op::Op;
 
 use super::CommandError;
-use super::check::{container, existing, set, unlocked};
-use super::object::{board_membership, default_name};
 
-pub(super) fn create_frame(
-    map: &Map,
-    id: Id,
-    parent: Option<Id>,
-    index: Option<usize>,
-    board: Option<Id>,
-    frame: &Frame,
-) -> Result<Vec<Op>, CommandError> {
-    if map.contains(id) {
-        return Err(CommandError::IdInUse(id));
+/// Replaces the Frame with `frame`, or with `None` removes it.
+pub(super) fn set_frame(frame: Option<&Frame>) -> Result<Vec<Op>, CommandError> {
+    if let Some(problem) = frame.and_then(Frame::problem) {
+        return Err(CommandError::InvalidFrame(problem));
     }
-    container(map, parent)?;
-    check_frame(id, frame)?;
-    let membership = match board {
-        None => Membership::Canvas,
-        Some(board) => board_membership(map, board)?,
-    };
-    let mut object = Object::new(ObjectKind::Frame(Box::new(frame.clone())));
-    object.name = default_name(map, &object.kind);
-    object.membership = membership;
-    Ok(vec![Op::Insert {
-        parent,
-        index: index.unwrap_or(map.children(parent).len()),
-        subtree: Subtree {
-            id,
-            node: Node::Object(object),
-            children: Vec::new(),
-        },
+    Ok(vec![Op::SetFrame {
+        frame: frame.cloned().map(Box::new),
     }])
-}
-
-pub(super) fn set_frame(map: &Map, id: Id, frame: &Frame) -> Result<Vec<Op>, CommandError> {
-    let is_frame = matches!(
-        existing(map, id)?,
-        Node::Object(Object {
-            kind: ObjectKind::Frame(_),
-            ..
-        })
-    );
-    if !is_frame {
-        return Err(CommandError::NotAFrame(id));
-    }
-    unlocked(map, id)?;
-    check_frame(id, frame)?;
-    Ok(vec![set(id, Property::Frame(Box::new(frame.clone())))])
-}
-
-fn check_frame(id: Id, frame: &Frame) -> Result<(), CommandError> {
-    match frame.problem() {
-        Some(problem) => Err(CommandError::InvalidFrame { id, problem }),
-        None => Ok(()),
-    }
 }

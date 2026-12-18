@@ -3,6 +3,7 @@
 mod background;
 mod background_fields;
 mod canvas;
+mod frame;
 
 use eframe::egui;
 use starscript_core::{Command, Id, ShoreKind};
@@ -34,15 +35,19 @@ impl PropertiesPanel {
             });
     }
 
-    /// Two tabs: Fills (the Background and the Landmass fill), and Shores (the Roughness and the
-    /// shore styles that Landmasses and Lakes inherit). The Canvas is in the Artboards section.
-    /// The tab is remembered for the session.
+    /// Three tabs: Fills (the Background and the Landmass fill), Shores (the Roughness and the
+    /// shore styles that Landmasses and Lakes inherit), and Frame (the border around the
+    /// Canvas). The Canvas is in the Artboards section. The tab is remembered for the session.
     fn map_fields(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
         let canvas = editor.map().canvas().clone();
         let primary = editor.map().primary_board();
         let tab_id = egui::Id::unique("map panel tab");
         let mut tab = ui.ctx().data(|d| d.get_temp::<usize>(tab_id)).unwrap_or(0);
-        let tabs = [(Icon::PaintBucket, "Fills"), (Icon::Waves, "Shores")];
+        let tabs = [
+            (Icon::PaintBucket, "Fills"),
+            (Icon::Waves, "Shores"),
+            (Icon::SquareDashed, "Frame"),
+        ];
         if prop_widgets::segmented_tabs(ui, &tabs, &mut tab, false) {
             ui.ctx().data_mut(|d| d.insert_temp(tab_id, tab));
         }
@@ -51,7 +56,8 @@ impl PropertiesPanel {
                 self.background_section(ui, editor, primary, &canvas);
                 self.default_fill(ui, editor);
             }
-            _ => self.shores_tab(ui, editor),
+            1 => self.shores_tab(ui, editor),
+            _ => self.frame_tab(ui, editor),
         }
     }
 
