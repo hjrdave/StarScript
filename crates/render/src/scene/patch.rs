@@ -3,12 +3,12 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use starscript_core::{Id, Map, MultiPolygon, Node, ObjectKind, RoughnessCache};
+use starscript_core::{Id, Map, MultiPolygon, Node, ObjectKind, RoseStyle, RoughnessCache};
 
-use super::draw::{mark_object, placement_in, rounded, stamp_draw};
+use super::draw::{mark_object, placement_in, rounded};
 use super::grid;
 use super::scope::{group_clip_targets, group_opacity, masks_scopes};
-use super::{CachedStamp, GroupEnd, MapScene, Place, Replacement, outline};
+use super::{GroupEnd, MapScene, Place, Replacement, outline};
 use crate::canvas::Content;
 use crate::stamp::PlacedStamp;
 
@@ -50,7 +50,17 @@ impl MapScene {
                 Some(Node::Object(object)) if matches!(object.kind, ObjectKind::Stamp(_)) => {
                     stamp_ids.push(id);
                 }
-                Some(Node::Object(_)) if self.objects.contains_key(&id) => dirty.push(id),
+                Some(Node::Object(object)) if self.objects.contains_key(&id) => {
+                    dirty.push(id);
+                    // A Windrose's Asset rose draws as a Stamp, in its Stamp slot: one that
+                    // gains or loses its rose has no slot to draw in, so the build fails then.
+                    if let ObjectKind::Windrose(windrose) = &object.kind
+                        && (matches!(windrose.rose, RoseStyle::Asset { .. })
+                            || self.slot_ids.contains(&id))
+                    {
+                        stamp_ids.push(id);
+                    }
+                }
                 _ => return None,
             }
         }
@@ -227,20 +237,10 @@ impl MapScene {
         let Some(Node::Object(object)) = map.node(id) else {
             return None;
         };
-        let ObjectKind::Stamp(stamp) = &object.kind else {
+        if !matches!(object.kind, ObjectKind::Stamp(_)) {
             return None;
-        };
-        let opacity = group_opacity(map, id);
-        let draw = stamp_draw(stamp, opacity);
-        self.stamps.insert(
-            id,
-            CachedStamp {
-                version: map.version(id)?,
-                opacity,
-                build: self.build,
-                draw: draw.clone(),
-            },
-        );
+        }
+        let draw = self.cached_stamp(map, id, &object.kind, group_opacity(map, id))?;
         Some(PlacedStamp {
             after: groups,
             clip: None,
@@ -291,7 +291,8 @@ impl MapScene {
         Some(())
     }
 
-    /// The Stamps of `previous` with those of `ids` drawn anew in the same slots.
+    /// The Stamps of `previous` with those of `ids` drawn anew in the same slots: Stamps, and
+    /// Windroses' Asset roses.
     fn patch_stamps(
         &mut self,
         map: &Map,
@@ -301,14 +302,8 @@ impl MapScene {
         if previous.stamps().len() != self.slot_ids.len() {
             return None;
         }
-        let Self {
-            slots,
-            slot_ids,
-            stamps: cache,
-            build,
-            ..
-        } = self;
-        let slots = slots.get_or_insert_with(|| {
+        let slot_ids = &self.slot_ids;
+        self.slots.get_or_insert_with(|| {
             slot_ids
                 .iter()
                 .enumerate()
@@ -320,26 +315,13 @@ impl MapScene {
             let Some(Node::Object(object)) = map.node(id) else {
                 return None;
             };
-            let ObjectKind::Stamp(stamp) = &object.kind else {
-                return None;
-            };
             // A Group that sorts by depth reorders its Stamps when one moves.
             let layer = map.parent(id).and_then(|layer| map.node(layer));
             if matches!(layer, Some(Node::Group(layer)) if layer.depth_sort) {
                 return None;
             }
-            let slot = *slots.get(&id)?;
-            let opacity = group_opacity(map, id);
-            let draw = stamp_draw(stamp, opacity);
-            cache.insert(
-                id,
-                CachedStamp {
-                    version: map.version(id)?,
-                    opacity,
-                    build: *build,
-                    draw: draw.clone(),
-                },
-            );
+            let slot = *self.slots.as_ref()?.get(&id)?;
+            let draw = self.cached_stamp(map, id, &object.kind, group_opacity(map, id))?;
             let slot = placed.get_mut(slot)?;
             slot.draw = draw;
             slot.placement = placement_in(map, object.membership);
@@ -349,7 +331,7 @@ impl MapScene {
 
     /// What the Objects `ids` draw now, in place of what they drew. `None` if one of them is
     /// not one the build recorded.
-    fn replacements(
+    pub(super) fn replacements(
         &mut self,
         map: &Map,
         roughness: &mut RoughnessCache,
@@ -393,7 +375,7 @@ impl MapScene {
 
     /// `previous` with `replacements` swapped in for the groups they name, `stamps` for its
     /// Stamps if given, and the Stamps and `self.objects` moved to follow.
-    fn splice(
+    pub(super) fn splice(
         &mut self,
         previous: &Content,
         stamps: Option<Vec<PlacedStamp>>,

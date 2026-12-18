@@ -32,6 +32,7 @@ mod land;
 mod progressive;
 mod shores;
 mod stamps;
+mod windroses;
 
 /// Largest allowed difference in any channel before a pixel counts as differing.
 const CHANNEL_TOLERANCE: u8 = 3;

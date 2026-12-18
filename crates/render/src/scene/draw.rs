@@ -3,12 +3,13 @@
 use std::sync::Arc;
 
 use starscript_core::{
-    Id, Landmass, Map, Membership, MultiPolygon, Node, ObjectKind, RoughnessCache, Stamp,
+    Id, Landmass, Map, Membership, MultiPolygon, Node, ObjectKind, RoughnessCache,
 };
 
 use super::paths::{coast_paths, lines_path, polygon_path, region_path};
 use super::scope::group_opacity;
 use super::shore::{glow_groups, line_groups, ripple_groups, shading_groups, strokes, wave_groups};
+use super::windrose;
 use super::{CachedStamp, Drawn, Look, MapScene, OutlinePaths, Place, Stretch, outline};
 use crate::color::ColorExt as _;
 use crate::shore_rings::shading_bands;
@@ -98,27 +99,15 @@ impl MapScene {
                 let layout = self.label_layout(id, &label);
                 groups.push(layout.group(&label, opacity));
             }
-            ObjectKind::Stamp(stamp) => {
-                let version = map.version(id).unwrap_or_default();
-                let build = self.build;
-                let draw = match self.stamps.get_mut(&id) {
-                    Some(cached) if cached.version == version && cached.opacity == opacity => {
-                        cached.build = build;
-                        cached.draw.clone()
-                    }
-                    _ => {
-                        let draw = stamp_draw(stamp, opacity);
-                        self.stamps.insert(
-                            id,
-                            CachedStamp {
-                                version,
-                                opacity,
-                                build,
-                                draw: draw.clone(),
-                            },
-                        );
-                        draw
-                    }
+            ObjectKind::Stamp(_) | ObjectKind::Windrose(_) => {
+                if let ObjectKind::Windrose(windrose) = &object.kind {
+                    self.windroses.insert(id);
+                    let canvas = map.canvas().rect();
+                    let area = self.rhumb_window.unwrap_or(canvas);
+                    groups.extend(windrose::groups(windrose, canvas, area, opacity));
+                }
+                let Some(draw) = self.cached_stamp(map, id, &object.kind, opacity) else {
+                    return;
                 };
                 stamps.push(PlacedStamp {
                     after: groups.len(),
@@ -144,6 +133,37 @@ impl MapScene {
                 self.record(map, id, Stretch::Own, &outline, opacity, &groups[first..]);
             }
         }
+    }
+
+    /// What the Stamp, or the Windrose's Asset rose, `id` of `kind` draws at `opacity`: the
+    /// draw kept from before if it has not changed since. `None` for a Windrose's star.
+    pub(super) fn cached_stamp(
+        &mut self,
+        map: &Map,
+        id: Id,
+        kind: &ObjectKind,
+        opacity: f32,
+    ) -> Option<Arc<StampDraw>> {
+        let version = map.version(id).unwrap_or_default();
+        let build = self.build;
+        if let Some(cached) = self.stamps.get_mut(&id)
+            && cached.version == version
+            && cached.opacity == opacity
+        {
+            cached.build = build;
+            return Some(cached.draw.clone());
+        }
+        let draw = stamp_draw(kind, opacity)?;
+        self.stamps.insert(
+            id,
+            CachedStamp {
+                version,
+                opacity,
+                build,
+                draw: draw.clone(),
+            },
+        );
+        Some(draw)
     }
 
     /// Adds the fill, shading and outline of the Landmass, Lake or River `id` of `kind`
@@ -356,9 +376,17 @@ pub(super) fn rounded(map: &Map, id: Id) -> bool {
     !matches!(map.node(id), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::River(_)))
 }
 
-/// What the Stamp draws, faded by `opacity` as well as its own.
-pub(super) fn stamp_draw(stamp: &Stamp, opacity: f32) -> Arc<StampDraw> {
-    Arc::new(StampDraw {
+/// What the Stamp draws, faded by `opacity` as well as its own, or a Windrose's Asset rose
+/// faded by `opacity`. `None` for a Windrose's star, and for any other kind.
+pub(super) fn stamp_draw(kind: &ObjectKind, opacity: f32) -> Option<Arc<StampDraw>> {
+    let stamp = match kind {
+        ObjectKind::Stamp(stamp) => stamp,
+        ObjectKind::Windrose(windrose) => {
+            return windrose::rose_stamp(windrose, opacity).map(Arc::new);
+        }
+        _ => return None,
+    };
+    Some(Arc::new(StampDraw {
         asset: stamp.asset.clone(),
         position: stamp.position,
         scale: stamp.scale,
@@ -367,7 +395,8 @@ pub(super) fn stamp_draw(stamp: &Stamp, opacity: f32) -> Arc<StampDraw> {
         tint: stamp.tint,
         fill: stamp.fill.unwrap_or(Landmass::DEFAULT_FILL),
         opacity: stamp.opacity * opacity,
-    })
+        fit: None,
+    }))
 }
 
 /// Records that `groups` draw Object `id`, at its current version.
