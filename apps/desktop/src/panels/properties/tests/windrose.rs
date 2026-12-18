@@ -104,7 +104,11 @@ fn the_rhumb_lines_switch_and_fields_change_the_selected_windrose() {
     assert_eq!(steps(&harness), before + 1);
 
     // Custom Count starts at one per point, then takes a number of its own.
-    harness.get_all_by_label("Custom").next().expect("Count").click();
+    harness
+        .get_all_by_label("Custom")
+        .next()
+        .expect("Count")
+        .click();
     harness.run();
     assert_eq!(windrose(&harness, id).rhumb_lines.count, Some(8));
     type_into(&mut harness, "8", "12");
@@ -112,7 +116,11 @@ fn the_rhumb_lines_switch_and_fields_change_the_selected_windrose() {
     click(&mut harness, "One per point");
     assert_eq!(windrose(&harness, id).rhumb_lines.count, None);
 
-    harness.get_all_by_label("Custom").nth(1).expect("Length").click();
+    harness
+        .get_all_by_label("Custom")
+        .nth(1)
+        .expect("Length")
+        .click();
     harness.run();
     assert_eq!(windrose(&harness, id).rhumb_lines.length, Some(400.0));
     click(&mut harness, "To the edge");
@@ -127,7 +135,10 @@ fn customize_rhumb_lines_changes_their_look_and_its_reset_puts_the_defaults_back
     assert!(harness.query_by_label("Reset Rhumb Lines").is_none());
     click(&mut harness, "Customize Rhumb Lines");
     click(&mut harness, "Dashed");
-    assert_eq!(windrose(&harness, id).rhumb_lines.pattern, PathPattern::Dashed);
+    assert_eq!(
+        windrose(&harness, id).rhumb_lines.pattern,
+        PathPattern::Dashed
+    );
     type_into(&mut harness, "50%", "80");
     assert!((windrose(&harness, id).rhumb_lines.opacity - 0.8).abs() < 1e-6);
     type_into(&mut harness, "1.00u", "3");
@@ -154,7 +165,12 @@ fn use_an_asset_asks_for_the_picker_and_the_pick_becomes_the_rose_as_one_step() 
     let Fixture { editor, panel, .. } = harness.state_mut();
     panel.use_picked_asset(editor, asset.clone());
     harness.run();
-    assert_eq!(windrose(&harness, id).rose, RoseStyle::Asset { asset: asset.clone() });
+    assert_eq!(
+        windrose(&harness, id).rose,
+        RoseStyle::Asset {
+            asset: asset.clone()
+        }
+    );
     assert_eq!(steps(&harness), before + 1);
     // The Asset shows under Customize Rose, which its reset turns back into the star.
     harness.get_by_label("Customized");

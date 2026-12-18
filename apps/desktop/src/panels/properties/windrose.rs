@@ -26,8 +26,10 @@ const THUMBNAIL_PAPER: egui::Color32 = egui::Color32::from_rgb(0xde, 0xd4, 0xbc)
 /// How long a custom Rhumb line starts, in sizes of its Windrose.
 const CUSTOM_LENGTH_IN_SIZES: f64 = 4.0;
 
-const PATTERNS: [(PathPattern, &str); 2] =
-    [(PathPattern::Solid, "Solid"), (PathPattern::Dashed, "Dashed")];
+const PATTERNS: [(PathPattern, &str); 2] = [
+    (PathPattern::Solid, "Solid"),
+    (PathPattern::Dashed, "Dashed"),
+];
 
 /// A Windrose waiting for the Asset its "Use an Asset…" asked the Asset picker for.
 #[derive(Default)]
@@ -98,8 +100,9 @@ impl PropertiesPanel {
         let mut out = windrose_sections(ui, &mut next, asset_name.as_deref());
         // A pick that changes nothing makes no Undo step.
         out.edit.changed &= next != *windrose;
-        self.live
-            .apply(editor, out.edit, "Change Windrose", || set_windrose(id, next));
+        self.live.apply(editor, out.edit, "Change Windrose", || {
+            set_windrose(id, next)
+        });
         if out.pick_asset {
             self.windrose_asset = AssetRequest {
                 windrose: Some(id),
@@ -307,7 +310,8 @@ fn rhumb_lines_tab(ui: &mut egui::Ui, windrose: &mut Windrose) -> Edit {
 
     let customize = egui::Id::unique("windrose customize rhumb lines");
     let defaults = RhumbLines::default();
-    let row = prop_widgets::customize_row(ui, customize, "Rhumb Lines", !same_look(lines, &defaults));
+    let row =
+        prop_widgets::customize_row(ui, customize, "Rhumb Lines", !same_look(lines, &defaults));
     if row.reset {
         lines.pattern = defaults.pattern;
         lines.thickness = defaults.thickness;

@@ -70,8 +70,8 @@ impl DesktopApp {
         self.asset_picker_dialog(ctx);
     }
 
-    /// The Asset picker: pick an Asset and it arms the Stamp tool and closes. Esc, a click
-    /// outside and Close leave it without picking.
+    /// The Asset picker: pick an Asset and it arms the Stamp tool (or goes to the Windrose that
+    /// asked for it) and closes. Esc, a click outside and Close leave it without picking.
     fn asset_picker_dialog(&mut self, ctx: &egui::Context) {
         if !self.win.asset_picker {
             return;
@@ -90,6 +90,10 @@ impl DesktopApp {
             });
             dialog::buttons(ui, |ui| closed = ui.button("Close").clicked());
         });
+        if !picked && (closed || shown.canceled) {
+            // Nothing was picked for a Windrose that asked, so the next pick arms the Stamp tool.
+            tab.asset_browser.cancel_hand_back();
+        }
         if picked || closed || shown.canceled {
             self.win.asset_picker = false;
         }

@@ -1,5 +1,6 @@
 //! The Asset picker is a modal over the window: ⌘⌥4, the Assets menu item and the Stamp tool's
-//! Asset card open it, picking an Asset arms the Stamp tool and closes it, and Esc, Close or a
+//! Asset card open it, picking an Asset arms the Stamp tool (or becomes the rose of the Windrose
+//! whose "Use an Asset…" opened it) and closes it, and Esc, Close or a
 //! click outside close it without picking. The left sidebar has no Assets section.
 
 use eframe::egui;
@@ -112,4 +113,47 @@ fn escape_and_close_leave_the_picker_without_picking() {
     harness.run();
     assert!(!harness.state().asset_picker_open());
     assert!(harness.state().editor().selected_asset.is_none());
+}
+
+#[test]
+fn a_windrose_s_use_an_asset_opens_the_picker_and_the_pick_becomes_its_rose() {
+    use starscript_core::{Command, Id, Node, ObjectKind, RoseStyle, Windrose};
+    let mut harness = app();
+    let id = Id::new();
+    let editor = harness.state_mut().active_editor_mut().expect("a Map");
+    editor
+        .run(Command::CreateWindrose {
+            id,
+            parent: None,
+            index: None,
+            windrose: Box::new(Windrose::new([500.0, 500.0], 100.0, 8)),
+        })
+        .expect("a Windrose is made");
+    editor.select(vec![id]);
+    editor.active_tool = ToolId::Select;
+    harness.run();
+    harness.get_by_label("Customize Rose").click();
+    harness.run();
+    harness.get_by_label("Use an Asset…").click();
+    harness.run();
+    assert!(harness.state().asset_picker_open());
+    harness
+        .get_all_by_label_contains("/")
+        .next()
+        .expect("a thumbnail")
+        .click();
+    harness.run();
+    harness.run();
+    assert!(!harness.state().asset_picker_open());
+    let editor = harness.state().editor();
+    assert_eq!(editor.active_tool, ToolId::Select);
+    assert!(editor.selected_asset.is_none());
+    let rose = match editor.map().node(id) {
+        Some(Node::Object(object)) => match &object.kind {
+            ObjectKind::Windrose(windrose) => windrose.rose.clone(),
+            _ => panic!("not a Windrose"),
+        },
+        _ => panic!("no Windrose"),
+    };
+    assert!(matches!(rose, RoseStyle::Asset { .. }), "{rose:?}");
 }
