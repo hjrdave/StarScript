@@ -124,7 +124,7 @@ fn ticks_and_double_lines_draw_no_blocks_and_no_numbers_draws_no_text() {
 }
 
 #[test]
-fn the_drawn_length_follows_the_maps_scale() {
+fn a_scale_bar_is_its_length_at_the_maps_scale() {
     // 100 miles at 1 mile per Canvas unit, then at 2.
     let (near, _, a) = map_with_bar(1.0, bar());
     let (far, _, b) = map_with_bar(2.0, bar());

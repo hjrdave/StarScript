@@ -250,7 +250,7 @@ impl LabelLayout {
 
     /// The first line's baseline, as a y in the Label's own frame (y runs down, so one line's
     /// baseline is above 0, below its middle). 0 for no text.
-    pub fn baseline(&self) -> f64 {
+    pub(crate) fn baseline(&self) -> f64 {
         f64::from(self.baseline)
     }
 

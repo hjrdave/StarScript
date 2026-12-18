@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use lyon::math::point;
 use lyon::path::Path;
 use starscript_core::{
-    Align, FillStyle, Point, ResolvedLabel, Scale, ScaleBar, ScaleBarGeometry, ScaleBarLabel,
+    Align, FillStyle, ResolvedLabel, Scale, ScaleBar, ScaleBarGeometry, ScaleBarLabel,
 };
 
+use super::paths::{rings_path, segments_path};
 use crate::color::{Color, ColorExt as _};
 use crate::text::{Fonts, LabelLayout, transform};
 use crate::vector::{FillRule, Paint, VectorGroup, VectorShape};
@@ -43,12 +43,12 @@ pub(super) fn group(
         style: FillStyle::FLAT,
     });
     for filled in [true, false] {
-        let corners: Vec<[Point; 4]> = blocks
+        let mut corners = blocks
             .iter()
             .filter(|block| block.filled == filled)
-            .map(|block| block.corners)
-            .collect();
-        if corners.is_empty() {
+            .map(|block| block.corners.as_slice())
+            .peekable();
+        if corners.peek().is_none() {
             continue;
         }
         let shade = if filled {
@@ -56,7 +56,7 @@ pub(super) fn group(
         } else {
             bar.fill.faded(opacity)
         };
-        shapes.push(fill(blocks_path(&corners), shade));
+        shapes.push(fill(rings_path(corners), shade));
     }
     Some(VectorGroup {
         shapes,
@@ -70,7 +70,9 @@ fn numbers(fonts: &mut Fonts, bar: &ScaleBar, labels: &[ScaleBarLabel]) -> Path 
     let mut builder = Path::builder();
     let (sin, cos) = bar.rotation.to_radians().sin_cos();
     for number in labels {
-        let mut text = ResolvedLabel {
+        // Spacing, arch, curve and capitals are pinned, so a change to the default Label
+        // style never changes how a Scale bar's numbers read.
+        let mut label = ResolvedLabel {
             text: number.text.clone(),
             align: Align::Center,
             rotation: bar.rotation,
@@ -81,12 +83,12 @@ fn numbers(fonts: &mut Fonts, bar: &ScaleBar, labels: &[ScaleBarLabel]) -> Path 
             all_caps: false,
             ..ResolvedLabel::default()
         };
-        let layout = LabelLayout::shape(fonts, &text);
+        let layout = LabelLayout::shape(fonts, &label);
         // The layout centers its line on the position; core gives the baseline's middle.
         let down = layout.baseline();
         let [x, y] = number.position;
-        text.position = [x + down * sin, y - down * cos];
-        let placed = layout.outlines().clone().transformed(&transform(&text));
+        label.position = [x + down * sin, y - down * cos];
+        let placed = layout.outlines().clone().transformed(&transform(&label));
         builder.extend_from_paths(&[placed.as_slice()]);
     }
     builder.build()
@@ -100,31 +102,4 @@ fn fill(path: Path, color: Color) -> VectorShape {
         paint: Paint::Fill(FillRule::NonZero),
         style: FillStyle::FLAT,
     }
-}
-
-fn segments_path(segments: &[[Point; 2]]) -> Path {
-    let mut builder = Path::builder();
-    for [a, b] in segments {
-        builder.begin(to_point(*a));
-        builder.line_to(to_point(*b));
-        builder.end(false);
-    }
-    builder.build()
-}
-
-fn blocks_path(blocks: &[[Point; 4]]) -> Path {
-    let mut builder = Path::builder();
-    for corners in blocks {
-        let [first, rest @ ..] = corners.map(to_point);
-        builder.begin(first);
-        for corner in rest {
-            builder.line_to(corner);
-        }
-        builder.close();
-    }
-    builder.build()
-}
-
-fn to_point([x, y]: Point) -> lyon::math::Point {
-    point(x as f32, y as f32)
 }

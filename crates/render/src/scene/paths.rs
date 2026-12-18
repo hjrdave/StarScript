@@ -25,7 +25,7 @@ pub(super) fn coast_paths(region: &MultiPolygon) -> Vec<Path> {
 }
 
 /// The rings as closed subpaths of one path.
-fn rings_path<'a>(rings: impl IntoIterator<Item = &'a [[f64; 2]]>) -> Path {
+pub(super) fn rings_path<'a>(rings: impl IntoIterator<Item = &'a [[f64; 2]]>) -> Path {
     let mut builder = Path::builder();
     for ring in rings {
         let mut points = ring.iter().map(|&[x, y]| point(x as f32, y as f32));
@@ -37,6 +37,17 @@ fn rings_path<'a>(rings: impl IntoIterator<Item = &'a [[f64; 2]]>) -> Path {
             builder.line_to(p);
         }
         builder.close();
+    }
+    builder.build()
+}
+
+/// Straight segments as open subpaths of one path.
+pub(super) fn segments_path(segments: &[[[f64; 2]; 2]]) -> Path {
+    let mut builder = Path::builder();
+    for [[ax, ay], [bx, by]] in segments {
+        builder.begin(point(*ax as f32, *ay as f32));
+        builder.line_to(point(*bx as f32, *by as f32));
+        builder.end(false);
     }
     builder.build()
 }
