@@ -5,6 +5,7 @@
 mod brush;
 mod canvas_tool;
 mod cartography;
+mod cartography_preview;
 mod drag;
 mod export_region;
 mod input;
@@ -521,6 +522,10 @@ pub fn paint_overlay(
     }
     if editor.drawing_river() {
         river::paint_river(painter, editor, view, state, origin, hover, ppp);
+        return;
+    }
+    if editor.active_tool == ToolId::Cartography {
+        cartography_preview::paint_preview(painter, editor, view, origin, hover, ppp);
         return;
     }
     if editor.active_tool == ToolId::Stamp {

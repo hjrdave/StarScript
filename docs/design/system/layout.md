@@ -36,6 +36,13 @@ Windrose and Scale Bar mode buttons and the mode's hint. With none selected, the
 "Click a Windrose or Scale Bar to select it." in Select, or "Click the Canvas to place a
 Windrose." (or "a Scale Bar."), with the Layer actions disabled. In Select a drag moves the
 box, a corner handle resizes (a Windrose's size, a Scale bar's height) and the knob turns it.
+Under the hint come the settings sections of the mode's kind (issue 1198): the Windrose's (Size
+and Rotation, then the Rose and Rhumb Lines tabs) or the Scale bar's (Length and Unit, then the
+Style and Numbers tabs), and in Select those of the selected kind. With none selected they edit
+the settings for the next one placed, which is no Undo step; with one selected they edit it, and
+the next one starts from its settings. In Windrose and Scale Bar mode the one a click would place
+follows the pointer, a Windrose with its rhumb lines and a Scale bar centered on it, and a click
+places it in the Group new Stamps go into, as one Undo step, and selects it.
 
 #### Padding
 
