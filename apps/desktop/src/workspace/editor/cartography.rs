@@ -11,7 +11,7 @@ const NUMBER_BAND: f64 = 1.25;
 
 impl Editor {
     /// The Windrose with id `id`, if it is one.
-    pub fn windrose(&self, id: Id) -> Option<&Windrose> {
+    pub(crate) fn windrose(&self, id: Id) -> Option<&Windrose> {
         match self.session.map().node(id) {
             Some(Node::Object(object)) => match &object.kind {
                 ObjectKind::Windrose(windrose) => Some(windrose),
@@ -22,7 +22,7 @@ impl Editor {
     }
 
     /// The Scale bar with id `id`, if it is one.
-    pub fn scale_bar(&self, id: Id) -> Option<&ScaleBar> {
+    pub(crate) fn scale_bar(&self, id: Id) -> Option<&ScaleBar> {
         match self.session.map().node(id) {
             Some(Node::Object(object)) => match &object.kind {
                 ObjectKind::ScaleBar(bar) => Some(bar),
@@ -33,19 +33,19 @@ impl Editor {
     }
 
     /// Whether `id` is a Windrose or a Scale bar, the Objects the Cartography tool edits.
-    pub fn is_cartography(&self, id: Id) -> bool {
+    pub(crate) fn is_cartography(&self, id: Id) -> bool {
         self.windrose(id).is_some() || self.scale_bar(id).is_some()
     }
 
     /// Whether `id` turns with the rotate knob: a Label, Stamp, Windrose or Scale bar.
-    pub fn rotates(&self, id: Id) -> bool {
+    pub(crate) fn rotates(&self, id: Id) -> bool {
         self.label(id).is_some() || self.stamp(id).is_some() || self.is_cartography(id)
     }
 
     /// The corners of a Windrose's or Scale bar's box, in Canvas units: the square around a
     /// Windrose's star, or a Scale bar turned with it, its numbers included. `None` for other
     /// Objects, and for a Scale bar with no length at the Map's scale.
-    pub fn cartography_corners(&self, id: Id) -> Option<[Point; 4]> {
+    pub(crate) fn cartography_corners(&self, id: Id) -> Option<[Point; 4]> {
         if let Some(windrose) = self.windrose(id) {
             let ([x, y], size) = (windrose.center, windrose.size);
             return Some([
@@ -91,7 +91,7 @@ impl Editor {
     }
 
     /// The topmost visible, unlocked Windrose or Scale bar under `point`.
-    pub fn pick_cartography(&self, point: Point) -> Option<Id> {
+    pub(crate) fn pick_cartography(&self, point: Point) -> Option<Id> {
         let map = self.session.map();
         map.draw_order()
             .into_iter()
@@ -105,7 +105,7 @@ impl Editor {
     }
 
     /// Whether the active tool is the Cartography tool in its Select mode.
-    pub fn cartography_selecting(&self) -> bool {
+    pub(crate) fn cartography_selecting(&self) -> bool {
         self.active_tool == ToolId::Cartography && self.cartography_mode == CartographyMode::Select
     }
 
@@ -127,7 +127,7 @@ impl Editor {
     /// The Windrose or Scale bar the Cartography tool's Selected Layer section shows: the one
     /// selected, of the kind the mode places (either in Select mode). `None` when the
     /// Selection is not exactly one of them.
-    pub fn cartography_target(&self) -> Option<Id> {
+    pub(crate) fn cartography_target(&self) -> Option<Id> {
         let &[id] = self.session.selection() else {
             return None;
         };

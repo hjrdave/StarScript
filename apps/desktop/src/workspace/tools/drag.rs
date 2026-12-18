@@ -1,9 +1,13 @@
-//! Select-tool drags on the selection: move, scale, rotate and Option-drag copy.
+//! Select-tool drags on the selection: move, scale, rotate and Option-drag copy, and the
+//! grips and drag-following the Select tool shares with the tools' Select modes.
 
+use eframe::egui;
 use starscript_core::{Affine, Command, Id, Label, LabelStyles, Node, ScaleBar, Stamp, Windrose};
 
-use super::ToolState;
+use starscript_render::View;
+
 use super::cartography::{Motion, moved_scale_bar, moved_windrose};
+use super::{CanvasFrame, ToolState};
 use crate::editor::Editor;
 use crate::handles::{self, Bounds, Grip};
 
@@ -322,6 +326,70 @@ fn turn(drag: &Drag, point: [f64; 2], snap: bool) -> ([f64; 2], f64) {
         degrees = (degrees / 15.0).round() * 15.0;
     }
     (center, degrees)
+}
+
+/// The handle of the selection's box under `pos`, if any. With no knobs shown there is none.
+pub(super) fn grip_under(
+    bounds: Option<Bounds>,
+    knobs: Option<handles::Knobs>,
+    view: &View,
+    input: &CanvasFrame,
+    pos: egui::Pos2,
+) -> Option<handles::Grip> {
+    handles::hit(
+        &bounds?,
+        view,
+        input.rect_min,
+        input.pixels_per_point,
+        pos,
+        knobs?,
+    )
+}
+
+/// The cursor of the handle under the pointer, while nothing is being dragged.
+pub(super) fn grip_cursor(
+    state: &ToolState,
+    input: &CanvasFrame,
+    grip_at: &impl Fn(egui::Pos2) -> Option<handles::Grip>,
+) -> Option<egui::CursorIcon> {
+    if state.drag.is_some() {
+        return None;
+    }
+    grip_at(input.hover_pos?).map(|grip| grip.cursor())
+}
+
+/// Carries a move, resize, rotate or arch drag on with the pointer, in the held gesture, and
+/// commits it as one Undo step on release. Shift keeps proportions or snaps, as the drag kind
+/// says.
+pub(super) fn follow_drag(
+    editor: &mut Editor,
+    view: &View,
+    state: &mut ToolState,
+    input: &CanvasFrame,
+) {
+    // Escape or undo ended the gesture under the drag.
+    if state.drag.is_some() && !state.holds_open(editor) {
+        state.drag = None;
+    }
+    if let Some(drag) = &state.drag
+        && input.dragging
+        && let Some(pos) = input.pointer_pos
+        && let Some(commands) = drag_commands(drag, input.canvas_point(view, pos), input.shift)
+    {
+        let mut commands = commands.into_iter();
+        if let Some(first) = commands.next() {
+            state.replace_held(editor, first);
+        }
+        for command in commands {
+            state.run_held(editor, command);
+        }
+        if let Some(command) = membership_command(editor, drag, input.canvas_point(view, pos)) {
+            state.run_held(editor, command);
+        }
+    }
+    if input.drag_stopped && state.drag.take().is_some() {
+        state.end_held(editor);
+    }
 }
 
 #[cfg(test)]

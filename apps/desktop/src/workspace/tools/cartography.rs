@@ -7,8 +7,7 @@ use starscript_core::{MAX_SCALE_BAR_SIZE, MAX_WINDROSE_SIZE, MIN_WINDROSE_SIZE, 
 use starscript_core::{ScaleBar, Windrose};
 use starscript_render::View;
 
-use super::drag::start_drag;
-use super::select::{follow_drag, grip_cursor, grip_under};
+use super::drag::{follow_drag, grip_cursor, grip_under, start_drag};
 use super::{CanvasFrame, ToolState, shown_knobs};
 use crate::editor::{CartographyMode, Editor};
 use crate::handles::Bounds;
@@ -76,10 +75,26 @@ pub(super) fn moved_windrose(windrose: &Windrose, motion: &Motion) -> Windrose {
 }
 
 /// `bar` after `motion`: its `0` end moves, a resize scales its height (its length follows
-/// the Map's scale, so it stays), a turn adds to its rotation.
+/// the Map's scale, so it stays), a turn adds to its rotation. A resize moves the `0` end only
+/// across the bar, so the bar never slides along its length.
 pub(super) fn moved_scale_bar(bar: &ScaleBar, motion: &Motion) -> ScaleBar {
+    let position = match *motion {
+        Motion::Scale { scale, fixed } => {
+            // Across the bar: its frame's `y` axis, turned with it.
+            let (sin, cos) = bar.rotation.to_radians().sin_cos();
+            let across = [-sin, cos];
+            let offset =
+                (bar.position[0] - fixed[0]) * across[0] + (bar.position[1] - fixed[1]) * across[1];
+            let shift = offset * (scale - 1.0);
+            [
+                bar.position[0] + across[0] * shift,
+                bar.position[1] + across[1] * shift,
+            ]
+        }
+        _ => motion.place(bar.position),
+    };
     ScaleBar {
-        position: motion.place(bar.position),
+        position,
         height: (bar.height * motion.scale()).clamp(MIN_SCALE_BAR_HEIGHT, MAX_SCALE_BAR_SIZE),
         rotation: (bar.rotation + motion.degrees()).rem_euclid(360.0),
         ..bar.clone()
@@ -391,6 +406,18 @@ mod tests {
             },
         );
         assert_eq!((taller.height, taller.length), (24.0, bar.length));
+        // Growing about a point past the bar's far end moves it only across, never along.
+        let from_the_end = moved_scale_bar(
+            &ScaleBar {
+                position: [200.0, 300.0],
+                ..ScaleBar::default()
+            },
+            &Motion::Scale {
+                scale: 1.5,
+                fixed: [300.0, 310.0],
+            },
+        );
+        assert_eq!(from_the_end.position, [200.0, 295.0]);
         let tiny = moved_windrose(
             &rose,
             &Motion::Scale {
