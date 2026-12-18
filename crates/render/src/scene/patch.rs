@@ -5,10 +5,10 @@ use std::sync::Arc;
 
 use starscript_core::{Id, Map, MultiPolygon, Node, ObjectKind, RoseStyle, RoughnessCache};
 
-use super::draw::{mark_object, placement_in, rounded, stamp_draw};
+use super::draw::{mark_object, placement_in, rounded};
 use super::grid;
 use super::scope::{group_clip_targets, group_opacity, masks_scopes};
-use super::{CachedStamp, GroupEnd, MapScene, Place, Replacement, outline};
+use super::{GroupEnd, MapScene, Place, Replacement, outline};
 use crate::canvas::Content;
 use crate::stamp::PlacedStamp;
 
@@ -240,17 +240,7 @@ impl MapScene {
         if !matches!(object.kind, ObjectKind::Stamp(_)) {
             return None;
         }
-        let opacity = group_opacity(map, id);
-        let draw = stamp_draw(&object.kind, opacity)?;
-        self.stamps.insert(
-            id,
-            CachedStamp {
-                version: map.version(id)?,
-                opacity,
-                build: self.build,
-                draw: draw.clone(),
-            },
-        );
+        let draw = self.cached_stamp(map, id, &object.kind, group_opacity(map, id))?;
         Some(PlacedStamp {
             after: groups,
             clip: None,
@@ -312,14 +302,8 @@ impl MapScene {
         if previous.stamps().len() != self.slot_ids.len() {
             return None;
         }
-        let Self {
-            slots,
-            slot_ids,
-            stamps: cache,
-            build,
-            ..
-        } = self;
-        let slots = slots.get_or_insert_with(|| {
+        let slot_ids = &self.slot_ids;
+        self.slots.get_or_insert_with(|| {
             slot_ids
                 .iter()
                 .enumerate()
@@ -336,18 +320,8 @@ impl MapScene {
             if matches!(layer, Some(Node::Group(layer)) if layer.depth_sort) {
                 return None;
             }
-            let slot = *slots.get(&id)?;
-            let opacity = group_opacity(map, id);
-            let draw = stamp_draw(&object.kind, opacity)?;
-            cache.insert(
-                id,
-                CachedStamp {
-                    version: map.version(id)?,
-                    opacity,
-                    build: *build,
-                    draw: draw.clone(),
-                },
-            );
+            let slot = *self.slots.as_ref()?.get(&id)?;
+            let draw = self.cached_stamp(map, id, &object.kind, group_opacity(map, id))?;
             let slot = placed.get_mut(slot)?;
             slot.draw = draw;
             slot.placement = placement_in(map, object.membership);

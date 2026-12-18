@@ -9,9 +9,11 @@ use std::sync::Arc;
 
 use lyon::math::point;
 use lyon::path::Path;
-use starscript_core::{FillStyle, Landmass, Point, Rect, RoseStyle, Windrose};
+use starscript_core::{
+    FillStyle, Id, Landmass, Map, Node, ObjectKind, Point, Rect, RoseStyle, Windrose,
+};
 
-use crate::color::ColorExt as _;
+use crate::color::{Color, ColorExt as _};
 use crate::stamp::StampDraw;
 use crate::vector::{FillRule, Paint, VectorGroup, VectorShape};
 
@@ -60,6 +62,16 @@ pub(super) fn groups(
     groups
 }
 
+/// Whether `id` is a Windrose whose rhumb lines are shown.
+pub(super) fn shows_rhumbs(map: &Map, id: Id) -> bool {
+    match map.node(id) {
+        Some(Node::Object(object)) => {
+            matches!(&object.kind, ObjectKind::Windrose(windrose) if windrose.rhumb_lines.shown)
+        }
+        _ => false,
+    }
+}
+
 /// The Asset rose as a Stamp, faded by `opacity`: centered on the Windrose, turned by its
 /// rotation, its larger side twice the size. `None` for a star.
 pub(super) fn rose_stamp(windrose: &Windrose, opacity: f32) -> Option<StampDraw> {
@@ -81,7 +93,7 @@ pub(super) fn rose_stamp(windrose: &Windrose, opacity: f32) -> Option<StampDraw>
 
 /// The segments as one stroke, `width` Canvas units wide. One group, so lines that cross near
 /// the center never darken where they meet.
-fn stroke(segments: &[[Point; 2]], color: crate::color::Color, width: f32) -> VectorGroup {
+fn stroke(segments: &[[Point; 2]], color: Color, width: f32) -> VectorGroup {
     let mut builder = Path::builder();
     for [a, b] in segments {
         builder.begin(point(a[0] as f32, a[1] as f32));

@@ -663,7 +663,8 @@ impl MapScene {
         let current = match (self.rhumb_window, self.view) {
             (None, None) => true,
             (Some(window), Some(view)) => {
-                grid::fits(window, grid::needed(canvas, Some(view)), true)
+                let editor = true;
+                grid::fits(window, grid::needed(canvas, Some(view)), editor)
             }
             _ => false,
         };
@@ -675,10 +676,7 @@ impl MapScene {
             .windroses
             .iter()
             .copied()
-            .filter(|&id| {
-                matches!(map.node(id), Some(Node::Object(object))
-                    if matches!(&object.kind, ObjectKind::Windrose(w) if w.rhumb_lines.shown))
-            })
+            .filter(|&id| windrose::shows_rhumbs(map, id))
             .collect();
         if ids.is_empty() {
             return Some(content);
