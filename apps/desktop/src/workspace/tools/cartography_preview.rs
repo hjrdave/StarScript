@@ -32,13 +32,10 @@ pub(super) fn preview(editor: &Editor, point: Point) -> Option<Preview> {
         CartographyMode::Select => return None,
         CartographyMode::Windrose => {
             let windrose = editor.next_windrose(point);
-            let (light, dark) = match windrose.rose {
-                RoseStyle::Star { light, dark } => (light, dark),
-                RoseStyle::Asset { .. } => match RoseStyle::default() {
-                    RoseStyle::Star { light, dark } => (light, dark),
-                    RoseStyle::Asset { .. } => (Color::WHITE, Color::BLACK),
-                },
-            };
+            // The default star stands in for a rose drawn from an Asset.
+            let (light, dark) = star_colors(&windrose.rose)
+                .or_else(|| star_colors(&RoseStyle::default()))
+                .unwrap_or((Color::WHITE, Color::BLACK));
             let canvas = editor.map().canvas().rect();
             let lines = &windrose.rhumb_lines;
             let alpha = (f32::from(lines.color.a) * lines.opacity.clamp(0.0, 1.0)).round() as u8;
@@ -67,6 +64,14 @@ pub(super) fn preview(editor: &Editor, point: Point) -> Option<Preview> {
         }
     }
     Some(preview)
+}
+
+/// The light and dark of a star rose; `None` for a rose drawn from an Asset.
+fn star_colors(rose: &RoseStyle) -> Option<(Color, Color)> {
+    match *rose {
+        RoseStyle::Star { light, dark } => Some((light, dark)),
+        RoseStyle::Asset { .. } => None,
+    }
 }
 
 /// Draws [`preview`] under the pointer at `hover`, a screen position in the Canvas panel at

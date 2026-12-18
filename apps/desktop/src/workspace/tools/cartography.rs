@@ -414,7 +414,8 @@ mod tests {
 
     #[test]
     fn in_scale_bar_mode_a_click_places_one_centered_on_it_and_selects_it() {
-        let mut editor = editor();
+        let mut editor = land_editor();
+        let group = editor.active_group().unwrap();
         editor.active_tool = ToolId::Cartography;
         editor.cartography_mode = CartographyMode::ScaleBar;
         // 50 miles is 50 units at the Map's scale of a mile per unit.
@@ -429,7 +430,10 @@ mod tests {
         assert_eq!(placed.position, [175.0, 100.0]);
         assert_eq!(placed.length, 50.0);
         assert_eq!(editor.history_steps().1, steps + 1);
+        assert_eq!(editor.map().parent(id), Some(group));
         assert_eq!(editor.undo_label(), Some("Add Scale Bar"));
+        editor.undo();
+        assert!(editor.scale_bar(id).is_none());
     }
 
     #[test]

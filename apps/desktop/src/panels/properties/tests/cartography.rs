@@ -124,3 +124,24 @@ fn with_none_selected_use_an_asset_gives_the_next_windrose_the_pick() {
     );
     assert_eq!(steps(&harness), before);
 }
+
+#[test]
+fn a_selected_windrose_turned_on_the_canvas_is_what_the_next_one_starts_from() {
+    let mut harness = cartography_harness(CartographyMode::Windrose);
+    let editor = &mut harness.state_mut().editor;
+    let id = editor
+        .place_windrose([30.0, 30.0])
+        .expect("a Windrose is placed");
+    let turned = starscript_core::Windrose {
+        rotation: 30.0,
+        ..editor.windrose(id).expect("a Windrose").clone()
+    };
+    editor
+        .run(Command::SetWindrose {
+            id,
+            windrose: Box::new(turned),
+        })
+        .expect("the Windrose turns");
+    harness.run();
+    assert_eq!(harness.state().editor.cartography_windrose.rotation, 30.0);
+}

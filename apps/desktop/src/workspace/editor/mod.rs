@@ -172,10 +172,10 @@ pub struct Editor {
     pub cartography_mode: CartographyMode,
     /// The settings the Cartography tool's next Windrose is placed with; its center is
     /// where the click is.
-    pub cartography_windrose: starscript_core::Windrose,
+    pub(crate) cartography_windrose: starscript_core::Windrose,
     /// The settings the Cartography tool's next Scale bar is placed with; it is centered
     /// on the click.
-    pub cartography_scale_bar: starscript_core::ScaleBar,
+    pub(crate) cartography_scale_bar: starscript_core::ScaleBar,
     /// The width the Water Brush gives the next River point it places, in Canvas units.
     pub river_width: f64,
     /// How much the Water Brush's new Rivers bend, from 0 to 1.

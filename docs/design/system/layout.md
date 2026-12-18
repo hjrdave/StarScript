@@ -41,7 +41,8 @@ and Rotation, then the Rose and Rhumb Lines tabs) or the Scale bar's (Length and
 Style and Numbers tabs), and in Select those of the selected kind. With none selected they edit
 the settings for the next one placed, which is no Undo step; with one selected they edit it, and
 the next one starts from its settings. In Windrose and Scale Bar mode the one a click would place
-follows the pointer, a Windrose with its rhumb lines and a Scale bar centered on it, and a click
+follows the pointer at 60% opacity, a Windrose with its rhumb lines (a rose drawn from an Asset
+shows as the star until placed) and a Scale bar centered on it, and a click
 places it in the Group new Stamps go into, as one Undo step, and selects it.
 
 #### Padding

@@ -135,17 +135,16 @@ impl PropertiesPanel {
         merge_edits(edit, tabs.edit)
     }
 
-    /// The Cartography tool's Scale bar sections (#1198): the selected Scale bar's, whose
-    /// changes the next one placed starts from too, or with none selected, the settings for
-    /// the next one, which are no edit to the Map.
+    /// The Cartography tool's Scale bar sections (#1198): the selected Scale bar's, which the
+    /// next one placed starts from (however it was last changed), or with none selected, the
+    /// settings for the next one, which are no edit to the Map.
     pub(super) fn cartography_scale_bar(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
         let selected = editor
             .cartography_target()
             .and_then(|id| Some((id, editor.scale_bar(id)?.clone())));
         if let Some((id, bar)) = selected {
-            if let Some(changed) = self.edit_scale_bar(ui, editor, id, &bar) {
-                editor.cartography_scale_bar = changed;
-            }
+            let changed = self.edit_scale_bar(ui, editor, id, &bar);
+            editor.cartography_scale_bar = changed.unwrap_or(bar);
             return;
         }
         let scale = editor.map().canvas().scale.clone();

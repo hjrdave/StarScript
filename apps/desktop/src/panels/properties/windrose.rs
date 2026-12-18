@@ -35,7 +35,7 @@ const PATTERNS: [(PathPattern, &str); 2] = [
 #[derive(Default)]
 pub(super) struct AssetRequest {
     /// Where the picked Asset goes.
-    windrose: Option<AssetTarget>,
+    target: Option<AssetTarget>,
     /// The picker is to be opened; taken by the window.
     open: bool,
 }
@@ -124,31 +124,30 @@ impl PropertiesPanel {
         });
         if out.pick_asset {
             self.windrose_asset = AssetRequest {
-                windrose: Some(AssetTarget::Placed(id)),
+                target: Some(AssetTarget::Placed(id)),
                 open: true,
             };
         }
         changed
     }
 
-    /// The Cartography tool's Windrose sections (#1198): the selected Windrose's, whose
-    /// changes the next one placed starts from too, or with none selected, the settings for
-    /// the next one, which are no edit to the Map.
+    /// The Cartography tool's Windrose sections (#1198): the selected Windrose's, which the
+    /// next one placed starts from (however it was last changed), or with none selected, the
+    /// settings for the next one, which are no edit to the Map.
     pub(super) fn cartography_windrose(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
         let selected = editor
             .cartography_target()
             .and_then(|id| Some((id, editor.windrose(id)?.clone())));
         if let Some((id, windrose)) = selected {
-            if let Some(changed) = self.edit_windrose(ui, editor, id, &windrose) {
-                editor.cartography_windrose = changed;
-            }
+            let changed = self.edit_windrose(ui, editor, id, &windrose);
+            editor.cartography_windrose = changed.unwrap_or(windrose);
             return;
         }
         let asset_name = rose_asset_name(editor, &editor.cartography_windrose);
         let out = windrose_sections(ui, &mut editor.cartography_windrose, asset_name.as_deref());
         if out.pick_asset {
             self.windrose_asset = AssetRequest {
-                windrose: Some(AssetTarget::Next),
+                target: Some(AssetTarget::Next),
                 open: true,
             };
         }
@@ -163,7 +162,7 @@ impl PropertiesPanel {
     /// Makes `asset` the rose of the Windrose that asked for it, as one Undo step. Nothing
     /// happens when none asked, or it is no longer a Windrose.
     pub(crate) fn use_picked_asset(&mut self, editor: &mut Editor, asset: AssetRef) {
-        let id = match self.windrose_asset.windrose.take() {
+        let id = match self.windrose_asset.target.take() {
             Some(AssetTarget::Placed(id)) => id,
             Some(AssetTarget::Next) => {
                 editor.cartography_windrose.rose = RoseStyle::Asset { asset };
