@@ -174,7 +174,7 @@ pub(super) fn draws_before(map: &Map, kind: &ObjectKind) -> bool {
 
 /// The part of the Canvas the lines must reach: the view inside the Canvas, or all of it.
 /// Empty, with its corners crossed, when the view is off the Canvas.
-fn needed(canvas: Rect, view: Option<Rect>) -> Rect {
+pub(super) fn needed(canvas: Rect, view: Option<Rect>) -> Rect {
     match view {
         Some(view) => Rect {
             min: [
@@ -192,7 +192,7 @@ fn needed(canvas: Rect, view: Option<Rect>) -> Rect {
 
 /// Whether lines built for `window` serve `needed`: it holds it, and for the editor isn't far
 /// bigger than it needs to be.
-fn fits(window: Rect, needed: Rect, editor: bool) -> bool {
+pub(super) fn fits(window: Rect, needed: Rect, editor: bool) -> bool {
     if needed.min[0] >= needed.max[0] || needed.min[1] >= needed.max[1] {
         return true;
     }
@@ -208,7 +208,7 @@ fn fits(window: Rect, needed: Rect, editor: bool) -> bool {
 }
 
 /// `needed` grown by [`PAD`] on each side, kept inside the Canvas.
-fn window_for(needed: Rect, canvas: Rect) -> Rect {
+pub(super) fn window_for(needed: Rect, canvas: Rect) -> Rect {
     let [dx, dy] = [needed.width() * PAD, needed.height() * PAD].map(|d| d.max(0.0));
     Rect {
         min: [

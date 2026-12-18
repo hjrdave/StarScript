@@ -28,6 +28,8 @@ pub struct StampDraw {
     pub fill: Color,
     /// Already faded by the Groups holding the Stamp.
     pub opacity: f32,
+    /// A Windrose's Asset rose (ADR 0035): centered, its larger side this many Canvas units.
+    pub fit: Option<f64>,
 }
 
 /// A Stamp and where it sits in the draw order: it draws over the first `after` vector groups
@@ -144,15 +146,12 @@ fn instance(draw: &StampDraw, uploaded: &Uploaded, page_size: u32) -> (Instance,
     let (sin, cos) = draw.rotation.to_radians().sin_cos();
     let flip = if draw.flip { -1.0 } else { 1.0 };
     let [width, height] = uploaded.size;
-    let column_x = [
-        (draw.scale * flip * cos) as f32,
-        (draw.scale * flip * sin) as f32,
-    ];
-    let column_y = [(-draw.scale * sin) as f32, (draw.scale * cos) as f32];
-    let rect_min = [
-        (-uploaded.anchor[0] * width) as f32,
-        (-uploaded.anchor[1] * height) as f32,
-    ];
+    let (scale, anchor) = draw.fit.map_or((draw.scale, uploaded.anchor), |span| {
+        (span / width.max(height).max(f64::EPSILON), [0.5, 0.5])
+    });
+    let column_x = [(scale * flip * cos) as f32, (scale * flip * sin) as f32];
+    let column_y = [(-scale * sin) as f32, (scale * cos) as f32];
+    let rect_min = [(-anchor[0] * width) as f32, (-anchor[1] * height) as f32];
     let rect_size = [width as f32, height as f32];
     let anchor: [f32; 2] = draw.position.map(|v| v as f32);
     let bounds = quad_bounds(anchor, column_x, column_y, rect_min, rect_size);
@@ -1026,6 +1025,7 @@ mod tests {
             tint,
             fill: starscript_core::Color::rgb(255, 0, 0),
             opacity: 1.0,
+            fit: None,
         }
     }
 

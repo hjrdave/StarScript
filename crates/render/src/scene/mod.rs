@@ -11,6 +11,7 @@ mod scope;
 mod shore;
 #[cfg(test)]
 mod tests;
+mod windrose;
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -80,9 +81,14 @@ pub struct MapScene {
     frame: frame::FrameCache,
     /// The Grid's group, drawn at its Draws place.
     grid: grid::GridCache,
-    /// The Canvas area on screen, which the Grid builds its lines for; the whole Canvas when
-    /// `None`.
+    /// The Canvas area on screen, which the Grid and the rhumb lines are built for; the whole
+    /// Canvas when `None`.
     view: Option<Rect>,
+    /// The Windroses `built` draws.
+    windroses: HashSet<Id>,
+    /// The area of the Canvas the rhumb lines of `built` were built for, a little larger than the
+    /// view; the whole Canvas when `None`.
+    rhumb_window: Option<Rect>,
     /// Set while a gesture is live: a Landmass or Lake that has only moved since it was drawn
     /// draws its last groups moved (see [`MapScene::set_live`]).
     live: bool,
@@ -308,6 +314,8 @@ impl MapScene {
             frame: frame::FrameCache::default(),
             grid: grid::GridCache::default(),
             view: None,
+            windroses: HashSet::new(),
+            rhumb_window: None,
             live: false,
             drawn: HashMap::new(),
             offset_ids: HashSet::new(),
@@ -322,6 +330,7 @@ impl MapScene {
         self.outline_paths.clear();
         self.drawn.clear();
         self.offset_ids.clear();
+        self.windroses.clear();
         self.built = None;
     }
 
@@ -335,9 +344,9 @@ impl MapScene {
     }
 
     /// Says which part of the Canvas is on screen, in Canvas units, or `None` for all of it.
-    /// The Grid builds its lines only near that part, and builds them again once the view
-    /// leaves it; nothing else depends on the view. [`MapScene::complete_content`] ignores it
-    /// and draws the whole Grid.
+    /// The Grid and the Windroses' rhumb lines are built only near that part, and built again
+    /// once the view leaves it; nothing else depends on the view.
+    /// [`MapScene::complete_content`] ignores it and draws them whole.
     pub fn set_view(&mut self, view: Option<Rect>) {
         self.view = view;
     }
@@ -396,10 +405,11 @@ impl MapScene {
     }
 
     /// The content built last, if it is still current, or brought up to date by redrawing only
-    /// what changed, with the Grid's lines built for the view. `None` when it must be built
-    /// again.
+    /// what changed, with the Grid's lines and the rhumb lines built for the view. `None` when it
+    /// must be built again.
     fn reuse(&mut self, map: &Map, roughness: &mut RoughnessCache) -> Option<Content> {
         let content = self.reuse_built(map, roughness)?;
+        let content = self.with_rhumbs_in_view(map, roughness, content)?;
         self.with_grid_in_view(map, content)
     }
 
@@ -457,7 +467,7 @@ impl MapScene {
         let mut emitted = 0;
         let mut ends: HashMap<Id, GroupEnd> = HashMap::new();
         let mut latest: Option<(Id, GroupEnd)> = None;
-        self.seen.clear();
+        self.begin_build(map);
         let mut clips: Vec<ClipScope> = Vec::new();
         let mut scopes: Vec<ScopeInfo> = Vec::new();
         // What the last scope is clipped to, while that scope is still growing.
@@ -465,8 +475,6 @@ impl MapScene {
         // The Landmasses drawn so far, which a Lake outside any clipped Group is clipped to.
         let mut lands: Vec<Id> = Vec::new();
         let order = map.draw_order();
-        self.build += 1;
-        self.offset_ids.clear();
         // What the Groups above an Object decide, worked out once per Group and not per Object.
         let mut above: HashMap<Option<Id>, (Vec<Id>, f32)> = HashMap::new();
         let mut placements: Vec<(Membership, Placement)> = Vec::new();
@@ -619,6 +627,64 @@ impl MapScene {
         let mut groups = content.groups().to_vec();
         groups[at] = self.grid.group(map, self.view)?;
         let content = content.replaced(Some(groups), None);
+        if let Some(built) = &mut self.built {
+            built.content = content.clone();
+        }
+        Some(content)
+    }
+
+    /// Starts a full build: forgets what the last one drew, and picks the window the rhumb lines
+    /// are built for.
+    fn begin_build(&mut self, map: &Map) {
+        self.build += 1;
+        self.seen.clear();
+        self.offset_ids.clear();
+        self.windroses.clear();
+        self.rhumb_window = self.rhumb_window_for(map);
+    }
+
+    /// The window the rhumb lines are built for while `self.view` is on screen, or `None` for
+    /// the whole Canvas.
+    fn rhumb_window_for(&self, map: &Map) -> Option<Rect> {
+        let canvas = map.canvas().rect();
+        self.view
+            .map(|view| grid::window_for(grid::needed(canvas, Some(view)), canvas))
+    }
+
+    /// `content` with every Windrose's rhumb lines built again for the view, if it has left the
+    /// window they were built for. `None` when that fails, so the content must be built again.
+    fn with_rhumbs_in_view(
+        &mut self,
+        map: &Map,
+        roughness: &mut RoughnessCache,
+        content: Content,
+    ) -> Option<Content> {
+        let canvas = map.canvas().rect();
+        let current = match (self.rhumb_window, self.view) {
+            (None, None) => true,
+            (Some(window), Some(view)) => {
+                grid::fits(window, grid::needed(canvas, Some(view)), true)
+            }
+            _ => false,
+        };
+        if current || self.windroses.is_empty() {
+            return Some(content);
+        }
+        self.rhumb_window = self.rhumb_window_for(map);
+        let ids: Vec<Id> = self
+            .windroses
+            .iter()
+            .copied()
+            .filter(|&id| {
+                matches!(map.node(id), Some(Node::Object(object))
+                    if matches!(&object.kind, ObjectKind::Windrose(w) if w.rhumb_lines.shown))
+            })
+            .collect();
+        if ids.is_empty() {
+            return Some(content);
+        }
+        let replacements = self.replacements(map, roughness, &ids)?;
+        let content = self.splice(&content, None, replacements)?;
         if let Some(built) = &mut self.built {
             built.content = content.clone();
         }

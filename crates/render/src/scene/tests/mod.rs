@@ -4,6 +4,7 @@ mod grid;
 mod live;
 mod patch;
 mod shore;
+mod windrose;
 
 use super::*;
 use crate::vector::{Paint, VectorGroup};
