@@ -40,6 +40,10 @@ const NUMBERS: [(ScaleBarLabels, &str); 3] = [
 /// The shape of a Style thumbnail, width to height.
 const THUMBNAIL: [u32; 2] = [2, 1];
 
+/// The size of the numbers and unit painted in a Style thumbnail: smaller than any UI text, as
+/// they are part of the picture, not labels to read.
+const THUMBNAIL_TEXT: f32 = theme::CAPTION - 3.0;
+
 /// What the Scale bar sections did this frame.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct ScaleBarEdit {
@@ -311,7 +315,7 @@ fn paint_thumbnail(ui: &egui::Ui, rect: egui::Rect, style: ScaleBarStyle) {
     for &[a, b] in &geometry.lines {
         painter.line_segment([at(a), at(b)], stroke);
     }
-    let font = egui::FontId::proportional(theme::CAPTION - 3.0);
+    let font = egui::FontId::proportional(THUMBNAIL_TEXT);
     for label in &geometry.labels {
         painter.text(
             at(label.position),
