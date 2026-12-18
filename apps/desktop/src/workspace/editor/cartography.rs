@@ -1,5 +1,5 @@
-//! Windroses and Scale bars in the Editor: reading them, their boxes, picking them, and the
-//! Cartography tool's Select mode (#1194).
+//! Windroses and Scale bars in the Editor: reading them, their boxes, picking them, the
+//! Cartography tool's Select mode (#1194), and placing them (#1198).
 
 use starscript_core::{ScaleBar, ScaleBarLabels, Windrose};
 
@@ -137,6 +137,77 @@ impl Editor {
             CartographyMode::ScaleBar => self.scale_bar(id).is_some(),
         };
         fits.then_some(id)
+    }
+}
+
+impl Editor {
+    /// The Windrose the Cartography tool would place at `center`: its settings for the next
+    /// one, there.
+    pub(crate) fn next_windrose(&self, center: Point) -> Windrose {
+        Windrose {
+            center,
+            ..self.cartography_windrose.clone()
+        }
+    }
+
+    /// The Scale bar the Cartography tool would place at `point`: its settings for the next
+    /// one, centered there at the Map's scale. With no length at that scale, its `0` end is
+    /// at `point`.
+    pub(crate) fn next_scale_bar(&self, point: Point) -> ScaleBar {
+        let bar = &self.cartography_scale_bar;
+        let half = bar
+            .canvas_length(&self.session.map().canvas().scale)
+            .map_or(0.0, |length| length / 2.0);
+        let (sin, cos) = bar.rotation.to_radians().sin_cos();
+        ScaleBar {
+            position: [point[0] - half * cos, point[1] - half * sin],
+            ..bar.clone()
+        }
+    }
+
+    /// Places [`Self::next_windrose`] at `center` where new Objects go, as the Stamp tool
+    /// does ([`Self::placement_parent`]), as one Undo step, and selects it.
+    pub(crate) fn place_windrose(&mut self, center: Point) -> Option<Id> {
+        let windrose = Box::new(self.next_windrose(center));
+        self.place_cartography("Add Windrose", |id, parent| Command::CreateWindrose {
+            id,
+            parent,
+            index: None,
+            windrose,
+        })
+    }
+
+    /// Places [`Self::next_scale_bar`] centered on `point` where new Objects go, as one Undo
+    /// step, and selects it.
+    pub(crate) fn place_scale_bar(&mut self, point: Point) -> Option<Id> {
+        let scale_bar = Box::new(self.next_scale_bar(point));
+        self.place_cartography("Add Scale Bar", |id, parent| Command::CreateScaleBar {
+            id,
+            parent,
+            index: None,
+            scale_bar,
+        })
+    }
+
+    /// Runs the Command `create` makes for a new id and the Group new Objects go into, as
+    /// the one Undo step `label`, and selects what it made.
+    fn place_cartography(
+        &mut self,
+        label: &str,
+        create: impl FnOnce(Id, Option<Id>) -> Command,
+    ) -> Option<Id> {
+        let id = Id::new();
+        self.end_open_gesture();
+        self.in_gesture(label, |g| {
+            let parent = g.editor.placement_parent(Placing::Stamp);
+            if !g.run(create(id, parent)) {
+                return Err(());
+            }
+            g.editor.select(vec![id]);
+            Ok(())
+        })?
+        .ok()?;
+        Some(id)
     }
 }
 

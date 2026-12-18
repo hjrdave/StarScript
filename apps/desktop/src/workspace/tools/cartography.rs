@@ -1,6 +1,6 @@
 //! The Cartography tool (#1194): Windroses and Scale bars. In Select mode a click selects one,
 //! and a drag on its box, a handle or the knob moves, resizes or turns it through the Select
-//! tool's drags. Windrose and Scale Bar modes place them (a later issue).
+//! tool's drags. Windrose and Scale Bar modes place them (#1198).
 
 use eframe::egui;
 use starscript_core::{MAX_SCALE_BAR_SIZE, MAX_WINDROSE_SIZE, MIN_WINDROSE_SIZE, Point};
@@ -101,7 +101,7 @@ pub(super) fn moved_scale_bar(bar: &ScaleBar, motion: &Motion) -> ScaleBar {
     }
 }
 
-/// The Cartography tool. Only Select mode acts on the Canvas so far.
+/// The Cartography tool: Select mode selects and drags, the others place.
 pub(super) fn cartography_tool(
     editor: &mut Editor,
     view: &View,
@@ -111,9 +111,24 @@ pub(super) fn cartography_tool(
     match editor.cartography_mode {
         CartographyMode::Select => select_mode(editor, view, state, input),
         CartographyMode::Windrose | CartographyMode::ScaleBar => {
-            input.hovered.then_some(egui::CursorIcon::Crosshair)
+            place_mode(editor, view, input)
         }
     }
+}
+
+/// Windrose and Scale Bar modes: a click places one with the panel's settings and selects it.
+fn place_mode(editor: &mut Editor, view: &View, input: &CanvasFrame) -> Option<egui::CursorIcon> {
+    if input.clicked
+        && let Some(pos) = input.pointer_pos
+    {
+        let point = input.canvas_point(view, pos);
+        if editor.cartography_mode == CartographyMode::Windrose {
+            editor.place_windrose(point);
+        } else {
+            editor.place_scale_bar(point);
+        }
+    }
+    input.hovered.then_some(egui::CursorIcon::Crosshair)
 }
 
 /// Select mode: a click selects the Windrose or Scale bar under the pointer, or on empty
@@ -373,6 +388,50 @@ mod tests {
         // Both turn with the rotate knob.
         editor.select(vec![rose, bar]);
         assert!(super::super::selection_knobs(&editor).rotate);
+    }
+
+    #[test]
+    fn in_windrose_mode_a_click_places_one_with_the_panels_settings_and_selects_it() {
+        let mut editor = land_editor();
+        let group = editor.active_group().unwrap();
+        editor.active_tool = ToolId::Cartography;
+        editor.cartography_mode = CartographyMode::Windrose;
+        editor.cartography_windrose.size = 60.0;
+        editor.cartography_windrose.points = 16;
+        let (mut view, mut state) = (view(), ToolState::default());
+        let steps = editor.history_steps().1;
+        frame_input(&mut editor, &mut view, &mut state, &click(120.0, 80.0));
+        let &[id] = editor.selection() else {
+            panic!("one Windrose is selected");
+        };
+        let placed = windrose(&editor, id);
+        assert_eq!(placed.center, [120.0, 80.0]);
+        assert_eq!((placed.size, placed.points), (60.0, 16));
+        assert_eq!(editor.map().parent(id), Some(group));
+        assert_eq!(editor.history_steps().1, steps + 1);
+        assert_eq!(editor.undo_label(), Some("Add Windrose"));
+        editor.undo();
+        assert!(editor.windrose(id).is_none());
+    }
+
+    #[test]
+    fn in_scale_bar_mode_a_click_places_one_centered_on_it_and_selects_it() {
+        let mut editor = editor();
+        editor.active_tool = ToolId::Cartography;
+        editor.cartography_mode = CartographyMode::ScaleBar;
+        // 50 miles is 50 units at the Map's scale of a mile per unit.
+        editor.cartography_scale_bar.length = 50.0;
+        let (mut view, mut state) = (view(), ToolState::default());
+        let steps = editor.history_steps().1;
+        frame_input(&mut editor, &mut view, &mut state, &click(200.0, 100.0));
+        let &[id] = editor.selection() else {
+            panic!("one Scale bar is selected");
+        };
+        let placed = scale_bar(&editor, id);
+        assert_eq!(placed.position, [175.0, 100.0]);
+        assert_eq!(placed.length, 50.0);
+        assert_eq!(editor.history_steps().1, steps + 1);
+        assert_eq!(editor.undo_label(), Some("Add Scale Bar"));
     }
 
     #[test]
