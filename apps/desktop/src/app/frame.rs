@@ -142,14 +142,22 @@ impl DesktopApp {
         self.journal(&ctx);
     }
 
-    /// What the Stamp section and the Asset picker asked for: the picker itself, or the Asset
-    /// packs page on Home.
+    /// What the Stamp section, a Windrose's "Use an Asset…" and the Asset picker asked for: the
+    /// picker itself, or the Asset packs page on Home.
     fn sidebar_requests(&mut self) {
         let Some(tab) = self.win.tabs.get_mut(self.win.active) else {
             return;
         };
         let open_assets = tab.properties.take_open_assets();
         let open_artboards = tab.properties.take_open_artboards();
+        // A Windrose's "Use an Asset…" takes the next pick for its rose.
+        let pick_for_windrose = tab.properties.take_pick_asset();
+        if pick_for_windrose {
+            tab.asset_browser.hand_back_next_pick();
+        }
+        if let Some(asset) = tab.asset_browser.take_handed_back() {
+            tab.properties.use_picked_asset(&mut tab.editor, asset);
+        }
         let open_packs = tab.asset_browser.take_open_packs();
         let jump = tab.board_list.take_jump();
         let listed = tab.board_list.take_requests();
@@ -177,7 +185,7 @@ impl DesktopApp {
                     .request_zoom(crate::zoom::Zoom::Area(bounds));
             }
         }
-        if open_assets {
+        if open_assets || pick_for_windrose {
             self.win.asset_picker = true;
         }
         if open_artboards {

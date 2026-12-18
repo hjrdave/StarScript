@@ -19,6 +19,7 @@ pub(crate) use shore_presets::install as install_shore_thumbnails;
 mod stamp;
 #[cfg(test)]
 mod tests;
+mod windrose;
 
 use eframe::egui;
 use starscript_core::{
@@ -66,6 +67,8 @@ pub(crate) struct PropertiesPanel {
     /// The templates whose look the background can take, read when the Map section first
     /// opens.
     templates: Option<Vec<MapTemplate>>,
+    /// The Windrose whose "Use an Asset…" is waiting for the Asset picker.
+    windrose_asset: windrose::AssetRequest,
 }
 
 /// A group of settings that may be inherited from a default: the value shown, where it
@@ -269,6 +272,12 @@ impl PropertiesPanel {
                         kind: ObjectKind::ScaleBar(bar),
                         ..
                     })) => self.scale_bar_properties(ui, editor, id, &bar),
+                    Some(Node::Object(starscript_core::Object {
+                        kind: ObjectKind::Windrose(windrose),
+                        ..
+                    })) => {
+                        self.windrose_properties(ui, editor, id, &windrose);
+                    }
                     Some(Node::Object(object)) => {
                         self.object_properties(ui, editor, id, &object);
                     }

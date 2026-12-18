@@ -26,6 +26,7 @@ mod shore;
 mod stamp;
 mod tabs;
 mod tools;
+mod windrose;
 
 struct Fixture {
     editor: Editor,

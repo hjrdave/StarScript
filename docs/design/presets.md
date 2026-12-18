@@ -44,3 +44,5 @@ A section is a group inside Customize with its own heading row: a checkbox group
 | A Label's Style (issue 1006) | `properties/label.rs` (`label_style_thumbnails`, `label_customize`) |
 | Map panel: Frame tab, a gallery with None (issue 1180). None removes the Frame | `properties/map/frame.rs` (`frame_tab`, `frame_fields`) |
 | A Scale bar's Style (issue 1196): Blocks, Ticks and Double line; the reset keeps its place, length and numbers | `properties/scale_bar.rs` (`style_tab`) |
+| A Windrose's Rose tab: 4, 8, 16 and 32 points, then Customize Rose (issue 1195). A pick gives the star the default colors | `properties/windrose.rs` (`rose_tab`) |
+| A Windrose's Rhumb Lines tab: Customize Rhumb Lines alone, with no thumbnails; its reset puts back Pattern, Width, Color and Opacity (issue 1195) | `properties/windrose.rs` (`rhumb_lines_tab`) |

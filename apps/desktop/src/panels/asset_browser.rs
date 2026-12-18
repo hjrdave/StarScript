@@ -1,6 +1,7 @@
 //! The Asset picker: the installed Asset packs, filtered by pack, category and a search over
 //! names and tags, as a grid of thumbnails. It is the Assets section of the sidebar; choosing
-//! an Asset sets `Editor::selected_asset` and switches to the Stamp tool.
+//! an Asset sets `Editor::selected_asset` and switches to the Stamp tool, unless a caller (a
+//! Windrose's "Use an Asset…") asked for the next pick to be handed back to it.
 
 use std::collections::HashMap;
 
@@ -32,6 +33,11 @@ pub(crate) struct AssetBrowser {
     open_packs: bool,
     /// `None` records art that could not be loaded.
     thumbnails: HashMap<AssetRef, Option<ThumbArt>>,
+    /// The next pick goes to whoever asked ([`AssetBrowser::hand_back_next_pick`]), not to
+    /// the Stamp tool.
+    hand_back: bool,
+    /// The Asset picked for the caller, until it takes it.
+    handed_back: Option<AssetRef>,
 }
 
 /// Whether `asset` passes the filters: `category` exactly, and every word of `search` found
@@ -124,6 +130,22 @@ impl AssetBrowser {
         std::mem::take(&mut self.open_packs)
     }
 
+    /// Hands the next Asset picked back through [`Self::take_handed_back`], leaving the
+    /// Stamp tool and its armed Asset as they are.
+    pub(crate) fn hand_back_next_pick(&mut self) {
+        self.hand_back = true;
+    }
+
+    /// Lets the next pick arm the Stamp tool again: the picker closed with nothing picked.
+    pub(crate) fn cancel_hand_back(&mut self) {
+        self.hand_back = false;
+    }
+
+    /// The Asset picked for the caller of [`Self::hand_back_next_pick`], once.
+    pub(crate) fn take_handed_back(&mut self) -> Option<AssetRef> {
+        self.handed_back.take()
+    }
+
     /// What the section says when no pack is installed, with the way to the Asset packs page.
     fn no_packs(&mut self, ui: &mut egui::Ui) {
         let palette = theme::palette(ui.ctx());
@@ -139,7 +161,7 @@ impl AssetBrowser {
     }
 
     /// Returns whether an Asset was picked this frame, which arms it and switches to the
-    /// Stamp tool.
+    /// Stamp tool, or is kept for the caller that asked for it.
     pub(crate) fn show(&mut self, ui: &mut egui::Ui, editor: &mut Editor) -> bool {
         let Some(library) = editor
             .sprites()
@@ -280,8 +302,12 @@ impl AssetBrowser {
         }
         let picked = chosen.is_some();
         if let Some(reference) = chosen {
-            editor.selected_asset = Some(reference);
-            editor.active_tool = ToolId::Stamp;
+            if std::mem::take(&mut self.hand_back) {
+                self.handed_back = Some(reference);
+            } else {
+                editor.selected_asset = Some(reference);
+                editor.active_tool = ToolId::Stamp;
+            }
         }
         self.picked(ui, editor, &library);
         picked
@@ -703,6 +729,39 @@ mod tests {
                 .query_by_label_contains("Test pack · StarScript contributors · CC0-1.0")
                 .is_some()
         );
+    }
+
+    #[test]
+    fn a_pick_asked_for_by_a_caller_is_handed_back_without_arming_the_stamp_tool() {
+        let mut fixture = fixture(false);
+        fixture.editor.active_tool = ToolId::Select;
+        fixture.browser.hand_back_next_pick();
+        let mut harness = harness(fixture);
+        harness.get_by_label("Tree (test-pack/tree)").click();
+        harness.run();
+        assert_eq!(harness.state().editor.selected_asset, None);
+        assert_eq!(harness.state().editor.active_tool, ToolId::Select);
+        assert_eq!(
+            harness.state_mut().browser.take_handed_back(),
+            Some("test-pack/tree".parse().unwrap())
+        );
+        assert_eq!(harness.state_mut().browser.take_handed_back(), None);
+        // The next pick arms the Stamp tool again.
+        harness.get_by_label("Tree (test-pack/tree)").click();
+        harness.run();
+        assert_eq!(harness.state().editor.active_tool, ToolId::Stamp);
+    }
+
+    #[test]
+    fn a_canceled_hand_back_leaves_the_next_pick_to_the_stamp_tool() {
+        let mut fixture = fixture(false);
+        fixture.browser.hand_back_next_pick();
+        fixture.browser.cancel_hand_back();
+        let mut harness = harness(fixture);
+        harness.get_by_label("Tree (test-pack/tree)").click();
+        harness.run();
+        assert_eq!(harness.state().editor.active_tool, ToolId::Stamp);
+        assert_eq!(harness.state_mut().browser.take_handed_back(), None);
     }
 
     #[test]
