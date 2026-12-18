@@ -6,6 +6,7 @@ mod arrange;
 mod assets;
 mod boards;
 mod caches;
+mod cartography;
 mod clipboard;
 mod gesture;
 mod history;
@@ -121,6 +122,18 @@ pub enum StampMode {
     Erase,
 }
 
+/// What the Cartography tool does, as its mode buttons name it (#1194).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum CartographyMode {
+    /// Selects, moves, resizes and turns Windroses and Scale bars.
+    #[default]
+    Select,
+    /// Places Windroses.
+    Windrose,
+    /// Places Scale bars.
+    ScaleBar,
+}
+
 pub struct Editor {
     /// The Map with its History, Selection and active Group (ADR 0029). Only Commands change
     /// the Map, through the Session's History (ADR 0004).
@@ -155,6 +168,8 @@ pub struct Editor {
     /// What the Stamp tool last placed into: the Group a scatter stroke made, or a Stamp
     /// placed at the top level. Its layer row falls back to it with no Group to place into.
     last_stamp_layer: Option<Id>,
+    /// The Cartography tool's mode.
+    pub cartography_mode: CartographyMode,
     /// The width the Water Brush gives the next River point it places, in Canvas units.
     pub river_width: f64,
     /// How much the Water Brush's new Rivers bend, from 0 to 1.
@@ -256,6 +271,7 @@ impl Editor {
             stroke_erase: false,
             water_river: false,
             stamp_erase: false,
+            cartography_mode: CartographyMode::default(),
             last_stamp_layer: None,
             river_width: DEFAULT_RIVER_WIDTH,
             river_meander: starscript_core::River::DEFAULT_MEANDER,

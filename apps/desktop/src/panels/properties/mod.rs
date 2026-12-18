@@ -219,6 +219,10 @@ impl PropertiesPanel {
                         prop_widgets::panel_section(ui, false, |ui| {
                             self.stamp_settings(ui, editor, alt);
                         });
+                    } else if tool == crate::tools::ToolId::Cartography {
+                        prop_widgets::panel_section(ui, false, |ui| {
+                            crate::tool_section::cartography_modes(ui, editor);
+                        });
                     } else {
                         prop_widgets::panel_section(ui, true, |ui| {
                             crate::tool_section::tool_sections(ui, editor, alt);
@@ -520,6 +524,13 @@ pub(super) fn brush_layer(editor: &Editor) -> BrushLayer {
                 empty: "Click the Canvas to place Stamps.",
             };
         }
+        crate::tools::ToolId::Cartography => {
+            return BrushLayer {
+                target: editor.cartography_target(),
+                draft: None,
+                empty: cartography_empty(editor.cartography_mode),
+            };
+        }
         _ => {}
     }
     let (draft, empty) = match editor.water_mode() {
@@ -534,6 +545,17 @@ pub(super) fn brush_layer(editor: &Editor) -> BrushLayer {
         target: editor.water_brush_target(),
         draft,
         empty,
+    }
+}
+
+/// What the Cartography tool's Selected Layer section says with no Windrose or Scale bar
+/// selected (#1194).
+pub(super) fn cartography_empty(mode: crate::editor::CartographyMode) -> &'static str {
+    use crate::editor::CartographyMode;
+    match mode {
+        CartographyMode::Select => "Click a Windrose or Scale Bar to select it.",
+        CartographyMode::Windrose => "Click the Canvas to place a Windrose.",
+        CartographyMode::ScaleBar => "Click the Canvas to place a Scale Bar.",
     }
 }
 

@@ -690,3 +690,71 @@ fn the_stamp_layer_row_waits_for_the_first_stamp_then_names_where_they_went() {
     );
     assert!(harness.query_all_by_label_contains(&name).next().is_some());
 }
+
+/// #1194: the Cartography tool's panel: its header with the mode chip, the mode buttons with
+/// their hint, and a Selected Layer section whose empty text follows the mode.
+#[test]
+fn the_cartography_panel_shows_its_modes_and_an_empty_state_that_follows_them() {
+    use crate::editor::CartographyMode;
+    use egui::accesskit::Role;
+    let (mut fixture, _, _) = fixture();
+    fixture.editor.select(Vec::new());
+    fixture.editor.active_tool = ToolId::Cartography;
+    let mut harness = harness(fixture);
+    harness.get_by_label("Cartography");
+    for mode in ["Select", "Windrose", "Scale Bar"] {
+        harness.get_by_role_and_label(Role::RadioButton, mode);
+    }
+    harness.get_by_label("Drag the box to move it, or a handle to resize or turn it.");
+    harness.get_by_label("Click a Windrose or Scale Bar to select it.");
+    assert!(
+        harness
+            .get_by_label_contains("Hide")
+            .accesskit_node()
+            .is_disabled()
+    );
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Windrose")
+        .click();
+    harness.run();
+    assert_eq!(
+        harness.state().editor.cartography_mode,
+        CartographyMode::Windrose
+    );
+    harness.get_by_label("Click the Canvas to place a Windrose.");
+    harness.get_by_label_contains("Its rhumb lines run to the edge of the Canvas.");
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Scale Bar")
+        .click();
+    harness.run();
+    harness.get_by_label("Click the Canvas to place a Scale Bar.");
+    harness.get_by_label_contains("Its length follows the Map's scale.");
+
+    // A selected Windrose is the Layer the section shows, with its actions on.
+    let id = Id::new();
+    let editor = &mut harness.state_mut().editor;
+    editor
+        .run(Command::CreateWindrose {
+            id,
+            parent: None,
+            index: None,
+            windrose: Box::default(),
+        })
+        .unwrap();
+    editor.cartography_mode = CartographyMode::Select;
+    editor.select(vec![id]);
+    let name = crate::layer_tree::node_name(editor.map(), id);
+    harness.run();
+    assert!(
+        harness
+            .query_by_label("Click a Windrose or Scale Bar to select it.")
+            .is_none()
+    );
+    assert!(harness.query_all_by_label_contains(&name).next().is_some());
+    assert!(
+        !harness
+            .get_by_label_contains("Hide")
+            .accesskit_node()
+            .is_disabled()
+    );
+}

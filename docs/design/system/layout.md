@@ -30,6 +30,13 @@ mode buttons, the hint, the Asset card, then the Stamp (Scale, Place on, Directi
 (Size, Density, Spacing) and Randomize (Variant, Size jitter, Tilt jitter) groups under plain
 headings. Erase shows only Size. It has no tabs and no header reset.
 
+The Cartography tool follows it too (issue 1194): header (chip Select, Windrose or Scale Bar),
+the layer row for the selected Windrose or Scale bar, then one section with the Select,
+Windrose and Scale Bar mode buttons and the mode's hint. With none selected, the layer row says
+"Click a Windrose or Scale Bar to select it." in Select, or "Click the Canvas to place a
+Windrose." (or "a Scale Bar."), with the Layer actions disabled. In Select a drag moves the
+box, a corner handle resizes (a Windrose's size, a Scale bar's height) and the knob turns it.
+
 #### Padding
 
 - Every row in a Panel starts **12 pt** (`SPACING[4]`) from the panel's left edge and ends

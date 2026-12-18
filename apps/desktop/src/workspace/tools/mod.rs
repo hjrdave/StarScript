@@ -4,6 +4,7 @@
 
 mod brush;
 mod canvas_tool;
+mod cartography;
 mod drag;
 mod export_region;
 mod input;
@@ -47,19 +48,23 @@ pub enum ToolId {
     Label,
     /// Places Stamps, or erases them, by its mode ([`crate::editor::StampMode`]).
     Stamp,
+    /// Selects, moves and turns Windroses and Scale bars, or places them, by its mode
+    /// ([`crate::editor::CartographyMode`]).
+    Cartography,
     Canvas,
     /// Drawing the custom export region; started from the Export dialog, not the dock.
     ExportRegion,
 }
 
 impl ToolId {
-    pub const ALL: [ToolId; 7] = [
+    pub const ALL: [ToolId; 8] = [
         ToolId::Select,
         ToolId::Pan,
         ToolId::LandBrush,
         ToolId::WaterBrush,
         ToolId::Label,
         ToolId::Stamp,
+        ToolId::Cartography,
         ToolId::Canvas,
     ];
 
@@ -71,6 +76,7 @@ impl ToolId {
             ToolId::WaterBrush => "Water Brush",
             ToolId::Label => "Label",
             ToolId::Stamp => "Stamp",
+            ToolId::Cartography => "Cartography",
             ToolId::Canvas => "Canvas",
             ToolId::ExportRegion => "Export Region",
         }
@@ -86,6 +92,7 @@ impl ToolId {
             ToolId::WaterBrush => (none, egui::Key::W),
             ToolId::Label => (none, egui::Key::T),
             ToolId::Stamp => (none, egui::Key::S),
+            ToolId::Cartography => (none, egui::Key::C),
             ToolId::Canvas => (none, egui::Key::A),
             ToolId::ExportRegion => return None,
         })
@@ -412,6 +419,10 @@ fn frame_input(
             editor.use_stroke_mode();
         }
     }
+    // In the Cartography tool's Select mode, only Windroses and Scale bars have a box.
+    if editor.cartography_selecting() {
+        editor.scope_cartography_selection();
+    }
     // A move or resize ends when its tool or mode no longer selects (B mid-drag).
     if state.drag.is_some() && !editor.selects() {
         state.drag = None;
@@ -448,6 +459,7 @@ fn frame_input(
             let erase = editor.stamp_erasing(frame.alt);
             scatter::scatter_tool(editor, view, state, frame, erase)
         }
+        ToolId::Cartography => cartography::cartography_tool(editor, view, state, frame),
         ToolId::ExportRegion => export_region::export_region_tool(editor, view, state, frame),
         ToolId::Canvas => canvas_tool::canvas_tool(editor, view, state, frame),
         ToolId::Label => {

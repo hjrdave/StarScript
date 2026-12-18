@@ -8,7 +8,7 @@ use eframe::egui;
 use starscript_core::scatter::{Direction, Placement, ScatterBrush, VariantMode};
 
 use crate::asset_browser::{self, ThumbArt};
-use crate::editor::{DrawMode, Editor, LandMode, StampMode, WaterMode};
+use crate::editor::{CartographyMode, DrawMode, Editor, LandMode, StampMode, WaterMode};
 use crate::icons::{self, Icon};
 use crate::prop_widgets::{self, Provenance, ScrubSpec};
 use crate::theme;
@@ -29,6 +29,7 @@ pub(crate) fn icon(tool: ToolId) -> Icon {
         ToolId::WaterBrush => Icon::WaterBrush,
         ToolId::Label => Icon::Label,
         ToolId::Stamp => Icon::Stamp,
+        ToolId::Cartography => Icon::Cartography,
         ToolId::Canvas | ToolId::ExportRegion => Icon::ExportRegion,
     }
 }
@@ -66,6 +67,7 @@ pub(crate) fn tool_header(editor: &Editor, alt: bool) -> ToolHeader {
         } else {
             ("Stamp", false)
         }),
+        ToolId::Cartography => Some((cartography_mode_name(editor.cartography_mode), false)),
         _ => None,
     };
     ToolHeader {
@@ -76,7 +78,10 @@ pub(crate) fn tool_header(editor: &Editor, alt: bool) -> ToolHeader {
 
 /// Whether the tool has settings in Properties.
 pub(crate) fn has_settings(tool: ToolId) -> bool {
-    matches!(tool, ToolId::LandBrush | ToolId::WaterBrush | ToolId::Stamp)
+    matches!(
+        tool,
+        ToolId::LandBrush | ToolId::WaterBrush | ToolId::Stamp | ToolId::Cartography
+    )
 }
 
 impl ToolSection {
@@ -266,6 +271,72 @@ pub(crate) fn stamp_modes(ui: &mut egui::Ui, editor: &mut Editor) {
     ui.add(
         egui::Label::new(
             egui::RichText::new(hint)
+                .size(theme::CAPTION)
+                .color(theme::palette(ui.ctx()).text_tertiary),
+        )
+        .wrap(),
+    );
+}
+
+/// The Cartography tool's modes, in the order of its mode buttons.
+const CARTOGRAPHY_MODES: [CartographyMode; 3] = [
+    CartographyMode::Select,
+    CartographyMode::Windrose,
+    CartographyMode::ScaleBar,
+];
+
+/// The name of a Cartography mode, on its button and the header's chip.
+fn cartography_mode_name(mode: CartographyMode) -> &'static str {
+    match mode {
+        CartographyMode::Select => "Select",
+        CartographyMode::Windrose => "Windrose",
+        CartographyMode::ScaleBar => "Scale Bar",
+    }
+}
+
+/// What the Cartography tool's hint says in `mode` (#1187).
+pub(crate) fn cartography_hint(mode: CartographyMode) -> &'static str {
+    match mode {
+        CartographyMode::Select => "Drag the box to move it, or a handle to resize or turn it.",
+        CartographyMode::Windrose => {
+            "Click to place a Windrose. Its rhumb lines run to the edge of the Canvas."
+        }
+        CartographyMode::ScaleBar => {
+            "Click to place a Scale Bar. Its length follows the Map's scale."
+        }
+    }
+}
+
+/// The Cartography tool's mode buttons (Select, Windrose, Scale Bar) and the hint under them
+/// (#1194).
+pub(crate) fn cartography_modes(ui: &mut egui::Ui, editor: &mut Editor) {
+    let options = [
+        (
+            Icon::Select,
+            cartography_mode_name(CartographyMode::Select),
+            false,
+        ),
+        (
+            Icon::PlaceWindrose,
+            cartography_mode_name(CartographyMode::Windrose),
+            false,
+        ),
+        (
+            Icon::PlaceScaleBar,
+            cartography_mode_name(CartographyMode::ScaleBar),
+            false,
+        ),
+    ];
+    let selected = CARTOGRAPHY_MODES
+        .iter()
+        .position(|&mode| mode == editor.cartography_mode)
+        .unwrap_or(0);
+    if let Some(index) = prop_widgets::mode_buttons(ui, &options, selected) {
+        editor.cartography_mode = CARTOGRAPHY_MODES[index];
+    }
+    ui.add(
+        egui::Label::new(
+            egui::RichText::new(cartography_hint(editor.cartography_mode))
                 .size(theme::CAPTION)
                 .color(theme::palette(ui.ctx()).text_tertiary),
         )
