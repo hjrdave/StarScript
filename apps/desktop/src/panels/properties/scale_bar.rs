@@ -102,24 +102,58 @@ impl PropertiesPanel {
         let title = node_name(editor.map(), id);
         self.object_header(ui, editor, &[id], &title, "Scale Bar", |_| {});
         ui.add_space(theme::SPACING[2]);
-        let scale = editor.map().canvas().scale.clone();
+        self.edit_scale_bar(ui, editor, id, bar);
+    }
+
+    /// Length and Unit, then the tabs, for the Scale bar `id`. Each change is one
+    /// `SetScaleBar`, and one Undo step. Returns the bar as changed, if a field changed it.
+    fn edit_scale_bar(
+        &mut self,
+        ui: &mut egui::Ui,
+        editor: &mut Editor,
+        id: Id,
+        bar: &ScaleBar,
+    ) -> Option<ScaleBar> {
         let mut next = bar.clone();
-        let mut edit = main_fields(ui, &mut next);
-        let tabs = scale_bar_tabs(ui, &mut next, &scale);
-        edit = merge_edits(edit, tabs.edit);
-        self.open_artboards |= tabs.open_artboards;
+        let mut edit = self.scale_bar_sections(ui, &editor.map().canvas().scale.clone(), &mut next);
         // A click on the value already chosen changes nothing and makes no Undo step.
         edit.changed &= next != *bar;
+        let changed = edit.changed.then(|| next.clone());
         self.live
             .apply(editor, edit, "Change Scale Bar", || Command::SetScaleBar {
                 id,
                 scale_bar: Box::new(next),
             });
+        changed
+    }
+
+    /// Length and Unit, then the tabs, editing `bar` at the Map's `scale`.
+    fn scale_bar_sections(&mut self, ui: &mut egui::Ui, scale: &Scale, bar: &mut ScaleBar) -> Edit {
+        let edit = main_fields(ui, bar);
+        let tabs = scale_bar_tabs(ui, bar, scale);
+        self.open_artboards |= tabs.open_artboards;
+        merge_edits(edit, tabs.edit)
+    }
+
+    /// The Cartography tool's Scale bar sections (#1198): the selected Scale bar's, which the
+    /// next one placed starts from (however it was last changed), or with none selected, the
+    /// settings for the next one, which are no edit to the Map.
+    pub(super) fn cartography_scale_bar(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
+        let selected = editor
+            .cartography_target()
+            .and_then(|id| Some((id, editor.scale_bar(id)?.clone())));
+        if let Some((id, bar)) = selected {
+            let changed = self.edit_scale_bar(ui, editor, id, &bar);
+            editor.cartography_scale_bar = changed.unwrap_or(bar);
+            return;
+        }
+        let scale = editor.map().canvas().scale.clone();
+        self.scale_bar_sections(ui, &scale, &mut editor.cartography_scale_bar);
     }
 }
 
 /// Length and Unit, the fields under the Cartography tool's hint.
-pub(super) fn main_fields(ui: &mut egui::Ui, bar: &mut ScaleBar) -> Edit {
+fn main_fields(ui: &mut egui::Ui, bar: &mut ScaleBar) -> Edit {
     let length = prop_widgets::slider(
         ui,
         &mut bar.length,

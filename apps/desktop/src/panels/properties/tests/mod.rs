@@ -10,6 +10,7 @@ use starscript_core::{
 
 mod background;
 mod board;
+mod cartography;
 mod header;
 mod label;
 mod land_brush;

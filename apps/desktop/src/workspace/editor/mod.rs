@@ -170,6 +170,12 @@ pub struct Editor {
     last_stamp_layer: Option<Id>,
     /// The Cartography tool's mode.
     pub cartography_mode: CartographyMode,
+    /// The settings the Cartography tool's next Windrose is placed with; its center is
+    /// where the click is.
+    pub(crate) cartography_windrose: starscript_core::Windrose,
+    /// The settings the Cartography tool's next Scale bar is placed with; it is centered
+    /// on the click.
+    pub(crate) cartography_scale_bar: starscript_core::ScaleBar,
     /// The width the Water Brush gives the next River point it places, in Canvas units.
     pub river_width: f64,
     /// How much the Water Brush's new Rivers bend, from 0 to 1.
@@ -272,6 +278,8 @@ impl Editor {
             water_river: false,
             stamp_erase: false,
             cartography_mode: CartographyMode::default(),
+            cartography_windrose: starscript_core::Windrose::default(),
+            cartography_scale_bar: starscript_core::ScaleBar::default(),
             last_stamp_layer: None,
             river_width: DEFAULT_RIVER_WIDTH,
             river_meander: starscript_core::River::DEFAULT_MEANDER,
