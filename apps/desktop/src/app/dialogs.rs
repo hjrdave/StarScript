@@ -74,6 +74,11 @@ impl DesktopApp {
     /// asked for it) and closes. Esc, a click outside and Close leave it without picking.
     fn asset_picker_dialog(&mut self, ctx: &egui::Context) {
         if !self.win.asset_picker {
+            // However the picker went away, a Windrose that asked for an Asset gave up, so
+            // the next pick arms the Stamp tool.
+            for tab in &mut self.win.tabs {
+                tab.asset_browser.cancel_hand_back();
+            }
             return;
         }
         let Some(tab) = self.win.tabs.get_mut(self.win.active) else {
@@ -90,10 +95,6 @@ impl DesktopApp {
             });
             dialog::buttons(ui, |ui| closed = ui.button("Close").clicked());
         });
-        if !picked && (closed || shown.canceled) {
-            // Nothing was picked for a Windrose that asked, so the next pick arms the Stamp tool.
-            tab.asset_browser.cancel_hand_back();
-        }
         if picked || closed || shown.canceled {
             self.win.asset_picker = false;
         }

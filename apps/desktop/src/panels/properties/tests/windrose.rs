@@ -19,13 +19,21 @@ fn windrose_harness() -> (Harness<'static, Fixture>, Id) {
 }
 
 fn windrose(harness: &Harness<'static, Fixture>, id: Id) -> Windrose {
-    match harness.state().editor.map().node(id) {
-        Some(Node::Object(object)) => match &object.kind {
-            ObjectKind::Windrose(windrose) => (**windrose).clone(),
-            other => panic!("not a Windrose: {other:?}"),
-        },
-        other => panic!("not an Object: {other:?}"),
-    }
+    super::super::windrose::windrose_of(harness.state().editor.map(), id).expect("a Windrose")
+}
+
+/// Opens the color swatch `swatch` and types `hex` into its picker's Hex box.
+fn type_hex(harness: &mut Harness<'static, Fixture>, swatch: &str, hex: &str) {
+    harness.get_by_label(swatch).click();
+    harness.run();
+    harness.get_by_label("Hex color").click();
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.run();
+    harness.get_by_label("Hex color").type_text(hex);
+    harness.run();
+    harness.key_press(egui::Key::Enter);
+    harness.run();
 }
 
 fn steps(harness: &Harness<'static, Fixture>) -> usize {
@@ -70,20 +78,13 @@ fn a_rose_thumbnail_sets_the_points_and_customizing_shows_the_pencil_until_reset
     // The chosen thumbnail opens Customize Rose.
     pick(&mut harness, "16 points");
     harness.get_by_label("Use an Asset…");
-    let mut changed = windrose(&harness, id);
-    changed.rose = RoseStyle::Star {
-        light: Color::WHITE,
-        dark: Color::BLACK,
+    let before = steps(&harness);
+    type_hex(&mut harness, "Light", "#FFFFFF");
+    let RoseStyle::Star { light, .. } = windrose(&harness, id).rose else {
+        panic!("a star")
     };
-    harness
-        .state_mut()
-        .editor
-        .run(Command::SetWindrose {
-            id,
-            windrose: Box::new(changed),
-        })
-        .expect("a new rose");
-    harness.run();
+    assert_eq!(light, Color::rgb(0xff, 0xff, 0xff));
+    assert_eq!(steps(&harness), before + 1);
     harness.get_by_label("Customized");
 
     let before = steps(&harness);
@@ -134,6 +135,7 @@ fn customize_rhumb_lines_changes_their_look_and_its_reset_puts_the_defaults_back
     open_tab(&mut harness, "Rhumb Lines");
     assert!(harness.query_by_label("Reset Rhumb Lines").is_none());
     click(&mut harness, "Customize Rhumb Lines");
+    let before = steps(&harness);
     click(&mut harness, "Dashed");
     assert_eq!(
         windrose(&harness, id).rhumb_lines.pattern,
@@ -143,6 +145,12 @@ fn customize_rhumb_lines_changes_their_look_and_its_reset_puts_the_defaults_back
     assert!((windrose(&harness, id).rhumb_lines.opacity - 0.8).abs() < 1e-6);
     type_into(&mut harness, "1.00u", "3");
     assert_eq!(windrose(&harness, id).rhumb_lines.thickness, 3.0);
+    type_hex(&mut harness, "Color", "#7A2E2E");
+    assert_eq!(
+        windrose(&harness, id).rhumb_lines.color,
+        Color::rgb(0x7a, 0x2e, 0x2e)
+    );
+    assert_eq!(steps(&harness), before + 4);
 
     let before = steps(&harness);
     click(&mut harness, "Reset Rhumb Lines");

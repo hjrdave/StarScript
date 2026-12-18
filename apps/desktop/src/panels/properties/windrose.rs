@@ -62,7 +62,7 @@ impl WindroseTab {
 }
 
 /// The Windrose, if `id` is one.
-fn windrose_of(map: &Map, id: Id) -> Option<Windrose> {
+pub(super) fn windrose_of(map: &Map, id: Id) -> Option<Windrose> {
     match map.node(id) {
         Some(Node::Object(Object {
             kind: ObjectKind::Windrose(windrose),
@@ -130,6 +130,7 @@ impl PropertiesPanel {
             rose: RoseStyle::Asset { asset },
             ..windrose
         };
+        // A refusal (a locked Windrose, say) shows in the status bar; there is nothing more to do.
         let _ = editor.run(set_windrose(id, next));
     }
 }
@@ -337,8 +338,7 @@ fn same_look(lines: &RhumbLines, other: &RhumbLines) -> bool {
 fn rhumb_look(ui: &mut egui::Ui, lines: &mut RhumbLines, defaults: &RhumbLines) -> Edit {
     let mut edit = Edit::default();
     let mut pattern = lines.pattern;
-    let names = PATTERNS;
-    if choice_row(ui, "Pattern", &names, &mut pattern) {
+    if choice_row(ui, "Pattern", &PATTERNS, &mut pattern) {
         lines.pattern = pattern;
         edit = Edit::instant();
     }
