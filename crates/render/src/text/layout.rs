@@ -26,6 +26,8 @@ pub struct LabelLayout {
     missing_glyphs: usize,
     /// Where a text caret can stand, for editing the text in place.
     stops: Vec<CaretStop>,
+    /// The first line's baseline in the Label's own frame.
+    baseline: f32,
 }
 
 /// How many slices a selection on an arched line is cut into.
@@ -127,6 +129,7 @@ impl LabelLayout {
         let mut bounds: Option<Box2D> = None;
         let mut missing_glyphs = 0;
         let mut stops = Vec::new();
+        let mut first_baseline = None;
         let text = label.display_text();
         // The characters before each line, counting the line breaks.
         let mut line_starts = Vec::new();
@@ -164,6 +167,7 @@ impl LabelLayout {
                 .map(|r| r as f32);
             let center = dx + width / 2.0;
             let baseline = run.line_y + dy;
+            first_baseline.get_or_insert(baseline);
             let (top, bottom) = (run.line_top + dy, run.line_top + run.line_height + dy);
             if radius.is_none() {
                 let line = Box2D::new(point(dx, top), point(dx + width, bottom));
@@ -240,7 +244,14 @@ impl LabelLayout {
             bounds: bounds.unwrap_or_else(Box2D::zero),
             missing_glyphs,
             stops,
+            baseline: first_baseline.unwrap_or(0.0),
         }
+    }
+
+    /// The first line's baseline, as a y in the Label's own frame (y runs down, so one line's
+    /// baseline is above 0, below its middle). 0 for no text.
+    pub fn baseline(&self) -> f64 {
+        f64::from(self.baseline)
     }
 
     /// The caret before the `index`th character as a line from top to bottom on the Canvas,
@@ -384,7 +395,7 @@ impl LabelLayout {
 }
 
 /// The Label's frame to Canvas: rotate clockwise about the position, then move there.
-fn transform(label: &ResolvedLabel) -> Transform {
+pub(crate) fn transform(label: &ResolvedLabel) -> Transform {
     Transform::rotation(Angle::degrees(label.rotation as f32))
         .then_translate([label.position[0] as f32, label.position[1] as f32].into())
 }

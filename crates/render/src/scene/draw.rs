@@ -7,6 +7,7 @@ use starscript_core::{
 };
 
 use super::paths::{coast_paths, lines_path, polygon_path, region_path};
+use super::scale_bar;
 use super::scope::group_opacity;
 use super::shore::{glow_groups, line_groups, ripple_groups, shading_groups, strokes, wave_groups};
 use super::windrose;
@@ -98,6 +99,10 @@ impl MapScene {
                 let label = label.resolve(map.label_styles());
                 let layout = self.label_layout(id, &label);
                 groups.push(layout.group(&label, opacity));
+            }
+            ObjectKind::ScaleBar(bar) => {
+                let scale = &map.canvas().scale;
+                groups.extend(scale_bar::group(&mut self.fonts, bar, scale, opacity));
             }
             ObjectKind::Stamp(_) | ObjectKind::Windrose(_) => {
                 if let ObjectKind::Windrose(windrose) = &object.kind {
