@@ -26,6 +26,7 @@ use starscript_render::{
 };
 
 mod background;
+mod grid;
 mod labels;
 mod land;
 mod progressive;

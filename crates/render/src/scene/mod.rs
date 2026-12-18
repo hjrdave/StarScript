@@ -4,6 +4,7 @@
 
 mod draw;
 mod frame;
+mod grid;
 mod patch;
 mod paths;
 mod scope;
@@ -17,8 +18,8 @@ use std::sync::Arc;
 
 use lyon::path::Path;
 use starscript_core::{
-    ContentHash, FillStyle, Id, Map, Membership, MultiPolygon, Node, ObjectKind, ResolvedLabel,
-    RoughnessCache, ShoreStyle,
+    ContentHash, FillStyle, Id, Map, Membership, MultiPolygon, Node, ObjectKind, Rect,
+    ResolvedLabel, RoughnessCache, ShoreStyle,
 };
 
 use crate::canvas::{ClipScope, Content};
@@ -77,6 +78,11 @@ pub struct MapScene {
     build: u64,
     /// The Frame's groups, drawn after every Object.
     frame: frame::FrameCache,
+    /// The Grid's group, drawn at its Draws place.
+    grid: grid::GridCache,
+    /// The Canvas area on screen, which the Grid builds its lines for; the whole Canvas when
+    /// `None`.
+    view: Option<Rect>,
     /// Set while a gesture is live: a Landmass or Lake that has only moved since it was drawn
     /// draws its last groups moved (see [`MapScene::set_live`]).
     live: bool,
@@ -300,6 +306,8 @@ impl MapScene {
             scopes: Vec::new(),
             build: 0,
             frame: frame::FrameCache::default(),
+            grid: grid::GridCache::default(),
+            view: None,
             live: false,
             drawn: HashMap::new(),
             offset_ids: HashSet::new(),
@@ -326,6 +334,14 @@ impl MapScene {
         self.live = live;
     }
 
+    /// Says which part of the Canvas is on screen, in Canvas units, or `None` for all of it.
+    /// The Grid builds its lines only near that part, and builds them again once the view
+    /// leaves it; nothing else depends on the view. [`MapScene::complete_content`] ignores it
+    /// and draws the whole Grid.
+    pub fn set_view(&mut self, view: Option<Rect>) {
+        self.view = view;
+    }
+
     /// Computes the rings ripples and shading follow on a thread of their own from now on, so a
     /// slider over a rough coastline never waits for them. Until an Object's new rings land it
     /// draws the ones it had; `repaint` is called from that thread as each lands. Export asks
@@ -349,8 +365,10 @@ impl MapScene {
         self.built = None;
         self.complete = true;
         let live = std::mem::replace(&mut self.live, false);
+        let view = self.view.take();
         let content = self.content(map, roughness);
         self.live = live;
+        self.view = view;
         self.complete = false;
         content
     }
@@ -421,7 +439,9 @@ impl MapScene {
     /// Landmasses and Lakes use their roughened outlines from `roughness`.
     pub fn content(&mut self, map: &Map, roughness: &mut RoughnessCache) -> Content {
         let _stage = profile::stage(Stage::Update);
-        if let Some(content) = self.reuse(map, roughness) {
+        if let Some(content) = self.reuse(map, roughness)
+            && let Some(content) = self.with_grid_in_view(map, content)
+        {
             return content;
         }
         let (rings, outlines) = (self.rings.generation(), roughness.generation());
@@ -446,6 +466,8 @@ impl MapScene {
         let mut above: HashMap<Option<Id>, (Vec<Id>, f32)> = HashMap::new();
         let mut placements: Vec<(Membership, Placement)> = Vec::new();
         let runs = run_keys(map);
+        // Drawn before the first Object its Draws place puts above it, or after the last.
+        let mut grid = self.grid.group(map, self.view);
         let run_of = |id: Id| map.parent(id).or_else(|| runs.get(&id).copied());
         // Each run's ripples draw beneath every fill of that run, so they never cover land of
         // that run.
@@ -454,6 +476,11 @@ impl MapScene {
             let Some(Node::Object(object)) = map.node(id) else {
                 continue;
             };
+            if grid.is_some() && grid::draws_before(map, &object.kind) {
+                groups.extend(grid.take());
+                // Outside every clip scope: the next Object starts a scope of its own.
+                open = None;
+            }
             let (mut target, layers) = above
                 .entry(map.parent(id))
                 .or_insert_with(|| (group_clip_targets(map, id), opacity_above(map, id)))
@@ -563,6 +590,7 @@ impl MapScene {
         self.ends = ends;
         self.runs = runs;
         self.scopes = scopes;
+        groups.extend(grid);
         // Over everything else, and outside every clip scope.
         groups.extend(self.frame.groups(map));
         let content = Content::with_clips(groups, stamps, clips);
@@ -573,6 +601,26 @@ impl MapScene {
             content: content.clone(),
         });
         content
+    }
+
+    /// `content` with the Grid's group built for the view, if the view has left the area its
+    /// lines were built for. `None` when the content has no Grid group to replace, so it must
+    /// be built again.
+    fn with_grid_in_view(&mut self, map: &Map, content: Content) -> Option<Content> {
+        if self.grid.current(map, self.view) {
+            return Some(content);
+        }
+        let at = content
+            .groups()
+            .iter()
+            .position(|group| self.grid.is_grid(group))?;
+        let mut groups = content.groups().to_vec();
+        groups[at] = self.grid.group(map, self.view)?;
+        let content = content.replaced(Some(groups), None);
+        if let Some(built) = &mut self.built {
+            built.content = content.clone();
+        }
+        Some(content)
     }
 
     /// The shaped text of a Label, shaping it only if its text or typography changed.

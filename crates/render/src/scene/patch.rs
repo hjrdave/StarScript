@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use starscript_core::{Id, Map, MultiPolygon, Node, ObjectKind, RoughnessCache};
+use starscript_core::{GridDraws, Id, Map, MultiPolygon, Node, ObjectKind, RoughnessCache};
 
 use super::draw::{mark_object, placement_in, rounded, stamp_draw};
 use super::scope::{group_clip_targets, group_opacity, masks_scopes};
@@ -134,6 +134,19 @@ impl MapScene {
                 self.runs.extend(top.iter().map(|&id| (id, run)));
             }
             places.push((end, clip, top));
+        }
+        // A Grid under the Stamps must stay under the new ones too.
+        let grid_under_stamps = map
+            .grid()
+            .is_some_and(|grid| grid.shown && grid.draws == GridDraws::UnderStamps);
+        if grid_under_stamps
+            && let Some(at) = content
+                .groups()
+                .iter()
+                .position(|group| self.grid.is_grid(group))
+            && places.iter().any(|(end, _, _)| end.groups <= at)
+        {
+            return None;
         }
         places.sort_by_key(|(end, _, _)| (end.ord, end.stamps));
         let total: usize = places.iter().map(|(_, _, added)| added.len()).sum();

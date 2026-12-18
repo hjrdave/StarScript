@@ -46,6 +46,14 @@ impl View {
         }
     }
 
+    /// The Canvas area in view, in Canvas units.
+    pub fn visible_area(&self) -> starscript_core::Rect {
+        starscript_core::Rect {
+            min: self.origin,
+            max: self.to_canvas([f64::from(self.size[0]), f64::from(self.size[1])]),
+        }
+    }
+
     /// The Canvas point under a target pixel position.
     pub fn to_canvas(&self, pixel: [f64; 2]) -> [f64; 2] {
         [
