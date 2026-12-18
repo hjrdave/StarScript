@@ -110,9 +110,7 @@ pub(super) fn cartography_tool(
 ) -> Option<egui::CursorIcon> {
     match editor.cartography_mode {
         CartographyMode::Select => select_mode(editor, view, state, input),
-        CartographyMode::Windrose | CartographyMode::ScaleBar => {
-            place_mode(editor, view, input)
-        }
+        CartographyMode::Windrose | CartographyMode::ScaleBar => place_mode(editor, view, input),
     }
 }
 

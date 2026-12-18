@@ -1,8 +1,8 @@
 //! A Windrose's sections (issue 1195): Size and Rotation, then the Rose and Rhumb Lines tabs.
 //!
 //! The sections edit a [`Windrose`] value and say what changed, so the same sections can edit
-//! a selected Windrose (through `SetWindrose`, one Undo step per change) or, later, the
-//! Cartography tool's settings for the next Windrose it places.
+//! a selected Windrose (through `SetWindrose`, one Undo step per change) or the Cartography
+//! tool's settings for the next Windrose it places (#1198).
 
 use eframe::egui;
 use starscript_core::{
@@ -34,10 +34,19 @@ const PATTERNS: [(PathPattern, &str); 2] = [
 /// A Windrose waiting for the Asset its "Use an Asset…" asked the Asset picker for.
 #[derive(Default)]
 pub(super) struct AssetRequest {
-    /// The Windrose the picked Asset goes to.
-    windrose: Option<Id>,
+    /// Where the picked Asset goes.
+    windrose: Option<AssetTarget>,
     /// The picker is to be opened; taken by the window.
     open: bool,
+}
+
+/// The Windrose a picked Asset goes to.
+#[derive(Clone, Copy)]
+enum AssetTarget {
+    /// The Windrose with this id, as one Undo step.
+    Placed(Id),
+    /// The Cartography tool's settings for the next Windrose it places.
+    Next,
 }
 
 /// What the Windrose sections did this frame.
@@ -92,20 +101,54 @@ impl PropertiesPanel {
         let title = node_name(editor.map(), id);
         self.object_header(ui, editor, &[id], &title, "Windrose", |_| {});
         ui.add_space(theme::SPACING[2]);
-        let asset_name = match &windrose.rose {
-            RoseStyle::Asset { asset } => Some(editor.asset_card(asset).0),
-            RoseStyle::Star { .. } => None,
-        };
+        self.edit_windrose(ui, editor, id, windrose);
+    }
+
+    /// [`windrose_sections`] for the Windrose `id`, each change one Undo step through
+    /// `SetWindrose`. Returns the Windrose as changed, if a field changed it.
+    fn edit_windrose(
+        &mut self,
+        ui: &mut egui::Ui,
+        editor: &mut Editor,
+        id: Id,
+        windrose: &Windrose,
+    ) -> Option<Windrose> {
+        let asset_name = rose_asset_name(editor, windrose);
         let mut next = windrose.clone();
         let mut out = windrose_sections(ui, &mut next, asset_name.as_deref());
         // A pick that changes nothing makes no Undo step.
         out.edit.changed &= next != *windrose;
+        let changed = out.edit.changed.then(|| next.clone());
         self.live.apply(editor, out.edit, "Change Windrose", || {
             set_windrose(id, next)
         });
         if out.pick_asset {
             self.windrose_asset = AssetRequest {
-                windrose: Some(id),
+                windrose: Some(AssetTarget::Placed(id)),
+                open: true,
+            };
+        }
+        changed
+    }
+
+    /// The Cartography tool's Windrose sections (#1198): the selected Windrose's, whose
+    /// changes the next one placed starts from too, or with none selected, the settings for
+    /// the next one, which are no edit to the Map.
+    pub(super) fn cartography_windrose(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
+        let selected = editor
+            .cartography_target()
+            .and_then(|id| Some((id, editor.windrose(id)?.clone())));
+        if let Some((id, windrose)) = selected {
+            if let Some(changed) = self.edit_windrose(ui, editor, id, &windrose) {
+                editor.cartography_windrose = changed;
+            }
+            return;
+        }
+        let asset_name = rose_asset_name(editor, &editor.cartography_windrose);
+        let out = windrose_sections(ui, &mut editor.cartography_windrose, asset_name.as_deref());
+        if out.pick_asset {
+            self.windrose_asset = AssetRequest {
+                windrose: Some(AssetTarget::Next),
                 open: true,
             };
         }
@@ -120,8 +163,13 @@ impl PropertiesPanel {
     /// Makes `asset` the rose of the Windrose that asked for it, as one Undo step. Nothing
     /// happens when none asked, or it is no longer a Windrose.
     pub(crate) fn use_picked_asset(&mut self, editor: &mut Editor, asset: AssetRef) {
-        let Some(id) = self.windrose_asset.windrose.take() else {
-            return;
+        let id = match self.windrose_asset.windrose.take() {
+            Some(AssetTarget::Placed(id)) => id,
+            Some(AssetTarget::Next) => {
+                editor.cartography_windrose.rose = RoseStyle::Asset { asset };
+                return;
+            }
+            None => return,
         };
         let Some(windrose) = windrose_of(editor.map(), id) else {
             return;
@@ -132,6 +180,14 @@ impl PropertiesPanel {
         };
         // A refusal (a locked Windrose, say) shows in the status bar; there is nothing more to do.
         let _ = editor.run(set_windrose(id, next));
+    }
+}
+
+/// The name of the Asset drawn for `windrose`'s rose, when it is one.
+fn rose_asset_name(editor: &Editor, windrose: &Windrose) -> Option<String> {
+    match &windrose.rose {
+        RoseStyle::Asset { asset } => Some(editor.asset_card(asset).0),
+        RoseStyle::Star { .. } => None,
     }
 }
 

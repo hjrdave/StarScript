@@ -225,6 +225,7 @@ impl PropertiesPanel {
                     } else if tool == crate::tools::ToolId::Cartography {
                         prop_widgets::panel_section(ui, false, |ui| {
                             crate::tool_section::cartography_modes(ui, editor);
+                            self.cartography_settings(ui, editor);
                         });
                     } else {
                         prop_widgets::panel_section(ui, true, |ui| {
@@ -554,6 +555,28 @@ pub(super) fn brush_layer(editor: &Editor) -> BrushLayer {
         target: editor.water_brush_target(),
         draft,
         empty,
+    }
+}
+
+impl PropertiesPanel {
+    /// The Cartography tool's settings sections, under its hint (#1198): those of the kind
+    /// the mode places, or in Select mode of the selected kind (none with nothing selected).
+    fn cartography_settings(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
+        use crate::editor::CartographyMode;
+        let windrose = match editor.cartography_mode {
+            CartographyMode::Windrose => true,
+            CartographyMode::ScaleBar => false,
+            CartographyMode::Select => match editor.cartography_target() {
+                Some(id) => editor.windrose(id).is_some(),
+                None => return,
+            },
+        };
+        ui.add_space(theme::SPACING[3]);
+        if windrose {
+            self.cartography_windrose(ui, editor);
+        } else {
+            self.cartography_scale_bar(ui, editor);
+        }
     }
 }
 
