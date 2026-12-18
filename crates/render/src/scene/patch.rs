@@ -6,6 +6,7 @@ use std::sync::Arc;
 use starscript_core::{Id, Map, MultiPolygon, Node, ObjectKind, RoughnessCache};
 
 use super::draw::{mark_object, placement_in, rounded, stamp_draw};
+use super::grid;
 use super::scope::{group_clip_targets, group_opacity, masks_scopes};
 use super::{CachedStamp, GroupEnd, MapScene, Place, Replacement, outline};
 use crate::canvas::Content;
@@ -134,6 +135,13 @@ impl MapScene {
                 self.runs.extend(top.iter().map(|&id| (id, run)));
             }
             places.push((end, clip, top));
+        }
+        // A Grid under the Stamps must stay under the new ones too.
+        if grid::under_stamps(map)
+            && let Some(at) = self.grid.position_in(content)
+            && places.iter().any(|(end, _, _)| end.groups <= at)
+        {
+            return None;
         }
         places.sort_by_key(|(end, _, _)| (end.ord, end.stamps));
         let total: usize = places.iter().map(|(_, _, added)| added.len()).sum();

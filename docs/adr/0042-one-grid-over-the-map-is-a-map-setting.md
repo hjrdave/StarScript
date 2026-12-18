@@ -34,6 +34,18 @@ the Grid could also be moved, duplicated, pasted or put on an Artboard, none of 
   means no Grid. A Grid out of range makes the file damaged. The `grid` Object kind of 1.34 is
   gone, with no migration: there are no users yet.
 
+## Drawing (#1183)
+
+- **Draws is a place in the Stacking order.** Render draws the Grid as one group just under the
+  first Label (`under_labels`), just under the first Stamp or Label (`under_stamps`), or after
+  every Object (`over_everything`), always under the Frame. On a Map whose Groups put land, then
+  Stamps, then Labels, as new Maps do, that is above land and water and under the Stamps or
+  Labels. Where the Stacking order mixes them, the first Stamp or Label decides.
+- **Lines near the view.** `MapScene::set_view` gives the Canvas area on screen. The editor builds
+  lines only for a window around it, and builds them again once the view leaves it. Past 250,000
+  cells in that window, cells only a few pixels across, it draws no lines. Export draws every
+  line, splitting what core refuses into quarters.
+
 ## Considered options
 
 - **Keep the Grid an Object (ADR 0032):** rejected, for the reasons above. A hex Grid over a

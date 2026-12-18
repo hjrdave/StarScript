@@ -111,6 +111,11 @@ impl WizardPreview {
     pub(super) fn content(&mut self, roughness: &mut RoughnessCache) -> Content {
         self.scene.content(self.session.map(), roughness)
     }
+
+    /// Says which part of the Canvas is on screen; see [`MapScene::set_view`].
+    pub(super) fn set_view(&mut self, view: Option<Rect>) {
+        self.scene.set_view(view);
+    }
 }
 
 impl Editor {

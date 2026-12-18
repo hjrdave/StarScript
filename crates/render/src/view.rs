@@ -1,3 +1,5 @@
+use starscript_core::Rect;
+
 /// Which part of the Canvas lands on a render target, and how big.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct View {
@@ -43,6 +45,14 @@ impl View {
             origin: canvas_origin,
             zoom: scale,
             size: [side(canvas[0]), side(canvas[1])],
+        }
+    }
+
+    /// The Canvas area in view, in Canvas units.
+    pub fn visible_area(&self) -> Rect {
+        Rect {
+            min: self.origin,
+            max: self.to_canvas([f64::from(self.size[0]), f64::from(self.size[1])]),
         }
     }
 

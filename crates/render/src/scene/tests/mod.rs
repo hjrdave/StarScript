@@ -1,5 +1,6 @@
 //! Tests of [`MapScene`](super::MapScene): what a build draws and what an edit rebuilds.
 
+mod grid;
 mod live;
 mod patch;
 mod shore;

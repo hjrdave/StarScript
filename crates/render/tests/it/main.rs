@@ -13,6 +13,7 @@ mod export_run;
 mod fill_texture;
 mod fill_thumbnail;
 mod frame;
+mod grid;
 mod import_wonderdraft;
 mod library_swap;
 mod membership;
