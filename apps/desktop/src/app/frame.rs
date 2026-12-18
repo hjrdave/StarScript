@@ -149,6 +149,7 @@ impl DesktopApp {
             return;
         };
         let open_assets = tab.properties.take_open_assets();
+        let open_artboards = tab.properties.take_open_artboards();
         let open_packs = tab.asset_browser.take_open_packs();
         let jump = tab.board_list.take_jump();
         let listed = tab.board_list.take_requests();
@@ -178,6 +179,10 @@ impl DesktopApp {
         }
         if open_assets {
             self.win.asset_picker = true;
+        }
+        if open_artboards {
+            // A Scale bar's link to where the Map's scale is.
+            self.win.shell.show_section(shell::SidebarSection::Boards);
         }
         if open_packs {
             // The picker's "Open Asset packs" leaves it for the packs page.

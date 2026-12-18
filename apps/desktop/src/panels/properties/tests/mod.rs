@@ -20,6 +20,7 @@ mod map_grid;
 mod map_shores;
 mod object_style;
 mod presets;
+mod scale_bar;
 mod selection;
 mod shore;
 mod stamp;

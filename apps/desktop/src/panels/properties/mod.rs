@@ -12,6 +12,7 @@ mod map;
 mod object_style;
 mod river;
 mod roughness_presets;
+mod scale_bar;
 mod shore;
 mod shore_presets;
 pub(crate) use shore_presets::install as install_shore_thumbnails;
@@ -50,6 +51,8 @@ pub(crate) struct PropertiesPanel {
     tool_section: ToolSection,
     /// The Stamp section's "Replace Asset" was clicked; the window opens the Assets section.
     open_assets: bool,
+    /// A Scale bar's link to the Artboards section was clicked; the window opens it.
+    open_artboards: bool,
     /// The selected Stamp's Asset and its thumbnail, loaded once per Asset.
     stamp_thumb: Option<(AssetRef, Option<ThumbArt>)>,
     /// The Canvas point that stays put when it is resized, as (column, row) of the 3×3
@@ -258,6 +261,10 @@ impl PropertiesPanel {
                         };
                         self.label_properties(ui, editor, id, &label, show_bounds);
                     }
+                    Some(Node::Object(starscript_core::Object {
+                        kind: ObjectKind::ScaleBar(bar),
+                        ..
+                    })) => self.scale_bar_properties(ui, editor, id, &bar),
                     Some(Node::Object(object)) => {
                         self.object_properties(ui, editor, id, &object);
                     }
