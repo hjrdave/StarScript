@@ -1,8 +1,9 @@
 //! Select-tool drags on the selection: move, scale, rotate and Option-drag copy.
 
-use starscript_core::{Affine, Command, Id, Label, LabelStyles, Node, Stamp};
+use starscript_core::{Affine, Command, Id, Label, LabelStyles, Node, ScaleBar, Stamp, Windrose};
 
 use super::ToolState;
+use super::cartography::{Motion, moved_scale_bar, moved_windrose};
 use crate::editor::Editor;
 use crate::handles::{self, Bounds, Grip};
 
@@ -23,6 +24,11 @@ pub(super) struct Drag {
     styles: LabelStyles,
     /// The selected Stamps as they were, for the same reason.
     stamps: Vec<(Id, Stamp)>,
+    /// The selected Windroses as they were. They refuse `Translate` and `Transform`, so they
+    /// move, resize and turn through `SetWindrose`.
+    windroses: Vec<(Id, Windrose)>,
+    /// The selected Scale bars as they were, which go through `SetScaleBar` the same way.
+    scale_bars: Vec<(Id, ScaleBar)>,
     /// An Option-drag: the originals that stay put, and the ids their copies took.
     pub(super) copies: Option<(Vec<Id>, Vec<Id>)>,
     /// For an arch drag: the Label's arch and text block width when it began.
@@ -77,9 +83,20 @@ pub(super) fn start_drag(
         .iter()
         .filter_map(|&id| editor.stamp(id).map(|stamp| (id, stamp.clone())))
         .collect();
-    let Some(bounds) =
-        bounds.filter(|_| !(outlines.is_empty() && labels.is_empty() && stamps.is_empty()))
-    else {
+    let windroses: Vec<(Id, Windrose)> = moving
+        .iter()
+        .filter_map(|&id| editor.windrose(id).map(|windrose| (id, windrose.clone())))
+        .collect();
+    let scale_bars: Vec<(Id, ScaleBar)> = moving
+        .iter()
+        .filter_map(|&id| editor.scale_bar(id).map(|bar| (id, bar.clone())))
+        .collect();
+    let nothing = outlines.is_empty()
+        && labels.is_empty()
+        && stamps.is_empty()
+        && windroses.is_empty()
+        && scale_bars.is_empty();
+    let Some(bounds) = bounds.filter(|_| !nothing) else {
         return;
     };
     // Option held as a move begins: leave the originals and drag copies of them. Locked
@@ -91,7 +108,7 @@ pub(super) fn start_drag(
             .iter()
             .copied()
             .filter(|&id| {
-                (outlines.contains(&id) || editor.label(id).is_some() || editor.stamp(id).is_some())
+                (outlines.contains(&id) || editor.rotates(id))
                     && !editor
                         .map()
                         .node(id)
@@ -142,6 +159,8 @@ pub(super) fn start_drag(
         labels,
         styles: editor.map().label_styles().clone(),
         stamps,
+        windroses,
+        scale_bars,
         copies,
     });
 }
@@ -168,6 +187,8 @@ pub(super) fn membership_command(editor: &Editor, drag: &Drag, point: [f64; 2]) 
             .copied()
             .chain(drag.labels.iter().map(|(id, _)| *id))
             .chain(drag.stamps.iter().map(|(id, _)| *id))
+            .chain(drag.windroses.iter().map(|(id, _)| *id))
+            .chain(drag.scale_bars.iter().map(|(id, _)| *id))
             .collect(),
     };
     let ids: Vec<Id> = moved
@@ -190,7 +211,7 @@ type LabelTransform = Box<dyn Fn(&Label) -> Label>;
 type StampTransform = Box<dyn Fn(&Stamp) -> Stamp>;
 
 /// The Commands that put the dragged selection where the pointer at `point` says: one for
-/// the Landmasses and Lakes, then one per Label and per Stamp. `None` keeps the last frame's,
+/// the Landmasses and Lakes, then one per Label, Stamp, Windrose and Scale bar. `None` keeps the last frame's,
 /// as when a resize reaches the opposite edge and the box has no size.
 pub(super) fn drag_commands(drag: &Drag, point: [f64; 2], snap: bool) -> Option<Vec<Command>> {
     let delta = [point[0] - drag.start[0], point[1] - drag.start[1]];
@@ -235,12 +256,7 @@ pub(super) fn drag_commands(drag: &Drag, point: [f64; 2], snap: bool) -> Option<
                 )
             }
             Some(Grip::Rotate) => {
-                let center = drag.bounds.center();
-                let angle = |p: [f64; 2]| (p[1] - center[1]).atan2(p[0] - center[0]).to_degrees();
-                let mut degrees = angle(point) - angle(drag.start);
-                if snap {
-                    degrees = (degrees / 15.0).round() * 15.0;
-                }
+                let (center, degrees) = turn(drag, point, snap);
                 (
                     None,
                     Box::new(move |label| handles::rotated(label, degrees, center)),
@@ -257,7 +273,55 @@ pub(super) fn drag_commands(drag: &Drag, point: [f64; 2], snap: bool) -> Option<
         id: *id,
         stamp: Box::new(stamp_transform(stamp)),
     });
-    Some(outlines.into_iter().chain(labels).chain(stamps).collect())
+    let motion = match drag.grip {
+        None => Some(Motion::Move(delta)),
+        Some(Grip::Resize(handle)) => {
+            let (scale, fixed) = drag.bounds.scaling(handle, delta);
+            Some(Motion::Scale { scale, fixed })
+        }
+        Some(Grip::Rotate) => {
+            let (center, degrees) = turn(drag, point, snap);
+            Some(Motion::Rotate { degrees, center })
+        }
+        Some(Grip::Arch) => None,
+    };
+    let windroses = motion.iter().flat_map(|motion| {
+        drag.windroses
+            .iter()
+            .map(|(id, windrose)| Command::SetWindrose {
+                id: *id,
+                windrose: Box::new(moved_windrose(windrose, motion)),
+            })
+    });
+    let scale_bars = motion.iter().flat_map(|motion| {
+        drag.scale_bars
+            .iter()
+            .map(|(id, bar)| Command::SetScaleBar {
+                id: *id,
+                scale_bar: Box::new(moved_scale_bar(bar, motion)),
+            })
+    });
+    Some(
+        outlines
+            .into_iter()
+            .chain(labels)
+            .chain(stamps)
+            .chain(windroses)
+            .chain(scale_bars)
+            .collect(),
+    )
+}
+
+/// The center a rotate drag turns about and how many degrees clockwise it has turned, in 15°
+/// steps with `snap`.
+fn turn(drag: &Drag, point: [f64; 2], snap: bool) -> ([f64; 2], f64) {
+    let center = drag.bounds.center();
+    let angle = |p: [f64; 2]| (p[1] - center[1]).atan2(p[0] - center[0]).to_degrees();
+    let mut degrees = angle(point) - angle(drag.start);
+    if snap {
+        degrees = (degrees / 15.0).round() * 15.0;
+    }
+    (center, degrees)
 }
 
 #[cfg(test)]
@@ -284,6 +348,8 @@ mod tests {
             )],
             styles: LabelStyles::default(),
             stamps: Vec::new(),
+            windroses: Vec::new(),
+            scale_bars: Vec::new(),
             copies: None,
             arching: Some((0.0, 200.0)),
         }

@@ -116,6 +116,9 @@ icons! {
     Label, "Label", "label";
     Stamp, "Stamp", "stamp";
     StampEraser, "Erase Stamps", "stamp-eraser";
+    Cartography, "Cartography", "cartography";
+    PlaceWindrose, "Place Windrose", "place-windrose";
+    PlaceScaleBar, "Place Scale Bar", "place-scale-bar";
     DirectionRight, "Right", "direction-right";
     DirectionLeft, "Left", "direction-left";
     DirectionUp, "Up", "direction-up";

@@ -1,5 +1,5 @@
-//! The floating tool dock: clicking selects a tool, S is Stamp (C selects nothing), and
-//! the dock stays inside the Canvas when Layers collapses.
+//! The floating tool dock: clicking selects a tool, S is Stamp and C Cartography, and the
+//! dock stays inside the Canvas when Layers collapses.
 
 use crate::common;
 
@@ -58,17 +58,28 @@ fn clicking_a_dock_button_sets_the_active_tool() {
 }
 
 #[test]
-fn s_selects_stamp_and_c_does_not_select_a_tool() {
+fn s_selects_stamp_and_c_selects_cartography() {
     let mut harness = app(egui::vec2(WIDTH, 800.0));
     harness.key_press(egui::Key::V);
     harness.run();
     assert_eq!(harness.state().editor().active_tool, ToolId::Select);
     harness.key_press(egui::Key::C);
     harness.run();
-    assert_eq!(harness.state().editor().active_tool, ToolId::Select);
+    assert_eq!(harness.state().editor().active_tool, ToolId::Cartography);
     harness.key_press(egui::Key::S);
     harness.run();
     assert_eq!(harness.state().editor().active_tool, ToolId::Stamp);
+}
+
+/// #1194: the Cartography tool comes right after Stamp, before the Canvas tool.
+#[test]
+fn cartography_comes_after_stamp() {
+    let harness = app(egui::vec2(WIDTH, 800.0));
+    assert_eq!(button_label(ToolId::Cartography), "Cartography (C)");
+    let x = |tool| harness.get_by_label(&button_label(tool)).rect().center().x;
+    let (stamp, cartography, canvas) =
+        (x(ToolId::Stamp), x(ToolId::Cartography), x(ToolId::Canvas));
+    assert!(stamp < cartography && cartography < canvas);
 }
 
 #[test]
@@ -98,7 +109,7 @@ fn the_crop_button_is_the_canvas_tool_on_a_and_export_region_is_not_in_the_dock(
 }
 
 #[test]
-fn all_nine_tools_show_at_the_minimum_window_size() {
+fn every_tool_shows_at_the_minimum_window_size() {
     let harness = app(egui::vec2(1024.0, 640.0));
     for tool in ToolId::ALL {
         assert!(harness.query_by_label(&button_label(tool)).is_some());

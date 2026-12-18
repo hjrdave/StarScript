@@ -112,6 +112,10 @@ _Avoid_: Loxodrome, ray, bearing line
 An Object that shows a real-world distance, such as 100 miles, as a bar in divisions with numbers above it, in blocks, ticks or a double line. It stores the distance, not a length on the Canvas, so its drawn length follows the Map's scale (ADR 0036).
 _Avoid_: Scale (for the Object), ruler, legend
 
+**Cartography tool**:
+The tool (key C) for Windroses and Scale bars, after the Stamp tool in the tool dock. Its modes: Select, where a click selects a Windrose or Scale bar and a drag on its box moves, resizes or turns it, and Windrose and Scale Bar, which place one.
+_Avoid_: Compass tool, map furniture tool
+
 **Path style**:
 How a Path is drawn: a pattern (solid, dashed, dotted or double-line), a width and a color, stored with each Path. Named presets (Road, Trail, Sea Route, Border) give a starting style.
 _Avoid_: Line style, stroke

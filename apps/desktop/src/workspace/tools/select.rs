@@ -119,7 +119,7 @@ pub(super) fn landmass_select_tool(
 }
 
 /// The handle of the selection's box under `pos`, if any. With no knobs shown there is none.
-fn grip_under(
+pub(super) fn grip_under(
     bounds: Option<Bounds>,
     knobs: Option<handles::Knobs>,
     view: &View,
@@ -137,7 +137,7 @@ fn grip_under(
 }
 
 /// The cursor of the handle under the pointer, while nothing is being dragged.
-fn grip_cursor(
+pub(super) fn grip_cursor(
     state: &ToolState,
     input: &CanvasFrame,
     grip_at: &impl Fn(egui::Pos2) -> Option<handles::Grip>,
@@ -151,7 +151,12 @@ fn grip_cursor(
 /// Carries a move, resize, rotate or arch drag on with the pointer, in the held gesture, and
 /// commits it as one Undo step on release. Shift keeps proportions or snaps, as the drag kind
 /// says.
-fn follow_drag(editor: &mut Editor, view: &View, state: &mut ToolState, input: &CanvasFrame) {
+pub(super) fn follow_drag(
+    editor: &mut Editor,
+    view: &View,
+    state: &mut ToolState,
+    input: &CanvasFrame,
+) {
     // Escape or undo ended the gesture under the drag.
     if state.drag.is_some() && !state.holds_open(editor) {
         state.drag = None;
@@ -275,7 +280,8 @@ pub(crate) fn shown_knobs(editor: &Editor, show_bounds: bool) -> Option<handles:
     show_bounds.then(|| selection_knobs(editor))
 }
 
-/// The knobs the selection offers: rotate for a Label or Stamp, and arch for a single Label.
+/// The knobs the selection offers: rotate for a Label, Stamp, Windrose or Scale bar, and arch
+/// for a single Label.
 pub(crate) fn selection_knobs(editor: &Editor) -> handles::Knobs {
     let arch = match editor.selection() {
         [id] => editor.map().resolved_label(*id).map(|label| label.arch),
@@ -339,12 +345,9 @@ pub(crate) fn selection_mode(editor: &Editor) -> SelectionMode {
     }
 }
 
-/// Whether the selection holds a Label or a Stamp, the only selected things that rotate.
+/// Whether the selection holds something that rotates ([`Editor::rotates`]).
 pub(crate) fn selection_has_label(editor: &Editor) -> bool {
-    editor
-        .selection()
-        .iter()
-        .any(|&id| editor.label(id).is_some() || editor.stamp(id).is_some())
+    editor.selection().iter().any(|&id| editor.rotates(id))
 }
 
 #[cfg(test)]
