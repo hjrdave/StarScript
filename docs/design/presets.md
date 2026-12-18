@@ -43,3 +43,4 @@ A section is a group inside Customize with its own heading row: a checkbox group
 | A Landmass's or Lake's Shore tab, and several selected | `properties/shore.rs` (`shore_fields`) |
 | A Label's Style (issue 1006) | `properties/label.rs` (`label_style_thumbnails`, `label_customize`) |
 | Map panel: Frame tab, a gallery with None (issue 1180). None removes the Frame | `properties/map/frame.rs` (`frame_tab`, `frame_fields`) |
+| A Scale bar's Style (issue 1196): Blocks, Ticks and Double line; the reset keeps its place, length and numbers | `properties/scale_bar.rs` (`style_tab`) |
