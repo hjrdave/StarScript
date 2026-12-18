@@ -405,9 +405,8 @@ impl CanvasView {
             Quality::Full
         };
         // After input, so this frame shows this frame's edits.
-        editor.set_view_area(view.visible_area());
         let scene = CanvasScene::for_map(editor.map())
-            .with_content(editor.scene_content())
+            .with_content(editor.scene_content_in(view.visible_area()))
             .with_quality(quality);
         let painter = ui.painter_at(rect);
         if self.gpu {
