@@ -17,6 +17,7 @@ use crate::changes::{ChangeLog, Changes};
 use crate::embedded::{ContentHash, Embedded};
 use crate::export::ExportSettings;
 use crate::frame::Frame;
+use crate::grid::Grid;
 use crate::geometry::Point;
 use crate::id::Id;
 use crate::label::LabelStyles;
@@ -95,6 +96,9 @@ pub struct MapView {
     /// The border around the Canvas, if there is one (ADR 0041).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub frame: Option<Frame>,
+    /// The Grid over the Map, if there is one (ADR 0042).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid: Option<Grid>,
 }
 
 #[derive(Clone, Debug)]
@@ -120,6 +124,8 @@ pub struct Map {
     pub(crate) reference_image: Option<ReferenceImage>,
     /// Changed only by [`Op::SetFrame`](crate::Op::SetFrame).
     pub(crate) frame: Option<Frame>,
+    /// Changed only by [`Op::SetGrid`](crate::Op::SetGrid).
+    pub(crate) grid: Option<Grid>,
     /// The last PNG export settings. Not an Op: it is a preference, not map content.
     pub export_settings: ExportSettings,
     /// The settings of each brush mode. Not an Op either: a preference, like the export
@@ -159,6 +165,7 @@ impl Map {
             embedded: Embedded::default(),
             reference_image: None,
             frame: None,
+            grid: None,
             export_settings: ExportSettings::default(),
             brush_settings: BrushSettings::default(),
             root: Vec::new(),
@@ -218,6 +225,7 @@ impl Map {
         map.embedded = view.embedded;
         map.reference_image = view.reference_image;
         map.frame = view.frame;
+        map.grid = view.grid;
         map.export_settings = view.export_settings;
         // A file name with a directory in it would let Re-export write outside the folder.
         map.export_settings.file_name = map
@@ -247,6 +255,7 @@ impl Map {
             brush_settings: self.brush_settings.clone(),
             reference_image: self.reference_image.clone(),
             frame: self.frame.clone(),
+            grid: self.grid.clone(),
         }
     }
 

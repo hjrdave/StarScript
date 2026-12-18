@@ -151,7 +151,6 @@ pub(crate) fn node_name(map: &Map, id: Id) -> String {
             ObjectKind::Landmass(_) => "Landmass".to_owned(),
             ObjectKind::Lake(_) => "Lake".to_owned(),
             ObjectKind::River(_) => "River".to_owned(),
-            ObjectKind::Grid(_) => "Grid".to_owned(),
             ObjectKind::Path(_) => "Path".to_owned(),
             ObjectKind::Windrose(_) => "Windrose".to_owned(),
             ObjectKind::ScaleBar(_) => "Scale Bar".to_owned(),
@@ -270,8 +269,8 @@ pub(crate) fn kind_icon(node: &Node) -> Icon {
             ObjectKind::Lake(_) => Icon::Lake,
             // Paths have no icon of their own until the Path tool brings one.
             ObjectKind::River(_) | ObjectKind::Path(_) => Icon::River,
-            // No Grid, Windrose or Scale bar icon yet: their UI comes in later issues.
-            ObjectKind::Grid(_) | ObjectKind::Windrose(_) | ObjectKind::ScaleBar(_) => Icon::Layer,
+            // No Windrose or Scale bar icon yet: their UI comes in later issues.
+            ObjectKind::Windrose(_) | ObjectKind::ScaleBar(_) => Icon::Layer,
             ObjectKind::Stamp(_) => Icon::Stamp,
             ObjectKind::Label(_) => Icon::LabelKind,
         },

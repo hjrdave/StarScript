@@ -55,7 +55,7 @@ An entry in the Map's tree: a Group or an Object. Used in `core` and the layer t
 _Avoid_: Item (for a single entry), element
 
 **Layer**:
-One row in the Layers panel. Every Landmass, Lake, River, Stamp, Label, Grid and Path is its own Layer. In code the container is `Group` (`Node::Group`); files, scripts and templates still spell it `layer` (ADR 0018).
+One row in the Layers panel. Every Landmass, Lake, River, Stamp, Label and Path is its own Layer. In code the container is `Group` (`Node::Group`); files, scripts and templates still spell it `layer` (ADR 0018).
 _Avoid_: Container, frame
 
 **Group**:
@@ -93,7 +93,7 @@ An Object of fresh water that follows a path of points from source to mouth, eac
 _Avoid_: Stream, creek, water line
 
 **Grid**:
-An Object of square or hex cells (pointy-top or flat-top) laid over the Map, for battle maps and hex crawls, with an origin, rotation, cell size, line color, thickness and opacity, and the area it covers (the whole Map by default). Its lines are generated from those settings.
+Square or hex cells (pointy-top or flat-top) laid over the whole Map, for battle maps and hex crawls, like Wonderdraft's Grid. A Map has at most one. It is a Map setting, not an Object or a Layer: an origin (the Canvas's center to start with), rotation, cell size, line color, thickness and opacity, whether it is shown (hiding it keeps the settings), and where it draws: over everything, under Labels (the default) or under Stamps, always under the Frame. Its lines are generated from those settings (ADR 0042).
 _Avoid_: Graticule, overlay, tiles
 
 **Path**:

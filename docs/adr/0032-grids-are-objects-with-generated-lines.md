@@ -1,6 +1,6 @@
 # Grids are Objects with generated lines
 
-Status: accepted
+Status: superseded by [ADR 0042](0042-one-grid-over-the-map-is-a-map-setting.md) (the Grid is one Map setting over the whole Map). The Grid Object it describes is gone; the line geometry and cell lookups remain.
 
 Battle maps and hex crawls need a grid over the Map, like Wonderdraft's Grid tool. A **Grid** is its own Object kind (`ObjectKind::Grid`, `kind` `grid` in the Map file) that stores only its settings: the shape (`square`, `pointy_hex` or `flat_hex`), an `origin`, a `rotation` in degrees clockwise, a `cell_size`, the line `color`, `thickness` and `opacity`, and an optional `area`. Its lines are generated from those settings, never stored.
 

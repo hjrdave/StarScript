@@ -264,28 +264,6 @@ pub enum Command {
         /// Its new content.
         river: Box<River>,
     },
-    /// Creates a Grid with the given id inside Group `parent` (the top level when `None`).
-    /// `index` counts from the bottom of the Stacking order; omitted, the Grid goes on top.
-    CreateGrid {
-        /// The id the new Grid gets.
-        id: Id,
-        /// The Group to create it in, or `None` for the top level.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        parent: Option<Id>,
-        /// Where the node goes among its siblings, counted from the bottom of the Stacking order.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        index: Option<usize>,
-        /// The Grid to create.
-        grid: Box<Grid>,
-    },
-    /// Replaces every setting of a Grid, as one edit: its shape, origin, rotation, cell size,
-    /// line color, thickness, opacity or area.
-    SetGrid {
-        /// The Grid to replace.
-        id: Id,
-        /// Its new settings.
-        grid: Box<Grid>,
-    },
     /// Creates a Path with the given id inside Group `parent` (the top level when `None`).
     /// `index` counts from the bottom of the Stacking order; omitted, the Path goes on top.
     CreatePath {
@@ -316,7 +294,7 @@ pub enum Command {
         style: PathStyle,
     },
     /// Creates a Windrose with the given id inside Group `parent`; `index` as for
-    /// [`Command::CreateGrid`].
+    /// [`Command::CreatePath`].
     CreateWindrose {
         /// The id the new Windrose gets.
         id: Id,
@@ -549,6 +527,12 @@ pub enum Command {
     SetFrame {
         /// The new Frame, or `None` to remove it.
         frame: Option<Box<Frame>>,
+    },
+    /// Sets the Grid over the Map, replacing any other, or with `None` removes it (ADR 0042).
+    /// Hiding it is setting it with `shown` off.
+    SetGrid {
+        /// The new Grid, or `None` to remove it.
+        grid: Option<Box<Grid>>,
     },
     /// Sets the reference image for tracing, replacing any other (ADR 0030).
     SetReferenceImage {
@@ -858,7 +842,7 @@ impl Command {
             Command::AddRegion { id, region } => land::add_region(map, *id, region),
             Command::SubtractRegion { ids, region } => land::subtract_region(map, ids, region),
             Command::CreateRiver { .. } | Command::SetRiver { .. } => self.compile_river(map),
-            Command::CreateGrid { .. } | Command::SetGrid { .. } => self.compile_grid(map),
+            Command::SetGrid { grid: new } => grid::set_grid(new.as_deref()),
             Command::SetFrame { frame: new } => frame::set_frame(new.as_deref()),
             Command::CreateWindrose { .. } | Command::SetWindrose { .. } => {
                 self.compile_windrose(map)

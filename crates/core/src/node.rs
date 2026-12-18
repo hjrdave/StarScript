@@ -9,7 +9,6 @@ use crate::color::Color;
 use crate::extra::Extra;
 use crate::fill::FillStyle;
 use crate::geometry::{MultiPolygon, Point};
-use crate::grid::Grid;
 use crate::id::Id;
 use crate::label::Label;
 use crate::path::Path;
@@ -235,8 +234,6 @@ pub enum ObjectKind {
     Label(Box<Label>),
     /// Water along a path from source to mouth. Boxed, as it holds its generated outline.
     River(Box<River>),
-    /// Square or hex cells over the Map (ADR 0032). Boxed, as Maps hold many nodes.
-    Grid(Box<Grid>),
     /// A road, trail, sea route or border: a smoothed line through points, in a Path style.
     Path(Box<Path>),
     /// A star or Asset with Rhumb lines radiating across the Map (ADR 0035). Boxed, as Maps
@@ -256,7 +253,6 @@ impl ObjectKind {
             ObjectKind::River(river) => Some(river.outline()),
             ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
             | ObjectKind::Windrose(_)
             | ObjectKind::ScaleBar(_) => None,
@@ -272,7 +268,6 @@ impl ObjectKind {
             ObjectKind::River(_)
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
             | ObjectKind::Windrose(_)
             | ObjectKind::ScaleBar(_) => None,
@@ -292,7 +287,6 @@ impl ObjectKind {
             ObjectKind::River(river) => Some(river.fill()),
             ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
             | ObjectKind::Windrose(_)
             | ObjectKind::ScaleBar(_) => None,
@@ -306,7 +300,6 @@ impl ObjectKind {
             ObjectKind::River(river) => Some(river.fill_mut()),
             ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
             | ObjectKind::Windrose(_)
             | ObjectKind::ScaleBar(_) => None,
@@ -335,7 +328,6 @@ impl ObjectKind {
             ObjectKind::River(_)
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
             | ObjectKind::Windrose(_)
             | ObjectKind::ScaleBar(_) => None,
@@ -351,7 +343,6 @@ impl ObjectKind {
             ObjectKind::River(_)
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
             | ObjectKind::Windrose(_)
             | ObjectKind::ScaleBar(_) => None,
@@ -365,7 +356,6 @@ impl ObjectKind {
             ObjectKind::River(_)
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
             | ObjectKind::Windrose(_)
             | ObjectKind::ScaleBar(_) => None,
@@ -381,7 +371,6 @@ impl ObjectKind {
             ObjectKind::River(_)
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
             | ObjectKind::Windrose(_)
             | ObjectKind::ScaleBar(_) => return None,
@@ -398,7 +387,6 @@ impl ObjectKind {
             ObjectKind::River(_)
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
             | ObjectKind::Windrose(_)
             | ObjectKind::ScaleBar(_) => None,
@@ -412,7 +400,6 @@ impl ObjectKind {
             ObjectKind::River(_)
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
             | ObjectKind::Windrose(_)
             | ObjectKind::ScaleBar(_) => None,
@@ -427,7 +414,6 @@ impl ObjectKind {
             ObjectKind::River(river) => river.shore(),
             ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
             | ObjectKind::Windrose(_)
             | ObjectKind::ScaleBar(_) => None,
@@ -442,7 +428,6 @@ impl ObjectKind {
             ObjectKind::Lake(_) | ObjectKind::River(_) => Some(ShoreKind::Lake),
             ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
             | ObjectKind::Windrose(_)
             | ObjectKind::ScaleBar(_) => None,
@@ -456,7 +441,6 @@ impl ObjectKind {
             ObjectKind::River(river) => Some(river.shore_mut()),
             ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
             | ObjectKind::Windrose(_)
             | ObjectKind::ScaleBar(_) => None,
@@ -486,7 +470,6 @@ impl ObjectKind {
             ObjectKind::River(_)
             | ObjectKind::Stamp(_)
             | ObjectKind::Label(_)
-            | ObjectKind::Grid(_)
             | ObjectKind::Path(_)
             | ObjectKind::Windrose(_)
             | ObjectKind::ScaleBar(_) => self.clone(),
@@ -501,7 +484,6 @@ impl ObjectKind {
             ObjectKind::Stamp(_) => "stamp",
             ObjectKind::Label(_) => "label",
             ObjectKind::River(_) => "river",
-            ObjectKind::Grid(_) => "grid",
             ObjectKind::Path(_) => "path",
             ObjectKind::Windrose(_) => "windrose",
             ObjectKind::ScaleBar(_) => "scale_bar",

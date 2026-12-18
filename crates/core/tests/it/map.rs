@@ -255,6 +255,7 @@ fn from_view_rejects_duplicate_ids() {
         brush_settings: Default::default(),
         reference_image: None,
         frame: None,
+        grid: None,
     };
     assert!(Map::from_view(view).is_err());
 }

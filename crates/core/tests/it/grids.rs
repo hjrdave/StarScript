@@ -1,24 +1,14 @@
-//! Grids through the public API: line geometry, cell lookups, Commands with undo and redo,
-//! and the Map file (ADR 0032).
+//! The Grid through the public API: line geometry, cell lookups, the one Command that sets it
+//! with undo and redo, and the Map file (ADR 0042).
 
 use starscript_core::file::MapFile;
 use starscript_core::{
-    Canvas, Cell, Color, Command, CommandError, DistanceUnit, Grid, GridShape, History, Id, Map,
-    Node, ObjectKind, Point, Rect, Scale,
+    Canvas, Cell, Color, Command, CommandError, DistanceUnit, Grid, GridDraws, GridShape, History,
+    Map, Point, Rect, Scale,
 };
 
 fn map() -> Map {
     Map::new(Canvas::new(400, 300, Scale::new(1.0, DistanceUnit::Miles)))
-}
-
-fn grid(map: &Map, id: Id) -> &Grid {
-    match map.node(id) {
-        Some(Node::Object(object)) => match &object.kind {
-            ObjectKind::Grid(grid) => grid,
-            other => panic!("not a Grid: {other:?}"),
-        },
-        other => panic!("not an Object: {other:?}"),
-    }
 }
 
 fn rect(min: Point, max: Point) -> Rect {
@@ -136,22 +126,6 @@ fn shared_hex_edges_are_drawn_once() {
 }
 
 #[test]
-fn the_grids_own_area_limits_its_lines() {
-    let mut grid = Grid::new(GridShape::Square, 10.0);
-    grid.area = Some(rect([0.0, 0.0], [20.0, 20.0]));
-    for [a, b] in grid.lines(rect([-100.0, -100.0], [100.0, 100.0])).unwrap() {
-        for p in [a, b] {
-            assert!((0.0..=20.0).contains(&p[0]) && (0.0..=20.0).contains(&p[1]));
-        }
-    }
-    assert!(
-        grid.lines(rect([50.0, 50.0], [90.0, 90.0]))
-            .unwrap()
-            .is_empty()
-    );
-}
-
-#[test]
 fn too_many_cells_draws_no_lines() {
     let grid = Grid::new(GridShape::PointyHex, 1.0);
     assert_eq!(grid.lines(rect([0.0, 0.0], [1e6, 1e6])), None);
@@ -219,212 +193,182 @@ fn the_nearest_hex_vertex_is_a_corner_of_the_cell() {
     assert!(close(vertex, [-radius, 0.0]), "{vertex:?}");
 }
 
+fn set(grid: Option<Grid>) -> Command {
+    Command::SetGrid {
+        grid: grid.map(Box::new),
+    }
+}
+
 #[test]
-fn grid_commands_round_trip_through_undo_and_redo() {
+fn a_new_grid_is_centered_on_the_canvas() {
+    let mut canvas = Canvas::new(400, 300, Scale::new(1.0, DistanceUnit::Miles));
+    canvas.origin = [-100.0, 50.0];
+    let grid = Grid::centered_on(&canvas);
+    assert_eq!(grid.origin, [100.0, 200.0]);
+    assert!(grid.shown);
+    assert_eq!(grid.draws, GridDraws::UnderLabels);
+    assert_eq!(Grid { origin: [0.0, 0.0], ..grid }, Grid::default());
+}
+
+#[test]
+fn a_map_starts_without_a_grid() {
+    assert_eq!(map().grid(), None);
+}
+
+#[test]
+fn setting_changing_and_removing_the_grid_undo_and_redo() {
     let mut map = map();
     let mut history = History::new(usize::MAX);
-    let id = Id::new();
-    let state = |map: &Map| (map.children(None).to_vec(), map.node(id).cloned());
-    let empty = state(&map);
-
-    let mut first = Grid::new(GridShape::PointyHex, 32.0);
-    first.color = Color::rgb(0x20, 0x30, 0x40);
+    let first = Grid::centered_on(map.canvas());
     history
-        .execute_step(
-            &mut map,
-            &Command::CreateGrid {
-                id,
-                parent: None,
-                index: None,
-                grid: Box::new(first.clone()),
-            },
-            Vec::new(),
-        )
+        .execute_step(&mut map, &set(Some(first.clone())), Vec::new())
         .unwrap();
-    assert_eq!(grid(&map, id), &first);
-    assert_eq!(history.undo_label(), Some("Add Grid"));
-    let created = state(&map);
+    assert_eq!(map.grid(), Some(&first));
+    assert_eq!(history.undo_label(), Some("Change Grid"));
 
     let mut second = first.clone();
     second.shape = GridShape::FlatHex;
     second.origin = [12.0, -4.0];
     second.rotation = 45.0;
     second.cell_size = 48.0;
+    second.color = Color::rgb(0x20, 0x30, 0x40);
     second.thickness = 3.0;
     second.opacity = 0.25;
-    second.area = Some(rect([0.0, 0.0], [200.0, 100.0]));
+    second.draws = GridDraws::UnderStamps;
     history
-        .execute_step(
-            &mut map,
-            &Command::SetGrid {
-                id,
-                grid: Box::new(second.clone()),
-            },
-            Vec::new(),
-        )
+        .execute_step(&mut map, &set(Some(second.clone())), Vec::new())
         .unwrap();
-    assert_eq!(grid(&map, id), &second);
-    let edited = state(&map);
+    assert_eq!(map.grid(), Some(&second));
 
     history
-        .execute_step(&mut map, &Command::Delete { ids: vec![id] }, Vec::new())
+        .execute_step(&mut map, &set(None), Vec::new())
         .unwrap();
-    assert_eq!(map.node(id), None);
+    assert_eq!(map.grid(), None);
+    assert_eq!(history.undo_label(), Some("Remove Grid"));
 
     history.undo(&mut map).unwrap();
-    assert_eq!(state(&map), edited);
+    assert_eq!(map.grid(), Some(&second));
     history.undo(&mut map).unwrap();
-    assert_eq!(state(&map), created);
+    assert_eq!(map.grid(), Some(&first));
     history.undo(&mut map).unwrap();
-    assert_eq!(state(&map), empty);
+    assert_eq!(map.grid(), None);
     history.redo(&mut map).unwrap();
-    assert_eq!(state(&map), created);
+    assert_eq!(map.grid(), Some(&first));
     history.redo(&mut map).unwrap();
-    assert_eq!(state(&map), edited);
+    assert_eq!(map.grid(), Some(&second));
     history.redo(&mut map).unwrap();
-    assert_eq!(map.node(id), None);
+    assert_eq!(map.grid(), None);
 }
 
 #[test]
-fn a_new_grid_gets_a_numbered_name() {
+fn hiding_the_grid_keeps_its_settings() {
     let mut map = map();
-    let id = Id::new();
-    map.execute(&Command::CreateGrid {
-        id,
-        parent: None,
-        index: None,
-        grid: Box::new(Grid::default()),
-    })
+    let mut shown = Grid::new(GridShape::PointyHex, 40.0);
+    shown.rotation = 30.0;
+    shown.draws = GridDraws::OverEverything;
+    map.execute(&set(Some(shown.clone()))).unwrap();
+
+    let hidden = Grid {
+        shown: false,
+        ..shown.clone()
+    };
+    map.execute(&set(Some(hidden.clone()))).unwrap();
+    assert_eq!(map.grid(), Some(&hidden));
+
+    map.execute(&set(Some(Grid {
+        shown: true,
+        ..map.grid().unwrap().clone()
+    })))
     .unwrap();
-    match map.node(id) {
-        Some(Node::Object(object)) => assert_eq!(object.name.as_deref(), Some("Grid 001")),
-        other => panic!("{other:?}"),
+    assert_eq!(map.grid(), Some(&shown));
+}
+
+#[test]
+fn an_invalid_grid_is_refused_and_changes_nothing() {
+    let mut map = map();
+    map.execute(&set(Some(Grid::default()))).unwrap();
+    for bad in [
+        Grid::new(GridShape::Square, 0.0),
+        Grid {
+            thickness: 0.0,
+            ..Grid::default()
+        },
+        Grid {
+            opacity: 1.5,
+            ..Grid::default()
+        },
+        Grid {
+            origin: [f64::NAN, 0.0],
+            ..Grid::default()
+        },
+    ] {
+        let err = map.execute(&set(Some(bad))).unwrap_err();
+        assert!(matches!(err, CommandError::InvalidGrid(_)), "{err}");
+        assert_eq!(map.grid(), Some(&Grid::default()));
     }
 }
 
 #[test]
-fn an_invalid_grid_is_refused() {
-    let mut map = map();
-    let id = Id::new();
-    let err = map
-        .execute(&Command::CreateGrid {
-            id,
-            parent: None,
-            index: None,
-            grid: Box::new(Grid::new(GridShape::Square, 0.0)),
-        })
-        .unwrap_err();
-    assert!(matches!(err, CommandError::InvalidGrid { .. }), "{err}");
-
-    map.execute(&Command::CreateGrid {
-        id,
-        parent: None,
-        index: None,
-        grid: Box::new(Grid::default()),
-    })
-    .unwrap();
-    let bad = Grid {
-        area: Some(rect([10.0, 10.0], [0.0, 20.0])),
-        ..Grid::default()
-    };
-    let err = map
-        .execute(&Command::SetGrid {
-            id,
-            grid: Box::new(bad),
-        })
-        .unwrap_err();
-    assert!(matches!(err, CommandError::InvalidGrid { .. }), "{err}");
-}
-
-#[test]
-fn set_grid_refuses_other_kinds_and_locked_grids() {
-    let mut map = map();
-    let group = Id::new();
-    map.execute(&Command::CreateEmptyGroup {
-        id: group,
-        parent: None,
-        index: None,
-        name: "Grids".into(),
-    })
-    .unwrap();
-    let err = map
-        .execute(&Command::SetGrid {
-            id: group,
-            grid: Box::new(Grid::default()),
-        })
-        .unwrap_err();
-    assert!(matches!(err, CommandError::NotAGrid(_)), "{err}");
-
-    let id = Id::new();
-    map.execute(&Command::CreateGrid {
-        id,
-        parent: Some(group),
-        index: None,
-        grid: Box::new(Grid::default()),
-    })
-    .unwrap();
-    map.execute(&Command::SetLocked { id, locked: true })
-        .unwrap();
-    let err = map
-        .execute(&Command::SetGrid {
-            id,
-            grid: Box::new(Grid::new(GridShape::FlatHex, 20.0)),
-        })
-        .unwrap_err();
-    assert!(matches!(err, CommandError::Locked(_)), "{err}");
-}
-
-#[test]
-fn a_grid_survives_saving_and_opening() {
-    let mut map = map();
-    let id = Id::new();
-    let mut saved = Grid::new(GridShape::FlatHex, 24.5);
-    saved.origin = [7.25, -3.5];
-    saved.rotation = 12.5;
-    saved.color = Color::rgba(0x10, 0x20, 0x30, 0x80);
-    saved.thickness = 1.5;
-    saved.opacity = 0.6;
-    saved.area = Some(rect([10.0, 20.0], [300.0, 250.0]));
-    map.execute(&Command::CreateGrid {
-        id,
-        parent: None,
-        index: None,
-        grid: Box::new(saved.clone()),
-    })
-    .unwrap();
+fn the_grid_survives_saving_and_opening_for_every_shape_and_draws() {
     let dir = tempfile::tempdir().unwrap();
-    let file = dir.path().join("grids.ssmap");
-    MapFile::create(&file, &map, None).unwrap();
-    let (_, opened) = MapFile::open(&file).unwrap();
-    assert_eq!(grid(&opened, id), &saved);
-    assert_eq!(opened.node(id), map.node(id));
+    for (i, shape) in [GridShape::Square, GridShape::PointyHex, GridShape::FlatHex]
+        .into_iter()
+        .enumerate()
+    {
+        for (j, draws) in [
+            GridDraws::OverEverything,
+            GridDraws::UnderLabels,
+            GridDraws::UnderStamps,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut map = map();
+            let mut saved = Grid::new(shape, 24.5);
+            saved.origin = [7.25, -3.5];
+            saved.rotation = 12.5;
+            saved.color = Color::rgba(0x10, 0x20, 0x30, 0x80);
+            saved.thickness = 1.5;
+            saved.opacity = 0.6;
+            saved.shown = j != 1;
+            saved.draws = draws;
+            map.execute(&set(Some(saved.clone()))).unwrap();
+            let file = dir.path().join(format!("grid-{i}-{j}.ssmap"));
+            MapFile::create(&file, &map, None).unwrap();
+            let (_, opened) = MapFile::open(&file).unwrap();
+            assert_eq!(opened.grid(), Some(&saved), "{shape:?} {draws:?}");
+        }
+    }
 }
 
 #[test]
-fn a_duplicated_grid_moves_by_the_offset() {
+fn removing_the_grid_and_saving_again_leaves_none_in_the_file() {
     let mut map = map();
-    let id = Id::new();
-    let original = Grid {
-        area: Some(rect([0.0, 0.0], [100.0, 100.0])),
-        ..Grid::default()
-    };
-    map.execute(&Command::CreateGrid {
-        id,
-        parent: None,
-        index: None,
-        grid: Box::new(original),
-    })
+    map.execute(&set(Some(Grid::default()))).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("grid.ssmap");
+    let (mut file, _) = MapFile::create(&path, &map, None).unwrap();
+    map.execute(&set(None)).unwrap();
+    file.save(&map, None).unwrap();
+    let (_, opened) = MapFile::open(&path).unwrap();
+    assert_eq!(opened.grid(), None);
+}
+
+#[test]
+fn a_grid_out_of_range_in_the_file_is_damage() {
+    let mut map = map();
+    map.execute(&set(Some(Grid::default()))).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("grid.ssmap");
+    let (file, _) = MapFile::create(&path, &map, None).unwrap();
+    drop(file);
+    let conn = rusqlite::Connection::open(&path).unwrap();
+    conn.execute(
+        "UPDATE meta SET value = ?1 WHERE key = 'grid'",
+        [r#"{"cell_size": 0}"#],
+    )
     .unwrap();
-    let copy = Id::new();
-    map.execute(&Command::Duplicate {
-        ids: vec![id],
-        new_ids: vec![copy],
-        offset: [50.0, 10.0],
-    })
-    .unwrap();
-    assert_eq!(grid(&map, copy).origin, [50.0, 10.0]);
-    assert_eq!(
-        grid(&map, copy).area,
-        Some(rect([50.0, 10.0], [150.0, 110.0]))
-    );
+    drop(conn);
+    let err = MapFile::open(&path).unwrap_err();
+    assert!(err.to_string().contains("the Grid"), "{err}");
 }

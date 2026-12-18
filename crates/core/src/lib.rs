@@ -68,7 +68,7 @@ pub use fill::{
 pub use frame::{Frame, FrameGeometry, FrameMargin, FramePiece, FrameStyle, MAX_FRAME_WIDTH};
 pub use geometry::{Affine, MultiPolygon, NodeRef, Point, Polygon, Rect};
 pub use grid::{
-    Cell, Grid, GridShape, MAX_GRID_CELL_SIZE, MAX_GRID_CELLS, MAX_GRID_THICKNESS,
+    Cell, Grid, GridDraws, GridShape, MAX_GRID_CELL_SIZE, MAX_GRID_CELLS, MAX_GRID_THICKNESS,
     MIN_GRID_CELL_SIZE,
 };
 pub use history::{DEFAULT_BUDGET_BYTES, ExecuteError, History, HistoryError, Selection, UndoStep};
