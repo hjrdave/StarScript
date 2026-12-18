@@ -396,8 +396,15 @@ impl MapScene {
     }
 
     /// The content built last, if it is still current, or brought up to date by redrawing only
-    /// what changed. `None` when it must be built again.
+    /// what changed, with the Grid's lines built for the view. `None` when it must be built
+    /// again.
     fn reuse(&mut self, map: &Map, roughness: &mut RoughnessCache) -> Option<Content> {
+        let content = self.reuse_built(map, roughness)?;
+        self.with_grid_in_view(map, content)
+    }
+
+    /// [`MapScene::reuse`] before the Grid is brought up to date for the view.
+    fn reuse_built(&mut self, map: &Map, roughness: &mut RoughnessCache) -> Option<Content> {
         if self
             .built
             .as_ref()
@@ -439,9 +446,7 @@ impl MapScene {
     /// Landmasses and Lakes use their roughened outlines from `roughness`.
     pub fn content(&mut self, map: &Map, roughness: &mut RoughnessCache) -> Content {
         let _stage = profile::stage(Stage::Update);
-        if let Some(content) = self.reuse(map, roughness)
-            && let Some(content) = self.with_grid_in_view(map, content)
-        {
+        if let Some(content) = self.reuse(map, roughness) {
             return content;
         }
         let (rings, outlines) = (self.rings.generation(), roughness.generation());
@@ -610,10 +615,7 @@ impl MapScene {
         if self.grid.current(map, self.view) {
             return Some(content);
         }
-        let at = content
-            .groups()
-            .iter()
-            .position(|group| self.grid.is_grid(group))?;
+        let at = self.grid.position_in(&content)?;
         let mut groups = content.groups().to_vec();
         groups[at] = self.grid.group(map, self.view)?;
         let content = content.replaced(Some(groups), None);

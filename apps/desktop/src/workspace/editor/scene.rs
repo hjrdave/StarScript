@@ -64,11 +64,13 @@ impl Editor {
     }
 
     /// What the Canvas draws for the Map itself, whatever the Landmass Wizard previews: for the
-    /// picture saved in the Map file. It shows the whole Canvas, so the whole Grid; the next
-    /// [`Editor::set_view_area`] narrows it again.
+    /// picture saved in the Map file. It shows the whole Canvas, so the Grid's lines are built
+    /// for all of it, as the editor builds them; the next [`Editor::set_view_area`] narrows
+    /// them again.
     pub fn map_content(&mut self) -> Content {
         self.sync_outlines();
-        self.scene.set_view(None);
+        let canvas = self.session.map().canvas().rect();
+        self.scene.set_view(Some(canvas));
         self.own_content()
     }
 

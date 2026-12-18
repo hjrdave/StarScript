@@ -3,9 +3,10 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use starscript_core::{GridDraws, Id, Map, MultiPolygon, Node, ObjectKind, RoughnessCache};
+use starscript_core::{Id, Map, MultiPolygon, Node, ObjectKind, RoughnessCache};
 
 use super::draw::{mark_object, placement_in, rounded, stamp_draw};
+use super::grid;
 use super::scope::{group_clip_targets, group_opacity, masks_scopes};
 use super::{CachedStamp, GroupEnd, MapScene, Place, Replacement, outline};
 use crate::canvas::Content;
@@ -136,14 +137,8 @@ impl MapScene {
             places.push((end, clip, top));
         }
         // A Grid under the Stamps must stay under the new ones too.
-        let grid_under_stamps = map
-            .grid()
-            .is_some_and(|grid| grid.shown && grid.draws == GridDraws::UnderStamps);
-        if grid_under_stamps
-            && let Some(at) = content
-                .groups()
-                .iter()
-                .position(|group| self.grid.is_grid(group))
+        if grid::under_stamps(map)
+            && let Some(at) = self.grid.position_in(content)
             && places.iter().any(|(end, _, _)| end.groups <= at)
         {
             return None;

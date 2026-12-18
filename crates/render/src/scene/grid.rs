@@ -4,7 +4,7 @@
 //! While the Map is shown in the editor, only the lines inside a window a little larger than the
 //! view are built, so a small cell size on a big Map stays fast; panning within the window draws
 //! the same group, and leaving it builds the group again. Export asks for the whole Canvas, in
-//! tiles where core says one area would hold too many cells.
+//! quarters where core says one area would hold too many cells.
 
 use std::sync::Arc;
 
@@ -12,6 +12,7 @@ use lyon::math::point;
 use lyon::path::Path;
 use starscript_core::{FillStyle, Grid, GridDraws, GridShape, Id, Map, ObjectKind, Point, Rect};
 
+use crate::canvas::Content;
 use crate::color::ColorExt;
 use crate::vector::{ObjectRef, Paint, VectorGroup, VectorShape};
 
@@ -27,8 +28,9 @@ const SHRINK_AT: f64 = 16.0;
 /// across, which draw nothing rather than stall a frame.
 const MAX_DRAWN_CELLS: f64 = 250_000.0;
 
-/// Splits of an export area into quarters before giving up, in case core keeps refusing.
-const MAX_TILE_DEPTH: u32 = 12;
+/// Times an export area is split into quarters before giving up, in case core keeps refusing:
+/// at most 4,096 parts of up to `MAX_GRID_CELLS` cells each.
+const MAX_SPLITS: u32 = 6;
 
 /// The Grid's group, kept while the Grid, the Canvas and the window stay the same, so its mesh
 /// stays cached.
@@ -83,9 +85,7 @@ impl GridCache {
         };
         let needed = needed(canvas, view);
         if let Some(built) = &self.built
-            && built.key == key
-            && built.editor == view.is_some()
-            && fits(built.window, needed, view.is_some())
+            && built.serves(&key, needed, view.is_some())
         {
             return Some(built.group.clone());
         }
@@ -120,10 +120,11 @@ impl GridCache {
             (None, None) => true,
             (Some(built), Some(grid)) => {
                 let canvas = map.canvas().rect();
-                built.key.grid == *grid
-                    && built.key.canvas == canvas
-                    && built.editor == view.is_some()
-                    && fits(built.window, needed(canvas, view), view.is_some())
+                let key = GridKey {
+                    grid: grid.clone(),
+                    canvas,
+                };
+                built.serves(&key, needed(canvas, view), view.is_some())
             }
             _ => false,
         }
@@ -133,6 +134,29 @@ impl GridCache {
     pub(super) fn is_grid(&self, group: &VectorGroup) -> bool {
         group.object.is_some_and(|object| object.id == self.id)
     }
+
+    /// Where the Grid's group is among `content`'s, if it has one.
+    pub(super) fn position_in(&self, content: &Content) -> Option<usize> {
+        content
+            .groups()
+            .iter()
+            .position(|group| self.is_grid(group))
+    }
+}
+
+impl Built {
+    /// Whether these lines are the ones a Grid built from `key` draws where `needed`, for the
+    /// editor or for export.
+    fn serves(&self, key: &GridKey, needed: Rect, editor: bool) -> bool {
+        self.key == *key && self.editor == editor && fits(self.window, needed, editor)
+    }
+}
+
+/// Whether `map`'s Grid draws under every Stamp, so a Stamp added under it means drawing the
+/// content again.
+pub(super) fn under_stamps(map: &Map) -> bool {
+    map.grid()
+        .is_some_and(|grid| grid.shown && grid.draws == GridDraws::UnderStamps)
 }
 
 /// Whether the Grid draws just before an Object of `kind`, given where it draws: under the first
@@ -218,13 +242,14 @@ fn editor_lines(grid: &Grid, window: Rect) -> Vec<[Point; 2]> {
 }
 
 /// Every line in `area`, asked for in quarters wherever core says a part holds too many cells.
+/// Lines crossing from one part to the next come in pieces.
 fn export_lines(grid: &Grid, area: Rect) -> Vec<[Point; 2]> {
     let mut lines = Vec::new();
     let mut todo = vec![(area, 0)];
     while let Some((part, depth)) = todo.pop() {
         match grid.lines(part) {
             Some(found) => lines.extend(found),
-            None if depth < MAX_TILE_DEPTH => {
+            None if depth < MAX_SPLITS => {
                 let mid = [
                     (part.min[0] + part.max[0]) / 2.0,
                     (part.min[1] + part.max[1]) / 2.0,
@@ -346,7 +371,7 @@ mod tests {
     }
 
     #[test]
-    fn export_splits_an_area_core_refuses_into_tiles() {
+    fn export_splits_an_area_core_refuses_into_quarters() {
         let grid = Grid::new(GridShape::Square, 1.0);
         let area = rect([0.0, 0.0], [1500.0, 1000.0]);
         assert!(grid.lines(area).is_none());

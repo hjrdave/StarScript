@@ -231,3 +231,34 @@ fn editing_the_land_under_the_grid_patches_around_it() {
     assert!(groups_of(&edited, label).iter().all(|&i| i > at));
     assert!(edited.stamps().iter().all(|stamp| stamp.after <= at));
 }
+
+#[test]
+fn editing_the_grid_changes_only_its_group() {
+    let (mut map, ..) = map_with_grid(GridDraws::UnderLabels);
+    let mut scene = MapScene::new(Fonts::bundled());
+    let mut roughness = RoughnessCache::new();
+    let before = scene.content(&map, &mut roughness);
+    let at = grid_at(&scene, &before).unwrap();
+    let recolored = Grid {
+        color: starscript_core::Color::rgb(0x10, 0x60, 0x10),
+        cell_size: 30.0,
+        ..map.grid().unwrap().clone()
+    };
+    map.execute(&Command::SetGrid {
+        grid: Some(Box::new(recolored)),
+    })
+    .unwrap();
+    let after = scene.content(&map, &mut roughness);
+    assert_eq!(grid_at(&scene, &after), Some(at));
+    assert_eq!(after.groups().len(), before.groups().len());
+    for i in 0..before.groups().len() {
+        let (old, new) = (&before.groups()[i], &after.groups()[i]);
+        if i == at {
+            assert_ne!(old.object, new.object, "the Grid's mesh is new");
+        } else {
+            // The same Object at the same version keeps its cached mesh (ADR 0019).
+            assert_eq!(old.object, new.object, "group {i}");
+            assert_eq!(old, new, "group {i}");
+        }
+    }
+}
