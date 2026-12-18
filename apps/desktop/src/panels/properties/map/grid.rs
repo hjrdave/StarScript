@@ -64,17 +64,10 @@ fn set_grid(grid: Grid) -> Command {
 /// Shape, Cell size, Rotation, Line width, Color, Opacity, Draws and Origin.
 fn grid_fields(ui: &mut egui::Ui, grid: &mut Grid, canvas: &Canvas) -> Edit {
     let mut edit = Edit::default();
-    let mut shape = SHAPES
-        .iter()
-        .position(|&(shape, _)| shape == grid.shape)
-        .unwrap_or(0);
-    let names = SHAPES.map(|(_, name)| name);
-    prop_widgets::field_row(ui, "Shape", Provenance::Plain, |ui| {
-        if prop_widgets::segmented(ui, &names, &mut shape) {
-            edit = Edit::instant();
-        }
-    });
-    grid.shape = SHAPES[shape].0;
+    edit = merge_edits(
+        edit,
+        choice_row(ui, "Shape", &SHAPES, &mut grid.shape, false),
+    );
 
     let defaults = Grid::default();
     let mut opacity = f64::from(grid.opacity) * 100.0;
@@ -110,7 +103,7 @@ fn grid_fields(ui: &mut egui::Ui, grid: &mut Grid, canvas: &Canvas) -> Edit {
         ),
     ];
     edit = sliders.into_iter().fold(edit, merge_edits);
-    edit = merge_edits(edit, super::frame::color_row(ui, "Color", &mut grid.color));
+    edit = merge_edits(edit, super::color_row(ui, "Color", &mut grid.color));
     let opacity_edit = prop_widgets::slider(
         ui,
         &mut opacity,
@@ -122,19 +115,38 @@ fn grid_fields(ui: &mut egui::Ui, grid: &mut Grid, canvas: &Canvas) -> Edit {
     grid.opacity = (opacity / 100.0).clamp(0.0, 1.0) as f32;
     edit = merge_edits(edit, opacity_edit);
 
-    let mut draws = DRAWS
+    edit = merge_edits(edit, choice_row(ui, "Draws", &DRAWS, &mut grid.draws, true));
+
+    merge_edits(edit, origin_row(ui, grid, canvas))
+}
+
+/// A labelled segmented control over `options`, side by side or `stacked`. A value missing
+/// from `options` shows none chosen.
+fn choice_row<T: Copy + PartialEq>(
+    ui: &mut egui::Ui,
+    label: &str,
+    options: &[(T, &str)],
+    value: &mut T,
+    stacked: bool,
+) -> Edit {
+    let mut chosen = options
         .iter()
-        .position(|&(draws, _)| draws == grid.draws)
-        .unwrap_or(1);
-    let names = DRAWS.map(|(_, name)| name);
-    prop_widgets::field_row(ui, "Draws", Provenance::Plain, |ui| {
-        if prop_widgets::segmented_stack(ui, &names, &mut draws) {
+        .position(|&(option, _)| option == *value)
+        .unwrap_or(usize::MAX);
+    let names: Vec<&str> = options.iter().map(|&(_, name)| name).collect();
+    let mut edit = Edit::default();
+    prop_widgets::field_row(ui, label, Provenance::Plain, |ui| {
+        let changed = if stacked {
+            prop_widgets::segmented_stack(ui, &names, &mut chosen)
+        } else {
+            prop_widgets::segmented(ui, &names, &mut chosen)
+        };
+        if changed && let Some(&(option, _)) = options.get(chosen) {
+            *value = option;
             edit = Edit::instant();
         }
     });
-    grid.draws = DRAWS[draws].0;
-
-    merge_edits(edit, origin_row(ui, grid, canvas))
+    edit
 }
 
 /// The origin as an offset from the Canvas's center, so a centered Grid reads 0, 0, with the
@@ -177,5 +189,9 @@ fn origin_row(ui: &mut egui::Ui, grid: &mut Grid, canvas: &Canvas) -> Edit {
 }
 
 fn canvas_center(canvas: &Canvas) -> Point {
-    Grid::centered_on(canvas).origin
+    let rect = canvas.rect();
+    [
+        (rect.min[0] + rect.max[0]) / 2.0,
+        (rect.min[1] + rect.max[1]) / 2.0,
+    ]
 }

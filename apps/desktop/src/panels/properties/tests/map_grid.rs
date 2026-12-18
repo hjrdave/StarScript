@@ -127,3 +127,30 @@ fn center_puts_the_origin_back_on_the_canvas_s_center() {
     click(&mut harness, "Center");
     assert_eq!(steps(&harness), before + 1);
 }
+
+/// Reads one setting of a Grid.
+type Setting = fn(&Grid) -> f64;
+
+#[test]
+fn each_typed_setting_changes_the_grid_as_one_step() {
+    let mut harness = grid_tab();
+    click(&mut harness, "Show Grid");
+    let center = centered(&harness).origin;
+    // The box showing the default, what is typed, the setting and what it becomes. The origin
+    // boxes show the offset from the Canvas's center.
+    let cases: [(&str, &str, Setting, f64); 6] = [
+        ("64u", "100", |grid| grid.cell_size, 100.0),
+        ("0°", "30", |grid| grid.rotation, 30.0),
+        ("2.0u", "5", |grid| grid.thickness, 5.0),
+        ("50%", "25", |grid| f64::from(grid.opacity), 0.25),
+        ("0", "40", |grid| grid.origin[0], center[0] + 40.0),
+        ("0", "-8", |grid| grid.origin[1], center[1] - 8.0),
+    ];
+    for (shown, typed, read, expected) in cases {
+        let before = steps(&harness);
+        type_into_nth(&mut harness, shown, 0, typed);
+        let now = read(&grid(&harness).expect("a Grid"));
+        assert!((now - expected).abs() < 1e-6, "{shown} -> {typed}: {now}");
+        assert_eq!(steps(&harness), before + 1, "{shown}");
+    }
+}

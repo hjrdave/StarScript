@@ -207,7 +207,7 @@ pub fn segmented(ui: &mut egui::Ui, options: &[&str], selected: &mut usize) -> b
 pub fn segmented_stack(ui: &mut egui::Ui, options: &[&str], selected: &mut usize) -> bool {
     let mut changed = false;
     ui.vertical(|ui| {
-        ui.spacing_mut().item_spacing.y = 2.0;
+        ui.spacing_mut().item_spacing.y = theme::SPACING[0];
         let width = ui.available_width();
         for (i, option) in options.iter().enumerate() {
             changed |= segment(ui, width, option, i, selected);

@@ -191,6 +191,7 @@ icons! {
     Waves, "Waves", "waves";
     Pencil, "Pencil", "pencil";
     SquareDashed, "Square dashed", "square-dashed";
+    // Not `Grid`: that is the atlas grid type in this module.
     GridLines, "Grid", "grid";
     Info, "Info", "info";
     WizardHat, "Wizard hat", "wizard-hat";

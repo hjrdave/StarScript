@@ -38,7 +38,8 @@ impl PropertiesPanel {
 
     /// Four tabs: Fills (the Background and the Landmass fill), Shores (the Roughness and the
     /// shore styles that Landmasses and Lakes inherit), Frame (the border around the Canvas)
-    /// and Grid (the cells over the Map). The Canvas is in the Artboards section. The tab is remembered for the session.
+    /// and Grid (the cells over the Map). The Canvas is in the Artboards section. The tab is
+    /// remembered for the session.
     fn map_fields(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
         let canvas = editor.map().canvas().clone();
         let primary = editor.map().primary_board();
@@ -132,6 +133,18 @@ impl PropertiesPanel {
             });
         }
     }
+}
+
+/// A row with a color swatch that can't be None, for the Frame and the Grid.
+pub(super) fn color_row(
+    ui: &mut egui::Ui,
+    label: &str,
+    color: &mut starscript_core::Color,
+) -> Edit {
+    let mut value = Some(*color);
+    let edit = prop_widgets::swatch(ui, label, &mut value, false, Provenance::Plain).edit;
+    *color = value.unwrap_or(*color);
+    edit
 }
 
 /// Two edits made in one frame as one: began or changed or finished if either did.
