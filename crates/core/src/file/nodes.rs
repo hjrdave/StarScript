@@ -232,14 +232,6 @@ fn decode_node(
         return Err(damaged(format!("kind {kind} holds a {stored_kind}")));
     }
     if let Node::Object(Object {
-        kind: ObjectKind::Grid(grid),
-        ..
-    }) = &node
-        && let Some(problem) = grid.problem()
-    {
-        return Err(damaged(format!("an invalid Grid: {problem}")));
-    }
-    if let Node::Object(Object {
         kind: ObjectKind::Windrose(windrose),
         ..
     }) = &node

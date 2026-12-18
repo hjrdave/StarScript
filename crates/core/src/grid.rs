@@ -1,8 +1,9 @@
-//! Grids: square or hex cells laid over the Map, for battle maps and hex crawls (ADR 0032).
+//! The Grid: square or hex cells laid over the Map, for battle maps and hex crawls (ADR 0042).
 //!
-//! A Grid stores only its settings. Its lines are generated for whatever area the caller
-//! asks for, clipped to that area and to the Grid's own area when it has one, so render can
-//! draw just the visible part and export the whole Map.
+//! It is Map-level state, like the Frame, not an Object: a Map has one Grid or none, and it
+//! covers the whole Map. It stores only its settings. Its lines are generated for whatever area
+//! the caller asks for, clipped to that area, so render can draw just the visible part and
+//! export the whole Map.
 //!
 //! The geometry works in the Grid's lattice space: Map points are moved by `-origin`, turned
 //! by `-rotation`, and for a flat-top hex Grid mirrored across the diagonal, which turns a
@@ -14,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::color::Color;
 use crate::extra::Extra;
 use crate::geometry::{Point, Rect, clip};
+use crate::map::{Canvas, Map};
 
 /// The smallest cell a Grid can have, in Canvas units.
 pub const MIN_GRID_CELL_SIZE: f64 = 1.0;
@@ -39,6 +41,19 @@ pub enum GridShape {
     PointyHex,
     /// Hexagons with a flat edge at the top, in columns offset by half a cell.
     FlatHex,
+}
+
+/// Where the Grid draws in the Stacking order. It always draws under the Frame.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum GridDraws {
+    /// Above every Object, Labels included.
+    OverEverything,
+    /// Above land, water and Stamps, under the Labels.
+    #[default]
+    UnderLabels,
+    /// Above land and water, under the Stamps and Labels.
+    UnderStamps,
 }
 
 /// One cell of a Grid: its column and row for a square Grid, or its axial coordinates `q`
@@ -70,16 +85,18 @@ pub struct Grid {
     pub thickness: f64,
     /// From 0 (transparent) to 1 (opaque).
     pub opacity: f32,
-    /// The area the Grid covers. `None` covers the whole Map.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub area: Option<Rect>,
+    /// Whether it draws. A hidden Grid keeps its settings.
+    pub shown: bool,
+    /// Where it draws in the Stacking order.
+    pub draws: GridDraws,
     /// Fields from a newer file format that this version keeps without reading.
     #[serde(flatten)]
     pub extra: Extra,
 }
 
 impl Default for Grid {
-    /// A square Grid of 64-unit cells over the whole Map, in thin half-opaque black lines.
+    /// A shown square Grid of 64-unit cells centered on the workspace origin, in thin
+    /// half-opaque black lines under the Labels. [`Grid::centered_on`] centers it on the Canvas.
     fn default() -> Self {
         Self {
             shape: GridShape::Square,
@@ -89,9 +106,17 @@ impl Default for Grid {
             color: Color::BLACK,
             thickness: 2.0,
             opacity: 0.5,
-            area: None,
+            shown: true,
+            draws: GridDraws::UnderLabels,
             extra: Extra::new(),
         }
+    }
+}
+
+impl Map {
+    /// The Grid over the Map, if there is one (ADR 0042).
+    pub fn grid(&self) -> Option<&Grid> {
+        self.grid.as_ref()
     }
 }
 
@@ -104,6 +129,17 @@ impl Grid {
         Self {
             shape,
             cell_size,
+            ..Self::default()
+        }
+    }
+
+    /// The default Grid with its origin at the center of `canvas`.
+    pub fn centered_on(canvas: &Canvas) -> Self {
+        Self {
+            origin: [
+                canvas.origin[0] + f64::from(canvas.width) / 2.0,
+                canvas.origin[1] + f64::from(canvas.height) / 2.0,
+            ],
             ..Self::default()
         }
     }
@@ -132,44 +168,21 @@ impl Grid {
         if !self.origin.into_iter().all(finite) || !finite(self.rotation) {
             return Some("the origin and rotation must be finite".into());
         }
-        if let Some(area) = self.area {
-            let corners = [area.min[0], area.min[1], area.max[0], area.max[1]];
-            if !corners.into_iter().all(finite)
-                || area.min[0] >= area.max[0]
-                || area.min[1] >= area.max[1]
-            {
-                return Some("the area must be finite and have a width and a height".into());
-            }
-        }
         None
     }
 
-    /// A copy moved by `offset`, its area included.
-    pub fn translated(&self, offset: [f64; 2]) -> Grid {
-        let moved = |p: Point| [p[0] + offset[0], p[1] + offset[1]];
-        Grid {
-            origin: moved(self.origin),
-            area: self.area.map(|area| Rect {
-                min: moved(area.min),
-                max: moved(area.max),
-            }),
-            ..self.clone()
-        }
-    }
-
-    /// The Grid's line segments inside `view` (and inside its own area, when it has one),
-    /// in Canvas units. Where hex cells share an edge, it is drawn once. Returns `None` when
-    /// the area would hold more than [`MAX_GRID_CELLS`] cells, so a caller can tell that from
-    /// an area with nothing in it.
+    /// The Grid's line segments inside `view`, in Canvas units. Where hex cells share an edge,
+    /// it is drawn once. Returns `None` when `view` would hold more than [`MAX_GRID_CELLS`]
+    /// cells, so a caller can tell that from an area with nothing in it.
     pub fn lines(&self, view: Rect) -> Option<Vec<[Point; 2]>> {
-        let Some(area) = self.covered(view) else {
+        if !(view.min[0] < view.max[0] && view.min[1] < view.max[1]) {
             return Some(Vec::new());
-        };
+        }
         let corners = [
-            area.min,
-            [area.max[0], area.min[1]],
-            area.max,
-            [area.min[0], area.max[1]],
+            view.min,
+            [view.max[0], view.min[1]],
+            view.max,
+            [view.min[0], view.max[1]],
         ]
         .map(|p| self.map_to_lattice(p));
         let bounds = Rect::around(corners)?;
@@ -185,7 +198,7 @@ impl Grid {
         Some(
             local
                 .into_iter()
-                .filter_map(|[a, b]| clip([self.lattice_to_map(a), self.lattice_to_map(b)], &area))
+                .filter_map(|[a, b]| clip([self.lattice_to_map(a), self.lattice_to_map(b)], &view))
                 .collect(),
         )
     }
@@ -234,18 +247,6 @@ impl Grid {
             .into_iter()
             .min_by(|a, b| distance(a).total_cmp(&distance(b)))
             .map_or(point, |v| self.lattice_to_map(v))
-    }
-
-    /// The part of `view` the Grid covers, if any.
-    fn covered(&self, view: Rect) -> Option<Rect> {
-        let area = match self.area {
-            Some(own) => Rect {
-                min: [own.min[0].max(view.min[0]), own.min[1].max(view.min[1])],
-                max: [own.max[0].min(view.max[0]), own.max[1].min(view.max[1])],
-            },
-            None => view,
-        };
-        (area.min[0] < area.max[0] && area.min[1] < area.max[1]).then_some(area)
     }
 
     fn lattice_center(&self, cell: Cell) -> Point {
@@ -388,9 +389,11 @@ mod tests {
     }
 
     #[test]
-    fn shapes_are_stored_by_name() {
+    fn shapes_and_draws_are_stored_by_name() {
         let json = serde_json::to_string(&GridShape::FlatHex).unwrap();
         assert_eq!(json, "\"flat_hex\"");
+        let json = serde_json::to_string(&GridDraws::UnderStamps).unwrap();
+        assert_eq!(json, "\"under_stamps\"");
     }
 
     #[test]

@@ -22,7 +22,7 @@ Render measures and draws the text; core doesn't know the font's advances, so la
 
 ## Rules
 
-- **The settings are the Scale bar.** `CreateScaleBar` and `SetScaleBar` carry every setting at once, as `CreateGrid` and `SetGrid` do; `Delete` removes it as it does any Object. All are undoable through `History`. Duplicate and paste move its position by the offset.
+- **The settings are the Scale bar.** `CreateScaleBar` and `SetScaleBar` carry every setting at once, as `CreateRiver` and `SetRiver` do; `Delete` removes it as it does any Object. All are undoable through `History`. Duplicate and paste move its position by the offset.
 - **No outline.** A Scale bar has no geometry: `Translate`, `Transform`, the brushes and Roughness refuse it.
 - **File format 1.39.** A Scale bar's row holds its settings in `props` and has no `geometry` blob. Settings out of range (no divisions, a length that is not positive, non-finite values) make the file damaged.
 

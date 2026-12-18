@@ -166,6 +166,7 @@ fn map() -> impl Strategy<Value = Map> {
             brush_settings: Default::default(),
             reference_image: None,
             frame: None,
+            grid: None,
         })
         .expect("generated trees are valid")
     })

@@ -99,6 +99,9 @@
 //!   (`river_fill`, `path_style`), which Map themes set (ADR 0039).
 //!   Format 1.42 removes Frame Objects and adds the optional `frame` meta key (JSON): the
 //!   settings of the one Frame, around the Canvas (ADR 0041). Settings out of range are damage.
+//!   Format 1.43 removes Grid Objects and adds the optional `grid` meta key (JSON): the settings
+//!   of the one Grid, over the whole Map, with `shown` and `draws` (ADR 0042). Settings out of
+//!   range are damage.
 //!   Format 1.6 stores Groups: Groups nested inside Groups, with `parent` pointing at the
 //!   enclosing Group. There is no compatibility with older files.
 //!
@@ -115,11 +118,11 @@
 
 mod blob;
 mod embed;
-mod frame;
 mod journal;
 mod migrate;
 mod nodes;
 mod reference;
+mod settings;
 mod sqlite;
 
 pub use blob::BlobError;
@@ -144,6 +147,7 @@ use uuid::Uuid;
 use crate::brush_settings::BrushSettings;
 use crate::export::ExportSettings;
 use crate::frame::Frame;
+use crate::grid::Grid;
 use crate::id::Id;
 use crate::map::{Board, Canvas, Map, MapDefaults, MapView};
 use crate::reference::ReferenceImage;
@@ -155,7 +159,7 @@ use sqlite::{configure, connect, read_meta, read_version, write_meta};
 /// anything else, and needs a migration.
 pub const FORMAT_VERSION: FormatVersion = FormatVersion {
     major: 1,
-    minor: 42,
+    minor: 43,
 };
 
 /// What the `boards` meta key holds.
@@ -307,6 +311,7 @@ pub struct MapFile {
     saved_embedded: embed::SavedEmbedded,
     saved_reference: Option<ReferenceImage>,
     saved_frame: Option<Frame>,
+    saved_grid: Option<Grid>,
     saved_revision: u64,
 }
 
@@ -338,6 +343,7 @@ impl MapFile {
                 saved_embedded: Default::default(),
                 saved_reference: None,
                 saved_frame: None,
+                saved_grid: None,
                 saved_revision: 0,
             })
         })
@@ -408,7 +414,8 @@ impl MapFile {
         let (layers, saved) = read_nodes(&conn)?;
         let (embedded, saved_embedded) = embed::read(&conn)?;
         let saved_reference = reference::read(&conn)?;
-        let saved_frame = frame::read(&conn)?;
+        let saved_frame = settings::read::<Frame>(&conn)?;
+        let saved_grid = settings::read::<Grid>(&conn)?;
         let map = Map::from_view(MapView {
             canvas: canvas.clone(),
             boards: boards.iter().flat_map(|b| b.boards.clone()).collect(),
@@ -420,6 +427,7 @@ impl MapFile {
             brush_settings,
             reference_image: saved_reference.clone(),
             frame: saved_frame.clone(),
+            grid: saved_grid.clone(),
         })
         .map_err(|err| FileError::Damaged(err.to_string()))?;
         let file = Self {
@@ -437,6 +445,7 @@ impl MapFile {
             saved_embedded,
             saved_reference,
             saved_frame,
+            saved_grid,
             saved_revision: map.revision(),
         };
         Ok((file, map))
@@ -480,7 +489,8 @@ impl MapFile {
         tx.execute("DELETE FROM meta WHERE key = 'strokes'", [])?;
         let saved_embedded = embed::write(&tx, map.embedded(), &self.saved_embedded)?;
         reference::write(&tx, map.reference_image(), self.saved_reference.as_ref())?;
-        frame::write(&tx, map.frame(), self.saved_frame.as_ref())?;
+        settings::write(&tx, map.frame(), self.saved_frame.as_ref())?;
+        settings::write(&tx, map.grid(), self.saved_grid.as_ref())?;
         write_meta(&tx, "format_version", self.version.to_string())?;
         write_meta(&tx, "save_generation", generation.to_string())?;
         match preview {
@@ -500,6 +510,7 @@ impl MapFile {
         self.saved_embedded = saved_embedded;
         self.saved_reference = map.reference_image().cloned();
         self.saved_frame = map.frame().cloned();
+        self.saved_grid = map.grid().cloned();
         self.generation = generation;
         self.saved_revision = map.revision();
         Ok(stats)
@@ -538,6 +549,7 @@ impl MapFile {
                 saved_embedded: self.saved_embedded.clone(),
                 saved_reference: self.saved_reference.clone(),
                 saved_frame: self.saved_frame.clone(),
+                saved_grid: self.saved_grid.clone(),
                 saved_revision: self.saved_revision,
             })
         })?;
@@ -637,6 +649,7 @@ fn save_via_temp(
         saved_embedded,
         saved_reference,
         saved_frame,
+        saved_grid,
         saved_revision,
         ..
     } = file;
@@ -660,6 +673,7 @@ fn save_via_temp(
         saved_embedded,
         saved_reference,
         saved_frame,
+        saved_grid,
         saved_revision,
     };
     Ok((file, stats))

@@ -18,7 +18,7 @@ Fantasy maps often carry a compass rose with lines radiating across the sea, lik
 
 ## Rules
 
-- **The settings are the Windrose.** `CreateWindrose` and `SetWindrose` carry every setting at once, as `CreateGrid` and `SetGrid` do; `Delete` removes a Windrose as it does any Object. All three are undoable through `History`.
+- **The settings are the Windrose.** `CreateWindrose` and `SetWindrose` carry every setting at once, as `CreateRiver` and `SetRiver` do; `Delete` removes a Windrose as it does any Object. All three are undoable through `History`.
 - **No outline.** A Windrose has no geometry: `Translate`, `Transform`, the brushes and Roughness refuse it, as they refuse a Grid. Duplicate and paste move its center by the offset.
 - **Rhumb line opacity is separate.** It multiplies the Object's opacity, as a Grid's line opacity does.
 - **File format 1.38.** A Windrose's row holds its settings in `props` and has no `geometry` blob. Settings out of range (a point count other than 4, 8, 16 or 32, a size outside `MIN_WINDROSE_SIZE` to `MAX_WINDROSE_SIZE`, more than `MAX_RHUMB_LINES` lines, a dotted or double pattern, non-finite values) make the file damaged. Older apps refuse the `windrose` kind, as they would any unknown Object kind.

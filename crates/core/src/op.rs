@@ -174,6 +174,11 @@ pub enum Op {
         /// The new Frame, or `None` to remove it.
         frame: Option<Box<Frame>>,
     },
+    /// Sets the Grid over the Map, or with `None` removes it (ADR 0042).
+    SetGrid {
+        /// The new Grid, or `None` to remove it.
+        grid: Option<Box<Grid>>,
+    },
     /// Sets where the reference image sits, its scale and opacity. It must have one.
     SetReferencePlacement {
         /// The new placement.
@@ -223,8 +228,6 @@ pub enum Property {
     Stamp(Box<Stamp>),
     /// River Objects only: every field of the River at once.
     River(Box<River>),
-    /// Grid Objects only: every setting of the Grid at once.
-    Grid(Box<Grid>),
     /// Path Objects only: every field of the Path at once.
     Path(Box<Path>),
     /// Windrose Objects only: every setting of the Windrose at once.
@@ -434,19 +437,23 @@ impl Map {
                 }
             }
             op @ (Op::SetFrame { .. }
+            | Op::SetGrid { .. }
             | Op::SetReferenceImage { .. }
-            | Op::SetReferencePlacement { .. }) => self.apply_canvas_setting_op(op),
+            | Op::SetReferencePlacement { .. }) => self.apply_map_setting_op(op),
         };
         self.changes.record(self.revision, change);
         Ok(inverse)
     }
 
-    /// Applies the Frame Op or one of the reference image Ops, which `check` has already
-    /// passed, and returns its inverse.
-    fn apply_canvas_setting_op(&mut self, op: Op) -> Op {
+    /// Applies the Frame or Grid Op, or one of the reference image Ops, which `check` has
+    /// already passed, and returns its inverse.
+    fn apply_map_setting_op(&mut self, op: Op) -> Op {
         match (op, &mut self.reference_image) {
             (Op::SetFrame { frame }, _) => Op::SetFrame {
                 frame: std::mem::replace(&mut self.frame, frame.map(|frame| *frame)).map(Box::new),
+            },
+            (Op::SetGrid { grid }, _) => Op::SetGrid {
+                grid: std::mem::replace(&mut self.grid, grid.map(|grid| *grid)).map(Box::new),
             },
             (Op::SetReferenceImage { image }, slot) => Op::SetReferenceImage {
                 image: std::mem::replace(slot, image.map(|image| *image)).map(Box::new),
@@ -454,7 +461,7 @@ impl Map {
             (Op::SetReferencePlacement { placement }, Some(image)) => Op::SetReferencePlacement {
                 placement: std::mem::replace(&mut image.placement, placement),
             },
-            (other, _) => unreachable!("{other:?} is not a Canvas setting Op, or has no image"),
+            (other, _) => unreachable!("{other:?} is not a Map setting Op, or has no image"),
         }
     }
 
@@ -599,6 +606,7 @@ impl Map {
             Op::SetDefaults { .. }
             | Op::SetReferenceImage { .. }
             | Op::SetFrame { .. }
+            | Op::SetGrid { .. }
             | Op::SetReferencePlacement { .. }
             | Op::SetBackground { .. }
             | Op::ResizeCanvas { .. }
@@ -657,7 +665,6 @@ fn check_property(node: &Node, property: &Property) -> Result<(), &'static str> 
         (Node::Group(_), Property::Label(_)) => Err("label"),
         (Node::Group(_), Property::Stamp(_)) => Err("stamp"),
         (Node::Group(_), Property::River(_)) => Err("river"),
-        (Node::Group(_), Property::Grid(_)) => Err("grid"),
         (Node::Group(_), Property::Path(_)) => Err("path"),
         (Node::Group(_), Property::Windrose(_)) => Err("windrose"),
         (Node::Group(_), Property::ScaleBar(_)) => Err("scale_bar"),
@@ -694,10 +701,6 @@ fn check_property(node: &Node, property: &Property) -> Result<(), &'static str> 
         (Node::Object(object), Property::River(_)) => match object.kind {
             ObjectKind::River(_) => Ok(()),
             _ => Err("river"),
-        },
-        (Node::Object(object), Property::Grid(_)) => match object.kind {
-            ObjectKind::Grid(_) => Ok(()),
-            _ => Err("grid"),
         },
         (Node::Object(object), Property::Path(_)) => match object.kind {
             ObjectKind::Path(_) => Ok(()),
@@ -857,10 +860,6 @@ fn set_property(node: &mut Node, property: Property) -> Property {
         },
         (Node::Object(object), Property::River(river)) => match &mut object.kind {
             ObjectKind::River(old) => Property::River(std::mem::replace(old, river)),
-            _ => unreachable!("rejected by check_property"),
-        },
-        (Node::Object(object), Property::Grid(grid)) => match &mut object.kind {
-            ObjectKind::Grid(old) => Property::Grid(std::mem::replace(old, grid)),
             _ => unreachable!("rejected by check_property"),
         },
         (Node::Object(object), Property::Path(path)) => match &mut object.kind {

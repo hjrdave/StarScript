@@ -297,7 +297,6 @@ fn pasted_subtree(
                 }
             }
             ObjectKind::River(river) => **river = river.transformed(translate),
-            ObjectKind::Grid(grid) => **grid = grid.translated(offset),
             ObjectKind::Path(path) => **path = path.translated(offset),
             ObjectKind::Windrose(windrose) => **windrose = windrose.translated(offset),
             ObjectKind::ScaleBar(bar) => **bar = bar.translated(offset),
@@ -357,7 +356,6 @@ fn copied_subtree(
                 }
             }
             ObjectKind::River(river) => **river = river.transformed(translate),
-            ObjectKind::Grid(grid) => **grid = grid.translated(offset),
             ObjectKind::Path(path) => **path = path.translated(offset),
             ObjectKind::Windrose(windrose) => **windrose = windrose.translated(offset),
             ObjectKind::ScaleBar(bar) => **bar = bar.translated(offset),
