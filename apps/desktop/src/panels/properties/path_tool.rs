@@ -1,6 +1,5 @@
 //! The Path tool's panel (#1205): its Selected Layer empty states, and the Edit Points button
-//! a Path selected with the Select tool shows. The Path style sections are in `path.rs`
-//! (#1206).
+//! a Path selected with the Select tool shows. The Path style sections come with #1206.
 
 use eframe::egui;
 

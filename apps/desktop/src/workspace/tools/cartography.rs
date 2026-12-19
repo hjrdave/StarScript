@@ -4,7 +4,7 @@
 
 use eframe::egui;
 use starscript_core::{MAX_SCALE_BAR_SIZE, MAX_WINDROSE_SIZE, MIN_WINDROSE_SIZE, Point};
-use starscript_core::{Path, ScaleBar, Windrose};
+use starscript_core::{ScaleBar, Windrose};
 use starscript_render::View;
 
 use super::drag::{follow_drag, grip_cursor, grip_under, start_drag};
@@ -28,7 +28,7 @@ pub(super) enum Motion {
 
 impl Motion {
     /// Where `point` goes.
-    fn place(self, point: Point) -> Point {
+    pub(super) fn place(self, point: Point) -> Point {
         match self {
             Motion::Move(delta) => [point[0] + delta[0], point[1] + delta[1]],
             Motion::Scale { scale, fixed } => [
@@ -99,15 +99,6 @@ pub(super) fn moved_scale_bar(bar: &ScaleBar, motion: &Motion) -> ScaleBar {
         rotation: (bar.rotation + motion.degrees()).rem_euclid(360.0),
         ..bar.clone()
     }
-}
-
-/// `path` after `motion`: each of its points moves, scales or turns; its width stays.
-pub(super) fn moved_path(path: &Path, motion: &Motion) -> Path {
-    let mut moved = path.clone();
-    for point in &mut moved.points {
-        point.position = motion.place(point.position);
-    }
-    moved
 }
 
 /// The Cartography tool: Select mode selects and drags, the others place.

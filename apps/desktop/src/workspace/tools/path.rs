@@ -7,10 +7,20 @@ use eframe::egui;
 use starscript_core::{Path, PathPoint, Point, snap_angle};
 use starscript_render::View;
 
+use super::cartography::Motion;
 use super::drag::{follow_drag, grip_cursor, grip_under, start_drag};
 use super::{CanvasFrame, NODE_GRAB, ToolState, shown_knobs};
 use crate::editor::{Editor, PathMode};
 use crate::handles::Bounds;
+
+/// `path` after `motion`: each of its points moves, scales or turns; its width stays.
+pub(super) fn moved_path(path: &Path, motion: &Motion) -> Path {
+    let mut moved = path.clone();
+    for point in &mut moved.points {
+        point.position = motion.place(point.position);
+    }
+    moved
+}
 
 /// The angle step, in degrees, the erase modifier snaps a segment to.
 const SNAP_DEGREES: f64 = 15.0;
@@ -124,11 +134,14 @@ fn draw_mode(
         && let Some(pos) = input.pointer_pos
     {
         let draft = state.path.get_or_insert_with(PathDraft::default);
-        let point = next_point(draft, input.canvas_point(view, pos), input);
-        if draft.closes_at(point.position, reach) {
+        let position = input.canvas_point(view, pos);
+        if draft.closes_at(position, reach) {
+            // The closing segment runs into the first point, so Shift makes it straight.
+            draft.points[0].straight = input.shift;
             closed = true;
             finish = true;
         } else {
+            let point = next_point(draft, position, input.shift, input.alt);
             // The second click of a double-click lands on the point the first one placed.
             let repeat = draft
                 .points
@@ -159,19 +172,19 @@ impl PathDraft {
 }
 
 /// The point a click at the Canvas point `position` places after `draft`'s: straight with
-/// Shift, its angle from the last point snapped to 15° with the erase modifier.
-fn next_point(draft: &PathDraft, position: Point, input: &CanvasFrame) -> PathPoint {
+/// `shift`, its angle from the last point snapped to 15° with `alt` (the erase modifier).
+fn next_point(draft: &PathDraft, position: Point, shift: bool, alt: bool) -> PathPoint {
     let Some(last) = draft.points.last() else {
         return PathPoint::new(position);
     };
-    let position = if input.alt {
+    let position = if alt {
         snap_angle(last.position, position, SNAP_DEGREES)
     } else {
         position
     };
     PathPoint {
         position,
-        straight: input.shift,
+        straight: shift,
     }
 }
 
@@ -197,17 +210,13 @@ pub(super) fn paint_path(
     let palette = crate::theme::palette(painter.ctx());
     let to_screen = |p: Point| crate::handles::to_screen(view, origin, ppp, p);
     let reach = NODE_GRAB * ppp / view.zoom;
-    let hover_point = hover.map(|pos| {
+    let modifiers = painter.ctx().input(|i| i.modifiers);
+    let hover_position = hover.map(|pos| {
         let local = pos - origin;
-        let point = view.to_canvas([f64::from(local.x) * ppp, f64::from(local.y) * ppp]);
-        let frame = CanvasFrame {
-            shift: painter.ctx().input(|i| i.modifiers.shift),
-            alt: painter.ctx().input(|i| i.modifiers.alt),
-            ..CanvasFrame::default()
-        };
-        next_point(draft, point, &frame)
+        view.to_canvas([f64::from(local.x) * ppp, f64::from(local.y) * ppp])
     });
-    let closing = hover_point.is_some_and(|p| draft.closes_at(p.position, reach));
+    let closing = hover_position.is_some_and(|p| draft.closes_at(p, reach));
+    let hover_point = hover_position.map(|p| next_point(draft, p, modifiers.shift, modifiers.alt));
     let mut planned = draft.points.clone();
     if let Some(point) = hover_point.filter(|_| !closing) {
         planned.push(point);
@@ -385,6 +394,26 @@ mod tests {
         assert_eq!(editor.history_steps().1, steps);
     }
 
+    #[test]
+    fn shift_or_option_on_the_first_point_still_closes_and_shift_straightens_the_closing_segment() {
+        for (shift, alt) in [(true, false), (false, true)] {
+            let (mut editor, view, mut state) = drawing();
+            for (x, y) in [(100.0, 100.0), (200.0, 100.0), (150.0, 200.0)] {
+                run(&mut editor, &view, &mut state, &click_at(x, y));
+            }
+            let close = CanvasFrame {
+                shift,
+                alt,
+                ..click_at(101.0, 103.0)
+            };
+            run(&mut editor, &view, &mut state, &close);
+            let path = selected_path(&editor);
+            assert!(path.closed, "shift {shift}, alt {alt}");
+            assert_eq!(path.points.len(), 3);
+            assert_eq!(path.points[0].straight, shift);
+        }
+    }
+
     /// The Path tool in Select mode over a Map with a level Path from (100, 100) to
     /// (300, 100), and nothing selected.
     fn selecting() -> (Editor, View, ToolState, Id) {
@@ -461,6 +490,38 @@ mod tests {
         run(&mut editor, &view, &mut state, &click(150.0, 100.0));
         assert_eq!(editor.node_edit().map(|edit| edit.id), Some(id));
         assert_eq!(editor.selection(), [id]);
+    }
+
+    #[test]
+    fn a_double_click_on_a_path_with_the_select_tool_switches_to_edit_points() {
+        let (mut editor, view, mut state, id) = selecting();
+        editor.active_tool = ToolId::Select;
+        run(&mut editor, &view, &mut state, &click(200.0, 100.0));
+        run(&mut editor, &view, &mut state, &double_click(200.0, 100.0));
+        assert_eq!(editor.active_tool, ToolId::Path);
+        assert_eq!(editor.path_mode, PathMode::EditPoints);
+        assert_eq!(editor.node_edit().map(|edit| edit.id), Some(id));
+    }
+
+    #[test]
+    fn node_editing_on_anything_but_a_path_ends_in_edit_points_mode() {
+        let (mut editor, view, mut state, _) = selecting();
+        let river = Id::new();
+        editor
+            .run(Command::CreateRiver {
+                id: river,
+                parent: None,
+                index: None,
+                river: Box::new(starscript_core::River::new(vec![
+                    starscript_core::RiverPoint::new([50.0, 300.0], 8.0),
+                    starscript_core::RiverPoint::new([250.0, 300.0], 8.0),
+                ])),
+            })
+            .unwrap();
+        assert!(editor.enter_node_edit(river));
+        editor.path_mode = PathMode::EditPoints;
+        run(&mut editor, &view, &mut state, &input());
+        assert!(editor.node_edit().is_none());
     }
 
     #[test]

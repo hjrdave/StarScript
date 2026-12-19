@@ -77,6 +77,9 @@ pub(super) fn select_tool(
                 } else if editor.label(id).is_some() {
                     editor.select(vec![id]);
                     state.edit_text(editor, id);
+                } else if editor.path(id).is_some() {
+                    // A Path's points are edited in the Path tool's Edit Points mode.
+                    editor.edit_path_points(id);
                 } else if !editor.enter_node_edit(id) {
                     // A Landmass has no node-edit mode: the double-click is a click.
                     click_select(editor, Some(id), shift);

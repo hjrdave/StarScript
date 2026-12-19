@@ -412,7 +412,10 @@ fn key_row(ui: &mut egui::Ui, key: &str, what: &str) {
         egui::Frame::NONE
             .stroke(egui::Stroke::new(1.0, palette.border_strong))
             .corner_radius(theme::RADIUS_CHIP)
-            .inner_margin(egui::Margin::symmetric(4, 1))
+            .inner_margin(egui::Margin::symmetric(
+                theme::SPACING[1] as i8,
+                theme::SPACING[0] as i8 / 2,
+            ))
             .show(ui, |ui| {
                 ui.label(
                     egui::RichText::new(key)

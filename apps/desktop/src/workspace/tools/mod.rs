@@ -328,7 +328,7 @@ impl ToolState {
     fn drop_held_for_other_tool(&mut self, editor: &mut Editor) {
         // The Path tool's Edit Points mode lends the Select tool's node editing, whose
         // gestures are the Select tool's.
-        let active = if editor.path_editing_points() {
+        let active = if editor.editing_path_points() {
             ToolId::Select
         } else {
             editor.active_tool
@@ -432,7 +432,7 @@ fn frame_input(
         return frame.hovered.then_some(egui::CursorIcon::Grab);
     }
     // Node editing is the Select tool's, lent to the Path tool's Edit Points mode.
-    if editor.active_tool != ToolId::Select && !editor.path_editing_points() {
+    if editor.active_tool != ToolId::Select && !editor.editing_path_points() {
         editor.leave_node_edit();
     }
     editor.pick_reach = EDGE_GRAB * frame.pixels_per_point / view.zoom;

@@ -64,6 +64,16 @@ impl Editor {
         self.path_tool_in(PathMode::EditPoints)
     }
 
+    /// Whether the Path tool's Edit Points mode is editing a Path's points: the Select tool's
+    /// node editing, lent to it. Node editing on anything else ends outside the Select tool.
+    pub(crate) fn editing_path_points(&self) -> bool {
+        self.path_editing_points()
+            && self
+                .node_edit
+                .as_ref()
+                .is_some_and(|edit| self.path(edit.id).is_some())
+    }
+
     /// Narrows the Selection to its Paths, so in the Path tool's Select mode only those have
     /// a box. Does nothing when the Selection is already that.
     pub(crate) fn scope_path_selection(&mut self) {

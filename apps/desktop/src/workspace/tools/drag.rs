@@ -8,7 +8,8 @@ use starscript_core::{
 
 use starscript_render::View;
 
-use super::cartography::{Motion, moved_path, moved_scale_bar, moved_windrose};
+use super::cartography::{Motion, moved_scale_bar, moved_windrose};
+use super::path::moved_path;
 use super::{CanvasFrame, ToolState};
 use crate::editor::Editor;
 use crate::handles::{self, Bounds, Grip};
