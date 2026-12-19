@@ -4,5 +4,6 @@ pub(crate) mod canvas_view;
 pub mod frame_time;
 pub(crate) mod handles;
 pub mod overlay;
+pub(crate) mod path_stroke;
 pub(crate) mod tessellation;
 pub(crate) mod zoom;

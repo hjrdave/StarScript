@@ -19,7 +19,7 @@ pub use packs::pack_install;
 pub use panels::prop_widgets;
 pub use workspace::{editor, open_tabs, shell, tools};
 
-use canvas::{handles, zoom};
+use canvas::{handles, path_stroke, zoom};
 use chrome::{icons, logo, native_menu, search_box, tab, toast};
 use dialogs::{dialog, native_dialog, recovery};
 use workspace::{credits, home, shortcuts, update};

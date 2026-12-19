@@ -90,7 +90,7 @@ fn a_selected_path_is_the_layer_the_section_shows() {
 }
 
 #[test]
-fn select_and_edit_points_show_the_selected_path_s_style_sections_and_draw_does_not() {
+fn select_and_edit_points_show_the_selected_path_s_style_and_draw_the_next_path_s() {
     let (mut fixture, _, _) = fixture();
     let id = add_path(&mut fixture);
     fixture.editor.active_tool = ToolId::Path;

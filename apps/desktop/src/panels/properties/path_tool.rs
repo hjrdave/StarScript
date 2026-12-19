@@ -50,5 +50,6 @@ impl PropertiesPanel {
 /// step.
 fn next_path_style(ui: &mut egui::Ui, editor: &mut Editor) {
     let look = path::Look::of(std::slice::from_ref(&editor.path_style));
-    path::path_style_sections(ui, &mut editor.path_style, look);
+    // The style is changed in place, and what changed needs no Undo step.
+    let _ = path::path_style_sections(ui, &mut editor.path_style, look);
 }
