@@ -5,7 +5,7 @@
 use super::*;
 use crate::editor::PathMode;
 use egui::accesskit::Role;
-use starscript_core::{Path, PathPoint};
+use starscript_core::{Path, PathPattern, PathPoint, PathStyle};
 
 /// Adds a level Path to the fixture's Map and returns it.
 fn add_path(fixture: &mut Fixture) -> Id {
@@ -115,11 +115,76 @@ fn select_and_edit_points_show_the_selected_path_s_style_sections_and_draw_does_
         .click();
     harness.run();
     harness.get_by_label("Style");
+    // Draw shows the style for the next Path, without the Closed switch.
     harness
         .get_by_role_and_label(Role::RadioButton, "Draw")
         .click();
     harness.run();
-    assert!(harness.query_by_label("Style").is_none());
+    harness.get_by_label("Style");
+    assert!(harness.query_by_label_contains("Closed").is_none());
+}
+
+#[test]
+fn in_draw_a_preset_or_a_field_sets_the_next_path_s_style_without_an_undo_step() {
+    let (mut fixture, _, _) = fixture();
+    let id = add_path(&mut fixture);
+    fixture.editor.active_tool = ToolId::Path;
+    fixture.editor.path_mode = PathMode::Draw;
+    // A selected Path is not what Draw's sections edit.
+    fixture.editor.select(vec![id]);
+    let mut harness = harness(fixture);
+    let steps = harness.state().editor.history_steps().0.len();
+    assert!(preset_picked(&harness, "Trail"), "the default style");
+
+    pick_preset(&mut harness, "Border");
+    let border = PathStyle::picked("Border").unwrap();
+    assert_eq!(harness.state().editor.path_style, border);
+    assert!(preset_picked(&harness, "Border"));
+
+    // Clicking the ringed preset opens Customize Style.
+    pick_preset(&mut harness, "Border");
+    harness.get_by_label("Dotted").click();
+    harness.run();
+    let editor = &harness.state().editor;
+    assert_eq!(editor.path_style.pattern, PathPattern::Dotted);
+    assert_eq!(editor.path_style.preset.as_deref(), Some("Border"));
+    harness.get_by_label("Customized");
+    let editor = &harness.state().editor;
+    assert_eq!(editor.history_steps().0.len(), steps, "no Undo step");
+    assert_eq!(editor.path(id).unwrap().style, PathStyle::default());
+}
+
+#[test]
+fn after_finishing_a_path_the_next_starts_from_its_style() {
+    let (mut fixture, _, _) = fixture();
+    fixture.editor.active_tool = ToolId::Path;
+    fixture.editor.path_mode = PathMode::Draw;
+    let mut harness = harness(fixture);
+    pick_preset(&mut harness, "Sea Route");
+    let points = [[10.0, 10.0], [60.0, 10.0]].map(PathPoint::new);
+    let first = harness
+        .state_mut()
+        .editor
+        .finish_path(&points, false)
+        .expect("a Path");
+    harness.run();
+    let sea_route = PathStyle::picked("Sea Route").unwrap();
+    let editor = &harness.state().editor;
+    assert_eq!(editor.path(first).unwrap().style, sea_route);
+    // The finished Path is selected, but Draw still shows the next Path's style.
+    assert_eq!(editor.selection(), [first]);
+    assert_eq!(editor.path_style, sea_route);
+    assert!(preset_picked(&harness, "Sea Route"));
+    assert!(harness.query_by_label_contains("Closed").is_none());
+    let second = harness
+        .state_mut()
+        .editor
+        .finish_path(&points, false)
+        .expect("a Path");
+    assert_eq!(
+        harness.state().editor.path(second).unwrap().style,
+        sea_route
+    );
 }
 
 #[test]

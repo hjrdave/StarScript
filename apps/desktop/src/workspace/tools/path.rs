@@ -326,6 +326,20 @@ mod tests {
     }
 
     #[test]
+    fn each_path_drawn_takes_the_style_for_the_next_path_and_leaves_it_for_the_one_after() {
+        let (mut editor, view, mut state) = drawing();
+        let border = starscript_core::PathStyle::picked("Border").expect("a preset");
+        editor.path_style = border.clone();
+        for _ in 0..2 {
+            run(&mut editor, &view, &mut state, &click_at(100.0, 100.0));
+            run(&mut editor, &view, &mut state, &click_at(200.0, 150.0));
+            run(&mut editor, &view, &mut state, &enter_key());
+            assert_eq!(selected_path(&editor).style, border);
+            assert_eq!(editor.path_style, border);
+        }
+    }
+
+    #[test]
     fn a_double_click_places_the_last_point_and_finishes() {
         let (mut editor, view, mut state) = drawing();
         run(&mut editor, &view, &mut state, &click_at(100.0, 100.0));
