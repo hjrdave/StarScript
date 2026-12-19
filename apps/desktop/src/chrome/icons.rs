@@ -127,6 +127,7 @@ icons! {
     Landmass, "Landmass", "landmass";
     Lake, "Lake", "lake";
     River, "River", "river";
+    Path, "Path", "path";
     LabelKind, "Label kind", "label-kind";
     LayerGroup, "Layer / Group", "layer-group";
     History, "History", "history";

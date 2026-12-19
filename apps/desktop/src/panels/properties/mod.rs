@@ -11,6 +11,7 @@ mod label;
 mod map;
 mod object_style;
 mod path;
+mod path_tool;
 mod river;
 mod roughness_presets;
 mod scale_bar;
@@ -228,6 +229,12 @@ impl PropertiesPanel {
                             crate::tool_section::cartography_modes(ui, editor);
                             self.cartography_settings(ui, editor);
                         });
+                    } else if tool == crate::tools::ToolId::Path {
+                        // The Path style sections (#1206) follow the modes in Select and Edit
+                        // Points, pointed at the selected Path; Draw's come with #1208.
+                        prop_widgets::panel_section(ui, false, |ui| {
+                            crate::tool_section::path_modes(ui, editor);
+                        });
                     } else {
                         prop_widgets::panel_section(ui, true, |ui| {
                             crate::tool_section::tool_sections(ui, editor, alt);
@@ -289,6 +296,7 @@ impl PropertiesPanel {
                     }
                     None => {}
                 }
+                path_tool::edit_points_button(ui, editor);
             }
             many => {
                 let many = many.to_vec();
@@ -544,6 +552,13 @@ pub(super) fn brush_layer(editor: &Editor) -> BrushLayer {
                 target: editor.cartography_target(),
                 draft: None,
                 empty: cartography_empty(editor.cartography_mode),
+            };
+        }
+        crate::tools::ToolId::Path => {
+            return BrushLayer {
+                target: editor.path_target(),
+                draft: None,
+                empty: path_tool::path_empty(editor.path_mode),
             };
         }
         _ => {}

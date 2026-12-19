@@ -31,11 +31,15 @@ impl Editor {
     pub fn pick(&mut self, point: [f64; 2]) -> Option<Id> {
         // The index finds the topmost Landmass or Lake whose roughened fill is under the
         // point; Labels are weighed against it in draw order, so what shows on top is
-        // what's picked. Windroses and Scale bars are weighed the same way.
+        // what's picked. Windroses, Scale bars and Paths are weighed the same way.
         let outline = self.pick_outline(point);
         let stamp = self.pick_stamp(point);
         for id in self.session.map().draw_order().into_iter().rev() {
-            if Some(id) == outline || Some(id) == stamp || self.picks_cartography(id, point) {
+            if Some(id) == outline
+                || Some(id) == stamp
+                || self.picks_cartography(id, point)
+                || self.picks_path(id, point)
+            {
                 return Some(id);
             }
             if !self.session.map().is_locked(id)

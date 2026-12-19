@@ -4,7 +4,7 @@
 
 use eframe::egui;
 use starscript_core::{MAX_SCALE_BAR_SIZE, MAX_WINDROSE_SIZE, MIN_WINDROSE_SIZE, Point};
-use starscript_core::{ScaleBar, Windrose};
+use starscript_core::{Path, ScaleBar, Windrose};
 use starscript_render::View;
 
 use super::drag::{follow_drag, grip_cursor, grip_under, start_drag};
@@ -15,7 +15,7 @@ use crate::handles::Bounds;
 /// The smallest height a resize leaves a Scale bar, in Canvas units.
 const MIN_SCALE_BAR_HEIGHT: f64 = 0.5;
 
-/// What a drag does to a Windrose or Scale bar.
+/// What a drag does to a Windrose, Scale bar or Path.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Motion {
     /// Moves it by this many Canvas units.
@@ -99,6 +99,15 @@ pub(super) fn moved_scale_bar(bar: &ScaleBar, motion: &Motion) -> ScaleBar {
         rotation: (bar.rotation + motion.degrees()).rem_euclid(360.0),
         ..bar.clone()
     }
+}
+
+/// `path` after `motion`: each of its points moves, scales or turns; its width stays.
+pub(super) fn moved_path(path: &Path, motion: &Motion) -> Path {
+    let mut moved = path.clone();
+    for point in &mut moved.points {
+        point.position = motion.place(point.position);
+    }
+    moved
 }
 
 /// The Cartography tool: Select mode selects and drags, the others place.

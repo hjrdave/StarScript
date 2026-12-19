@@ -2,11 +2,13 @@
 //! grips and drag-following the Select tool shares with the tools' Select modes.
 
 use eframe::egui;
-use starscript_core::{Affine, Command, Id, Label, LabelStyles, Node, ScaleBar, Stamp, Windrose};
+use starscript_core::{
+    Affine, Command, Id, Label, LabelStyles, Node, Path, ScaleBar, Stamp, Windrose,
+};
 
 use starscript_render::View;
 
-use super::cartography::{Motion, moved_scale_bar, moved_windrose};
+use super::cartography::{Motion, moved_path, moved_scale_bar, moved_windrose};
 use super::{CanvasFrame, ToolState};
 use crate::editor::Editor;
 use crate::handles::{self, Bounds, Grip};
@@ -33,6 +35,9 @@ pub(super) struct Drag {
     windroses: Vec<(Id, Windrose)>,
     /// The selected Scale bars as they were, which go through `SetScaleBar` the same way.
     scale_bars: Vec<(Id, ScaleBar)>,
+    /// The selected Paths as they were. They have no outline for `Translate` and `Transform`,
+    /// so they go through `SetPath` with their points moved.
+    paths: Vec<(Id, Path)>,
     /// An Option-drag: the originals that stay put, and the ids their copies took.
     pub(super) copies: Option<(Vec<Id>, Vec<Id>)>,
     /// For an arch drag: the Label's arch and text block width when it began.
@@ -95,11 +100,16 @@ pub(super) fn start_drag(
         .iter()
         .filter_map(|&id| editor.scale_bar(id).map(|bar| (id, bar.clone())))
         .collect();
+    let paths: Vec<(Id, Path)> = moving
+        .iter()
+        .filter_map(|&id| editor.path(id).map(|path| (id, path.clone())))
+        .collect();
     let nothing = outlines.is_empty()
         && labels.is_empty()
         && stamps.is_empty()
         && windroses.is_empty()
-        && scale_bars.is_empty();
+        && scale_bars.is_empty()
+        && paths.is_empty();
     let Some(bounds) = bounds.filter(|_| !nothing) else {
         return;
     };
@@ -165,6 +175,7 @@ pub(super) fn start_drag(
         stamps,
         windroses,
         scale_bars,
+        paths,
         copies,
     });
 }
@@ -193,6 +204,7 @@ pub(super) fn membership_command(editor: &Editor, drag: &Drag, point: [f64; 2]) 
             .chain(drag.stamps.iter().map(|(id, _)| *id))
             .chain(drag.windroses.iter().map(|(id, _)| *id))
             .chain(drag.scale_bars.iter().map(|(id, _)| *id))
+            .chain(drag.paths.iter().map(|(id, _)| *id))
             .collect(),
     };
     let ids: Vec<Id> = moved
@@ -305,6 +317,12 @@ pub(super) fn drag_commands(drag: &Drag, point: [f64; 2], snap: bool) -> Option<
                 scale_bar: Box::new(moved_scale_bar(bar, motion)),
             })
     });
+    let paths = motion.iter().flat_map(|motion| {
+        drag.paths.iter().map(|(id, path)| Command::SetPath {
+            id: *id,
+            path: Box::new(moved_path(path, motion)),
+        })
+    });
     Some(
         outlines
             .into_iter()
@@ -312,6 +330,7 @@ pub(super) fn drag_commands(drag: &Drag, point: [f64; 2], snap: bool) -> Option<
             .chain(stamps)
             .chain(windroses)
             .chain(scale_bars)
+            .chain(paths)
             .collect(),
     )
 }
@@ -418,6 +437,7 @@ mod tests {
             stamps: Vec::new(),
             windroses: Vec::new(),
             scale_bars: Vec::new(),
+            paths: Vec::new(),
             copies: None,
             arching: Some((0.0, 200.0)),
         }
