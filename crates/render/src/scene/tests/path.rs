@@ -157,6 +157,18 @@ fn dots_are_round_caps_on_single_points() {
 }
 
 #[test]
+fn a_dot_cut_short_at_the_end_stays_inside_the_line() {
+    // Width 2 on a line 101 long: the last dot is [100, 101], cut short. Drawn at its middle,
+    // its cap would reach 101.5, past the end, so it is drawn at 100.
+    let mut path = straight(PathPattern::Dotted, 2.0);
+    path.points[1].position = [201.0, 300.0];
+    let (map, _, id) = map_with_path(path);
+    let content = content(&map);
+    let dots = subpaths(&group_of(&content, id).shapes[0]);
+    assert_eq!(dots.last(), Some(&(vec![[200.0, 300.0]], false)));
+}
+
+#[test]
 fn a_double_path_is_two_thin_strokes_either_side_of_its_line() {
     // Width 6: two strokes 2 wide, 2 either side. Right of a line running east is south,
     // down the Canvas.

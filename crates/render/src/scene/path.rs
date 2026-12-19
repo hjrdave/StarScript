@@ -17,9 +17,12 @@ const MITER_LIMIT: f64 = 4.0;
 /// stroke (two for Double), so a faded Path shows no seams where its strokes or dashes meet.
 /// `None` when the Path has no line to draw.
 pub(super) fn group(path: &starscript_core::Path, opacity: f32) -> Option<VectorGroup> {
-    let line = distinct(path.line());
-    let along = distances(&line);
-    let length = *along.last()?;
+    // Without repeated points, so every segment has a direction. The length is measured here
+    // rather than with `Path::length`, which would smooth the line again; it is the same sum.
+    let mut line = path.line();
+    line.dedup();
+    let distance_along = distances(&line);
+    let length = *distance_along.last()?;
     let style = &path.style;
     let spans = style.spans(length);
     if spans.is_empty() {
@@ -27,12 +30,11 @@ pub(super) fn group(path: &starscript_core::Path, opacity: f32) -> Option<Vector
     }
     // Dashes and dots are cut short by half the width at both ends, so their round caps
     // reach the ends of core's spans; a dot becomes one point, which a round cap draws as a
-    // dot as wide as the Path.
-    let inset = match style.pattern {
-        PathPattern::Dashed | PathPattern::Dotted => style.width / 2.0,
-        PathPattern::Solid | PathPattern::Double => 0.0,
+    // dot as wide as the Path. An unbroken closed line joins its ends instead of capping them.
+    let (inset, joins_up) = match style.pattern {
+        PathPattern::Dashed | PathPattern::Dotted => (style.width / 2.0, false),
+        PathPattern::Solid | PathPattern::Double => (0.0, path.closed),
     };
-    let whole = path.closed && spans == [[0.0, length]];
     let color = style.color.faded(opacity);
     let shapes = style
         .strokes()
@@ -41,21 +43,21 @@ pub(super) fn group(path: &starscript_core::Path, opacity: f32) -> Option<Vector
             let offset = offset_line(&line, stroke.offset, path.closed);
             let mut builder = lyon::path::Path::builder();
             for &[start, end] in &spans {
-                let (start, end) = inset_span(start, end, inset);
-                let piece = cut(&offset, &along, start, end);
+                let (start, end) = inset_span(start, end, inset, length);
+                let piece = cut(&offset, &distance_along, start, end);
                 let mut points = piece.iter().map(|&[x, y]| point(x as f32, y as f32));
                 let Some(first) = points.next() else {
                     continue;
                 };
                 builder.begin(first);
-                if whole {
+                if joins_up {
                     // The line ends where it starts: leave the repeated end to the close.
                     let _ = points.next_back();
                 }
                 for p in points {
                     builder.line_to(p);
                 }
-                builder.end(whole);
+                builder.end(joins_up);
             }
             VectorShape {
                 path: Arc::new(builder.build()),
@@ -73,20 +75,18 @@ pub(super) fn group(path: &starscript_core::Path, opacity: f32) -> Option<Vector
     })
 }
 
-/// `[start, end]` made `inset` shorter at both ends, or its middle if that leaves nothing.
-fn inset_span(start: f64, end: f64, inset: f64) -> (f64, f64) {
+/// `[start, end]` made `inset` shorter at both ends, or one point if that leaves nothing: its
+/// middle, kept `inset` inside a line `length` long so its cap does not pass the line's ends
+/// (the last span, which core cuts short, can be shorter than a dot).
+fn inset_span(start: f64, end: f64, inset: f64, length: f64) -> (f64, f64) {
     if end - start > 2.0 * inset {
         (start + inset, end - inset)
     } else {
-        let middle = (start + end) / 2.0;
+        let middle = ((start + end) / 2.0)
+            .min(length - inset)
+            .max(inset.min(length / 2.0));
         (middle, middle)
     }
-}
-
-/// The line without points that repeat the one before, so every segment has a direction.
-fn distinct(mut line: Vec<Point>) -> Vec<Point> {
-    line.dedup();
-    line
 }
 
 /// How far along the line each point is.
