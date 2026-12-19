@@ -4,7 +4,7 @@
 //! through node-edit mode.
 
 use eframe::egui;
-use starscript_core::{Path, PathPoint, Point, snap_angle};
+use starscript_core::{Path, PathPoint, PathStyle, Point, snap_angle};
 use starscript_render::View;
 
 use super::cartography::Motion;
@@ -192,7 +192,7 @@ fn distance(a: Point, b: Point) -> f64 {
     (b[0] - a[0]).hypot(b[1] - a[1])
 }
 
-/// Draws the Path being drawn in the tool's style: its line on to the pointer, as the next
+/// Draws the Path being drawn in the style for the next Path, its pattern too: its line on to the pointer, as the next
 /// click would place it, a square on each point, and "Click to close" by the first point
 /// while the pointer is on it.
 pub(super) fn paint_path(
@@ -221,22 +221,14 @@ pub(super) fn paint_path(
     if let Some(point) = hover_point.filter(|_| !closing) {
         planned.push(point);
     }
-    let style = &editor.path_style;
-    let color = egui::Color32::from_rgba_unmultiplied(
-        style.color.r,
-        style.color.g,
-        style.color.b,
-        style.color.a,
-    );
-    let width = (style.width * view.zoom / ppp).max(1.0) as f32;
-    let line = Path::new(planned).with_closed(closing).line();
-    if line.len() >= 2 {
-        let points: Vec<egui::Pos2> = line.into_iter().map(to_screen).collect();
-        painter.add(egui::Shape::line(
-            points,
-            egui::Stroke::new(width, color.gamma_multiply(0.8)),
-        ));
-    }
+    let scale = (view.zoom / ppp) as f32;
+    painter.extend(preview_line(
+        &editor.path_style,
+        planned,
+        closing,
+        to_screen,
+        scale,
+    ));
     for point in &draft.points {
         let rect = egui::Rect::from_center_size(to_screen(point.position), egui::vec2(6.0, 6.0));
         painter.rect_filled(rect, 0.0, palette.bg_panel);
@@ -257,6 +249,28 @@ pub(super) fn paint_path(
             palette.text_primary,
         );
     }
+}
+
+/// The line of the Path being drawn through `planned`, closed with `closing`, in `style` (the
+/// style for the next Path) at 80% opacity: what the Path will look like once finished.
+fn preview_line(
+    style: &PathStyle,
+    planned: Vec<PathPoint>,
+    closing: bool,
+    to_screen: impl Fn(Point) -> egui::Pos2,
+    scale: f32,
+) -> Vec<egui::Shape> {
+    let color = egui::Color32::from_rgba_unmultiplied(
+        style.color.r,
+        style.color.g,
+        style.color.b,
+        style.color.a,
+    )
+    .gamma_multiply(0.8);
+    let path = Path::new(planned)
+        .with_closed(closing)
+        .with_style(style.clone());
+    crate::path_stroke::styled_line(&path, to_screen, scale, 1.0, color)
 }
 
 #[cfg(test)]
@@ -323,6 +337,39 @@ mod tests {
         let id = editor.selection()[0];
         assert_eq!(editor.map().parent(id), group);
         assert_eq!(editor.path_mode, PathMode::Draw, "the tool stays in Draw");
+    }
+
+    #[test]
+    fn each_path_drawn_takes_the_style_for_the_next_path_and_leaves_it_for_the_one_after() {
+        let (mut editor, view, mut state) = drawing();
+        let border = PathStyle::picked("Border").expect("a preset");
+        editor.path_style = border.clone();
+        for _ in 0..2 {
+            run(&mut editor, &view, &mut state, &click_at(100.0, 100.0));
+            run(&mut editor, &view, &mut state, &click_at(200.0, 150.0));
+            run(&mut editor, &view, &mut state, &enter_key());
+            assert_eq!(selected_path(&editor).style, border);
+            assert_eq!(editor.path_style, border);
+        }
+    }
+
+    #[test]
+    fn the_preview_draws_the_style_for_the_next_path() {
+        let planned = vec![PathPoint::new([0.0, 0.0]), PathPoint::new([200.0, 0.0])];
+        let at = |[x, y]: Point| egui::pos2(x as f32, y as f32);
+        let solid = PathStyle::picked("Road").expect("a preset");
+        let line = preview_line(&solid, planned.clone(), false, at, 1.0);
+        let [egui::Shape::Path(stroke)] = line.as_slice() else {
+            panic!("one line: {line:?}");
+        };
+        assert!((stroke.stroke.width - solid.width as f32).abs() < 1e-6);
+        let dotted = PathStyle {
+            pattern: starscript_core::PathPattern::Dotted,
+            ..solid
+        };
+        let dots = preview_line(&dotted, planned, false, at, 1.0);
+        assert!(dots.len() > 1);
+        assert!(dots.iter().all(|s| matches!(s, egui::Shape::Circle(_))));
     }
 
     #[test]

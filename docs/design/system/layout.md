@@ -55,8 +55,12 @@ points." in Edit Points, with the Layer actions disabled. While a Path is drawn,
 to the pointer in the tool's Path style, each point shows as a square, and "Click to close"
 shows by the first point while the pointer is on it. A finished Path goes into the Group new
 Stamps go into, as one Undo step, and is selected. The Path style sections (issue 1206) follow
-the modes. A Path selected with the Select tool shows an Edit Points button, "Or double-click the
-Path." under it, which switches to the Path tool in Edit Points.
+the modes: in Select and Edit Points the selected Paths', with the Closed switch; in Draw
+(issue 1208) the style for the next Path, without the Closed switch, as a Path is closed by
+clicking its first point. Draw's sections are no Undo step, the preview draws in them, pattern
+and all, and the next Path starts from the style of the one just finished. A Path selected with
+the Select tool shows an Edit Points button, "Or double-click the Path." under it, which switches
+to the Path tool in Edit Points.
 
 #### Padding
 

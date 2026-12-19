@@ -396,75 +396,20 @@ fn content_rule(ui: &mut egui::Ui) {
     ui.add_space(theme::SPACING[2]);
 }
 
-/// A small parchment card with a wavy sample line drawn in `style`: its pattern, width and
-/// color, each stroke of a Double line laid along the line's dashes or dots.
+/// A small parchment card with a wavy sample line drawn in `style`.
 fn paint_thumbnail(ui: &egui::Ui, rect: egui::Rect, style: &PathStyle) {
     let painter = ui.painter();
     painter.rect_filled(rect, theme::RADIUS_FIELD, to_egui(THUMBNAIL_PAPER));
     let path = Path::new(THUMBNAIL_LINE.map(PathPoint::new).to_vec()).with_style(style.clone());
-    let line = path.line();
     let k = rect.width() / THUMBNAIL_BOX[0] as f32;
     let at = |[x, y]: Point| egui::pos2(rect.left() + x as f32 * k, rect.top() + y as f32 * k);
-    let color = to_egui(style.color);
-    let dotted = style.pattern == PathPattern::Dotted;
-    for stroke in style.strokes() {
-        let width = stroke.width as f32 * k;
-        for [start, end] in style.spans(path.length()) {
-            let piece = offset(&cut(&line, start, end), stroke.offset);
-            if dotted {
-                let middle = cut(&line, (start + end) / 2.0, (start + end) / 2.0);
-                if let Some(&point) = middle.first() {
-                    painter.circle_filled(at(point), width / 2.0, color);
-                }
-            } else {
-                let points = piece.into_iter().map(at).collect();
-                painter.add(egui::Shape::line(points, egui::Stroke::new(width, color)));
-            }
-        }
-    }
-}
-
-/// The part of `line` from `start` to `end`, distances along it.
-fn cut(line: &[Point], start: f64, end: f64) -> Vec<Point> {
-    let mut out = Vec::new();
-    let mut walked = 0.0;
-    for pair in line.windows(2) {
-        let [a, b] = [pair[0], pair[1]];
-        let length = (b[0] - a[0]).hypot(b[1] - a[1]);
-        let next = walked + length;
-        if next >= start && walked <= end && length > 0.0 {
-            let along = |d: f64| {
-                let t = ((d - walked) / length).clamp(0.0, 1.0);
-                [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-            };
-            if out.is_empty() {
-                out.push(along(start));
-            }
-            out.push(along(end.min(next)));
-        }
-        walked = next;
-    }
-    out
-}
-
-/// `line` moved `by` to its right, each point along the direction of its neighbors.
-fn offset(line: &[Point], by: f64) -> Vec<Point> {
-    if by == 0.0 {
-        return line.to_vec();
-    }
-    (0..line.len())
-        .map(|i| {
-            let a = line[i.saturating_sub(1)];
-            let b = line[(i + 1).min(line.len() - 1)];
-            let [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-            let length = dx.hypot(dy);
-            if length == 0.0 {
-                return line[i];
-            }
-            // The right of the direction of travel, with y pointing down.
-            [line[i][0] - dy / length * by, line[i][1] + dx / length * by]
-        })
-        .collect()
+    painter.extend(crate::path_stroke::styled_line(
+        &path,
+        at,
+        k,
+        0.0,
+        to_egui(style.color),
+    ));
 }
 
 fn to_egui(color: Color) -> egui::Color32 {
@@ -535,23 +480,6 @@ mod tests {
                 pattern: PathPattern::Double,
                 ..road
             }
-        );
-    }
-
-    #[test]
-    fn cut_takes_the_part_between_two_distances() {
-        let line = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]];
-        assert_eq!(
-            cut(&line, 5.0, 15.0),
-            vec![[5.0, 0.0], [10.0, 0.0], [10.0, 5.0]]
-        );
-    }
-
-    #[test]
-    fn offset_moves_a_line_to_its_right() {
-        assert_eq!(
-            offset(&[[0.0, 0.0], [10.0, 0.0]], 2.0),
-            vec![[0.0, 2.0], [10.0, 2.0]]
         );
     }
 }
