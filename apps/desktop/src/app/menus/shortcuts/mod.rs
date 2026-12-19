@@ -286,7 +286,7 @@ fn edit_shortcuts(
         editor.choose_tool(ToolId::WaterBrush);
         editor.set_water_mode(WaterMode::River);
     }
-    let river_points = editor.node_edit().is_some() && editor.edited_is_path();
+    let river_points = editor.node_edit().is_some() && editor.edited_is_river();
     if tools::uses_brush_size(editor.active_tool) || river_points {
         let step = if input.consume_key(Modifiers::NONE, Key::OpenBracket) {
             1.0 / BRUSH_SIZE_STEP

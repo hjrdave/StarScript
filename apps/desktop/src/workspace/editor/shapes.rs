@@ -10,13 +10,17 @@ impl Editor {
     }
 
     /// The nodes of the Object in node-edit mode: the stored outline (not the roughened one)
-    /// of a Landmass or Lake, or a River's path as one ring, which
-    /// [`Self::edited_is_path`] says is open.
+    /// of a Landmass or Lake, or a River's or Path's points as one ring, which
+    /// [`Self::edited_is_open`] says may be open.
     pub fn edited_outline(&self) -> Option<Cow<'_, MultiPolygon>> {
         match self.session.map().node(self.node_edit.as_ref()?.id)? {
             Node::Object(object) => match &object.kind {
                 ObjectKind::River(river) => Some(Cow::Owned(MultiPolygon(vec![Polygon {
                     exterior: river.path().iter().map(|p| p.position).collect(),
+                    holes: Vec::new(),
+                }]))),
+                ObjectKind::Path(path) => Some(Cow::Owned(MultiPolygon(vec![Polygon {
+                    exterior: path.points.iter().map(|p| p.position).collect(),
                     holes: Vec::new(),
                 }]))),
                 kind => kind.geometry().map(Cow::Borrowed),
@@ -25,16 +29,22 @@ impl Editor {
         }
     }
 
-    /// Whether the nodes being edited are a River's path: open, from source to mouth, so no
-    /// edge runs from the last point back to the first.
-    pub fn edited_is_path(&self) -> bool {
+    /// Whether the nodes being edited are a River's path, whose point widths `[` and `]`
+    /// scale.
+    pub fn edited_is_river(&self) -> bool {
         self.node_edit.as_ref().is_some_and(|edit| {
             matches!(self.session.map().node(edit.id), Some(Node::Object(o)) if matches!(o.kind, ObjectKind::River(_)))
         })
     }
 
+    /// Whether the nodes being edited are open, so no edge runs from the last point back to
+    /// the first: a River's path, from source to mouth, or a Path that is not closed.
+    pub fn edited_is_open(&self) -> bool {
+        self.edited_is_river() || self.edited_path().is_some_and(|path| !path.closed)
+    }
+
     /// The area of the Object in node-edit mode: its outline, which for a River is the one
-    /// generated from its path. A click inside it keeps node-edit mode.
+    /// generated from its path. A click inside it keeps node-edit mode. A Path has none.
     pub fn edited_area(&self) -> Option<&MultiPolygon> {
         match self.session.map().node(self.node_edit.as_ref()?.id)? {
             Node::Object(object) => object.kind.geometry(),
@@ -42,7 +52,7 @@ impl Editor {
         }
     }
 
-    /// Enters node-edit mode on a Lake or River, selecting it, and says whether it did. A
+    /// Enters node-edit mode on a Lake, River or Path, selecting it, and says whether it did. A
     /// Landmass is refused: its painted Coastline has hundreds of nodes, and it is shaped with
     /// the Land Brush instead.
     pub fn enter_node_edit(&mut self, id: Id) -> bool {
@@ -99,6 +109,10 @@ impl Editor {
         let Some(id) = self.node_edit.as_ref().map(|edit| edit.id) else {
             return;
         };
+        if self.edited_path().is_some() {
+            self.insert_path_point(id, edge, point);
+            return;
+        }
         if self.run(Command::InsertNode { id, edge, point }).is_ok() {
             let added = NodeRef {
                 index: edge.index + 1,
@@ -112,12 +126,16 @@ impl Editor {
     }
 
     /// Deletes the selected nodes. One Undo step; refused if a ring would be left with fewer
-    /// than three points.
+    /// than three points (a River or open Path, two).
     pub fn delete_selected_nodes(&mut self) {
         let Some(edit) = self.node_edit.clone() else {
             return;
         };
         if edit.nodes.is_empty() {
+            return;
+        }
+        if self.edited_path().is_some() {
+            self.delete_path_points(edit.id, &edit.nodes);
             return;
         }
         let count = edit.nodes.len();

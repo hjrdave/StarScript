@@ -14,6 +14,7 @@ mod new_object;
 mod nudge;
 mod outcome;
 mod paste;
+mod path_points;
 mod placement;
 mod rivers;
 mod scene;
@@ -57,6 +58,7 @@ use caches::Caches;
 use clipboard::ClipboardSlot;
 use gesture::OpenGesture;
 pub use gesture::{Gesture, GestureId};
+pub use path_points::{PointDrag, moved_points};
 pub use rivers::DEFAULT_RIVER_WIDTH;
 pub use wizard::{WIZARD_LAND, WizardSettings, WizardSummary, random_wizard_seed};
 
@@ -248,8 +250,8 @@ fn group_of(library: &starscript_core::asset::PackLibrary, asset: &AssetRef) -> 
         .collect()
 }
 
-/// Node-edit mode: one Lake whose stored vertices show as nodes, or one River whose
-/// path's points do, and the nodes selected among them.
+/// Node-edit mode: one Lake whose stored vertices show as nodes, or one River or Path whose
+/// points do, and the nodes selected among them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NodeEdit {
     pub id: Id,
@@ -354,7 +356,7 @@ impl Editor {
     }
 
     /// What replacing the Selection does to the editor's own state: node editing ends unless
-    /// its Lake or River is still the Selection, no board is selected, and a Land Brush pick
+    /// its Lake, River or Path is still the Selection, no board is selected, and a Land Brush pick
     /// is forgotten.
     fn selection_replaced(&mut self) {
         let selection = self.session.selection();
