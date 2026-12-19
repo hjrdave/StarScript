@@ -6,6 +6,7 @@ mod draw;
 mod frame;
 mod grid;
 mod patch;
+mod path;
 mod paths;
 mod scale_bar;
 mod scope;
