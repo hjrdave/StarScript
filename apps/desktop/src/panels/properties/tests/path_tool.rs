@@ -1,0 +1,106 @@
+//! #1205: the Path tool's panel: its header with the mode chip, the Select, Draw and Edit
+//! Points buttons with their hints, an empty state that follows the mode, and the Edit Points
+//! button a Path selected with the Select tool shows.
+
+use super::*;
+use crate::editor::PathMode;
+use egui::accesskit::Role;
+use starscript_core::{Path, PathPoint};
+
+/// Adds a level Path to the fixture's Map and returns it.
+fn add_path(fixture: &mut Fixture) -> Id {
+    let id = Id::new();
+    fixture
+        .editor
+        .run(Command::CreatePath {
+            id,
+            parent: None,
+            index: None,
+            path: Box::new(Path::new(vec![
+                PathPoint::new([10.0, 10.0]),
+                PathPoint::new([60.0, 10.0]),
+            ])),
+        })
+        .unwrap();
+    id
+}
+
+#[test]
+fn the_path_panel_shows_its_modes_and_an_empty_state_that_follows_them() {
+    let (mut fixture, _, _) = fixture();
+    fixture.editor.active_tool = ToolId::Path;
+    let mut harness = harness(fixture);
+    // The tool opens in Draw, with its key list.
+    harness.get_by_label("Path");
+    harness.get_by_label("Draw");
+    for mode in ["Select", "Draw", "Edit Points"] {
+        harness.get_by_role_and_label(Role::RadioButton, mode);
+    }
+    harness.get_by_label("Click the Canvas to start a Path.");
+    harness.get_by_label_contains("Click the first point to close the Path.");
+    harness.get_by_label("Shift");
+    harness.get_by_label("Straight segment to the next point");
+    harness.get_by_label("Snap the segment's angle to 15°");
+    assert!(
+        harness
+            .get_by_label_contains("Hide")
+            .accesskit_node()
+            .is_disabled()
+    );
+
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Select")
+        .click();
+    harness.run();
+    assert_eq!(harness.state().editor.path_mode, PathMode::Select);
+    harness.get_by_label("Click a Path to select it.");
+    harness.get_by_label_contains("Double-click a Path to edit its points.");
+    assert!(harness.query_by_label("Shift").is_none());
+
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Edit Points")
+        .click();
+    harness.run();
+    assert_eq!(harness.state().editor.path_mode, PathMode::EditPoints);
+    harness.get_by_label("Click a Path to edit its points.");
+    harness.get_by_label_contains("Drag a point to move it.");
+}
+
+#[test]
+fn a_selected_path_is_the_layer_the_section_shows() {
+    let (mut fixture, _, _) = fixture();
+    let id = add_path(&mut fixture);
+    fixture.editor.active_tool = ToolId::Path;
+    fixture.editor.path_mode = PathMode::Select;
+    fixture.editor.select(vec![id]);
+    let name = crate::layer_tree::node_name(fixture.editor.map(), id);
+    let harness = harness(fixture);
+    assert!(
+        harness
+            .query_by_label("Click a Path to select it.")
+            .is_none()
+    );
+    assert!(harness.query_all_by_label_contains(&name).next().is_some());
+    assert!(
+        !harness
+            .get_by_label_contains("Hide")
+            .accesskit_node()
+            .is_disabled()
+    );
+}
+
+#[test]
+fn a_path_selected_with_the_select_tool_has_an_edit_points_button() {
+    let (mut fixture, _, _) = fixture();
+    let id = add_path(&mut fixture);
+    fixture.editor.active_tool = ToolId::Select;
+    fixture.editor.select(vec![id]);
+    let mut harness = harness(fixture);
+    harness.get_by_label("Or double-click the Path.");
+    harness.get_by_label("Edit Points").click();
+    harness.run();
+    let editor = &harness.state().editor;
+    assert_eq!(editor.active_tool, ToolId::Path);
+    assert_eq!(editor.path_mode, PathMode::EditPoints);
+    assert_eq!(editor.node_edit().map(|edit| edit.id), Some(id));
+}

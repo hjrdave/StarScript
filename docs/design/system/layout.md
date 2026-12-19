@@ -45,6 +45,19 @@ follows the pointer at 60% opacity, a Windrose with its rhumb lines (a rose draw
 shows as the star until placed) and a Scale bar centered on it, and a click
 places it in the Group new Stamps go into, as one Undo step, and selects it.
 
+The Path tool follows it too (issue 1205): header (chip Select, Draw or Edit Points), the layer
+row for the selected Path, then one section with the Select, Draw and Edit Points mode buttons
+and the mode's hint. Draw, the mode the tool opens in, adds a key list under its hint: Shift,
+"Straight segment to the next point", and Option (Alt off macOS), "Snap the segment's angle to
+15°", each key in a keycap. With no Path selected, the layer row says "Click a Path to select
+it." in Select, "Click the Canvas to start a Path." in Draw and "Click a Path to edit its
+points." in Edit Points, with the Layer actions disabled. While a Path is drawn, its line runs on
+to the pointer in the tool's Path style, each point shows as a square, and "Click to close"
+shows by the first point while the pointer is on it. A finished Path goes into the Group new
+Stamps go into, as one Undo step, and is selected. The Path style sections (issue 1206) follow
+the modes. A Path selected with the Select tool shows an Edit Points button, "Or double-click the
+Path." under it, which switches to the Path tool in Edit Points.
+
 #### Padding
 
 - Every row in a Panel starts **12 pt** (`SPACING[4]`) from the panel's left edge and ends
