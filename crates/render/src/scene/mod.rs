@@ -7,6 +7,7 @@ mod frame;
 mod grid;
 mod patch;
 mod paths;
+mod scale_bar;
 mod scope;
 mod shore;
 #[cfg(test)]

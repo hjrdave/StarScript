@@ -30,6 +30,7 @@ mod grid;
 mod labels;
 mod land;
 mod progressive;
+mod scale_bars;
 mod shores;
 mod stamps;
 mod windroses;

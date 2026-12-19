@@ -11,6 +11,7 @@ mod glyph;
 mod layout;
 
 pub use fonts::{Fonts, MAX_EMBEDDED_FONT_BYTES};
+pub(crate) use layout::transform;
 pub use layout::{LabelLayout, LayoutKey, to_canvas, to_local};
 
 #[cfg(test)]
