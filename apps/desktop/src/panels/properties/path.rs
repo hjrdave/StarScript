@@ -72,6 +72,16 @@ pub(super) struct PathStyleEdit {
     pub(super) edit: Edit,
     /// The whole style was replaced (a preset picked, or the reset), not one field changed.
     pub(super) whole: bool,
+    /// The Customize fields set this frame.
+    pub(super) fields: Fields,
+}
+
+/// Which Customize fields were set: what a change to several Paths gives each of them.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub(super) struct Fields {
+    pattern: bool,
+    width: bool,
+    color: bool,
 }
 
 /// The preset the gallery rings and whether it shows the pencil (docs/design/presets.md).
@@ -82,6 +92,11 @@ pub(super) struct Look {
     ringed: Option<&'static str>,
     /// Some shown style differs from the ringed preset.
     modified: bool,
+    /// The shown styles came from different presets.
+    mixed: bool,
+    /// The shown styles have different Patterns, so none is shown chosen and a click on any
+    /// sets it on all.
+    mixed_pattern: bool,
 }
 
 impl Look {
@@ -95,7 +110,14 @@ impl Look {
             PathStyle::picked(name)
                 .is_some_and(|preset| !styles.iter().all(|s| preset.same_look(s)))
         });
-        Look { ringed, modified }
+        let mixed = rest.iter().any(|s| source(s) != source(first));
+        let mixed_pattern = rest.iter().any(|s| s.pattern != first.pattern);
+        Look {
+            ringed,
+            modified,
+            mixed,
+            mixed_pattern,
+        }
     }
 }
 
@@ -110,17 +132,17 @@ fn source(style: &PathStyle) -> Option<&'static str> {
     })
 }
 
-/// `member` with the fields that `before` and `after` differ in taken from `after`: a change
-/// of one field made to several Paths keeps each one's other fields and its preset.
-fn carry(before: &PathStyle, after: &PathStyle, member: &PathStyle) -> PathStyle {
+/// `member` with the `fields` set taken from `after`: a change of one field made to several
+/// Paths keeps each one's other fields and its preset.
+fn carry(fields: Fields, after: &PathStyle, member: &PathStyle) -> PathStyle {
     let mut out = member.clone();
-    if after.pattern != before.pattern {
+    if fields.pattern {
         out.pattern = after.pattern;
     }
-    if after.width != before.width {
+    if fields.width {
         out.width = after.width;
     }
-    if after.color != before.color {
+    if fields.color {
         out.color = after.color;
     }
     out
@@ -167,8 +189,7 @@ impl PropertiesPanel {
         ui.add_space(theme::SPACING[2]);
 
         let styles: Vec<PathStyle> = members.iter().map(|m| m.path.style.clone()).collect();
-        let before = &first.path.style;
-        let mut next = before.clone();
+        let mut next = first.path.style.clone();
         let out = path_style_sections(ui, &mut next, Look::of(&styles));
         let changed: Vec<(Id, PathStyle)> = members
             .iter()
@@ -176,7 +197,7 @@ impl PropertiesPanel {
                 let style = if out.whole {
                     next.clone()
                 } else {
-                    carry(before, &next, &m.path.style)
+                    carry(out.fields, &next, &m.path.style)
                 };
                 (m.id, style)
             })
@@ -185,7 +206,7 @@ impl PropertiesPanel {
             .map(|(change, _)| change)
             .collect();
         let mut edit = out.edit;
-        // A click on the value already chosen changes nothing and makes no Undo step.
+        // A click on the value every Path already has changes nothing and makes no Undo step.
         edit.changed &= !changed.is_empty();
         self.live.apply_all(editor, edit, "Change Path Style", || {
             set_path_styles(changed)
@@ -240,6 +261,14 @@ pub(super) fn path_style_sections(
 ) -> PathStyleEdit {
     let mut out = PathStyleEdit::default();
     prop_widgets::plain_section(ui, "Style", |ui| {
+        if look.mixed {
+            let palette = theme::palette(ui.ctx());
+            ui.label(
+                egui::RichText::new("Mixed presets")
+                    .size(theme::CAPTION)
+                    .color(palette.gold_text),
+            );
+        }
         ui.add_space(theme::SPACING[2]);
         out = style_gallery(ui, style, look);
     });
@@ -277,8 +306,9 @@ fn style_gallery(ui: &mut egui::Ui, style: &mut PathStyle, look: Look) -> PathSt
     });
     let row = prop_widgets::customize_row(ui, customize, "Style", look.modified);
     let mut edit = Edit::default();
+    let mut fields = Fields::default();
     if row.open {
-        edit = style_fields(ui, style);
+        (edit, fields) = style_fields(ui, style, look.mixed_pattern);
     }
     let reset = row.reset.then_some(look.ringed).flatten();
     if let Some(preset) = picked.or(reset).and_then(PathStyle::picked) {
@@ -286,25 +316,32 @@ fn style_gallery(ui: &mut egui::Ui, style: &mut PathStyle, look: Look) -> PathSt
         return PathStyleEdit {
             edit: Edit::instant(),
             whole: true,
+            fields: Fields::default(),
         };
     }
-    PathStyleEdit { edit, whole: false }
+    PathStyleEdit {
+        edit,
+        whole: false,
+        fields,
+    }
 }
 
-/// Pattern, Width and Color.
-fn style_fields(ui: &mut egui::Ui, style: &mut PathStyle) -> Edit {
+/// Pattern, Width and Color, and which of them were set. With `mixed_pattern` no Pattern is
+/// shown chosen, so a click on any sets it on every Path.
+fn style_fields(ui: &mut egui::Ui, style: &mut PathStyle, mixed_pattern: bool) -> (Edit, Fields) {
     let mut edit = Edit::default();
+    let mut fields = Fields::default();
     let mut chosen = PATTERNS
         .iter()
-        .position(|&(pattern, _)| pattern == style.pattern)
+        .position(|&(pattern, _)| pattern == style.pattern && !mixed_pattern)
         .unwrap_or(usize::MAX);
     let names = PATTERNS.map(|(_, name)| name);
     prop_widgets::field_row(ui, "Pattern", Provenance::Plain, |ui| {
         if prop_widgets::segmented(ui, &names, &mut chosen)
             && let Some(&(pattern, _)) = PATTERNS.get(chosen)
-            && pattern != style.pattern
         {
             style.pattern = pattern;
+            fields.pattern = true;
             edit = Edit::instant();
         }
     });
@@ -325,8 +362,11 @@ fn style_fields(ui: &mut egui::Ui, style: &mut PathStyle) -> Edit {
             .unit("u")
             .default_value(default_width),
     );
+    fields.width = width.changed;
     edit = merge_edits(edit, width);
-    merge_edits(edit, color_row(ui, "Color", &mut style.color))
+    let color = color_row(ui, "Color", &mut style.color);
+    fields.color = color.changed;
+    (merge_edits(edit, color), fields)
 }
 
 /// A rule across the content width, 8 pt above and below, that sets the Closed switch apart
@@ -432,7 +472,7 @@ mod tests {
             Look::of(&[picked("Road")]),
             Look {
                 ringed: Some("Road"),
-                modified: false
+                ..Look::default()
             }
         );
     }
@@ -447,7 +487,8 @@ mod tests {
             Look::of(&[style, picked("Border")]),
             Look {
                 ringed: Some("Border"),
-                modified: true
+                modified: true,
+                ..Look::default()
             }
         );
     }
@@ -456,20 +497,27 @@ mod tests {
     fn styles_from_different_presets_ring_none() {
         assert_eq!(
             Look::of(&[picked("Road"), picked("Trail")]),
-            Look::default()
+            Look {
+                mixed: true,
+                mixed_pattern: true,
+                ..Look::default()
+            }
         );
     }
 
     #[test]
-    fn carry_takes_only_the_changed_fields() {
-        let before = picked("Trail");
+    fn carry_takes_only_the_fields_set() {
         let after = PathStyle {
             pattern: PathPattern::Double,
-            ..before.clone()
+            ..picked("Trail")
         };
         let road = picked("Road");
+        let fields = Fields {
+            pattern: true,
+            ..Fields::default()
+        };
         assert_eq!(
-            carry(&before, &after, &road),
+            carry(fields, &after, &road),
             PathStyle {
                 pattern: PathPattern::Double,
                 ..road

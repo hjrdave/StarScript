@@ -196,3 +196,20 @@ fn the_closed_switch_closes_and_opens_the_path_as_one_undo_step() {
     assert_eq!(path(&harness, id).points.len(), 3);
     assert_eq!(path(&harness, id).style, PathStyle::default());
 }
+
+#[test]
+fn the_first_paths_pattern_can_be_given_to_every_selected_path() {
+    let (mut fixture, group, _) = fixture();
+    let road = add_path(&mut fixture, group, picked("Road"));
+    let trail = add_path(&mut fixture, group, PathStyle::default());
+    fixture.editor.select(vec![road, trail]);
+    let mut harness = closed_harness(fixture);
+    harness.get_by_label("Mixed presets");
+    click(&mut harness, "Customize Style");
+    // The Paths differ in Pattern, so none shows chosen and Solid (the Road's) can be picked.
+    let before = steps(&harness);
+    click(&mut harness, "Solid");
+    assert_eq!(path(&harness, trail).style.pattern, PathPattern::Solid);
+    assert_eq!(path(&harness, road).style, picked("Road"));
+    assert_eq!(steps(&harness), before + 1);
+}
