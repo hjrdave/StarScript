@@ -504,6 +504,25 @@ mod tests {
     }
 
     #[test]
+    fn in_edit_points_mode_dragging_a_point_moves_it_as_one_undo_step() {
+        let (mut editor, view, mut state, id) = selecting();
+        editor.select(vec![id]);
+        editor.set_path_mode(PathMode::EditPoints);
+        let steps = editor.history_steps().1;
+        for frame in [
+            press(300.0, 100.0),
+            drag_to(300.0, 120.0),
+            drag_to(300.0, 140.0),
+            release(300.0, 140.0),
+        ] {
+            run(&mut editor, &view, &mut state, &frame);
+        }
+        assert_eq!(editor.path(id).unwrap().points[1].position, [300.0, 140.0]);
+        assert_eq!(editor.history_steps().1, steps + 1);
+        assert_eq!(editor.active_tool, ToolId::Path);
+    }
+
+    #[test]
     fn node_editing_on_anything_but_a_path_ends_in_edit_points_mode() {
         let (mut editor, view, mut state, _) = selecting();
         let river = Id::new();
