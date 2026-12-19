@@ -90,6 +90,39 @@ fn a_selected_path_is_the_layer_the_section_shows() {
 }
 
 #[test]
+fn select_and_edit_points_show_the_selected_path_s_style_sections_and_draw_does_not() {
+    let (mut fixture, _, _) = fixture();
+    let id = add_path(&mut fixture);
+    fixture.editor.active_tool = ToolId::Path;
+    fixture.editor.path_mode = PathMode::Select;
+    fixture.editor.select(vec![id]);
+    let mut harness = harness(fixture);
+    harness.get_by_label("Style");
+    harness.get_by_label_contains("Closed");
+    // Picking a preset restyles the selected Path as one undo step.
+    let steps = harness.state().editor.history_steps().0.len();
+    harness.get_by_label("Road").click();
+    harness.run();
+    let editor = &harness.state().editor;
+    assert_eq!(
+        editor.path(id).unwrap().style.preset.as_deref(),
+        Some("Road")
+    );
+    assert_eq!(editor.history_steps().0.len(), steps + 1);
+
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Edit Points")
+        .click();
+    harness.run();
+    harness.get_by_label("Style");
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Draw")
+        .click();
+    harness.run();
+    assert!(harness.query_by_label("Style").is_none());
+}
+
+#[test]
 fn a_path_selected_with_the_select_tool_has_an_edit_points_button() {
     let (mut fixture, _, _) = fixture();
     let id = add_path(&mut fixture);

@@ -1,9 +1,10 @@
 //! The Path tool's panel (#1205): its Selected Layer empty states, and the Edit Points button
-//! a Path selected with the Select tool shows. The Path style sections come with #1206.
+//! a Path selected with the Select tool shows, and the Path style sections (`path.rs`, #1206)
+//! under its modes.
 
 use eframe::egui;
 
-use super::caption;
+use super::{PropertiesPanel, caption, path};
 use crate::editor::{Editor, PathMode};
 
 /// What the Path tool's Selected Layer section says with no Path selected.
@@ -25,4 +26,18 @@ pub(super) fn edit_points_button(ui: &mut egui::Ui, editor: &mut Editor) {
         editor.edit_path_points(id);
     }
     caption(ui, "Or double-click the Path.");
+}
+
+impl PropertiesPanel {
+    /// Under the Path tool's modes: in Select and Edit Points, the Path style sections and the
+    /// Closed switch of the selected Paths. Draw's sections, for the next Path, come with #1208.
+    pub(super) fn path_tool_sections(&mut self, ui: &mut egui::Ui, editor: &mut Editor) {
+        if editor.path_mode == PathMode::Draw {
+            return;
+        }
+        if let Some(members) = path::paths(editor.map(), editor.selection()) {
+            ui.add_space(crate::theme::SPACING[3]);
+            self.path_sections(ui, editor, &members);
+        }
+    }
 }

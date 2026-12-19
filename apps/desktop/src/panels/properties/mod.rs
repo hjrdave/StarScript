@@ -230,10 +230,9 @@ impl PropertiesPanel {
                             self.cartography_settings(ui, editor);
                         });
                     } else if tool == crate::tools::ToolId::Path {
-                        // The Path style sections (#1206) follow the modes in Select and Edit
-                        // Points, pointed at the selected Path; Draw's come with #1208.
                         prop_widgets::panel_section(ui, false, |ui| {
                             crate::tool_section::path_modes(ui, editor);
+                            self.path_tool_sections(ui, editor);
                         });
                     } else {
                         prop_widgets::panel_section(ui, true, |ui| {
@@ -257,6 +256,7 @@ impl PropertiesPanel {
         }
         if let Some(members) = path::paths(editor.map(), editor.selection()) {
             self.path_properties(ui, editor, &members);
+            path_tool::edit_points_button(ui, editor);
             return;
         }
         match editor.selection() {
@@ -296,7 +296,6 @@ impl PropertiesPanel {
                     }
                     None => {}
                 }
-                path_tool::edit_points_button(ui, editor);
             }
             many => {
                 let many = many.to_vec();
