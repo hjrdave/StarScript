@@ -267,8 +267,8 @@ pub(crate) fn kind_icon(node: &Node) -> Icon {
         Node::Object(object) => match object.kind {
             ObjectKind::Landmass(_) => Icon::Landmass,
             ObjectKind::Lake(_) => Icon::Lake,
-            // Paths have no icon of their own until the Path tool brings one.
-            ObjectKind::River(_) | ObjectKind::Path(_) => Icon::River,
+            ObjectKind::River(_) => Icon::River,
+            ObjectKind::Path(_) => Icon::Path,
             ObjectKind::Windrose(_) => Icon::Windrose,
             ObjectKind::ScaleBar(_) => Icon::ScaleBar,
             ObjectKind::Stamp(_) => Icon::Stamp,
@@ -291,6 +291,15 @@ mod tests {
     fn a_windrose_row_shows_the_windrose_icon() {
         let node = object(ObjectKind::Windrose(Box::<Windrose>::default()));
         assert_eq!(kind_icon(&node), Icon::Windrose);
+    }
+
+    #[test]
+    fn a_path_row_shows_the_path_icon() {
+        let path = starscript_core::Path::new(Vec::new());
+        assert_eq!(
+            kind_icon(&object(ObjectKind::Path(Box::new(path)))),
+            Icon::Path
+        );
     }
 
     #[test]

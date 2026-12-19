@@ -13,6 +13,7 @@ mod label;
 mod lasso;
 mod node_edit;
 mod pan;
+mod path;
 mod river;
 mod scatter;
 mod select;
@@ -31,6 +32,7 @@ use self::drag::Drag;
 use self::input::CanvasFrame;
 use self::lasso::Lasso;
 use self::node_edit::NodeDrag;
+use self::path::PathDraft;
 use self::river::RiverDraft;
 use self::select::SelectBox;
 
@@ -46,6 +48,9 @@ pub enum ToolId {
     LandBrush,
     /// Lakes and Rivers, by its mode ([`crate::editor::WaterMode`]).
     WaterBrush,
+    /// Selects and moves Paths, draws them, or edits their points, by its mode
+    /// ([`crate::editor::PathMode`]).
+    Path,
     Label,
     /// Places Stamps, or erases them, by its mode ([`crate::editor::StampMode`]).
     Stamp,
@@ -58,11 +63,12 @@ pub enum ToolId {
 }
 
 impl ToolId {
-    pub const ALL: [ToolId; 8] = [
+    pub const ALL: [ToolId; 9] = [
         ToolId::Select,
         ToolId::Pan,
         ToolId::LandBrush,
         ToolId::WaterBrush,
+        ToolId::Path,
         ToolId::Label,
         ToolId::Stamp,
         ToolId::Cartography,
@@ -75,6 +81,7 @@ impl ToolId {
             ToolId::Pan => "Pan",
             ToolId::LandBrush => "Land Brush",
             ToolId::WaterBrush => "Water Brush",
+            ToolId::Path => "Path",
             ToolId::Label => "Label",
             ToolId::Stamp => "Stamp",
             ToolId::Cartography => "Cartography",
@@ -91,6 +98,7 @@ impl ToolId {
             ToolId::Pan => (none, egui::Key::H),
             ToolId::LandBrush => (none, egui::Key::B),
             ToolId::WaterBrush => (none, egui::Key::W),
+            ToolId::Path => (none, egui::Key::P),
             ToolId::Label => (none, egui::Key::T),
             ToolId::Stamp => (none, egui::Key::S),
             ToolId::Cartography => (none, egui::Key::C),
@@ -163,10 +171,21 @@ pub fn drawing_keys() -> Vec<(String, &'static str)> {
         ),
         ("Shift".into(), "Snap the next River point to 45°"),
         (
-            "Enter / double-click".into(),
-            "Finish a River or Lasso loop",
+            "Shift (Path tool)".into(),
+            "Straight segment to the next point",
         ),
-        ("Esc".into(), "Drop the River or Lasso loop in progress"),
+        (
+            format!("{erase} (Path tool)"),
+            "Snap the segment's angle to 15°",
+        ),
+        (
+            "Enter / double-click".into(),
+            "Finish a River, Path or Lasso loop",
+        ),
+        (
+            "Esc".into(),
+            "Drop the River, Path or Lasso loop in progress",
+        ),
         (duplicate.into(), "Duplicate the Objects you drag"),
     ]
 }
@@ -202,6 +221,8 @@ pub struct ToolState {
     sculpt: Option<brush::SculptDrag>,
     /// A River being placed with the Water Brush in River mode.
     river: Option<RiverDraft>,
+    /// A Path being drawn with the Path tool in Draw mode.
+    path: Option<PathDraft>,
     /// Wheel notches turned with Shift held that have not yet made a whole one.
     river_wheel: f32,
     node_drag: Option<NodeDrag>,
@@ -305,11 +326,14 @@ impl ToolState {
 
     /// Rolls back a gesture held for a tool that is no longer active, and drops its drag.
     fn drop_held_for_other_tool(&mut self, editor: &mut Editor) {
-        if self
-            .held
-            .as_ref()
-            .is_some_and(|(tool, _)| *tool != editor.active_tool)
-        {
+        // The Path tool's Edit Points mode lends the Select tool's node editing, whose
+        // gestures are the Select tool's.
+        let active = if editor.editing_path_points() {
+            ToolId::Select
+        } else {
+            editor.active_tool
+        };
+        if self.held.as_ref().is_some_and(|(tool, _)| *tool != active) {
             self.cancel_held(editor);
             self.drag = None;
             self.stroke = None;
@@ -407,9 +431,11 @@ fn frame_input(
         pan::pan_tool(editor, view, frame);
         return frame.hovered.then_some(egui::CursorIcon::Grab);
     }
-    if editor.active_tool != ToolId::Select {
+    // Node editing is the Select tool's, lent to the Path tool's Edit Points mode.
+    if editor.active_tool != ToolId::Select && !editor.editing_path_points() {
         editor.leave_node_edit();
     }
+    editor.pick_reach = EDGE_GRAB * frame.pixels_per_point / view.zoom;
     state.drop_held_for_other_tool(editor);
     if editor.draw_mode == DrawMode::Select {
         if editor.active_tool == ToolId::LandBrush {
@@ -423,6 +449,10 @@ fn frame_input(
     // In the Cartography tool's Select mode, only Windroses and Scale bars have a box.
     if editor.cartography_selecting() {
         editor.scope_cartography_selection();
+    }
+    // In the Path tool's Select mode, only Paths have a box.
+    if editor.path_selecting() {
+        editor.scope_path_selection();
     }
     // A move or resize ends when its tool or mode no longer selects (B mid-drag).
     if state.drag.is_some() && !editor.selects() {
@@ -461,6 +491,7 @@ fn frame_input(
             scatter::scatter_tool(editor, view, state, frame, erase)
         }
         ToolId::Cartography => cartography::cartography_tool(editor, view, state, frame),
+        ToolId::Path => path::path_tool(editor, view, state, frame),
         ToolId::ExportRegion => export_region::export_region_tool(editor, view, state, frame),
         ToolId::Canvas => canvas_tool::canvas_tool(editor, view, state, frame),
         ToolId::Label => {
@@ -477,6 +508,9 @@ fn frame_input(
     if !editor.drawing_river() {
         state.river = None;
     }
+    if !editor.drawing_path() {
+        state.path = None;
+    }
     let scattering = editor.active_tool == ToolId::Stamp;
     let painting = matches!(editor.active_tool, ToolId::LandBrush | ToolId::WaterBrush)
         && !editor.drawing_river();
@@ -490,6 +524,7 @@ fn frame_input(
     }
     editor.tool_busy = state.lasso.is_some()
         || state.river.is_some()
+        || state.path.is_some()
         || state.region_drag.is_some()
         || (scattering && state.stroke.is_some());
     cursor
@@ -522,6 +557,13 @@ pub fn paint_overlay(
     }
     if editor.drawing_river() {
         river::paint_river(painter, editor, view, state, origin, hover, ppp);
+        return;
+    }
+    if editor.active_tool == ToolId::Path {
+        if editor.path_editing_points() {
+            node_edit::paint_nodes(painter, editor, view, state, origin, hover, ppp);
+        }
+        path::paint_path(painter, editor, view, state, origin, hover, ppp);
         return;
     }
     if editor.active_tool == ToolId::Cartography {

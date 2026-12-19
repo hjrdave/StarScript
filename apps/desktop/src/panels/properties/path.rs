@@ -177,9 +177,9 @@ impl PropertiesPanel {
         editor: &mut Editor,
         members: &[Member],
     ) {
-        let Some(first) = members.first() else {
+        if members.is_empty() {
             return;
-        };
+        }
         let ids: Vec<Id> = members.iter().map(|m| m.id).collect();
         let (title, noun) = match members {
             [single] => (node_name(editor.map(), single.id), "Path"),
@@ -187,7 +187,20 @@ impl PropertiesPanel {
         };
         self.object_header(ui, editor, &ids, &title, noun, |_| {});
         ui.add_space(theme::SPACING[2]);
+        self.path_sections(ui, editor, members);
+    }
 
+    /// The Style sections and the Closed switch for the selected Paths (`members`), without
+    /// the header: what the Path tool shows under its modes (#1205).
+    pub(super) fn path_sections(
+        &mut self,
+        ui: &mut egui::Ui,
+        editor: &mut Editor,
+        members: &[Member],
+    ) {
+        let Some(first) = members.first() else {
+            return;
+        };
         let styles: Vec<PathStyle> = members.iter().map(|m| m.path.style.clone()).collect();
         let mut next = first.path.style.clone();
         let out = path_style_sections(ui, &mut next, Look::of(&styles));

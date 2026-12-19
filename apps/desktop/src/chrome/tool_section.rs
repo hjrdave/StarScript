@@ -8,7 +8,7 @@ use eframe::egui;
 use starscript_core::scatter::{Direction, Placement, ScatterBrush, VariantMode};
 
 use crate::asset_browser::{self, ThumbArt};
-use crate::editor::{CartographyMode, DrawMode, Editor, LandMode, StampMode, WaterMode};
+use crate::editor::{CartographyMode, DrawMode, Editor, LandMode, PathMode, StampMode, WaterMode};
 use crate::icons::{self, Icon};
 use crate::prop_widgets::{self, Provenance, ScrubSpec};
 use crate::theme;
@@ -27,6 +27,7 @@ pub(crate) fn icon(tool: ToolId) -> Icon {
         ToolId::Pan => Icon::Pan,
         ToolId::LandBrush => Icon::LandBrush,
         ToolId::WaterBrush => Icon::WaterBrush,
+        ToolId::Path => Icon::Path,
         ToolId::Label => Icon::Label,
         ToolId::Stamp => Icon::Stamp,
         ToolId::Cartography => Icon::Cartography,
@@ -68,6 +69,7 @@ pub(crate) fn tool_header(editor: &Editor, alt: bool) -> ToolHeader {
             ("Stamp", false)
         }),
         ToolId::Cartography => Some((cartography_mode_name(editor.cartography_mode), false)),
+        ToolId::Path => Some((path_mode_name(editor.path_mode), false)),
         _ => None,
     };
     ToolHeader {
@@ -80,7 +82,7 @@ pub(crate) fn tool_header(editor: &Editor, alt: bool) -> ToolHeader {
 pub(crate) fn has_settings(tool: ToolId) -> bool {
     matches!(
         tool,
-        ToolId::LandBrush | ToolId::WaterBrush | ToolId::Stamp | ToolId::Cartography
+        ToolId::LandBrush | ToolId::WaterBrush | ToolId::Stamp | ToolId::Cartography | ToolId::Path
     )
 }
 
@@ -342,6 +344,91 @@ pub(crate) fn cartography_modes(ui: &mut egui::Ui, editor: &mut Editor) {
         )
         .wrap(),
     );
+}
+
+/// The Path tool's modes, in the order of its mode buttons.
+const PATH_MODES: [PathMode; 3] = [PathMode::Select, PathMode::Draw, PathMode::EditPoints];
+
+/// The name of a Path tool mode, on its button and the header's chip.
+fn path_mode_name(mode: PathMode) -> &'static str {
+    match mode {
+        PathMode::Select => "Select",
+        PathMode::Draw => "Draw",
+        PathMode::EditPoints => "Edit Points",
+    }
+}
+
+/// What the Path tool's hint says in `mode` (#1205).
+pub(crate) fn path_hint(mode: PathMode) -> String {
+    match mode {
+        PathMode::Select => "Click a Path to select it, then drag it to move it. Double-click a \
+                             Path to edit its points."
+            .to_owned(),
+        PathMode::Draw => "Click to add points. Double-click or press Enter to finish, Esc to \
+                           cancel. Click the first point to close the Path."
+            .to_owned(),
+        PathMode::EditPoints => format!(
+            "Drag a point to move it. Click the line to add one. Delete removes the selected \
+             point; {}-click makes its segment straight.",
+            tools::ERASE_MODIFIER
+        ),
+    }
+}
+
+/// The Path tool's mode buttons (Select, Draw, Edit Points), the hint under them and, in
+/// Draw, the keys that shape the next segment (#1205).
+pub(crate) fn path_modes(ui: &mut egui::Ui, editor: &mut Editor) {
+    let options = [
+        (Icon::Select, path_mode_name(PathMode::Select), false),
+        (Icon::Pencil, path_mode_name(PathMode::Draw), false),
+        (Icon::Nodes, path_mode_name(PathMode::EditPoints), false),
+    ];
+    let selected = PATH_MODES
+        .iter()
+        .position(|&mode| mode == editor.path_mode)
+        .unwrap_or(0);
+    if let Some(index) = prop_widgets::mode_buttons(ui, &options, selected) {
+        editor.set_path_mode(PATH_MODES[index]);
+    }
+    let palette = theme::palette(ui.ctx());
+    ui.add(
+        egui::Label::new(
+            egui::RichText::new(path_hint(editor.path_mode))
+                .size(theme::CAPTION)
+                .color(palette.text_tertiary),
+        )
+        .wrap(),
+    );
+    if editor.path_mode == PathMode::Draw {
+        key_row(ui, "Shift", "Straight segment to the next point");
+        key_row(ui, tools::ERASE_MODIFIER, "Snap the segment's angle to 15°");
+    }
+}
+
+/// One row of a tool's key list: the key in a keycap, then what it does.
+fn key_row(ui: &mut egui::Ui, key: &str, what: &str) {
+    let palette = theme::palette(ui.ctx());
+    ui.horizontal(|ui| {
+        egui::Frame::NONE
+            .stroke(egui::Stroke::new(1.0, palette.border_strong))
+            .corner_radius(theme::RADIUS_CHIP)
+            .inner_margin(egui::Margin::symmetric(
+                theme::SPACING[1] as i8,
+                theme::SPACING[0] as i8 / 2,
+            ))
+            .show(ui, |ui| {
+                ui.label(
+                    egui::RichText::new(key)
+                        .font(egui::FontId::new(theme::MONO, theme::mono_family()))
+                        .color(palette.text_secondary),
+                );
+            });
+        ui.label(
+            egui::RichText::new(what)
+                .size(theme::CAPTION)
+                .color(palette.text_secondary),
+        );
+    });
 }
 
 /// The Stamp tool's Erase mode: its brush Size, the only setting it has.

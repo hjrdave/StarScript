@@ -61,9 +61,12 @@ impl Editor {
     }
 
     /// Whether the active tool moves the Selection with a box and handles: the Select tool, or
-    /// the Land Brush or Cartography tool in Select mode.
+    /// the Land Brush, Cartography tool or Path tool in Select mode.
     pub fn selects(&self) -> bool {
-        self.active_tool == ToolId::Select || self.land_selecting() || self.cartography_selecting()
+        self.active_tool == ToolId::Select
+            || self.land_selecting()
+            || self.cartography_selecting()
+            || self.path_selecting()
     }
 
     /// Whether a right-click on the Canvas opens the menu of what is under it: with the Select

@@ -116,6 +116,10 @@ _Avoid_: Scale (for the Object), ruler, legend
 The tool (key C) for Windroses and Scale bars, after the Stamp tool in the tool dock. Its modes: Select, where a click selects a Windrose or Scale bar and a drag on its box moves, resizes or turns it, and Windrose and Scale Bar, which place one.
 _Avoid_: Compass tool, map furniture tool
 
+**Path tool**:
+The tool (key P) for Paths, between the Water Brush and the Label tool in the tool dock. Its modes: Select, where a click on a Path's line selects it and a drag moves it; Draw, the mode it opens in, where clicks place a new Path's points (double-click or Enter finishes, clicking the first point closes it); and Edit Points, which edits the selected Path's points.
+_Avoid_: Road tool, line tool, pen tool
+
 **Path style**:
 How a Path is drawn: a pattern (solid, dashed, dotted or double-line), a width and a color, stored with each Path. Named presets (Road, Trail, Sea Route, Border) give a starting style.
 _Avoid_: Line style, stroke

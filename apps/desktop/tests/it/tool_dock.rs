@@ -1,4 +1,4 @@
-//! The floating tool dock: clicking selects a tool, S is Stamp and C Cartography, and the
+//! The floating tool dock: clicking selects a tool, S is Stamp, C Cartography and P Path, and the
 //! dock stays inside the Canvas when Layers collapses.
 
 use crate::common;
@@ -82,15 +82,24 @@ fn cartography_comes_after_stamp() {
     assert!(stamp < cartography && cartography < canvas);
 }
 
+/// #1205: the Path tool sits between Water Brush and Label, and P chooses it in Draw mode.
 #[test]
-fn there_is_no_paint_tool_and_p_does_nothing() {
+fn path_comes_between_water_brush_and_label_and_p_chooses_it_drawing() {
     let mut harness = app(egui::vec2(WIDTH, 800.0));
     assert!(harness.query_by_label("Paint (P)").is_none());
+    assert_eq!(button_label(ToolId::Path), "Path (P)");
+    let x = |tool| harness.get_by_label(&button_label(tool)).rect().center().x;
+    let (water, path, label) = (x(ToolId::WaterBrush), x(ToolId::Path), x(ToolId::Label));
+    assert!(water < path && path < label);
+    harness.state_mut().active_editor_mut().unwrap().path_mode =
+        starscript_desktop::editor::PathMode::Select;
     harness.key_press(egui::Key::V);
     harness.run();
     harness.key_press(egui::Key::P);
     harness.run();
-    assert_eq!(harness.state().editor().active_tool, ToolId::Select);
+    let editor = harness.state().editor();
+    assert_eq!(editor.active_tool, ToolId::Path);
+    assert_eq!(editor.path_mode, starscript_desktop::editor::PathMode::Draw);
 }
 
 #[test]

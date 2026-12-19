@@ -15,7 +15,7 @@ use crate::handles::Bounds;
 /// The smallest height a resize leaves a Scale bar, in Canvas units.
 const MIN_SCALE_BAR_HEIGHT: f64 = 0.5;
 
-/// What a drag does to a Windrose or Scale bar.
+/// What a drag does to a Windrose, Scale bar or Path.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Motion {
     /// Moves it by this many Canvas units.
@@ -28,7 +28,7 @@ pub(super) enum Motion {
 
 impl Motion {
     /// Where `point` goes.
-    fn place(self, point: Point) -> Point {
+    pub(super) fn place(self, point: Point) -> Point {
         match self {
             Motion::Move(delta) => [point[0] + delta[0], point[1] + delta[1]],
             Motion::Scale { scale, fixed } => [

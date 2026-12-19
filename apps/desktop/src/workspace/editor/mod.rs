@@ -15,6 +15,7 @@ mod nudge;
 mod outcome;
 mod paste;
 mod path_points;
+mod paths;
 mod placement;
 mod rivers;
 mod scene;
@@ -136,6 +137,18 @@ pub enum CartographyMode {
     ScaleBar,
 }
 
+/// What the Path tool does, as its mode buttons name it (#1205).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum PathMode {
+    /// Selects Paths and moves them.
+    Select,
+    /// Draws a new Path point by point: the mode the tool opens in.
+    #[default]
+    Draw,
+    /// Edits the selected Path's points, through node-edit mode.
+    EditPoints,
+}
+
 pub struct Editor {
     /// The Map with its History, Selection and active Group (ADR 0029). Only Commands change
     /// the Map, through the Session's History (ADR 0004).
@@ -178,6 +191,13 @@ pub struct Editor {
     /// The settings the Cartography tool's next Scale bar is placed with; it is centered
     /// on the click.
     pub(crate) cartography_scale_bar: starscript_core::ScaleBar,
+    /// The Path tool's mode.
+    pub path_mode: PathMode,
+    /// The Path style the Path tool draws the next Path in.
+    pub(crate) path_style: starscript_core::PathStyle,
+    /// How far from a Path's line, beyond half its width, a click still picks it, in Canvas
+    /// units: a few points on screen, which the tools set each frame from the zoom.
+    pub(crate) pick_reach: f64,
     /// The width the Water Brush gives the next River point it places, in Canvas units.
     pub river_width: f64,
     /// How much the Water Brush's new Rivers bend, from 0 to 1.
@@ -283,6 +303,9 @@ impl Editor {
             cartography_windrose: starscript_core::Windrose::default(),
             cartography_scale_bar: starscript_core::ScaleBar::default(),
             last_stamp_layer: None,
+            path_mode: PathMode::default(),
+            path_style: starscript_core::PathStyle::default(),
+            pick_reach: paths::DEFAULT_PICK_REACH,
             river_width: DEFAULT_RIVER_WIDTH,
             river_meander: starscript_core::River::DEFAULT_MEANDER,
             node_edit: None,

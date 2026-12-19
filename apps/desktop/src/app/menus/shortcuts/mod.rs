@@ -265,6 +265,10 @@ fn edit_shortcuts(
                 };
                 editor.set_water_mode(mode);
             }
+            // P is the Path tool drawing a Path.
+            if tool == ToolId::Path {
+                editor.set_path_mode(crate::editor::PathMode::Draw);
+            }
             // S is the Stamp tool placing Stamps; E erases them.
             if tool == ToolId::Stamp {
                 editor.set_stamp_mode(StampMode::Stamp);

@@ -77,7 +77,7 @@ const ARCH_OFFSET: f32 = 20.0;
 
 impl Bounds {
     /// Combines the outlines of every selected Object that has one, the text blocks of
-    /// selected Labels, and the boxes of Stamps, Windroses and Scale bars.
+    /// selected Labels, and the boxes of Stamps, Windroses, Scale bars and Paths.
     pub fn of_selection(editor: &mut Editor) -> Option<Self> {
         let ids = editor.selection().to_vec();
         Self::of_ids(editor, &ids)
@@ -112,6 +112,12 @@ impl Bounds {
             }
             if let Some(corners) = editor.cartography_corners(id) {
                 points.extend(corners);
+                continue;
+            }
+            if let Some(path) = editor.path(id) {
+                if let Some(rect) = path.bounds() {
+                    points.extend([rect.min, rect.max]);
+                }
                 continue;
             }
             let Some(Node::Object(object)) = editor.map().node(id) else {

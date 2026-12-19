@@ -77,6 +77,9 @@ pub(super) fn select_tool(
                 } else if editor.label(id).is_some() {
                     editor.select(vec![id]);
                     state.edit_text(editor, id);
+                } else if editor.path(id).is_some() {
+                    // A Path's points are edited in the Path tool's Edit Points mode.
+                    editor.edit_path_points(id);
                 } else if !editor.enter_node_edit(id) {
                     // A Landmass has no node-edit mode: the double-click is a click.
                     click_select(editor, Some(id), shift);
@@ -164,8 +167,8 @@ pub(super) fn paint_select_box(
     }
 }
 
-/// The unlocked Objects whose bounds meet the box between `a` and `b`, in draw order. Reaches
-/// the off-Canvas as well as the Canvas.
+/// The unlocked Objects whose bounds (a Path's line) meet the box between `a` and `b`, in draw
+/// order. Reaches the off-Canvas as well as the Canvas.
 fn objects_in_box(editor: &mut Editor, a: Point, b: Point) -> Vec<Id> {
     let (min, max) = (
         [a[0].min(b[0]), a[1].min(b[1])],
@@ -177,9 +180,14 @@ fn objects_in_box(editor: &mut Editor, a: Point, b: Point) -> Vec<Id> {
         .into_iter()
         .filter(|&id| !editor.map().is_locked(id))
         .collect();
+    // A Path is picked by its line, not its bounds.
+    let paths = starscript_core::paths_in_box(editor.map(), &starscript_core::Rect { min, max });
     candidates
         .into_iter()
         .filter(|&id| {
+            if editor.path(id).is_some() {
+                return paths.contains(&id);
+            }
             Bounds::of_ids(editor, &[id]).is_some_and(|bounds| {
                 bounds.min[0] <= max[0]
                     && bounds.max[0] >= min[0]

@@ -21,6 +21,7 @@ mod map_grid;
 mod map_shores;
 mod object_style;
 mod path;
+mod path_tool;
 mod presets;
 mod scale_bar;
 mod selection;

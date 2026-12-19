@@ -10,6 +10,7 @@ pub(super) fn step_icon(label: &str) -> Option<Icon> {
         "Paint Land" | "Create Landmass" | "Add Region" | "Subtract Region" => Icon::Landmass,
         "Paint Lake" | "Paint Water" | "Erase Water" | "Create Lake" => Icon::Lake,
         "Add River" | "Edit River" => Icon::River,
+        "Add Path" | "Edit Path" | "Change Path Style" => Icon::Path,
         "Clip to Landmass" | "Clear Clip" => Icon::Clip,
         "Lock" | "Change Lock" | "Change Move Lock" => Icon::Lock,
         "Union" => Icon::Union,
@@ -47,6 +48,8 @@ mod tests {
 
     #[test]
     fn creating_and_editing_a_windrose_or_scale_bar_use_its_icon() {
+        assert_eq!(step_icon("Add Path"), Some(Icon::Path));
+        assert_eq!(step_icon("Edit Path"), Some(Icon::Path));
         assert_eq!(step_icon("Add Windrose"), Some(Icon::Windrose));
         assert_eq!(step_icon("Edit Windrose"), Some(Icon::Windrose));
         assert_eq!(step_icon("Add Scale Bar"), Some(Icon::ScaleBar));
