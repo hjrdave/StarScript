@@ -6,6 +6,7 @@ use starscript_core::{
     Id, Landmass, Map, Membership, MultiPolygon, Node, ObjectKind, RoughnessCache,
 };
 
+use super::path;
 use super::paths::{coast_paths, lines_path, polygon_path, region_path};
 use super::scale_bar;
 use super::scope::group_opacity;
@@ -100,6 +101,7 @@ impl MapScene {
                 let layout = self.label_layout(id, &label);
                 groups.push(layout.group(&label, opacity));
             }
+            ObjectKind::Path(path) => groups.extend(path::group(path, opacity)),
             ObjectKind::ScaleBar(bar) => {
                 let scale = &map.canvas().scale;
                 groups.extend(scale_bar::group(&mut self.fonts, bar, scale, opacity));

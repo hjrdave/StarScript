@@ -3,6 +3,7 @@
 mod grid;
 mod live;
 mod patch;
+mod path;
 mod scale_bar;
 mod shore;
 mod windrose;

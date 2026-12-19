@@ -29,6 +29,7 @@ mod background;
 mod grid;
 mod labels;
 mod land;
+mod paths;
 mod progressive;
 mod scale_bars;
 mod shores;
