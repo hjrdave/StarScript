@@ -113,7 +113,8 @@ pub(crate) fn paint_nodes(
             }
         }
     }
-    // Clicking a Path's line, or double-clicking another edge, adds a node there: show where, as a ghost + under the pointer.
+    // Clicking a Path's line, or double-clicking another edge, adds a node there: show where,
+    // as a ghost + under the pointer.
     let per_point = ppp / view.zoom;
     if hovered.is_none()
         && state.node_drag.is_none()

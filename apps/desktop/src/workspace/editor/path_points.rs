@@ -6,10 +6,11 @@ use starscript_core::{Path, snap_angle};
 use super::*;
 
 /// The angle step, in degrees, that Option (Alt off macOS) snaps a dragged point's segment to,
-/// as in the Path tool.
-pub const PATH_SNAP_DEGREES: f64 = 15.0;
+/// as the Path tool snaps a segment it draws (#1205).
+const PATH_SNAP_DEGREES: f64 = 15.0;
 
-/// What the modifier keys do to a single Path point being dragged, as they do in the Path tool.
+/// What the modifier keys do to a single Path point being dragged, as they do to a segment the
+/// Path tool draws (#1205).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct PointDrag {
     /// Shift: the segment to the point becomes straight.

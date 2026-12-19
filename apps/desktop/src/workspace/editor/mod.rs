@@ -58,7 +58,7 @@ use caches::Caches;
 use clipboard::ClipboardSlot;
 use gesture::OpenGesture;
 pub use gesture::{Gesture, GestureId};
-pub use path_points::{PATH_SNAP_DEGREES, PointDrag, moved_points};
+pub use path_points::{PointDrag, moved_points};
 pub use rivers::DEFAULT_RIVER_WIDTH;
 pub use wizard::{WIZARD_LAND, WizardSettings, WizardSummary, random_wizard_seed};
 
