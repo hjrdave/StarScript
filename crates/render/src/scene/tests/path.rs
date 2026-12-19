@@ -152,8 +152,39 @@ fn dots_are_round_caps_on_single_points() {
     let (map, _, id) = map_with_path(straight(PathPattern::Dotted, 2.0));
     let content = content(&map);
     let dots = subpaths(&group_of(&content, id).shapes[0]);
-    assert_eq!(dots[0], (vec![[101.0, 300.0]], false));
-    assert_eq!(dots[1], (vec![[106.0, 300.0]], false));
+    assert_eq!(dots[0], (vec![[101.0, 300.0]; 2], false));
+    assert_eq!(dots[1], (vec![[106.0, 300.0]; 2], false));
+}
+
+#[test]
+fn every_dot_tessellates_into_a_round_cap() {
+    use lyon::tessellation::{
+        LineCap, StrokeOptions, StrokeTessellator, VertexBuffers, geometry_builder::simple_builder,
+    };
+    let (map, _, id) = map_with_path(straight(PathPattern::Dotted, 2.0));
+    let content = content(&map);
+    let shape = &group_of(&content, id).shapes[0];
+    let mut buffers: VertexBuffers<lyon::math::Point, u16> = VertexBuffers::new();
+    StrokeTessellator::new()
+        .tessellate_path(
+            &*shape.path,
+            &StrokeOptions::default()
+                .with_line_width(2.0)
+                .with_line_cap(LineCap::Round),
+            &mut simple_builder(&mut buffers),
+        )
+        .unwrap();
+    // Every dot is a disc about its point: some vertex lies 1 to its left.
+    for (points, _) in subpaths(shape) {
+        let [x, y] = points[0];
+        assert!(
+            buffers
+                .vertices
+                .iter()
+                .any(|v| (v.x - (x - 1.0)).abs() < 1e-3 && (v.y - y).abs() < 1e-3),
+            "no dot at {x}, {y}"
+        );
+    }
 }
 
 #[test]
@@ -165,7 +196,7 @@ fn a_dot_cut_short_at_the_end_stays_inside_the_line() {
     let (map, _, id) = map_with_path(path);
     let content = content(&map);
     let dots = subpaths(&group_of(&content, id).shapes[0]);
-    assert_eq!(dots.last(), Some(&(vec![[200.0, 300.0]], false)));
+    assert_eq!(dots.last(), Some(&(vec![[200.0, 300.0]; 2], false)));
 }
 
 #[test]

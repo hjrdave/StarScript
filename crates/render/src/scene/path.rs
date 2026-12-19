@@ -50,6 +50,10 @@ pub(super) fn group(path: &starscript_core::Path, opacity: f32) -> Option<Vector
                     continue;
                 };
                 builder.begin(first);
+                if piece.len() == 1 {
+                    // Lyon caps a lone point only when it is a segment of no length.
+                    builder.line_to(first);
+                }
                 if joins_up {
                     // The line ends where it starts: leave the repeated end to the close.
                     let _ = points.next_back();
