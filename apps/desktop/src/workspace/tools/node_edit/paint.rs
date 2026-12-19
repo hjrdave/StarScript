@@ -13,7 +13,8 @@ use crate::editor::Editor;
 const MAX_DRAWN_NODES: usize = 3000;
 
 /// Draws the outline being edited, its nodes (those in view, thinned when crowded) and a
-/// box-select in progress.
+/// box-select in progress. A Path's own line is left as drawn, and its points show as
+/// circles, or diamonds where the segment to them is straight.
 pub(crate) fn paint_nodes(
     painter: &egui::Painter,
     editor: &Editor,
@@ -23,25 +24,17 @@ pub(crate) fn paint_nodes(
     hover: Option<egui::Pos2>,
     ppp: f64,
 ) {
-    let (Some(edit), Some(outline), Some(area)) = (
-        editor.node_edit(),
-        editor.edited_outline(),
-        editor.edited_area(),
-    ) else {
+    let (Some(edit), Some(edited)) = (editor.node_edit(), Edited::of(editor)) else {
         return;
     };
-    let edited = Edited {
-        nodes: &outline,
-        open: editor.edited_is_path(),
-        area,
-    };
+    let path = editor.edited_path();
     let to_screen = |p: Point| crate::handles::to_screen(view, origin, ppp, p);
     let view_area = painter.clip_rect().expand(24.0);
     let select = crate::theme::palette(painter.ctx()).select;
     let line = egui::Stroke::new(1.5, select);
 
     let mut visible: Vec<(NodeRef, egui::Pos2)> = Vec::new();
-    for (part, polygon) in outline.0.iter().enumerate() {
+    for (part, polygon) in edited.nodes.0.iter().enumerate() {
         for (ring_number, ring) in polygon.rings().enumerate() {
             let mut run: Vec<egui::Pos2> = Vec::new();
             let screen: Vec<egui::Pos2> = ring.iter().map(|&p| to_screen(p)).collect();
@@ -58,7 +51,7 @@ pub(crate) fn paint_nodes(
                         a,
                     ));
                 }
-                if index >= edges {
+                if index >= edges || path.is_some() {
                     continue;
                 }
                 if view_area.intersects(egui::Rect::from_two_pos(a, b)) {
@@ -93,21 +86,34 @@ pub(crate) fn paint_nodes(
         } else {
             3.0
         };
-        let rect = egui::Rect::from_center_size(*pos, egui::vec2(half * 2.0, half * 2.0));
         let (fill, edge) = if selected {
             (select, egui::Color32::WHITE)
         } else {
             (egui::Color32::WHITE, select)
         };
-        painter.rect_filled(rect, 1.0, fill);
-        painter.rect_stroke(
-            rect,
-            1.0,
-            egui::Stroke::new(1.0, edge),
-            egui::StrokeKind::Middle,
-        );
+        let stroke = egui::Stroke::new(1.0, edge);
+        match path.map(|path| point_mark(path, node.index)) {
+            Some(PointMark::Circle) => {
+                painter.circle(*pos, half, fill, stroke);
+            }
+            Some(PointMark::Diamond) => {
+                let r = half * std::f32::consts::SQRT_2;
+                let corners = [
+                    *pos + egui::vec2(0.0, -r),
+                    *pos + egui::vec2(r, 0.0),
+                    *pos + egui::vec2(0.0, r),
+                    *pos + egui::vec2(-r, 0.0),
+                ];
+                painter.add(egui::Shape::convex_polygon(corners.to_vec(), fill, stroke));
+            }
+            None => {
+                let rect = egui::Rect::from_center_size(*pos, egui::vec2(half * 2.0, half * 2.0));
+                painter.rect_filled(rect, 1.0, fill);
+                painter.rect_stroke(rect, 1.0, stroke, egui::StrokeKind::Middle);
+            }
+        }
     }
-    // Double-clicking an edge adds a node there: show where, as a ghost + under the pointer.
+    // Clicking a Path's line, or double-clicking another edge, adds a node there: show where, as a ghost + under the pointer.
     let per_point = ppp / view.zoom;
     if hovered.is_none()
         && state.node_drag.is_none()
@@ -138,5 +144,44 @@ pub(crate) fn paint_nodes(
         let rect = egui::Rect::from_two_pos(to_screen(a), to_screen(b));
         painter.rect_filled(rect, 0.0, select.gamma_multiply(0.16));
         painter.rect_stroke(rect, 0.0, line, egui::StrokeKind::Middle);
+    }
+}
+
+/// How a Path point is marked in node-edit mode.
+#[derive(Debug, PartialEq, Eq)]
+enum PointMark {
+    Circle,
+    /// The segment to the point is straight.
+    Diamond,
+}
+
+/// The mark for point `index` of `path`. The first point of an open Path has no segment to
+/// it, so it is always a circle.
+fn point_mark(path: &starscript_core::Path, index: usize) -> PointMark {
+    let has_segment = path.closed || index > 0;
+    if has_segment && path.points.get(index).is_some_and(|p| p.straight) {
+        PointMark::Diamond
+    } else {
+        PointMark::Circle
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use starscript_core::{Path, PathPoint};
+
+    #[test]
+    fn a_straight_points_mark_is_a_diamond() {
+        let path = Path::new(vec![
+            PathPoint::straight([0.0, 0.0]),
+            PathPoint::new([10.0, 0.0]),
+            PathPoint::straight([10.0, 10.0]),
+        ]);
+        assert_eq!(point_mark(&path, 1), PointMark::Circle);
+        assert_eq!(point_mark(&path, 2), PointMark::Diamond);
+        // Nothing runs to an open Path's first point.
+        assert_eq!(point_mark(&path, 0), PointMark::Circle);
+        assert_eq!(point_mark(&path.with_closed(true), 0), PointMark::Diamond);
     }
 }

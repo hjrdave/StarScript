@@ -1,29 +1,33 @@
-//! Node-edit mode: moving, adding and removing the nodes of a Lake, or the points of a River's
-//! path. A Landmass has none: it is shaped with the Land Brush.
+//! Node-edit mode: moving, adding and removing the nodes of a Lake, or the points of a River
+//! or Path. A Landmass has none: it is shaped with the Land Brush.
 
 use eframe::egui;
-use starscript_core::{Command, NodeRef, Point};
+use starscript_core::{Command, NodeRef, Path, Point};
 use starscript_render::View;
 
 use self::hit::{Edited, NodeHit, hit_outline};
 use super::{CanvasFrame, EDGE_GRAB, NODE_GRAB, ToolState};
-use crate::editor::Editor;
+use crate::editor::{Editor, PointDrag, moved_points};
 
 mod hit;
 mod paint;
 
 pub(super) use self::paint::paint_nodes;
 
-/// A node drag in progress: where it began, and the outline's shape then.
+/// A node drag in progress: where it began, and the outline's shape then. A Path's points
+/// are moved by replacing the Path, so the drag keeps the Path as it was when it began.
 pub(super) struct NodeDrag {
     start: Point,
     shape: Vec<usize>,
+    path: Option<Path>,
 }
 
-/// Node-edit mode (double-click a Lake or River): click a node to select it (Shift adds),
+/// Node-edit mode (double-click a Lake, River or Path): click a node to select it (Shift adds),
 /// drag nodes to move them, drag empty space to box-select, double-click an edge to add a node,
 /// Delete removes the selected nodes, and Escape or a click outside the shape leaves. Each
-/// drag is one Undo step.
+/// drag is one Undo step. On a Path, a single click on its line adds a point, Option-click
+/// (Alt off macOS) on a point makes its segment straight or curved again, and while one point
+/// is dragged Shift makes its segment straight and Option snaps the segment's angle.
 pub(super) fn node_edit_tool(
     editor: &mut Editor,
     view: &View,
@@ -35,12 +39,7 @@ pub(super) fn node_edit_tool(
     let per_point = input.pixels_per_point / view.zoom;
     let hit_at = |editor: &Editor, pos: egui::Pos2| {
         let point = input.canvas_point(view, pos);
-        let (nodes, area) = (editor.edited_outline()?, editor.edited_area()?);
-        let edited = Edited {
-            nodes: &nodes,
-            open: editor.edited_is_path(),
-            area,
-        };
+        let edited = Edited::of(editor)?;
         Some(hit_outline(
             &edited,
             point,
@@ -77,7 +76,8 @@ pub(super) fn node_edit_tool(
                     }
                     let shape = editor.edited_shape();
                     if state.begin_held(editor, super::ToolId::Select, "Move Points") {
-                        state.node_drag = Some(NodeDrag { start, shape });
+                        let path = editor.edited_path().cloned();
+                        state.node_drag = Some(NodeDrag { start, shape, path });
                     }
                 }
                 _ => state.marquee = Some((start, start)),
@@ -96,14 +96,24 @@ pub(super) fn node_edit_tool(
         if let Some(drag) = &state.node_drag {
             if let Some(edit) = editor.node_edit().cloned() {
                 let offset = [point[0] - drag.start[0], point[1] - drag.start[1]];
-                state.replace_held(
-                    editor,
-                    Command::MoveNodes {
+                let command = match &drag.path {
+                    Some(path) => {
+                        let keys = PointDrag {
+                            straight: input.shift,
+                            snap: input.alt,
+                        };
+                        Command::SetPath {
+                            id: edit.id,
+                            path: Box::new(moved_points(path, &edit.nodes, offset, keys)),
+                        }
+                    }
+                    None => Command::MoveNodes {
                         id: edit.id,
                         nodes: edit.nodes,
                         offset,
                     },
-                );
+                };
+                state.replace_held(editor, command);
             }
         } else if let Some((_, end)) = &mut state.marquee {
             *end = point;
@@ -163,29 +173,44 @@ pub(super) fn node_edit_tool(
     if input.clicked
         && let Some(pos) = input.pointer_pos
     {
-        let current = editor
-            .node_edit()
-            .map(|e| e.nodes.clone())
-            .unwrap_or_default();
-        match hit_at(editor, pos) {
-            Some(NodeHit::Node(node)) if shift && current.contains(&node) => {
-                editor.select_nodes(current.into_iter().filter(|&n| n != node).collect());
-            }
-            Some(NodeHit::Node(node)) if shift => {
-                let mut nodes = current;
-                nodes.push(node);
-                editor.select_nodes(nodes);
-            }
-            Some(NodeHit::Node(node)) => editor.select_nodes(vec![node]),
-            Some(NodeHit::Edge(..) | NodeHit::Inside) => {
-                if !shift {
-                    editor.select_nodes(Vec::new());
-                }
-            }
-            Some(NodeHit::Outside) | None => editor.leave_node_edit(),
-        }
+        let hit = hit_at(editor, pos);
+        click(editor, hit, input);
     }
     cursor
+}
+
+/// A click in node-edit mode that hit `hit`: selects nodes (Shift adds or removes), leaves
+/// the mode outside the shape, and on a Path adds a point on its line or, with Option, flips
+/// a point's segment between straight and curved.
+fn click(editor: &mut Editor, hit: Option<NodeHit>, input: &CanvasFrame) {
+    let shift = input.shift;
+    let current = editor
+        .node_edit()
+        .map(|e| e.nodes.clone())
+        .unwrap_or_default();
+    let on_path = editor.edited_path().is_some();
+    match hit {
+        Some(NodeHit::Node(node)) if on_path && input.alt => {
+            editor.toggle_point_straight(node);
+            editor.select_nodes(vec![node]);
+        }
+        Some(NodeHit::Edge(edge, point)) if on_path => editor.insert_node(edge, point),
+        Some(NodeHit::Node(node)) if shift && current.contains(&node) => {
+            editor.select_nodes(current.into_iter().filter(|&n| n != node).collect());
+        }
+        Some(NodeHit::Node(node)) if shift => {
+            let mut nodes = current;
+            nodes.push(node);
+            editor.select_nodes(nodes);
+        }
+        Some(NodeHit::Node(node)) => editor.select_nodes(vec![node]),
+        Some(NodeHit::Edge(..) | NodeHit::Inside) => {
+            if !shift {
+                editor.select_nodes(Vec::new());
+            }
+        }
+        Some(NodeHit::Outside) | None => editor.leave_node_edit(),
+    }
 }
 
 #[cfg(test)]
@@ -336,7 +361,7 @@ mod tests {
     #[test]
     fn dragging_a_river_point_moves_it() {
         let mut editor = river_editor();
-        assert!(editor.edited_is_path());
+        assert!(editor.edited_is_river());
         let (view, mut state) = (view(), ToolState::default());
         node_edit_tool(&mut editor, &view, &mut state, &press(100.0, 0.0));
         node_edit_tool(&mut editor, &view, &mut state, &drag_to(120.0, -30.0));
@@ -375,5 +400,172 @@ mod tests {
         assert_eq!(after.seed(), before.seed() + 1);
         assert_eq!(after.path(), before.path());
         assert_eq!(editor.undo_label(), Some("Edit River"));
+    }
+
+    /// An Editor in node-edit mode on a straight-lined Path through (0, 0), (100, 0) and
+    /// (100, 100), closed or open.
+    fn path_editor(closed: bool) -> Editor {
+        use starscript_core::{Path, PathPoint};
+        let mut editor = land_editor();
+        let group = editor.map().children(None).first().copied();
+        let id = Id::new();
+        let path = Path::new(vec![
+            PathPoint::straight([0.0, 0.0]),
+            PathPoint::straight([100.0, 0.0]),
+            PathPoint::straight([100.0, 100.0]),
+        ])
+        .with_closed(closed);
+        assert!(
+            editor
+                .run(Command::CreatePath {
+                    id,
+                    parent: group,
+                    index: None,
+                    path: Box::new(path),
+                })
+                .is_ok()
+        );
+        assert!(editor.enter_node_edit(id));
+        editor
+    }
+
+    fn path_points(editor: &Editor) -> Vec<starscript_core::PathPoint> {
+        editor
+            .edited_path()
+            .map(|p| p.points.clone())
+            .unwrap_or_default()
+    }
+
+    fn positions(editor: &Editor) -> Vec<Point> {
+        path_points(editor).iter().map(|p| p.position).collect()
+    }
+
+    #[test]
+    fn entering_node_edit_on_a_path_shows_its_points() {
+        let editor = path_editor(false);
+        assert_eq!(editor.edited_shape(), vec![3]);
+        assert!(editor.edited_is_open());
+        assert!(!path_editor(true).edited_is_open());
+    }
+
+    #[test]
+    fn dragging_a_path_point_moves_it_in_one_step() {
+        let mut editor = path_editor(false);
+        let (view, mut state) = (view(), ToolState::default());
+        node_edit_tool(&mut editor, &view, &mut state, &press(100.0, 0.0));
+        node_edit_tool(&mut editor, &view, &mut state, &drag_to(110.0, 5.0));
+        node_edit_tool(&mut editor, &view, &mut state, &drag_to(120.0, -30.0));
+        node_edit_tool(&mut editor, &view, &mut state, &release(120.0, -30.0));
+        assert_eq!(
+            positions(&editor),
+            vec![[0.0, 0.0], [120.0, -30.0], [100.0, 100.0]]
+        );
+        assert_eq!(editor.undo_label(), Some("Move Points"));
+        editor.undo();
+        assert_eq!(
+            positions(&editor),
+            vec![[0.0, 0.0], [100.0, 0.0], [100.0, 100.0]]
+        );
+    }
+
+    #[test]
+    fn clicking_a_path_line_adds_a_point_there() {
+        let mut editor = path_editor(false);
+        let (view, mut state) = (view(), ToolState::default());
+        node_edit_tool(&mut editor, &view, &mut state, &click_at(50.0, 1.0));
+        assert_eq!(
+            positions(&editor),
+            vec![[0.0, 0.0], [50.0, 0.0], [100.0, 0.0], [100.0, 100.0]]
+        );
+        assert!(
+            path_points(&editor)[1].straight,
+            "the segment stays straight"
+        );
+        assert_eq!(
+            selected_nodes(&editor).len(),
+            1,
+            "the new point is selected"
+        );
+        assert_eq!(editor.undo_label(), Some("Add Point"));
+    }
+
+    #[test]
+    fn a_closed_paths_closing_edge_takes_a_point() {
+        let mut editor = path_editor(true);
+        let (view, mut state) = (view(), ToolState::default());
+        // On the line from (100, 100) back to (0, 0).
+        node_edit_tool(&mut editor, &view, &mut state, &click_at(50.0, 50.0));
+        assert_eq!(
+            positions(&editor),
+            vec![[0.0, 0.0], [100.0, 0.0], [100.0, 100.0], [50.0, 50.0]]
+        );
+    }
+
+    #[test]
+    fn an_open_path_has_no_closing_edge() {
+        let mut editor = path_editor(false);
+        let (view, mut state) = (view(), ToolState::default());
+        node_edit_tool(&mut editor, &view, &mut state, &click_at(50.0, 50.0));
+        assert_ne!(editor.undo_label(), Some("Add Point"));
+        assert!(editor.node_edit().is_none(), "a click off the Path leaves");
+    }
+
+    #[test]
+    fn deleting_path_points_keeps_two_or_three_when_closed() {
+        let mut editor = path_editor(false);
+        editor.select_nodes(vec![node(1)]);
+        editor.delete_selected_nodes();
+        assert_eq!(positions(&editor), vec![[0.0, 0.0], [100.0, 100.0]]);
+        assert_eq!(editor.undo_label(), Some("Delete Points"));
+        editor.select_nodes(vec![node(0)]);
+        editor.delete_selected_nodes();
+        assert_eq!(path_points(&editor).len(), 2);
+        assert!(editor.notice().is_some_and(|notice| notice.is_error()));
+
+        let mut closed = path_editor(true);
+        closed.select_nodes(vec![node(1)]);
+        closed.delete_selected_nodes();
+        assert_eq!(path_points(&closed).len(), 3);
+        assert!(closed.notice().is_some_and(|notice| notice.is_error()));
+    }
+
+    #[test]
+    fn option_clicking_a_path_point_flips_its_segment() {
+        let mut editor = path_editor(false);
+        let (view, mut state) = (view(), ToolState::default());
+        let option_click = CanvasFrame {
+            alt: true,
+            ..click_at(100.0, 0.0)
+        };
+        node_edit_tool(&mut editor, &view, &mut state, &option_click);
+        assert!(!path_points(&editor)[1].straight);
+        assert_eq!(editor.undo_label(), Some("Curve Segment"));
+        node_edit_tool(&mut editor, &view, &mut state, &option_click);
+        assert!(path_points(&editor)[1].straight);
+        assert_eq!(editor.undo_label(), Some("Straighten Segment"));
+        assert_eq!(selected_nodes(&editor), vec![node(1)]);
+    }
+
+    #[test]
+    fn option_snaps_a_dragged_path_points_angle() {
+        let mut editor = path_editor(false);
+        let (view, mut state) = (view(), ToolState::default());
+        node_edit_tool(&mut editor, &view, &mut state, &press(100.0, 100.0));
+        let option_drag = CanvasFrame {
+            alt: true,
+            ..drag_to(103.0, 150.0)
+        };
+        node_edit_tool(&mut editor, &view, &mut state, &option_drag);
+        node_edit_tool(&mut editor, &view, &mut state, &release(103.0, 150.0));
+        let [x, _] = positions(&editor)[2];
+        assert!((x - 100.0).abs() < 1e-9, "snapped straight down, x was {x}");
+    }
+
+    fn node(index: usize) -> NodeRef {
+        NodeRef {
+            part: 0,
+            ring: 0,
+            index,
+        }
     }
 }

@@ -184,6 +184,9 @@ like the Land Brush's Fill and Shore.
   center on the zoom control's center line, so it moves to match whatever their heights
   (issue 974).
 - Overlays sit over the Canvas only, never over a Panel.
+- In node-edit mode a Lake's or River's nodes are small squares. A Path's points are circles,
+  or diamonds where the segment to the point is straight, over the Path as drawn (no outline
+  over it). Selected nodes are filled with the select color (issue 1207).
 
 ### Responsive and collapse
 
