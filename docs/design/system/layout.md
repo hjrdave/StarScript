@@ -133,6 +133,10 @@ a dropdown or a text list.
   from this Label, Update style, Manage Label styles), the Label styles as a preset row, then
   the "Layout" group (Rotation and Arch, then Align) under the Customize row. No other headings
   or rules.
+- **A selected Path, or several** (issue 1206): the header with the Layer actions, the "Style"
+  heading, the style gallery and Customize Style (Pattern, Width, Color), then a content-width
+  rule and the "Closed (joins the last point to the first)" switch. Paths from different
+  presets show "Mixed presets" under the heading, as the Shore preset row does.
 - **A Label's text is edited only on the Canvas**: placing one with the Label tool, double-
   clicking one, or Enter with one selected opens it. The Properties panel has no text box for it
   (issue 1006).

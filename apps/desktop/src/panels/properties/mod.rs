@@ -10,6 +10,7 @@ pub(crate) use board::BoardRequest;
 mod label;
 mod map;
 mod object_style;
+mod path;
 mod river;
 mod roughness_presets;
 mod scale_bar;
@@ -245,6 +246,10 @@ impl PropertiesPanel {
         // Stamps name themselves in their header.
         if let Some(members) = stamp::stamps(editor.map(), editor.selection()) {
             self.stamp_properties(ui, editor, &members);
+            return;
+        }
+        if let Some(members) = path::paths(editor.map(), editor.selection()) {
+            self.path_properties(ui, editor, &members);
             return;
         }
         match editor.selection() {

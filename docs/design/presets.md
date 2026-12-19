@@ -46,3 +46,4 @@ A section is a group inside Customize with its own heading row: a checkbox group
 | A Scale bar's Style (issue 1196): Blocks, Ticks and Double line; the reset keeps its place, length and numbers | `properties/scale_bar.rs` (`style_tab`) |
 | A Windrose's Rose tab: 4, 8, 16 and 32 points, then Customize Rose (issue 1195). A pick gives the star the default colors | `properties/windrose.rs` (`rose_tab`) |
 | A Windrose's Rhumb Lines tab: Customize Rhumb Lines alone, with no thumbnails; its reset puts back Pattern, Width, Color and Opacity (issue 1195) | `properties/windrose.rs` (`rhumb_lines_tab`) |
+| A Path's Style (issue 1206): Road, Trail, Sea Route and Border, then Customize Style with Pattern, Width and Color. With several Paths selected, a field change sets only that field on each, and a pick or reset gives them all the preset | `properties/path.rs` (`path_style_sections`) |
